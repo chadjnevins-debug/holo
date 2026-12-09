@@ -34,6 +34,7 @@
   .seg button.on{background:rgba(80,220,255,.35);border-color:#8ef;color:#fff}
   .seg.wrap{flex-wrap:wrap;margin-bottom:6px}
   .seg.wrap button{flex:1 1 28%}
+  #modes.seg.wrap button{flex:1 1 40%}
   #panel label{display:block;font-size:13px;margin:10px 0}
   #panel output{float:right;color:#8fe6f5}
   #panel input[type=range]{width:100%;margin-top:6px;accent-color:#5fe3ff}
@@ -82,8 +83,8 @@
 
 <div id="panel" class="ui" hidden>
   <div class="ttl">Mode</div>
-  <div class="seg" id="modes">
-    <button data-mode="face">Face track</button><button data-mode="back">See-through</button><button data-mode="none">No camera</button>
+  <div class="seg wrap" id="modes">
+    <button data-mode="face">Face track</button><button data-mode="room">Room + face</button><button data-mode="back">See-through</button><button data-mode="none">No camera</button>
   </div>
   <div class="ttl">Hologram</div>
   <div class="seg wrap" id="models">
@@ -108,7 +109,10 @@
     <label class="chk"><input type="checkbox" data-key="flipX"> Flip left/right</label>
   </div>
   <div id="backOpts">
-    <div class="ttl">See-through</div>
+    <div class="ttl">Room behind</div>
+    <label>Room depth <output data-for="roomDepth"></output><input type="range" data-key="roomDepth" min="0" max="600" step="10"></label>
+    <label class="chk" id="swayRow"><input type="checkbox" data-key="sway"> Gentle sway (shows the depth)</label>
+    <button class="btn" id="retake">Retake room photo</button>
     <label>Background zoom <output data-for="bgZoom"></output><input type="range" data-key="bgZoom" min="1" max="6" step="0.05"></label>
     <label>Background shift <output data-for="bgShift"></output><input type="range" data-key="bgShift" min="-0.4" max="0.4" step="0.01"></label>
   </div>
@@ -126,7 +130,8 @@
     <h1>HOLO 3D</h1>
     <p>Fold your Duo to about 90°, a little more open is fine, and set it on a table with the hinge running side to side.</p>
     <button id="goFace">Face tracking<small>Front camera: look around the hologram</small></button>
-    <button id="goBack">See-through<small>Back camera: your room behind the hologram</small></button>
+    <button id="goRoom">Room + face tracking<small>Snaps the room behind, then tracks your face. Most 3D</small></button>
+    <button id="goBack">See-through<small>Back camera: live room behind the hologram</small></button>
     <button id="goNone" class="ghost">No camera<small>Drag to change your view</small></button>
     <p class="small">Camera video stays on your phone. Nothing is uploaded.</p>
   </div>
@@ -142,7 +147,7 @@ if(!window.THREE){$('start').innerHTML='<div class="card"><h1>HOLO 3D</h1><p>Cou
 
 /* ---------------- settings ---------------- */
 const DEF={fold:.5,angle:90,k:.156,model:3,camX:null,camY:null,fov:70,flipX:false,el:35,dist:380,size:1,bgZoom:2,bgShift:0,preview:false,mono:true,
-  autoAngle:true,sound:true,glass:0.5};
+  autoAngle:true,sound:true,glass:0.5,roomDepth:150,sway:true};
 let cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('holo3d')||'{}'))}catch(e){}
 function save(){try{localStorage.setItem('holo3d',JSON.stringify(cfg))}catch(e){}}
@@ -159,20 +164,54 @@ wallCam.matrixAutoUpdate=false;floorCam.matrixAutoUpdate=false;
 
 /* see-through background */
 const bgScene=new THREE.Scene(), bgCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+/* The room picture sits on a grid mesh that is pushed back behind the standing screen: nothing at the hinge,
+   deeper toward the top. Seen from the usual viewing spot it looks unchanged; move and near parts slide more than far parts. */
 const bgMat=new THREE.ShaderMaterial({
-  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
+  vertexShader:`attribute float depth01;varying vec2 vUv;varying vec4 vClip;varying float vD;
+    void main(){vUv=uv;vD=depth01;vClip=projectionMatrix*viewMatrix*vec4(position,1.0);gl_Position=vClip;}`,
   uniforms:{uTex:{value:null},uScale:{value:new THREE.Vector2(1,1)},uShift:{value:new THREE.Vector2(0,0)},
     uGlow:{value:new THREE.Vector3(0.5,0.3,0.3)},uAspect:{value:1}},
-  fragmentShader:`uniform sampler2D uTex;uniform vec2 uScale;uniform vec2 uShift;uniform vec3 uGlow;uniform float uAspect;varying vec2 vUv;
-    void main(){vec2 uv=(vUv-0.5)*uScale+0.5+uShift;vec3 c;
-      if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0){c=vec3(0.004,0.03,0.05);}
-      else{c=texture2D(uTex,uv).rgb;float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,0.85)*0.72*vec3(0.92,1.0,1.06);}
-      vec2 p=(vUv-uGlow.xy)*vec2(uAspect,1.0);float g=exp(-dot(p,p)/(uGlow.z*uGlow.z));
+  fragmentShader:`uniform sampler2D uTex;uniform vec2 uScale;uniform vec2 uShift;uniform vec3 uGlow;uniform float uAspect;
+    varying vec2 vUv;varying vec4 vClip;varying float vD;
+    void main(){vec2 uv=(vUv-0.5)*uScale+0.5+uShift;
+      vec2 m=abs(mod(uv+1.0,2.0)-1.0);                       // past the picture's edge: mirror it and fade out
+      vec2 o=max(max(-uv,uv-1.0),0.0);float ov=max(o.x,o.y);
+      vec3 c=texture2D(uTex,m).rgb;float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,0.85)*0.72*vec3(0.92,1.0,1.06);
+      c*=1.0-0.85*smoothstep(0.0,0.3,ov);
+      c*=mix(1.0,0.84,vD);                                   // far parts sit a little deeper in shadow
+      vec2 sp=vClip.xy/vClip.w*0.5+0.5;
+      vec2 p=(sp-uGlow.xy)*vec2(uAspect,1.0);float g=exp(-dot(p,p)/(uGlow.z*uGlow.z));
       c+=vec3(0.1,0.42,0.62)*g*0.55;
-      float vx=abs(vUv.x-0.5)*2.0;c*=(1.0-0.35*vx*vx)*(1.0-0.3*vUv.y*vUv.y);
-      gl_FragColor=vec4(c,1.0);}`,
-  depthTest:false,depthWrite:false});
-bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bgMat));
+      float vx=abs(sp.x-0.5)*2.0;c*=(1.0-0.35*vx*vx)*(1.0-0.3*sp.y*sp.y);
+      gl_FragColor=vec4(c,1.0);}`});
+const roomMesh=new THREE.Mesh(new THREE.BufferGeometry(),bgMat);roomMesh.frustumCulled=false;bgScene.add(roomMesh);
+const refEye=new THREE.Vector3();
+function buildRoom(){
+  const NX=44,NY=30,u0=-0.8,u1=1.8,v1=1.7,vh=0.65;
+  const el=cfg.el*Math.PI/180;refEye.set(0,Math.sin(el),Math.cos(el)).multiplyScalar(cfg.dist).add(new THREE.Vector3(0,G.objH*0.4,G.zc));
+  const pos=[],uvs=[],dep=[],idx=[],P=new THREE.Vector3(),ray=new THREE.Vector3();
+  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){
+    const u=u0+(u1-u0)*i/NX,v=v1*j/NY;
+    P.copy(G.wa).addScaledVector(_rx.subVectors(G.wb,G.wa),u).addScaledVector(G.dir,G.Hw*v);
+    const q=Math.min(1,v/vh),d01=q*q*(3-2*q);
+    ray.subVectors(P,refEye).normalize();P.addScaledVector(ray,cfg.roomDepth*d01);
+    pos.push(P.x,P.y,P.z);uvs.push(u,v);dep.push(d01);}
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;idx.push(a,b,d,a,d,c);}
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setAttribute('depth01',new THREE.Float32BufferAttribute(dep,1));g.setIndex(idx);
+  roomMesh.geometry.dispose();roomMesh.geometry=g;
+}
+const _rx=new THREE.Vector3();
+/* a still photo of the room (taken with the back camera) so the front camera is free to track your face */
+const snapCv=document.createElement('canvas');let snapTex=null,snap=false;
+function takeSnap(){
+  const vw=camVideo.videoWidth,vh=camVideo.videoHeight;if(!vw){const e=new Error('no picture came from the back camera');throw e;}
+  const sc=Math.min(1,1280/Math.max(vw,vh));snapCv.width=Math.round(vw*sc);snapCv.height=Math.round(vh*sc);
+  snapCv.getContext('2d').drawImage(camVideo,0,0,snapCv.width,snapCv.height);
+  if(!snapTex){snapTex=new THREE.CanvasTexture(snapCv);snapTex.minFilter=THREE.LinearFilter;snapTex.magFilter=THREE.LinearFilter;snapTex.generateMipmaps=false;}
+  snapTex.needsUpdate=true;
+}
 let bgTex=null;
 /* the flat screen continues the colors along the bottom edge of the camera view */
 const rowData=new Uint8Array(32*4),rowF=new Float32Array(32*3);
@@ -253,11 +292,12 @@ function autoAngleTick(now){
   if(Math.abs(A-cfg.angle)>=1){cfg.angle=A;layout();syncInputs();}
 }
 function sampleRoom(now){
-  if(now-lastSample<120||!camVideo.videoWidth)return;lastSample=now;
-  const vw=camVideo.videoWidth,vh=camVideo.videoHeight,sc=bgMat.uniforms.uScale.value,sh=bgMat.uniforms.uShift.value;
+  const src=snap?snapCv:camVideo,vw=snap?snapCv.width:camVideo.videoWidth,vh=snap?snapCv.height:camVideo.videoHeight;
+  if(now-lastSample<120||!vw)return;lastSample=now;
+  const sc=bgMat.uniforms.uScale.value,sh=bgMat.uniforms.uShift.value;
   const u0=0.5-sc.x/2+sh.x,v0=0.5-sc.y/2+sh.y;              // bottom-left of what the standing screen shows
   const sx=u0*vw,sw=sc.x*vw,sy=(1-(v0+0.06*sc.y))*vh,shh=0.06*sc.y*vh;
-  try{sctx.drawImage(camVideo,sx,sy,sw,shh,0,0,32,4);}catch(e){return;}
+  try{sctx.drawImage(src,sx,sy,sw,shh,0,0,32,4);}catch(e){return;}
   const d=sctx.getImageData(0,0,32,4).data;
   let ar=0,ag=0,ab=0;for(let i=0;i<d.length;i+=4){ar+=d[i];ag+=d[i+1];ab+=d[i+2];}const nn=d.length/4*255;
   ambT.set(ar/nn,ag/nn,ab/nn);
@@ -714,7 +754,7 @@ function layout(){
   floorBgMat.uniforms.uPad.value.set(0.5,1-G.zc/G.Hf,G.Rr*1.6/G.Hf);
   floorBgMat.uniforms.uAspect.value=W/Math.max(1,H-foldY);
   bgMat.uniforms.uAspect.value=W/Math.max(1,foldY);
-  buildEnv();placeMarker();
+  buildEnv();buildRoom();placeMarker();
 }
 
 /* ---------------- cameras ---------------- */
@@ -734,7 +774,7 @@ async function openCamera(facing){
   await camVideo.play().catch(()=>{});
   if(!camVideo.videoWidth)await new Promise(r=>{camVideo.onloadedmetadata=r;setTimeout(r,3000);});
   if(!bgTex){bgTex=new THREE.VideoTexture(camVideo);bgTex.minFilter=THREE.LinearFilter;bgTex.magFilter=THREE.LinearFilter;}
-  bgMat.uniforms.uTex.value=bgTex;U.cam.value=bgTex;camFacing=facing;
+  U.cam.value=bgTex;camFacing=facing;
 }
 function loadDetector(){
   if(detector)return Promise.resolve(detector);
@@ -762,14 +802,20 @@ function explain(e){
 }
 async function setMode(m){
   $('start').hidden=true;
+  let got=false;if(m!=='room')snap=false;
   try{
-    if(m==='face'){toast('Starting face tracking…',3000);await openCamera('user');await loadDetector();
+    if(m==='room'){toast('Taking a picture of the room behind your phone\u2026',5000);
+      await openCamera('environment');await new Promise(r=>setTimeout(r,900));   // let the exposure settle
+      takeSnap();got=true;snap=true;mode='none';
+      await openCamera('user');await loadDetector();m='face';
+      toast('Room captured. Move your head and the room behind shifts with depth. If you move the phone, retake the photo in \u2699\ufe0e.',8000);}
+    else if(m==='face'){toast('Starting face tracking…',3000);await openCamera('user');await loadDetector();
       toast('Face tracking on. Move your head to look around the hologram. Close one eye for the strongest 3D.',7000);}
     else if(m==='back'){await openCamera('environment');
       toast('See-through on. Use Background zoom in ⚙︎ to line the room up with what’s really behind the phone.',7000);}
     else stopCamera();
     mode=m;
-  }catch(e){stopCamera();mode='none';toast(explain(e),10000);}
+  }catch(e){stopCamera();mode='none';if(!got)snap=false;toast(explain(e)+(got?' The room photo is still up, so drag to see its depth.':''),10000);}
   updateUI();
 }
 function updateTracking(now){
@@ -799,11 +845,12 @@ function drawDots(){
 }
 
 /* ---------------- viewpoint ---------------- */
-let az=0;
+let az=0,swayAz=0;
 const eye=new THREE.Vector3(0,220,320),eyeT=new THREE.Vector3(),_tmp=new THREE.Vector3();
 function manualEye(out){
   const el=cfg.el*Math.PI/180;
-  return out.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(cfg.dist).add(_tmp.set(0,G.objH*0.4,G.zc));
+  const a=az+swayAz;
+  return out.set(Math.sin(a)*Math.cos(el),Math.sin(el),Math.cos(a)*Math.cos(el)).multiplyScalar(cfg.dist).add(_tmp.set(0,G.objH*0.4,G.zc));
 }
 function clampEye(e){
   if(e.y<25)e.y=25;
@@ -829,7 +876,7 @@ function placeMarker(){
 }
 const FMT={fold:v=>Math.round(v*100)+'%',angle:v=>v+'°',k:v=>Math.round(v/0.156*100)+'%',size:v=>Math.round(v*100)+'%',
   fov:v=>v+'°',el:v=>Math.round(v)+'°',dist:v=>Math.round(v/10)+' cm',bgZoom:v=>(+v).toFixed(1)+'×',bgShift:v=>(+v).toFixed(2),
-  glass:v=>Math.round(v*100)+'%'};
+  glass:v=>Math.round(v*100)+'%',roomDepth:v=>Math.round(v/10)+' cm'};
 const LAYOUT_KEYS=['fold','angle','k','size'];
 function syncInputs(){
   document.querySelectorAll('[data-key]').forEach(inp=>{const key=inp.dataset.key;
@@ -845,13 +892,15 @@ document.querySelectorAll('[data-key]').forEach(inp=>{
     if(key==='angle'&&cfg.autoAngle){cfg.autoAngle=false;syncInputs();}   // moving the slider takes over from the sensor
     if(key==='autoAngle'&&cfg.autoAngle){flatWarned=false;enableMotion();}
     if(key==='sound'){snd.init();snd.setOn(cfg.sound);}
+    if(key==='roomDepth')buildRoom();
     save();wake();});
 });
 function updateUI(){
-  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===(snap?'room':mode)));
   document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===cur));
   $('faceOpts').style.display=mode==='face'?'':'none';
-  $('backOpts').style.display=mode==='back'?'':'none';
+  $('backOpts').style.display=(mode==='back'||snap)?'':'none';
+  $('swayRow').style.display=mode==='back'?'':'none';$('retake').style.display=snap?'':'none';
   $('manOpts').style.display=mode==='face'?'none':'';
   camVideo.classList.toggle('show',mode==='face'&&cfg.preview);
   placeMarker();
@@ -865,6 +914,8 @@ $('reset').addEventListener('click',()=>{const m=cur;cfg=Object.assign({},DEF,{m
 const kick=()=>{snd.init();enableMotion();};   // sound and motion both need a tap to start on iPhone
 $('goFace').addEventListener('click',()=>{kick();setMode('face');});
 $('goBack').addEventListener('click',()=>{kick();setMode('back');});
+$('goRoom').addEventListener('click',()=>{kick();setMode('room');});
+$('retake').addEventListener('click',()=>{panel.hidden=true;setMode('room');});
 $('goNone').addEventListener('click',()=>{kick();$('start').hidden=true;mode='none';updateUI();toast('Drag to change your viewpoint. Tap the hologram to switch it.',5000);});
 document.addEventListener('pointerdown',()=>snd.init(),true);
 
@@ -905,6 +956,7 @@ function frame(now){
   if(performance.now()-lastTouch>3500&&panel.hidden){gear.classList.add('dim');statusEl.classList.add('dim');}
   if(t>nextPulse){pulses.push(t);nextPulse=t+2.6;}
 
+  swayAz+=(((mode==='back'&&cfg.sway&&!down)?Math.sin(t*0.55)*0.09:0)-swayAz)*Math.min(1,dt*4);
   // where are your eyes?
   if(mode==='face'&&detector){updateTracking(now);if(track.ok||now-track.lastSeen<1500)eyeT.copy(track.eye);else manualEye(eyeT);}
   else manualEye(eyeT);
@@ -942,7 +994,7 @@ function frame(now){
   wrap.rotation.y=userYaw+look;
   m.userData.update(t,dt);
 
-  const see=mode==='back'&&bgTex&&camVideo.videoWidth;
+  const see=!!((mode==='back'&&bgTex&&camVideo.videoWidth)||(snap&&snapTex));
   U.time.value=t;U.flick.value=flick*(see?1.15:1);U.boost.value=(trans.state==='in'?1.6:1)*(see?1.35:1);
   U.mono.value+=((cfg.mono?1:0)-U.mono.value)*Math.min(1,dt*6);
   // sparks
@@ -958,8 +1010,9 @@ function frame(now){
   mpos.needsUpdate=true;
   drawRing(t,U.boost.value);
 
-  if(mode==='back'&&camVideo.videoWidth){
-    const va=W/foldY,ca=camVideo.videoWidth/camVideo.videoHeight,z=cfg.bgZoom;
+  if(see){
+    bgMat.uniforms.uTex.value=snap?snapTex:bgTex;
+    const va=W/foldY,ca=snap?snapCv.width/snapCv.height:camVideo.videoWidth/camVideo.videoHeight,z=cfg.bgZoom;
     if(ca>va)bgMat.uniforms.uScale.value.set(va/ca/z,1/z);else bgMat.uniforms.uScale.value.set(1/z,ca/va/z);
     bgMat.uniforms.uShift.value.set(0,cfg.bgShift*(1-bgMat.uniforms.uScale.value.y));
   }
@@ -983,7 +1036,7 @@ function frame(now){
   // render: standing screen, then flat screen, each as a window from your eye
   renderer.setScissorTest(true);
   renderer.setViewport(0,H-foldY,W,foldY);renderer.setScissor(0,H-foldY,W,foldY);renderer.clear();
-  if(see){renderer.render(bgScene,bgCam);renderer.clearDepth();}
+  if(see){renderer.render(bgScene,wallCam);renderer.clearDepth();}
   renderer.render(scene,wallCam);
   if(camLive&&cfg.glass>0)drawGlass(G.wa,_v1.subVectors(G.wb,G.wa),_v2.subVectors(G.wc,G.wa),G.wallN);
   renderer.setViewport(0,0,W,H-foldY);renderer.setScissor(0,0,W,H-foldY);renderer.clear();
@@ -1002,7 +1055,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__holo={setEye:(x,y,z)=>{cfg.el=Math.atan2(y,Math.hypot(x,z))*180/Math.PI;}, G, cfg};
+window.__holo={setAz:a=>{az=a;},get snap(){return snap;},get mode(){return mode;},setEye:(x,y,z)=>{cfg.el=Math.atan2(y,Math.hypot(x,z))*180/Math.PI;}, G, cfg};
 })();
 </script>
 </body>
