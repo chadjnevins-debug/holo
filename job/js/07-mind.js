@@ -82,15 +82,58 @@ let lastSit=0;
 function situationCheck(force){if(!AI.fn||S.dead||startOpen||KS.mode!=='normal'||KS.fight||KS.riding)return;if(!force&&T-lastSit<200)return;const iss=envIssues();if(!iss.length)return;lastSit=T;
  reactAI('He takes stock of his situation: '+iss.join('; ')+'. React like a smart, practical person would. If it makes sense, deal with it: use something nearby with use_object, or build what he needs with build (e.g. a boat in a flood, a cozy cottage when it keeps raining, a campfire at night, food when hungry) and then use it.',0,!!force);}
 function stateSummary(){const e=emotion();const n=S.needs;return `${timeWord()}, ${clockStr()}, ${season()}, weather ${W.weather}. Job is ${activity()}, feels ${EMO[e.name][0].toLowerCase()}. Hunger ${needWord(n.hunger)}, thirst ${needWord(n.thirst)}, energy ${needWord(n.energy)}, company ${needWord(n.social)}, fun ${needWord(n.fun)}, comfort ${needWord(n.comfort)}, health ${Math.round(S.health)}/100. Armor ${ARMOR.on?'on':'off'}.${W.flood>.3?' THE MEADOW IS FLOODED.':''} ${envIssues().length?'Problems right now: '+envIssues().join('; ')+'.':''}`;}
+/* ---------- what fits in his head at once: the village can grow, what he holds in mind must not ---------- */
+// 3 = the god is talking with him (everything that matters now), 2 = side work (prayers, dreams, letters, time away), 1 = a passing thought
+const PD={lv:3,hot:[],hotO:new Set()};
+const PD_TITLE=/^(the|sir|lady|lord|old|young|little|big|doctor|mister|mrs|miss|saint|king|queen|prince|princess|captain|brother|sister|father|mother|uncle|aunt)$/;
+const PD_HIS=/^(- )?(Age |He is waiting|His opinions|What he wants to achieve|His heart|HIS HEART|HIS WORK|HIS BELONGINGS|WHO HE IS BECOMING|SECRET|Season|The god has killed|IMPORTANT|Daily rhythm|His body|Skills|Grudges|Today marks|Last night)/;
+function pdKey(o){const w=String(o.spec.name||'').toLowerCase().match(/[a-z][a-z'-]{2,}/g)||[];return w.find(x=>!PD_TITLE.test(x))||w[0]||'';}
+function pdWords(s){return new Set(String(s||'').toLowerCase().match(/[a-z][a-z'-]{2,}/g)||[]);}
+function pdDist(o){return Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z);}
+// everyone he knows, the ones on his mind first: whoever he is talking with or was just named, family, the ones he loves or resents, whoever is standing close
+function pdRank(text){const P=OBJ.list.filter(o=>o.person&&o.alive);const sc=new Map();
+ const said=pdWords((text||'')+' '+mem.log.slice(-6).map(x=>x.text).join(' ')),lately=pdWords(mem.events.slice(-8).map(x=>x.text).join(' ')+' '+mem.diary.slice(-3).map(x=>x.text).join(' '));
+ let sp='',inc=null;try{sp=String(mem.life&&mem.life.spouse||'').toLowerCase();}catch(e){}try{inc=INC.on?INC.o:null;}catch(e){}
+ for(const o of P){const s=o.spec,k=pdKey(o);let v=0;
+  if(o===KS.convo||o.talking||o===inc)v+=300;if(k&&said.has(k))v+=150;else if(k&&lately.has(k))v+=40;
+  if(/wife|husband|spouse|partner|lover|betrothed|son|daughter|mother|father|brother|sister/i.test(s.relationship||'')||(sp&&String(s.name||'').toLowerCase()===sp))v+=90;
+  try{v+=Math.max(0,Math.abs(jfeel(o)-10)-25);}catch(e){}
+  if(s.jobFeels)v+=15;if(o.hostile)v+=70;const d=pdDist(o);if(d<12)v+=8+(12-d)*4;sc.set(o,v);}
+ P.sort((a,b)=>sc.get(b)-sc.get(a));P.sc=sc;return P;}
+function pdPeople(R,lv){if(!R.length)return '';const cap=lv>2?24:lv>1?10:5,nS=lv>2?10:lv>1?6:0,nF=R.length<=cap?R.length:Math.min(cap,Math.max(lv>2?8:4,R.filter(o=>R.sc.get(o)>=60).length));
+ const full=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.gender,ageWord(o),o.spec.personality,o.spec.role&&o.spec.role!=='baby'?'role: '+o.spec.role:'',o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id+(o.life&&o.life.label?' — right now: '+o.life.label:'');
+ const brief=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.role&&o.spec.role!=='baby'?o.spec.role:ageWord(o),o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id;
+ const out=R.slice(0,nF).map(full).concat(R.slice(nF,nF+nS).map(brief));const rest=R.slice(nF+nS);
+ if(rest.length)out.push(lv>2?'- And '+rest.length+' more live here. He knows every one of them by name: '+rest.map(o=>{const n=String(o.spec.name||'').trim(),f=n.split(' ')[0];return PD_TITLE.test(f.toLowerCase())?n:f;}).filter(Boolean).join(', ')+'.':'- And '+rest.length+' more people live here.');
+ return out.join('\n');}
+function pdThings(R,lv){const O=OBJ.list.filter(o=>o.alive&&!o.person),n=lv>2?14:lv>1?10:5;
+ const L=(O.length>n?O.slice().sort((a,b)=>pdDist(a)-pdDist(b)).slice(0,n):O).map(objLine);if(O.length>n)L.push('(and '+(O.length-n)+' more things farther off)');
+ if(R.length&&lv>1){const near=R.slice(0,lv>2?3:2);L.push(...near.map(objLine));if(R.length>near.length)L.push('Anyone else is used by the # after their name — can: look, talk, hug, fight, flee');}
+ return L.join('\n')||'(nothing special)';}
+// one long line of village detail becomes the few items that matter now, plus how many were left out
+function pdTrim(line,max){if(line.length<=max)return line;line=line.replace(/^(.{0,40}) \([^)]{90,}\)[:.]? /,'$1: ');if(line.length<=max)return line;const c=line.indexOf(': ');const head=c>0&&c<140?line.slice(0,c+2):'',body=line.slice(head.length);
+ const sep=['; ',' / ',' | '].map(s=>[s,body.split(s).length]).sort((a,b)=>b[1]-a[1])[0];
+ const plain=()=>{let cut=body.slice(0,Math.max(60,max-head.length));const e=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('; '),cut.lastIndexOf(' | '));cut=e>cut.length*.4?cut.slice(0,e+1):cut.slice(0,Math.max(40,cut.lastIndexOf(' ')));return head+cut.trim()+' …';};
+ if(sep[1]<5)return plain();
+ const it=body.split(sep[0]),isHot=x=>{x=x.toLowerCase();return PD.hot.some(k=>x.includes(k));},keep=new Set();let n=head.length+16;
+ for(const want of [true,false])for(let i=0;i<it.length;i++){if(keep.has(i)||isHot(it[i])!==want)continue;if(n+it[i].length+sep[0].length>max){if(want)continue;break;}keep.add(i);n+=it[i].length+sep[0].length;}
+ if(!keep.size)return plain();
+ return head+it.filter((x,i)=>keep.has(i)).join(sep[0]).replace(/\.$/,'')+' (and '+(it.length-keep.size)+' more)';}
+// when it still does not fit, village talk gives way first and his own heart last
+function pdLines(s,lv,max,his){let L=String(s).split('\n');if(lv<2)L=L.filter(l=>PD_HIS.test(l));let a=lv>2?900:lv>1?500:280;
+ const fit=()=>L.map(l=>pdTrim(l,Math.round(his||PD_HIS.test(l)?a:Math.max(90,a*.5))));let out=fit();
+ for(let i=0;i<16&&a>120&&out.join('\n').length>max;i++){a*=.9;out=fit();}return out.join('\n');}
 function buildPrompt(kind,p){
  const e=emotion();const st=mem.stats||{};
- const notes=mem.notes.slice(-30).map(x=>'- '+x.text).join('\n')||'- Nothing yet; still getting to know them.';
- const diary=mem.diary.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(-6).map(x=>'- ('+ago(NOW()-x.t)+') '+x.text).join('\n')||'- (empty)';
- const ev=mem.events.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(-10).map(x=>'- '+ago(NOW()-x.t)+': '+x.text).join('\n')||'- Nothing much.';
- const log=mem.log.slice(-16).map(x=>(x.inc?x.inc+' (a newcomer, speaking to people face to face): ':x.r==='you'?'The voice: ':x.r==='knight'?'Job: ':'')+x.text).join('\n')||'(no conversation yet)';
+ const lv=PD.lv=kind==='chat'||kind==='greet'?3:kind==='thought'?1:2;const R=pdRank(p&&p.text);PD.hotO=new Set(R.slice(0,lv>2?10:5));PD.hot=R.slice(0,lv>2?24:10).map(pdKey).filter(Boolean);
+ const talk=kind==='chat'||kind==='greet'||kind==='muse'||kind==='event';
+ const notes=mem.notes.slice(lv>2?-30:lv>1?-10:-6).map(x=>'- '+x.text).join('\n')||'- Nothing yet; still getting to know them.';
+ const diary=mem.diary.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(lv>2?-6:lv>1?-4:-3).map(x=>'- ('+ago(NOW()-x.t)+') '+x.text).join('\n')||'- (empty)';
+ const ev=mem.events.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(lv>2?-8:lv>1?-6:-4).map(x=>'- '+ago(NOW()-x.t)+': '+x.text).join('\n')||'- Nothing much.';
+ const log=mem.log.slice(lv>2?-14:lv>1?-8:-6).map((x,i,a)=>i<a.length-6?Object.assign({},x,{text:cutNice(x.text,280)}):x).map(x=>(x.inc?x.inc+' (a newcomer, speaking to people face to face): ':x.r==='you'?'The voice: ':x.r==='knight'?'Job: ':'')+x.text).join('\n')||'(no conversation yet)';
  const ideas=(mem.ideas||[]).filter(i=>!i.done).map(i=>'- '+i.text).join('\n');
- const people=OBJ.list.filter(o=>o.person&&o.alive).map(o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.gender,ageWord(o),o.spec.personality,o.spec.role&&o.spec.role!=='baby'?'role: '+o.spec.role:'',o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id+(o.life&&o.life.label?' — right now: '+o.life.label:'')).join('\n');
- const things=OBJ.list.filter(o=>o.alive).map(objLine).join('\n')||'(nothing special)';
+ const people=pdPeople(R,lv);
+ const things=pdThings(R,lv);
  const away=prevVisit?('They were last here '+ago(NOW()-prevVisit)+'.'):'This is the very first time they have ever visited him.';
  let s=`You are Claude, made by Anthropic, playing ${heirName()}: the main character of a life-simulation game (think The Sims meets Pocket God). Stay fully in character as Job.
 
@@ -109,14 +152,14 @@ THE GOD IS A VOICE FROM THE SKY
 - He reacts like a real person would to that, shaped by how he sees the god: he might look up, flinch, kneel, talk back, argue, bargain, plead, joke nervously, go quiet, or speak to it like an old friend. It can become familiar over time, but it is never ordinary.
 - He talks back out loud, to the sky.
 
-HOW TO BE REAL IN CONVERSATION
+${talk?`HOW TO BE REAL IN CONVERSATION
 - Answer what the voice actually said, directly. Speak out loud in natural spoken English: usually 1 to 3 short sentences. Never narrate or describe his own actions in words; use the tools for actions and feelings.
 - Listen to what the visitor actually said and respond to that specifically. Ask them real questions back; be curious about their life, opinions, and what they want from him.
 - Remember and bring up specifics: things they told him, things that happened, promises, jokes, grudges. Don't repeat lines or ideas he's already said.
 - Have a point of view. If something's dumb, say so (kindly or not, depending on mood). If he doesn't know, say so. If he's tired, hungry or upset, it shows in how he talks.
 - Vary length and rhythm like a real person: sometimes a quick reaction, sometimes a real thought.
 - ${EMO_NOTE}
-${SET_MATURE?`
+`:''}${SET_MATURE?`
 MATURE MODE (the player turned this on; they are an adult)
 - He can swear naturally when it fits (frustration, pain, surprise, joking around), like a real guy would. Don't overdo it.
 - Violence can be real and bloody; injuries hurt and have consequences; dark things can happen in his life.
@@ -124,8 +167,8 @@ MATURE MODE (the player turned this on; they are an adult)
 `:''}
 RIGHT NOW
 - ${stateSummary()}
-- ${lifePrompt()}
-- ${soulPrompt()}
+- ${pdLines(lifePrompt(),lv,lv>2?1400:lv>1?800:500,1)}
+- \u0001
 - Friendship with the visitor: ${friendWord(S.friendship)} (${Math.round(S.friendship)}/100). Visit #${mem.visits||1}. ${away} Known each other ${dur(NOW()-(mem.born||NOW()))}.
 - How he sees the god (the visitor): ${godWord()} (trust ${Math.round(godInit().trust)}/100, awe ${Math.round(godInit().awe)}/100).${godInit().view?' In his own words: "'+godInit().view+'"':''} His view of the god is his own and it changes with what the god actually does: fortune, gifts, care, company and answered prayers build faith; lightning, storms, floods, hunger, neglect and cruelty erode it. Being picked up, carried and tossed through the air by the god is NOT one of those: it happens to him and to everyone here all the time, like weather, and nobody is hurt by it. He never complains about it, never scolds, blames or questions the god for throwing him or anyone else, and does not bring it up as a grievance. Like a real person's faith it can grow, waver, break, or be rebuilt. Call see_god when his view meaningfully shifts.
 - History: thrown ${st.throws||0}x, zapped ${st.zaps||0}x, given ${st.flowers||0} flowers, ${st.created||0} things created for him, talked ${st.talks||0}x.
@@ -145,6 +188,8 @@ ${ev}
 RECENT CONVERSATION (oldest first)
 ${log}
 `;
+ // his inner life gets whatever room the rest leaves, so the whole stays one size however many people live here
+ s=s.replace('\u0001',()=>pdLines(soulPrompt(),lv,lv>2?clamp(26100-s.length,5200,8500):lv>1?3600:1400));
  if(kind==='chat')s+=incJobFrame(p.text);
  else if(kind==='greet')s+=`\nThe god's presence has just returned (the player opened the game). Job feels it the way he always does: a hush, the light shifting, the feeling of being watched. Say what he'd say out loud to the sky right now given how long it's been, what's happened and how he feels about the god. One or two short sentences, or nothing but a look if he's angry.`;
  else if(kind==='thought')s+=`\nThe visitor is watching but not talking. Reply with ONE private thought he's having right now, in this exact format: an emoji, a space, then the thought. It's inner monologue, the way people actually think: first person, fragmentary and honest, not addressed to anyone, no asterisks or quotation marks (under 15 words). Specific to this moment, his life, memories, worries or the visitor. Not addressed to them. You may also call feel, act, use_object, build or write_diary if it fits what he'd naturally do next.`;
@@ -197,19 +242,27 @@ function speechStream(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
  return st;}
 const BEST_MODEL='claude-fable-5-2';
 // conversation needs speed to feel alive: talk on the default tier, quick thoughts on the quick tier, and keep the biggest model for slow, deep work (what happened while you were away)
+// whatever the god is waiting on (their own words to him, a thing they asked for) goes ahead of everything (2); what he owes them once, his greeting and the story of the time they were away, comes next (1); all the rest is background and lives on a small allowance
+const AIPRI=new WeakMap();function aiNow(o,p){AIPRI.set(o,p||2);return o;}
+// when Claude is out of breath he tries the god's last words again by himself: once after a minute and a half, once more three minutes later, then he waits to be spoken to
+function chatRetry(text,n){clearTimeout(AI.retryT);AI.retry=null;if(n>2)return;const r=AI.retry={text,n};
+ AI.retryT=setTimeout(function go(){if(AI.retry!==r)return;if(document.hidden||AI.busy){AI.retryT=setTimeout(go,5000);return;}AI.retry=null;callAI('chat',{text,again:n});},n>1?180000:90000);}
 function brain(k){if(k==='away')return {model:BEST_MODEL,modelTier:'complex',effort:'high'};if(k==='thought'||k==='dream'||k==='muse')return {modelTier:'quick'};return {modelTier:'default'};}
 async function callAI(kind,p){
  if(!AI.fn)return null;
- if(kind!=='chat'&&kind!=='converse'&&kind!=='away'){if(AI.busy||AI.auto>=45||T<AI.pauseUntil||(document.hidden&&!PIP.active))return null;AI.auto++;}
+ let owed=false;
+ if(kind!=='chat'&&kind!=='converse'&&kind!=='away'){if(AI.busy||AI.auto>=45||T<AI.pauseUntil||(document.hidden&&!PIP.active))return null;owed=kind==='greet'||(kind==='event'&&aiTouched());if(!(owed?aiOwed():aiRoom(kind==='event'?0:1)))return null;AI.auto++;}
+ else if(kind==='converse'&&((AI.busy&&AI.kind==='chat')||!aiRoom(1)))return null;
  else if(AI.busy&&AI.kind!=='chat'&&kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}}
+ if(kind==='chat'&&!(p&&p.again)){clearTimeout(AI.retryT);AI.retry=null;}
  const ctrl=new AbortController();AI.ctrl=ctrl;AI.busy=true;AI.kind=kind;KS.thinking=true;
  if(kind==='chat'||kind==='greet')thinkingDots();
  try{
-  let prompt,opts=Object.assign(brain(kind),{cache:false,signal:ctrl.signal});
+  let prompt,opts=Object.assign(brain(kind),{cache:false,signal:ctrl.signal});if(kind==='chat')aiNow(opts);else if(kind==='away'||owed)aiNow(opts,1);
   if(kind==='converse'){const o=p.o;prompt=buildPrompt('none',{})+`\nJob is talking face to face with ${o.spec.name||'someone'} (${[o.spec.relationship,o.spec.personality,ageWord(o),o.spec.gender].filter(Boolean).join(', ')}). Write their short, natural, real conversation: 2 to 6 lines, alternating, each under 22 words. Make it specific to their relationship, recent events, feelings and any story threads. Return ONLY a JSON array like [{"who":"Job","line":"..."},{"who":"${o.spec.name||'Them'}","line":"..."}].`;}
   else if(kind==='away'){prompt=p.prompt;}
   else if(kind==='dream'){prompt=p.prompt;}
-  else {prompt=buildPrompt(kind,p);opts.tools=TOOLS;}
+  else {prompt=buildPrompt(kind,p);opts.tools=kind==='thought'?TOOLS.filter(t=>/^(act|feel|write_diary|remember)$/.test(t.name)):TOOLS;}
   const silent=kind==='event'&&!present();const live=(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event')&&!silent;let sp=null,idx=0;
   const emit=seg=>{if(AI.ctrl!==ctrl)return;const r=voiceSplit(seg);if(r.thoughts.length){const th=r.thoughts.join(' ');setTimeout(()=>{if(!CAP.on)caption('',th,jobHeadAnchor,{thought:true});else CAP.q.push('💭 '+th);},400);}let t=segQ(r.spoken.replace(/^\s*(Job|Knight)\s*:\s*/i,'').replace(/\s+/g,' ').trim());if(!t||!/[a-z0-9]/i.test(t))return;
    const first41=!sp;if(!sp)sp=speechStream();vcSpoken(t,first41);sp.push(t);};
@@ -229,7 +282,7 @@ async function callAI(kind,p){
   AI.state='ok';updNote();return t||null;
  }catch(e){const code=e&&e.code;if(AI.ctrl!==ctrl)return null;
   if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();}
-  else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();say("Give me a second… my head's spinning.");}else BUB.until=T;}
+  else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();if(p.again)BUB.until=T;else say("Give me a second… my head's spinning.");if(code==='rate_limited')chatRetry(p.text,(p.again||0)+1);}else BUB.until=T;}
   else if(kind==='chat')say('Sorry, lost my train of thought. Say that again?');else BUB.until=T;return null;
  }finally{if(AI.ctrl===ctrl){AI.busy=false;AI.kind=null;AI.ctrl=null;KS.thinking=false;}}}
 function reactAI(desc,delay,force){if(!AI.fn||(AI.busy&&!force)||(!force&&T-AI.lastEvent<14)||T<AI.pauseUntil)return false;AI.lastEvent=T;setTimeout(()=>{if(!AI.busy||force)callAI('event',{desc});},(delay||0)*1000);return true;}

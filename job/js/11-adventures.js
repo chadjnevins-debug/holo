@@ -350,7 +350,7 @@ Recent events in the village:\n${ev||'- nothing much'}\nYour past exchanges with
 ${SET_MATURE?'Mature mode is on (adult player): you may swear and be blunt; keep any intimacy non-explicit.':'Keep it family friendly.'}
 Reply in character, spoken aloud, 1-3 short sentences, plain words like a real person (no stage directions, no asterisks). React to what the god said; you can be awed, scared, angry, funny, grateful, suspicious, ask for something. Never mention being an AI.
 Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
-   const r=await withTO(AI.fn(prompt,{}),25000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}catch(e){}TALKTO.busy=false;}
+   const r=await withTO(AI.fn(prompt,aiNow({})),25000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}catch(e){}TALKTO.busy=false;}
  if(!reply)reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter']);
  reply=cutNice(clean(String(reply)),260);if(!o.alive)return;
  s.heard.push({w:'me',t:reply});s.faith=clamp(villagerFaith(o)+dF,-100,100);npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
@@ -521,7 +521,7 @@ async function selfTest(){if(SELFTEST.on||S.dead)return;SELFTEST.on=true;SELFTES
  await step('Music',async()=>{if(!AU.ctx||AU.ctx.state!=='running')return 'sound is locked (tap the screen once, then retry)';if(!AU.music)return 'music is off in Settings';for(const m of ['day','night','danger','festival','space','grief']){SCORE.force={mood:m,until:RT+5};SCORE.mood=m;await W8(1100);}SCORE.force=null;});
  await step('Saving',async()=>{saveNow();await W8(300);const d=JSON.parse(localStorage.getItem(LS)||'null');return d&&d.needs?'':false;});
  await step('Cloud save',async()=>{if(!sharedRef)return 'not available here (fine outside the Claude app)';const snapD=await withTO(sharedRef.get(),10000);return snapD&&snapD.exists?'':'no cloud copy yet';});
- await step('Job\'s mind (Claude)',async()=>{if(!AI.fn)return 'not connected (open in the Claude app)';const t0=performance.now();const r=await withTO(AI.fn('Reply with only the word OK.',{}),25000);const ms=Math.round(performance.now()-t0);if(!r||!r.text)throw new Error('empty reply');return 'replied in '+(ms/1000).toFixed(1)+' s';});
+ await step('Job\'s mind (Claude)',async()=>{if(!AI.fn)return 'not connected (open in the Claude app)';const t0=performance.now();const r=await withTO(AI.fn('Reply with only the word OK.',aiNow({})),25000);const ms=Math.round(performance.now()-t0);if(!r||!r.text)throw new Error('empty reply');return 'replied in '+(ms/1000).toFixed(1)+' s';});
  await step('Voice',async()=>VOICE.tts?'Claude voice':JV&&JV.state==='ready'?'built-in voice ready':window.speechSynthesis?'device voice':'no voice available');
  try{if(KS.mode==='held'){carryEnd();releaseHoldNow();}if(KS.zeroG)sendDown();if(CAVE.on)leaveCave();if(DRM.on)leaveDream();}catch(e){}CARRY.reT=0;
  if(snap.free)setFreecam(true);setWeather(snap.weather);SELFTEST.on=false;window.__STRES=SELFTEST.res;

@@ -26,9 +26,10 @@ let STYLE='classic';try{const v=localStorage.getItem('job.style');if(STYLES[v])S
 let SET_ICONS=true;try{SET_ICONS=localStorage.getItem('job.icons')!=='0';}catch(e){}try{FPSM.on=localStorage.getItem('job.fps')==='1';}catch(e){}
 const LAND_SIZES={small:15,medium:24,large:36,huge:55,vast:85};let LAND='vast';try{LAND=localStorage.getItem('job.land')||'vast';if(!LAND_SIZES[LAND])LAND='vast';}catch(e){}const WR=LAND_SIZES[LAND];
 const MOBILE=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/iPhone|iPad|Android/i.test(navigator.userAgent);
-/* pacing: a phone draws an even 30 frames a second and steps up to 60 once it has shown it can hold that; it never slows down just because nobody is touching.
-   "Keep cool" pins it to 30. (COOL.rate is set by the quality governor in 08-loop.js) */
-const COOL={on:false,inT:performance.now(),down:0,lastF:0,k:1,n:0,per:16.667,small:0,next:0,lastTs:0,step:0,rate:30};try{const v=localStorage.getItem('job.cool');if(v==='1')COOL.on=true;else if(v==='0')COOL.on=false;}catch(e){}
+/* pacing: a phone draws an even 30 frames a second, and it never slows down just because nobody is touching. "Keep cool" pins it to 30, and on a phone
+   that is how it starts: 60 frames a second makes a phone hot, so it only steps up to 60 (once it has shown it can hold that) when the player turns
+   "Keep cool" off. (COOL.rate is set by the quality governor in 08-loop.js) */
+const COOL={on:MOBILE,inT:performance.now(),down:0,lastF:0,k:1,n:0,per:16.667,small:0,next:0,lastTs:0,step:0,rate:30};try{const v=localStorage.getItem('job.cool');if(v==='1')COOL.on=true;else if(v==='0')COOL.on=false;}catch(e){}
 function coolPaced(){return !window.__noCool&&(COOL.on||MOBILE);}
 function coolGap(){return coolPaced()?1000/COOL.rate:0;}
 {const hit=()=>{COOL.inT=performance.now();};for(const ev of ['pointerdown','pointermove','keydown','wheel','touchstart','touchmove'])addEventListener(ev,hit,{capture:true,passive:true});addEventListener('pointerdown',()=>{COOL.down=1;},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel','touchend','touchcancel','blur'])addEventListener(ev,()=>{COOL.down=0;},{capture:true,passive:true});}

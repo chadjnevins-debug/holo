@@ -85,7 +85,7 @@ function audioInit(){audioInit0();audioKick();}
 window.__AU=()=>[AU.ctx&&AU.ctx.state,AU.started,!!silentEl&&!silentEl.paused];
 ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!AU.ctx||AU.ctx.state!=='running')audioInit();if(!unlockedWebVoice)unlockVoice();},true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AU.ctx&&AU.ctx.state!=='running'){try{AU.ctx.resume();}catch(e){}}});
-setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const bad=typeof running!=='undefined'&&running&&(AU.on||AU.music)&&(!AU.ctx||AU.ctx.state!=='running');h.style.display=bad?'flex':'none';},1200);
+setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const bad=typeof running!=='undefined'&&running&&(AU.on||AU.music||(VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'))&&(!AU.ctx||AU.ctx.state!=='running');h.style.display=bad?'flex':'none';},1200);
 
 function fillVoiceSel(){const sel=$('#voiceSel');sel.innerHTML='';let note='';
  if(VOICE.tts){['buttery','rounded','airy','glassy'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v[0].toUpperCase()+v.slice(1);sel.appendChild(o);});sel.value=VOICE.name;note='Job speaks with a Claude voice.';}
@@ -115,54 +115,127 @@ const FEM_VOICES=[['hfc','Hannah · soft American'],['jenny','Jenny · British']
 const JV_WORKER=`
 let ort_=null,sess=null,meta=null,phonMod=null,phonData=null;
 const realFetch=self.fetch?self.fetch.bind(self):null;let ortWasm=null;
-self.fetch=(u,o)=>{const s=String(u);if(ortWasm&&s.endsWith('.wasm'))return Promise.resolve(new Response(ortWasm.slice(0),{headers:{'Content-Type':'application/wasm'}}));return realFetch(u,o);};
+self.fetch=(u,o)=>{const s=String(u);if(ortWasm&&s.endsWith('.wasm'))return Promise.resolve(new Response(ortWasm,{headers:{'Content-Type':'application/wasm'}}));return realFetch(u,o);};
 function f16(h){const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;if(e===0)return s*Math.pow(2,-14)*(f/1024);if(e===31)return f?NaN:s*Infinity;return s*Math.pow(2,e-15)*(1+f/1024);}
 const F16T=new Float32Array(65536);for(let i=0;i<65536;i++)F16T[i]=f16(i);
-function rebuild(blob,m){const skel=new Uint8Array(blob,0,m.skelLen);const h=new Uint16Array(blob.slice(m.skelLen,m.skelLen+m.f16Len));
- const out=new Uint8Array(m.total);let sp=0,op=0,hp=0;for(const [at,n] of m.plan){out.set(skel.subarray(sp,at),op);op+=at-sp;sp=at;const f=new Float32Array(n);for(let i=0;i<n;i++)f[i]=F16T[h[hp+i]];hp+=n;out.set(new Uint8Array(f.buffer),op);op+=n*4;}
+// a big buffer that is finished with is given back at once where the browser can do that, instead of waiting to be collected
+function drop(b){try{if(b&&b.byteLength&&b.transfer)b.transfer(0);}catch(e){}}
+function halves(blob,m){return (m.skelLen&1)?new Uint16Array(blob.slice(m.skelLen,m.skelLen+m.f16Len)):new Uint16Array(blob,m.skelLen,m.f16Len>>1);}
+function rebuild(blob,m){const skel=new Uint8Array(blob,0,m.skelLen),h=halves(blob,m),N=16384,f=new Float32Array(N),fb=new Uint8Array(f.buffer);
+ const out=new Uint8Array(m.total);let sp=0,op=0,hp=0;for(const [at,n] of m.plan){out.set(skel.subarray(sp,at),op);op+=at-sp;sp=at;
+  for(let i=0;i<n;i+=N){const k=Math.min(N,n-i);for(let j=0;j<k;j++)f[j]=F16T[h[hp+j]];out.set(k===N?fb:fb.subarray(0,k*4),op);op+=k*4;hp+=k;}}
  out.set(skel.subarray(sp),op);return out;}
-function phonemize(text){return new Promise((res,rej)=>{let done=false;
- createPiperPhonemize({print:d=>{if(done)return;done=true;try{res(JSON.parse(d).phoneme_ids);}catch(e){rej(e);}},printErr:()=>{},
-  instantiateWasm:(imports,cb)=>{WebAssembly.instantiate(phonMod,imports).then(i=>cb(i));return {};},
-  getPreloadedPackage:()=>phonData.slice(0),noInitialRun:true}).then(m=>{m.callMain(['-l',meta.espeak,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']);if(!done)setTimeout(()=>{if(!done)rej(new Error('no phonemes'));},3000);}).catch(rej);});}
+/* The lighter way in: the weights travel beside a small model that only points at them, so the engine holds them once instead of three times over.
+   The model file is walked field by field; anything unexpected and this gives back nothing, and the model is put together whole, as before. */
+function vint(a,p){let v=0,s=1;for(;;){const b=a[p++];v+=(b&127)*s;if(b<128)return [v,p];s*=128;}}
+function vput(o,v){while(v>127){o.push(v%128+128);v=Math.floor(v/128);}o.push(v);return o;}
+function skip(a,p,wt){if(wt===0)return vint(a,p)[1];if(wt===1)return p+8;if(wt===5)return p+4;if(wt===2){const r=vint(a,p);return r[1]+r[0];}return -1;}
+function lean(blob,m){const P=m.plan;if(!P||!P.length||(m.skelLen&1))return null;const a=new Uint8Array(blob,0,m.skelLen);let p=0,g0=-1,gc=0,gl=0,hole=0;for(const e of P)hole+=e[1]*4;
+ while(p<a.length){const r=vint(a,p);if(r[0]===58){const l=vint(a,r[1]);g0=p;gl=l[0];gc=l[1];break;}p=skip(a,r[1],r[0]&7);if(p<0)return null;}
+ if(g0<0)return null;const gEnd=gc+gl-hole;if(gEnd>a.length||gEnd<gc)return null;
+ const out=[],str=s=>Array.from(s,c=>c.charCodeAt(0));let glen=0,from=gc,k=0,off=0;const put=u=>{if(u.length){out.push(u);glen+=u.length;}};
+ p=gc;while(p<gEnd){const f0=p,r=vint(a,p),wt=r[0]&7;if(wt!==2){p=skip(a,r[1],wt);if(p<0)return null;continue;}
+  const l=vint(a,r[1]),q=l[1],k0=k;let end=q+l[0];while(k<P.length&&P[k][0]<end){end-=P[k][1]*4;k++;}
+  if(k===k0){p=end;continue;}if(r[0]!==42||k-k0!==1)return null;          // only plain weights are handed over this way
+  const at=P[k0][0],n4=P[k0][1]*4;let s=q,h0=-1;
+  while(s<end){const t=vint(a,s);if((t[0]&7)===2){const l2=vint(a,t[1]);if(l2[1]===at&&t[0]===74&&l2[0]===n4){h0=s;break;}s=l2[1]+l2[0];}else{s=skip(a,t[1],t[0]&7);if(s<0)return null;}}
+  if(h0<0)return null;
+  const ext=[];for(const kv of [['location','w'],['offset',String(off)],['length',String(n4)]]){const e=[10,kv[0].length].concat(str(kv[0]),[18,kv[1].length],str(kv[1]));ext.push(106,e.length);for(const x of e)ext.push(x);}ext.push(112,1);
+  put(a.subarray(from,f0));put(Uint8Array.from(vput([42],(h0-q)+(end-at)+ext.length)));put(a.subarray(q,h0));put(a.subarray(at,end));put(Uint8Array.from(ext));from=end;off+=n4;p=end;}
+ if(k!==P.length||p!==gEnd||off!==m.f16Len*2)return null;put(a.subarray(from,gEnd));
+ const head=Uint8Array.from(vput([58],glen)),tail=a.subarray(gEnd),model=new Uint8Array(g0+head.length+glen+tail.length);let o=0;model.set(a.subarray(0,g0),o);o+=g0;model.set(head,o);o+=head.length;for(const u of out){model.set(u,o);o+=u.length;}model.set(tail,o);
+ const h=halves(blob,m),w=new Float32Array(h.length);for(let i=0;i<h.length;i++)w[i]=F16T[h[i]];return {model,w};}
+/* One phonemizer serves a run of sentences. A new one for every sentence took a fresh block of memory each time, and a phone is slow to give those back
+   until it has none left to give. It loses a little memory with each sentence, so it is replaced after a couple of dozen, and at once if it fails. */
+let phon=null,phonN=0,phonOut=null,phonQ=Promise.resolve();
+function phonNew(){phonN=0;return createPiperPhonemize({print:d=>{if(phonOut)phonOut(d);},printErr:()=>{},
+  instantiateWasm:(imports,cb)=>{WebAssembly.instantiate(phonMod,imports).then(i=>cb(i));return {};},getPreloadedPackage:()=>phonData.slice(0),noInitialRun:true});}
+async function phonOnce(text){if(!phon||phonN>=24)phon=phonNew();phonN++;let got=null;try{const m=await phon;phonOut=d=>{if(got===null)got=d;};
+  m.callMain(['-l',meta.espeak,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']);
+  for(let i=0;i<60&&got===null;i++)await new Promise(r=>setTimeout(r,50));if(got===null)throw new Error('no phonemes');return JSON.parse(got).phoneme_ids;}catch(e){phon=null;throw e;}finally{phonOut=null;}}
+function phonemize(text){const p=phonQ.then(()=>phonOnce(text).catch(()=>phonOnce(text)));phonQ=p.catch(()=>{});return p;}
 self.onmessage=async ev=>{const d=ev.data;
- if(d.type==='init'){try{meta=d.meta;ortWasm=d.ortWasm;phonData=d.phonData;phonMod=await WebAssembly.compile(d.phonWasm);
-   const model=rebuild(d.voice,meta);ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths='https://local.invalid/';
-   sess=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
-   const w=await phonemize('Hi.');await run(w,1,.5,.6);postMessage({type:'ready'});}catch(e){postMessage({type:'error',msg:String(e&&e.message||e)});}return;}
+ if(d.type==='init'){try{meta=d.meta;ortWasm=d.ortWasm;phonData=d.phonData;phonMod=await WebAssembly.compile(d.phonWasm);drop(d.phonWasm);d.phonWasm=null;
+   ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths='https://local.invalid/';
+   const base={executionProviders:['wasm'],graphOptimizationLevel:'all'},slim=Object.assign({enableCpuMemArena:false,enableMemPattern:false},base),OP=Object.prototype;let how='',L=null,why='';
+   if(d.mf){try{L=lean(d.voice,meta);if(L){const key=d.mf;
+      Object.defineProperty(OP,'mountExternalData',{configurable:true,writable:true,value:function(p,b){(this[key]||(this[key]=new Map())).set(p,b);}});
+      Object.defineProperty(OP,'unmountExternalData',{configurable:true,writable:true,value:function(){try{delete this[key];}catch(e){}}});
+      sess=await ort.InferenceSession.create(L.model,Object.assign({externalData:[{path:'w',data:new Uint8Array(L.w.buffer)}]},slim));how='lean';}}catch(e){sess=null;why=' (lean: '+String(e&&e.message||e).slice(0,90)+')';}
+     finally{delete OP.mountExternalData;delete OP.unmountExternalData;if(L){drop(L.w.buffer);drop(L.model.buffer);L=null;}}}
+   if(!sess){const model=rebuild(d.voice,meta);try{sess=await ort.InferenceSession.create(model,slim);how='whole';}catch(e){sess=await ort.InferenceSession.create(model,base);how='plain';}drop(model.buffer);}
+   drop(d.voice);d.voice=null;drop(ortWasm);ortWasm=null;
+   const w=await phonemize('Hi.');await run(w,1,.5,.6);postMessage({type:'ready',how:how+why});}catch(e){postMessage({type:'error',msg:String(e&&e.message||e)});}return;}
  if(d.type==='speak'){try{const ids=await phonemize(d.text);const pcm=await run(ids,d.len||1,d.noise??meta.inference.noise_scale,d.noiseW??meta.inference.noise_w,d.sid);postMessage({type:'pcm',id:d.id,pcm},[pcm.buffer]);}catch(e){postMessage({type:'pcm',id:d.id,pcm:null,msg:String(e&&e.message||e)});}}};
 async function run(ids,len,noise,noiseW,sid){const T=ort.Tensor;const feeds={input:new T('int64',BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new T('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),scales:new T('float32',Float32Array.from([noise,len,noiseW]),[3])};
  if(meta&&meta.num_speakers>1)feeds.sid=new T('int64',BigInt64Array.from([BigInt(sid||0)]),[1]);const r=await sess.run(feeds);const k=Object.keys(r)[0];return new Float32Array(r[k].data);}
 `;
-const JV_DB='job-voice',JV_KEY='ryan-v1';
-function jvIdb(mode,val,key){key=key||JV_KEY;return new Promise(res=>{try{const rq=indexedDB.open(JV_DB,1);rq.onupgradeneeded=()=>rq.result.createObjectStore('b');rq.onerror=()=>res(null);
+const JV_DB='job-voice',JV_KEY='ryan-v1',JV_T={stall:30000,warm:90000};   // how long a download may bring nothing, and an engine may take to start, before it counts as failed
+function jvIdb(mode,val,key){key=key||JV_KEY;return new Promise(res=>{setTimeout(()=>res(null),mode==='get'?20000:60000);   // a store that never answers counts as an empty one
+ try{const rq=indexedDB.open(JV_DB,1);rq.onupgradeneeded=()=>rq.result.createObjectStore('b');rq.onerror=()=>res(null);
  rq.onsuccess=()=>{try{const db=rq.result;const tx=db.transaction('b',mode==='get'?'readonly':'readwrite');const st=tx.objectStore('b');
   if(mode==='get'){const g=st.get(key);g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null);}else{st.put(val,key);tx.oncomplete=()=>res(true);tx.onerror=()=>res(null);}}catch(e){res(null);}};}catch(e){res(null);}});}
-async function jvB64(t){const b=t.charCodeAt(0)===34?t.slice(1,-1):t;
- try{const r=await fetch('data:application/octet-stream;base64,'+b);if(r.ok)return new Uint8Array(await r.arrayBuffer());}catch(e){}
- // fallback: decode in slices and let frames through between them, so loading voices never freezes the game
- const CH=1<<20;const out=new Uint8Array(Math.floor(b.length*3/4));let o=0;for(let i=0;i<b.length;i+=CH*4){const s=atob(b.slice(i,i+CH*4));for(let j=0;j<s.length;j++)out[o++]=s.charCodeAt(j);await new Promise(r=>setTimeout(r,0));}return o===out.length?out:out.slice(0,o);}
-async function jvText(p){const r=await fetch(p);if(!r.ok)throw new Error('missing '+p);return r.text();}
+/* The voice files are base64 inside JSON. They are decoded from their bytes as they arrive, a slice at a time and straight into place:
+   no giant strings, no second copies, and frames keep flowing while it happens. A download that stops arriving ends as an error. */
+const JV_B64=new Uint8Array(256).fill(255);{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';for(let i=0;i<64;i++)JV_B64[A.charCodeAt(i)]=i;}
+let jvPaths=p=>[p];   // where a voice file may be kept, in the order to try
+function jvGuard(p,ac){let tm;return Promise.race([p,new Promise((_,rej)=>{tm=setTimeout(()=>{rej(new Error('the download stopped arriving'));try{ac&&ac.abort();}catch(e){}},JV_T.stall);})]).finally(()=>clearTimeout(tm));}
+async function jvOpen(u){const ac=typeof AbortController==='function'?new AbortController():null;const r=await jvGuard(fetch(u,ac?{signal:ac.signal}:{}),ac);if(!r.ok)throw new Error('missing '+u);return [r,ac];}
+async function jvRead(p,fn){let err;for(const u of jvPaths(p)){try{return await fn(u);}catch(e){err=e;}}throw err;}
+function jvText(p){return jvRead(p,async u=>{const [r,ac]=await jvOpen(u);const t=await jvGuard(r.text(),ac);if(t.length<100||t.charCodeAt(0)===60)throw new Error('missing '+u);return t;});}
+// one file decoded into dest from off on (gives back how many bytes it wrote), or into a buffer of its own when there is no dest (gives back that)
+function jvBin(p,dest,off,prog){return jvRead(p,async u=>{const [r,ac]=await jvOpen(u);const T=JV_B64,rd=r.body&&r.body.getReader?r.body.getReader():null,own=!dest,list=[],CH=262144;
+ let cur=dest,o=off||0,acc=0,nb=0,seen=0,t0=performance.now();
+ const eat=async c=>{if(!seen&&c.length&&c[0]===60)throw new Error('missing '+u);seen+=c.length;
+  for(let i=0;i<c.length;i+=CH){const e=Math.min(c.length,i+CH),o0=own?0:o;if(own){cur=new Uint8Array(((e-i)*3>>2)+3);o=0;}
+   for(let j=i;j<e;j++){const v=T[c[j]];if(v===255)continue;acc=acc<<6|v;if(++nb===4){cur[o++]=acc>>16&255;cur[o++]=acc>>8&255;cur[o++]=acc&255;acc=0;nb=0;}}
+   if(own)list.push(cur.subarray(0,o));if(prog)prog(o-o0);
+   if(performance.now()-t0>12){await new Promise(r=>setTimeout(r,0));t0=performance.now();}}};
+ if(rd){for(;;){const x=await jvGuard(rd.read(),ac);if(x.done)break;await eat(x.value);}}else await eat(new Uint8Array(await jvGuard(r.arrayBuffer(),ac)));
+ if(seen<100)throw new Error('missing '+u);
+ const tail=nb===2?[acc>>4&255]:nb===3?[acc>>10&255,acc>>2&255]:[];
+ if(!own){for(const x of tail)cur[o++]=x;if(o>cur.length)throw new Error('the voice file is larger than it should be');return o-(off||0);}
+ list.push(Uint8Array.from(tail));let n=0;for(const x of list)n+=x.length;const out=new Uint8Array(n);n=0;for(const x of list){out.set(x,n);n+=x.length;}return out;});}
+// a voice the engine turns down as a broken file is thrown out of the device's store, so the next try fetches a clean copy instead of failing the same way for ever
+function jvBad(why,key){if(!/protobuf|INVALID_|ERROR_CODE: (2|7|10)\b/i.test(why)||/alloc|memory/i.test(why))return false;try{jvIdb('put',0,key+'#meta');jvIdb('put',0,key);}catch(e){}return true;}
 function jvStatus(m){JV.err=m;const st=document.getElementById('vStat');if(st&&JV.state!=='ready')st.textContent=m;}
-async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loading;JV.state='loading';
- JV.loading=(async()=>{try{
-  let b=await jvIdb('get');
-  if(!b||!b.voice||!b.meta){jvStatus('Downloading Job\'s voice… 0%');
-   const meta=JSON.parse(await jvText('tts/voice_meta.json'));const n=meta.parts+5;let got=0;const tick=()=>{got++;JV.pct=Math.round(got/n*100);jvStatus('Downloading Job\'s voice… '+JV.pct+'%');};
-   const [ortJs,phonJs,ortW,phW,phD]=await Promise.all([jvText('tts/ortjs.json').then(t=>(tick(),JSON.parse(t))),jvText('tts/phonjs.json').then(t=>(tick(),JSON.parse(t))),jvText('tts/ortwasm.json').then(t=>(tick(),jvB64(t))),jvText('tts/phonwasm.json').then(t=>(tick(),jvB64(t))),jvText('tts/phondata.json').then(t=>(tick(),jvB64(t)))]);
+/* The engine can be handed its weights beside the model instead of inside it, and then holds them once instead of three times over.
+   This build keeps that door under a short private name and looks its loader up by an address it gets wrong, so both are read out of the engine's
+   own code: the name is passed on, and a missed look-up is sent to the loader (there is only the one). Nothing found: the old way is used. */
+function jvLean(src){try{src=String(src);const m=src.match(/(\w+)=\{(\d+):\(\w+,\w+,\w+,\w+\)=>\{if\(typeof \w+>"u"\|\|!\w+\.(\w+)\)return 1;[^}]{0,300}?return \w+\.set\(/);if(!m)return [src,''];
+  let n=0;const out=src.replace(new RegExp('return '+m[1]+'\\[(\\w+)\\]\\(\\.\\.\\.','g'),(all,x)=>{n++;return 'return ('+m[1]+'['+x+']||'+m[1]+'['+m[2]+'])(...';});return n===1?[out,m[3]]:[src,''];}catch(e){return [String(src),''];}}
+function jvWorker(L){const u=URL.createObjectURL(new Blob([L.phonJs+'\n;'+L.ortJs+'\n;'+JV_WORKER],{type:'text/javascript'}));const w=new Worker(u);w.__u=u;return w;}
+// hands an engine its parts and waits for it to say it is ready. One that fails, or never answers, ends as an error.
+function jvInit(w,msg,tl){return new Promise((res,rej)=>{const tm=setTimeout(()=>rej(new Error('the voice took too long to start')),JV_T.warm);
+  w.onmessage=ev=>{const d=ev.data;if(d.type==='ready'){clearTimeout(tm);res(d.how||'');}else if(d.type==='error'){clearTimeout(tm);rej(new Error(d.msg));}};w.onerror=e=>{clearTimeout(tm);rej(new Error(e.message||'worker failed'));};
+  try{w.postMessage(msg,tl||[]);}catch(e){clearTimeout(tm);rej(e);}}).finally(()=>{try{URL.revokeObjectURL(w.__u);}catch(e){}});}
+/* the shared parts every extra voice needs. They are not kept in the page's memory when the device kept them: they are read back when a voice is started
+   (pieces first, then a voice stored whole by an older version, then the network). Gives back the parts and which of them may be handed over for good. */
+async function jvLibs(){const L=JV.libs;if(L.ortWasm)return [L,[]];const g=k=>jvIdb('get',null,JV_KEY+'#'+k);let o=await g('ortWasm'),p=o&&await g('phonWasm'),d=p&&await g('phonData');
+ if(!d){const b=await jvIdb('get');if(b&&b.ortWasm&&b.phonWasm&&b.phonData){o=b.ortWasm;p=b.phonWasm;d=b.phonData;}else{const a=await Promise.all([jvBin('tts/ortwasm.json'),jvBin('tts/phonwasm.json'),jvBin('tts/phondata.json')]);o=a[0].buffer;p=a[1].buffer;d=a[2].buffer;}}
+ return [{phonJs:L.phonJs,ortJs:L.ortJs,mf:L.mf,ortWasm:o,phonWasm:p,phonData:d},[o,p,d]];}
+async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loading;JV.state='loading';JV.pct=0;JV.stage='open';JV.run=(JV.run||0)+1;
+ JV.loading=(async()=>{let w=null;try{
+  let b=await jvIdb('get'),fresh=false;
+  if(!b||!b.voice||!b.meta){fresh=true;JV.stage='download';jvStatus('Downloading Job\'s voice… 0%');
+   const meta=JSON.parse(await jvText('tts/voice_meta.json'));let got=0;const all=meta.blobLen+12.3e6,prog=n=>{got+=n;JV.pct=Math.min(99,Math.round(got/all*100));jvStatus('Downloading Job\'s voice… '+JV.pct+'%');};
+   const [ortJs,phonJs,ortW,phW,phD]=await Promise.all([jvText('tts/ortjs.json').then(t=>JSON.parse(t)),jvText('tts/phonjs.json').then(t=>JSON.parse(t)),jvBin('tts/ortwasm.json',null,0,prog),jvBin('tts/phonwasm.json',null,0,prog),jvBin('tts/phondata.json',null,0,prog)]);
    const voice=new Uint8Array(meta.blobLen);let off=0;
-   for(let i=0;i<meta.parts;i++){const u=await jvB64(await jvText('tts/voice_'+i+'.json'));voice.set(u,off);off+=u.length;tick();}
+   for(let i=0;i<meta.parts;i++)off+=await jvBin('tts/voice_'+i+'.json',voice,off,prog);
+   if(off!==meta.blobLen)throw new Error('the voice file arrived incomplete');
    b={meta,ortJs,phonJs,ortWasm:ortW.buffer,phonWasm:phW.buffer,phonData:phD.buffer,voice:voice.buffer};
-   jvIdb('put',b);}
-  jvStatus('Warming up Job\'s voice…');
+   // it is put away on the device before the engine starts: the two no longer need the memory at the same moment, and what the engine gets can then be handed over instead of copied
+   JV.pct=99;JV.stage='keep';jvStatus('Keeping Job\'s voice on this device…');
+   JV.kept=await Promise.race([jvIdb('put',b),new Promise(r=>setTimeout(()=>r('slow'),20000))]);}
+  JV.stage='warm';jvStatus('Warming up Job\'s voice…');
   setTimeout(()=>{try{jvLoadM();}catch(e){}},1500);
-  JV.libs={phonJs:b.phonJs,ortJs:b.ortJs,ortWasm:b.ortWasm,phonWasm:b.phonWasm,phonData:b.phonData};
-  const src=b.phonJs+'\n;'+b.ortJs+'\n;'+JV_WORKER;const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));JV.worker=w;JV.meta=b.meta;
-  await new Promise((res,rej)=>{w.onmessage=ev=>{const d=ev.data;if(d.type==='ready')res();else if(d.type==='error')rej(new Error(d.msg));};w.onerror=e=>rej(new Error(e.message||'worker failed'));
-   w.postMessage({type:'init',meta:b.meta,ortWasm:b.ortWasm.slice(0),phonWasm:b.phonWasm.slice(0),phonData:b.phonData.slice(0),voice:b.voice.slice(0)});});
+  const keep=fresh&&JV.kept!==true,ln=jvLean(b.ortJs),L={phonJs:b.phonJs,ortJs:ln[0],mf:ln[1]};if(keep)Object.assign(L,{ortWasm:b.ortWasm,phonWasm:b.phonWasm,phonData:b.phonData});JV.libs=L;   // only a device that would not keep them leaves the shared parts in the page
+  w=jvWorker(L);JV.worker=w;JV.meta=b.meta;const msg={type:'init',meta:b.meta,mf:L.mf,ortWasm:b.ortWasm,phonWasm:b.phonWasm,phonData:b.phonData,voice:b.voice};
+  const tl=keep?(JV.kept==='slow'?[]:[b.voice]):[b.ortWasm,b.phonWasm,b.phonData,b.voice];b=null;
+  JV.how=await jvInit(w,msg,tl);
   w.onmessage=ev=>{const d=ev.data;if(d.type==='pcm'){const p=JV.pending.get(d.id);if(p){JV.pending.delete(d.id);p(d.pcm);}}};
-  JV.state='ready';const st=document.getElementById('vStat');if(st)st.textContent='Job\'s voice is ready ✓';try{fillVoiceSel();}catch(e){}
- }catch(e){JV.state='error';jvStatus('Voice failed to load: '+(e&&e.message||e));}})();return JV.loading;}
+  JV.state='ready';JV.pct=100;JV.stage='';JV.late=0;const st=document.getElementById('vStat');if(st)st.textContent='Job\'s voice is ready ✓';try{fillVoiceSel();}catch(e){}
+ }catch(e){JV.why=String(e&&e.message||e);JV.fail=(JV.fail||0)+1;JV.state='error';try{w&&w.terminate();}catch(_){}JV.worker=null;if(w&&jvBad(JV.why,JV_KEY))JV.threw=(JV.threw||0)+1;jvStatus('Voice failed to load: '+JV.why);}})();return JV.loading;}
 {const gs=$('#gfxSel');gs.value=GFX;gs.addEventListener('change',()=>{try{localStorage.setItem('job.gfx',gs.value);}catch(e){}toast('🖥️ Switching graphics…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),700);});{const ss=$('#styleSel');if(ss){ss.value=STYLE;ss.addEventListener('change',()=>setStyle(ss.value));}}{const ti=$('#tIcons');ti.classList.toggle('on',SET_ICONS);ti.addEventListener('click',()=>{SET_ICONS=!SET_ICONS;ti.classList.toggle('on',SET_ICONS);try{localStorage.setItem('job.icons',SET_ICONS?'1':'0');}catch(e){}});}{const tc=$('#tCool');if(tc){tc.classList.toggle('on',COOL.on);tc.addEventListener('click',()=>{COOL.on=!COOL.on;tc.classList.toggle('on',COOL.on);try{localStorage.setItem('job.cool',COOL.on?'1':'0');}catch(e){}toast(COOL.on?'❄️ Keeping cool: an even 30 frames a second':(MOBILE?'Smooth: up to 60 frames a second when the phone keeps up':'Full frame rate'));});}}const tf=$('#tFps');tf.classList.toggle('on',FPSM.on);tf.addEventListener('click',()=>{FPSM.on=!FPSM.on;tf.classList.toggle('on',FPSM.on);try{localStorage.setItem('job.fps',FPSM.on?'1':'0');}catch(e){}if(!FPSM.on&&FPSM.el){FPSM.el.remove();FPSM.el=null;}});}
 {const ls=$('#landSel');ls.value=LAND;ls.addEventListener('change',()=>{try{localStorage.setItem('job.land',ls.value);}catch(e){}toast('🌍 Reshaping the land…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),900);});}
 {const sel=$('#jobSel');sel.innerHTML=JOB_VOICES.map(v=>`<option value="${v[0]}">${v[1]}</option>`).join('');sel.value=JOBV;
@@ -177,18 +250,22 @@ async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loadi
   if(JVF.state!=='ready'){st.textContent='Her voice failed to load.';return;}st.textContent='';
   jvSpeak("Hey there. I was hoping you'd come by tonight.",{fem:true,voice:FEMV,spec:{name:'Test',age_stage:'adult'}});});}
 window.__JV={get fstate(){return JVF.state},loadF:()=>jvLoadF(),fsynth:t=>jvSynth(t,1,.667,.8,JVF),get state(){return JV.state},get err(){return JV.err},synth:(...a)=>jvSynth(...a),load:()=>jvLoad()};
-function jvSynth(text,len,noise,noiseW,V,sid){V=V||JV;return new Promise(res=>{if(V.state!=="ready"){res(null);return;}const id=++V.seq;V.pending.set(id,res);V.worker.postMessage({type:"speak",id,text:sayName(text),len,noise,noiseW,sid:sid||0});setTimeout(()=>{if(V.pending.has(id)){V.pending.delete(id);res(null);}},20000);});}
+function jvSynth(text,len,noise,noiseW,V,sid){V=V||JV;return new Promise(res=>{if(V.state!=="ready"){res(null);return;}const id=++V.seq;V.pending.set(id,pcm=>{V.late=0;res(pcm);});V.worker.postMessage({type:"speak",id,text:sayName(text),len,noise,noiseW,sid:sid||0});setTimeout(()=>{if(V.pending.has(id)){V.pending.delete(id);res(null);jvLate(V);}},20000);});}
+// an engine that has stopped answering is put away, so it can be started afresh instead of staying silent for the rest of the visit
+function jvLate(V){V.late=(V.late||0)+1;if(V.late<2||V.state!=='ready')return;V.late=0;try{V.worker.terminate();}catch(e){}V.worker=null;V.pending.forEach(p=>{try{p(null);}catch(e){}});V.pending.clear();
+ if(V===JV){JV.why='the voice stopped answering';JV.fail=(JV.fail||0)+1;JV.state='error';jvStatus('Job\'s voice stopped answering.');}else{V.state='idle';V.key=null;}}
 /* a real female voice (Piper "Lessac") for the women in Job's world; loaded only once a woman is around */
 // generic loader for an extra voice slot (women's voice, or an alternative voice for Job)
 async function jvLoadSlot(S2,key,pre,label){if(S2.state==='ready'&&S2.key!==key){try{S2.worker.terminate();}catch(e){}S2.state='idle';S2.worker=null;}if(S2.state==='loading'&&S2.key===key)return S2.loading;if(S2.state==='ready'||JV.state!=='ready'||!JV.libs)return;if(S2.state==='error'&&S2.key===key)return;S2.state='loading';S2.key=key;
- S2.loading=(async()=>{try{let b=await jvIdb('get',null,pre+'-'+key);
+ S2.loading=(async()=>{let w=null;try{let b=await jvIdb('get',null,pre+'-'+key),kept=true;
   if(!b||!b.voice||!b.meta){const meta=JSON.parse(await jvText('tts/'+pre+'_'+key+'_meta.json'));const voice=new Uint8Array(meta.blobLen);let off=0;
-   for(let i=0;i<meta.parts;i++){const u=await jvB64(await jvText('tts/'+pre+'_'+key+'_'+i+'.json'));voice.set(u,off);off+=u.length;}b={meta,voice:voice.buffer};jvIdb('put',b,pre+'-'+key);}
-  if(S2.key!==key)return;const L=JV.libs;const w=new Worker(URL.createObjectURL(new Blob([L.phonJs+'\n;'+L.ortJs+'\n;'+JV_WORKER],{type:'text/javascript'})));S2.worker=w;S2.meta=b.meta;
-  await new Promise((res,rej)=>{w.onmessage=ev=>{const d=ev.data;if(d.type==='ready')res();else if(d.type==='error')rej(new Error(d.msg));};w.onerror=e=>rej(new Error(e.message||'worker failed'));
-   w.postMessage({type:'init',meta:b.meta,ortWasm:L.ortWasm.slice(0),phonWasm:L.phonWasm.slice(0),phonData:L.phonData.slice(0),voice:b.voice.slice(0)});});
-  w.onmessage=ev=>{const d=ev.data;if(d.type==='pcm'){const p=S2.pending.get(d.id);if(p){S2.pending.delete(d.id);p(d.pcm);}}};S2.state='ready';
- }catch(e){S2.state='error';console.warn(label,e);}})();return S2.loading;}
+   for(let i=0;i<meta.parts;i++)off+=await jvBin('tts/'+pre+'_'+key+'_'+i+'.json',voice,off);if(off!==meta.blobLen)throw new Error('the voice file arrived incomplete');
+   b={meta,voice:voice.buffer};kept=await Promise.race([jvIdb('put',b,pre+'-'+key),new Promise(r=>setTimeout(()=>r('slow'),20000))]);}
+  if(S2.key!==key)return;const [L,tl]=await jvLibs();if(S2.key!==key)return;w=jvWorker(L);S2.worker=w;S2.meta=b.meta;
+  const msg={type:'init',meta:b.meta,mf:L.mf,ortWasm:L.ortWasm,phonWasm:L.phonWasm,phonData:L.phonData,voice:b.voice};if(kept!=='slow')tl.push(b.voice);b=null;   // (a voice still being written to the device cannot be handed over; it is copied instead)
+  await jvInit(w,msg,tl);
+  w.onmessage=ev=>{const d=ev.data;if(d.type==='pcm'){const p=S2.pending.get(d.id);if(p){S2.pending.delete(d.id);p(d.pcm);}}};S2.err='';S2.state='ready';
+ }catch(e){S2.err=String(e&&e.message||e);S2.state='error';try{w&&w.terminate();}catch(_){}S2.worker=null;if(w)jvBad(S2.err,pre+'-'+key);console.warn(label,e);}})();return S2.loading;}
 function jvLoadF(){return jvLoadSlot(JVF,FEMV,'fv','female voice');}
 function jvLoadM(){if(JOBV==='ryan')return;return jvLoadSlot(JVM,JOBV,'mv','job voice');}
 function jvSplit(t){t=speakable(t);const out=[];t.replace(/\s+/g,' ').trim().split(/(?<=[.!?…])\s+/).forEach(s=>{if(!s)return;if(s.length>180){s.split(/(?<=[,;:—-])\s+/).forEach(x=>x&&out.push(x));}else out.push(s);});return out.length?out:[t];}

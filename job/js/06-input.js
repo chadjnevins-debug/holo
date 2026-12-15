@@ -161,7 +161,7 @@ $('#createGo').addEventListener('click',()=>{const v=$('#createIn').value.trim()
 $('#createNow').addEventListener('click',()=>{const v=$('#createIn').value.trim();if(!v)return;closeSheets();$('#createIn').value='';createThing(v,'visitor');});
 $('#fateGood').addEventListener('click',()=>{const v=$('#fateIn').value.trim();closeSheets();$('#fateIn').value='';fate('fortune',v);});
 $('#fateBad').addEventListener('click',()=>{const v=$('#fateIn').value.trim();closeSheets();$('#fateIn').value='';fate('trouble',v);});
-let toastT;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2200);}
+let toastT;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),Math.max(2200,String(t).length*50));}   // a long message stays long enough to be read
 function openSheet(id){closeSheets();$('#'+id).classList.add('open');sfx('ui');}
 function closeSheets(){document.querySelectorAll('.sheetWrap').forEach(s=>s.classList.remove('open'));}
 document.querySelectorAll('.sheetWrap').forEach(w=>w.addEventListener('click',e=>{if(e.target===w&&w.id!=='startMenu')w.classList.remove('open');}));

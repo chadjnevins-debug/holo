@@ -140,6 +140,9 @@ async function loadAssets(onP){
  await Promise.all(keys.map(k=>tryLoad(files[k]).then(g=>{ASSETS[k]=g;done++;onP(done/keys.length);}).catch(e=>{ASSETS[k]=null;done++;onP(done/keys.length);})));
 }
 function bindTo(root,bones,g){const ms=[];if(!g)return ms;g.scene.traverse(o=>{if(o.isSkinnedMesh)ms.push(o);});ms.forEach(m=>{root.add(m);m.bind(new THREE.Skeleton(m.skeleton.bones.map(b=>bones[b.name]||b),m.skeleton.boneInverses),m.bindMatrix);});return ms;}
+// one body, one set of bones: skin, hair and clothes that hang on the very same bones in the very same way share a skeleton, so the bones are worked out once and not once per garment
+function skelSame(a,b){const n=a.bones.length;if(b.bones.length!==n)return false;for(let i=0;i<n;i++){if(a.bones[i]!==b.bones[i])return false;const x=a.boneInverses[i].elements,y=b.boneInverses[i].elements;if(x!==y)for(let j=0;j<16;j++)if(Math.abs(x[j]-y[j])>1e-7)return false;}return true;}
+function oneSkel(root){const S=[];root.traverse(m=>{if(!m.isSkinnedMesh||!m.skeleton)return;const s=m.skeleton;for(const t of S){if(t===s)return;if(skelSame(t,s)){m.skeleton=t;return;}}S.push(s);});return S;}
 function neckCut(mat,cut){mat.onBeforeCompile=sh=>{sh.uniforms.uCut={value:cut};sh.vertexShader='varying float vBY;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBY=position.y;');sh.fragmentShader='uniform float uCut;varying float vBY;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(vBY<uCut)discard;');};mat.needsUpdate=true;}
 function styleHuman(root,o){
  root.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
@@ -154,7 +157,7 @@ function styleHuman(root,o){
 function buildJob(){
  const H=mem.hero||{};const fem=!!H.fem&&!!ASSETS.female;CH.fem=fem;const body=fem?ASSETS.female:ASSETS.body;const root=THREE.SkeletonUtils.clone(body.scene);
  const bones={};root.traverse(o=>{if(o.isBone)bones[o.name]=o;});CH.bones=bones;
- const cl0=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;bindTo(root,bones,cl0(fem&&/bun|up|short|tied|bob|pony/i.test(H.style||'')&&ASSETS.buns?ASSETS.buns:ASSETS.hair));bindTo(root,bones,cl0(fem&&ASSETS.fclothes?ASSETS.fclothes:ASSETS.clothes));
+ const cl0=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;bindTo(root,bones,cl0(fem&&/bun|up|short|tied|bob|pony/i.test(H.style||'')&&ASSETS.buns?ASSETS.buns:ASSETS.hair));bindTo(root,bones,cl0(fem&&ASSETS.fclothes?ASSETS.fclothes:ASSETS.clothes));oneSkel(root);
  styleHuman(root,{hair:H.hair||HAIR_COL,brow:H.hair?(fem?H.hair:new THREE.Color(H.hair).multiplyScalar(.8).getStyle()):BROW_COL,cut:fem?1.42:1.5,hairList:CH.hairMeshes,armSkin:H.skin||'#f0c3a0',skinTint:H.skin||undefined,eye:H.eye||undefined});
  bones.Head.scale.setScalar(1.05);
  root.updateMatrixWorld(true);

@@ -134,7 +134,7 @@ async function spawnObject(spec,at,opts={}){if(/boat|raft|canoe/i.test(spec.name
  try{
   if(spec.category==='person'&&!spec.model){buildPersonModel(o,spec);}
   else if(L){const g=await loadModel(L.f);const scn=L.human?THREE.SkeletonUtils.clone(g.scene):(g.animations.length?THREE.SkeletonUtils.clone(g.scene):g.scene.clone(true));
-   if(flipFBX(L.f))scn.rotation.y=Math.PI;const {s,box}=fitModel(scn,L);const sc=s*(clamp(+spec.scale||1,.2,4));scn.scale.setScalar(sc);
+   if(L.human||g.animations.length)oneSkel(scn);if(flipFBX(L.f))scn.rotation.y=Math.PI;const {s,box}=fitModel(scn,L);const sc=s*(clamp(+spec.scale||1,.2,4));scn.scale.setScalar(sc);
    const b2=new THREE.Box3().setFromObject(scn);scn.position.y=-b2.min.y;if(o.move==='swim')scn.position.y=-b2.min.y*.0-.05;
    scn.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;if(spec.tint){m.material=m.material.clone();m.material.color.lerp(LC(spec.tint),.55);frostMat(m.material);}}});
    o.g.add(scn);o.model=scn;o.size=b2.getSize(new THREE.Vector3());
@@ -170,7 +170,7 @@ function buildPersonModel(o,spec){
  const hs=spec.hair_style;const hair=hs==='bald'?null:/bun|up|short|tied|bob|pony/i.test(hs)?ASSETS.buns:ASSETS.hair;
  const clothes=fem?ASSETS.fclothes:ASSETS.clothes;
  const cl=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;
- bindTo(scn,bones,cl(hair));bindTo(scn,bones,cl(clothes));
+ bindTo(scn,bones,cl(hair));bindTo(scn,bones,cl(clothes));oneSkel(scn);
  const age=spec.age_stage||'adult';
  styleHuman(scn,{hair:spec.hair_color,brow:fem?spec.hair_color:new THREE.Color(spec.hair_color).multiplyScalar(.8).getStyle(),cut:fem?1.42:1.5,outfit:spec.outfit_color,skinTint:spec.skin_tone,armSkin:spec.skin_tone,eye:spec.eye_color});
  // body shape: women get a slimmer waist, fuller hips and chest, longer legs; men vary from lean to broad
@@ -198,16 +198,64 @@ function damageObj(o,d,src){if(!o.alive)return;o.hp-=d;o.flash=.3;if(o.person||/
 }
 const RIDE_POS=new THREE.Vector3();
 const _ofr=new THREE.Frustum(),_ofm=new THREE.Matrix4(),_osph=new THREE.Sphere(new THREE.Vector3(),1.4);
-function updObjects(dt){
- _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);
- for(const o of OBJ.list.slice()){if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
-  if(o.mixer){o._mt=(o._mt||0)+dt;o._mf=(o._mf||0)+1;const dc=camera.position.distanceTo(o.g.position);_osph.center.copy(o.g.position);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);const ev=o.held||o.air||KS.riding===o?1:!vis?(dc>10?8:4):dc>75?3:dc>42?2:1;if(o._mf>=ev){o.mixer.update(Math.min(o._mt,.25));o._mt=0;o._mf=0;}
-   if(RT>(o._shT||0)){o._shT=RT+1+Math.random()*.5;if(!o._fc){o._fc=1;o.g.traverse(m=>{if(m.isSkinnedMesh&&m.geometry){const gm=m.geometry;if(!gm.userData.bigBS){if(!gm.boundingSphere)gm.computeBoundingSphere();gm.boundingSphere.radius*=1.8;gm.userData.bigBS=1;}m.frustumCulled=true;}});}const far=dc>20;if(o._far!==far){o._far=far;o.g.traverse(m=>{if(m.isMesh)m.castShadow=!far;});}}}
+/* ---------- a crowd: whoever is nearest the eye gets the full treatment, the rest get by on less ----------
+   A few times a second everyone who is animated is ranked by distance from the eye. Each then carries:
+   _rk rank among all (0 = nearest), _cd squared distance to the eye, _tr tier among those on screen (0 every frame,
+   1 every 2nd, 2 every 3rd, 3 every 4th), _far true = casts no shadow, _vis on screen this frame,
+   _pf 1 on a frame their animation moved on (hand-made poses and built bodies follow that beat), _bw 1 while their bones are up to date,
+   _on false while nothing of them is drawn, _slow true while they are out of sight and unhurried (THRONG.slow=false puts everyone back on every frame). */
+const THRONG={t:0,f:0,list:[],cast:MOBILE?14:48,tier:MOBILE?[30,70,120]:[60,120,200],ev:[1,2,3,4],ev30:[1,1,2,3],slow:true,read:0};   // (ev30: the steps used while the game draws 30 frames a second, so a tier still moves about as often as it would at 60)
+// held, thrown, ridden, carried, hurt, dying, talking with Job or in someone's arms: always every frame
+function throngBusy(o){return !!(o.held||o.air||KS.riding===o||o.talking||o.carried||o.__pair||o.vpose||o.downT||o.dying>0||o.flash>0);}
+function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length=0;
+ for(const o of OBJ.list){if(!o.mixer||!o.g)continue;if(o._ph==null)o._ph=(Math.random()*24)|0;o._cd=camera.position.distanceToSquared(o.g.position);L.push(o);if(o.model&&o._cm!==o.model)throngHook(o);
+  if(!o._fc){o._fc=1;o.g.traverse(m=>{if(m.isSkinnedMesh&&m.geometry){const gm=m.geometry;if(!gm.userData.bigBS){if(!gm.boundingSphere)gm.computeBoundingSphere();gm.boundingSphere.radius*=1.8;gm.userData.bigBS=1;}m.frustumCulled=true;}});}}
+ L.sort((a,b)=>a._cd-b._cd);let seen=0;
+ for(let i=0;i<L.length;i++){const o=L[i];o._rk=i;
+  // shadows: only the nearest few throw one, and nobody past 20 m; whoever already has one keeps it a little longer, so it does not flicker
+  const far=!(o._cd<400&&i<THRONG.cast+(o._far===false?3:0));if(o._far!==far){o._far=far;o.g.traverse(m=>{if(m.isMesh)m.castShadow=!far;});}
+  let tr=0;while(tr<3&&seen>=B[tr]+(o._tr<=tr?4:0))tr++;o._tr=tr;if(o._vis!==false)seen++;}}
+// the bones only need walking through when the pose changed. A body that did nothing since is left alone; a built body's hidden bones are only walked when its pose is read
+function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4();o._fl=null;o._bk=0;
+ m.updateMatrixWorld=function(force){if(this.matrixAutoUpdate)this.updateMatrix();if(this.parent===null)this.matrixWorld.copy(this.matrix);else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);this.matrixWorldNeedsUpdate=false;
+  const c=this.children;let F=o._fl,n=c.length;if(o._cm!==this){for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);return;}
+  if(F)for(let i=0;i<F.length;i++)n+=F[i].children.length;
+  if(!F||n!==F.length){F=o._fl=[];let bk=0;this.traverse(x=>{if(x===m)return;F.push(x);if(!x.isBone&&x.parent.isBone)bk++;});o._bk=bk;o._bw=0;}   // something was put in a hand or taken off: look again
+  const quiet=o.pp&&!o._bk&&!THRONG.read;   // nothing to see hangs on these bones
+  if(o._bw){const a=this.matrixWorld.elements,b=o._mw.elements;let same=true;for(let i=0;i<16;i++)if(a[i]!==b[i]){same=false;break;}if(same)return;}
+  if(quiet)return;
+  for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;};}
+// who stands where, in 1 m squares, written down once a frame: making room for each other is then a look at the squares around you, not at the whole village
+const NEARBY={head:null,next:new Int16Array(2048),who:[],used:[],out:[],kx:0,kz:0,kn:0,ok:0};
+function nearFill(){const G=NEARBY,H=G.head||(G.head=new Int16Array(512*512).fill(-1)),U=G.used,W=G.who,L=OBJ.list;for(let i=0;i<U.length;i++)H[U[i]]=-1;U.length=0;W.length=0;G.ok=0;
+ // last in the list first, so each square hands its people back in list order
+ for(let i=L.length-1;i>=0;i--){const q=L[i];if(!q.person||!q.alive||q.dying>0||!q.g)continue;q._li=i;const p=q.g.position,cx=Math.floor(p.x)+256,cz=Math.floor(p.z)+256;if(!(cx>=0&&cx<512&&cz>=0&&cz<512)||W.length>=2048)continue;
+  const k=cx*512+cz,n=W.length;W.push(q);G.next[n]=H[k];if(H[k]<0)U.push(k);H[k]=n;}}
+// the people around a spot, in the order they stand in the list (so the pushing comes out the same as going through everyone). n squares each way: 1 reaches a metre, 2 reaches two
+function nearPeople(x,z,n){const G=NEARBY,out=G.out,H=G.head,W=G.who,ix=Math.floor(x)+256,iz=Math.floor(z)+256;n=n||1;if(G.ok&&G.kx===ix&&G.kz===iz&&G.kn>=n)return out;   // asked a moment ago from the same square
+ out.length=0;G.kx=ix;G.kz=iz;G.kn=n;G.ok=1;if(!H)return out;
+ for(let a=-n;a<=n;a++){const cx=ix+a;if(!(cx>=0&&cx<512))continue;for(let b=-n;b<=n;b++){const cz=iz+b;if(!(cz>=0&&cz<512))continue;
+   for(let i=H[cx*512+cz];i>=0;i=G.next[i]){const q=W[i];let j=out.length;out.push(q);while(j>0&&out[j-1]._li>q._li){out[j]=out[j-1];j--;}out[j]=q;}}}
+ return out;}
+// bring one person's bones up to date right now (for whoever is about to read where a bone is)
+function throngBones(o){o.g.updateWorldMatrix(true,false);if(!o.model)return;THRONG.read++;try{o.model.updateMatrixWorld(true);}finally{THRONG.read--;}}
+function updObjects(dt0){
+ _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);THRONG.f++;if(RT>=THRONG.t||RT<THRONG.t-1)throngRank();nearFill();const TE=coolPaced()&&COOL.rate<=30?THRONG.ev30:THRONG.ev;
+ for(const o of OBJ.list.slice()){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
+  if(o.mixer){o._mt=(o._mt||0)+dt;const dc=camera.position.distanceTo(o.g.position);_osph.center.copy(o.g.position);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
+   let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;   // nothing of them drawn: the animation only ticks over
+   {const sl=THRONG.slow&&ev>=4&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
+   // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
+   if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=ev===1||!o._far||_ofr.intersectsSphere(_osph);_osph.radius=1.4;o._on=on;
+    const mv=on&&!(o.pp&&o._fl&&!o._bk&&o._cm===o.model);if(o.model.visible!==mv)o.model.visible=mv;if(o.pp&&o.pp.H&&o.pp.H.visible!==on)o.pp.H.visible=on;}
+   if((THRONG.f+(o._ph||0))%ev===0){o.mixer.update(Math.min(o._mt,.25));o._mt=0;o._pf=1;o._bw=0;}else o._pf=0;}
   if(o.flash>0){o.flash-=dt;o.g.position.x+=Math.sin(T*90)*.004;}
   if(o.dying>0){o.dying-=dt;if(!o.mixer)o.g.scale.multiplyScalar(.97);continue;}
   if(!o.alive)continue;
   if(o.oheld||o.oair){objPhys(o,dt);continue;}
   if(o.held||o.air||o.downT){npcPhys(o,dt);continue;}if(o.person&&!o.carried&&(o.g.rotation.x||o.g.rotation.z)){const k39=Math.pow(.002,dt);o.g.rotation.x*=k39;o.g.rotation.z*=k39;if(Math.abs(o.g.rotation.x)<.004)o.g.rotation.x=0;if(Math.abs(o.g.rotation.z)<.004)o.g.rotation.z=0;}
+  // out of sight, away from Job and minding their own business: they think and walk about fifteen times a second, in steps as long as the time that passed
+  if(o._slow){if((o._ld=(o._ld||0)+dt)<.06)continue;dt=Math.min(o._ld,.1);o._ld=0;}else if(o._ld){dt=Math.min(dt+o._ld,.1);o._ld=0;}
   o.t-=dt;const p=o.g.position;
   const toJob=new THREE.Vector3(KS.pos.x-p.x,0,KS.pos.z-p.z);const dJob=toJob.length();
   // procedural limb animation for primitive builds
@@ -246,11 +294,11 @@ function updObjects(dt){
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
   if(o.move!=='swim'&&o.move!=='fly'&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
    if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
-   if(o.person)for(const q of OBJ.list){if(q===o||!q.alive||!q.person||q.dying>0)continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
+   if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0)continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
   const r=Math.hypot(p.x,p.z);if(r>WR){p.x*=WR/r;p.z*=WR/r;}
   if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
   else if(o.move==='fly'){p.y=lerp(p.y,gY(p.x,p.z)+(o.hostile&&dJob<3?1.4:2.6)+Math.sin(T*1.5+o.id)*.3,Math.min(1,dt*2));}
-  else p.y=gY(p.x,p.z);
+  else p.y=(p.x===o._hx&&p.z===o._hz&&RT<o._ht)?o._hy:(o._hx=p.x,o._hz=p.z,o._ht=RT+.5,o._hy=gY(p.x,p.z));   // whoever has not stirred stands on the ground they stood on a moment ago
   if(!o.flash||o.flash<=0){if(o.moving)playObj(o,(o.moveAnim&&o.amap&&o.amap[o.moveAnim]&&o.clips&&o.clips[o.amap[o.moveAnim]])?o.moveAnim:(o.run&&o.amap&&o.amap.run?'run':'walk'));else{let k=o.lifeAnim||'idle';if(k==='talk'&&T>(o.speakUntil||0)&&o.life&&(o.life.act==='social'||o.life.act==='visit'))k=Math.sin(T*.7+o.id)>.2?'talk':(Math.sin(T*.37+o.id*3)>0?'nod':'idle');if(k==='idle'&&o.amap&&o.amap.fold&&Math.sin(T*.05+o.id*2.3)>.55)k=(W.night>.5&&Math.sin(o.id*5.1)>0)?'lantern':'fold';if(k==='sit'&&o.speakUntil>T)k='sitTalk';const nm=o.amap&&o.amap[k];if(!(o.lifeOnce&&o.curA===nm))playObj(o,k,!!o.lifeOnce&&(k==='lie'||k==='getup'));}}
  }
 }
@@ -265,7 +313,13 @@ function solidObstacles(){if(RT<COL.t)return COL.list;COL.t=RT+.4;const L=[{x:OA
   if(o._colR==null||RT>(o._colT||0)){o._colT=RT+8;const b=new THREE.Box3().setFromObject(o.g),sz=b.getSize(new THREE.Vector3());o._colH=sz.y;o._colR=Math.min(3,Math.max(sz.x,sz.z)*.42);}
   if(o._colH<.45||o._colR<.18)continue;L.push({x:o.g.position.x,z:o.g.position.z,r:o._colR,o});}
  COL.list=L;return L;}
-function pushOut(p,rad,skip,tx,tz){for(const c of solidObstacles()){if(c.o&&c.o===skip)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rad;if(d>=m)continue;
+// the same list sorted into 2 m squares, once per list: a walker looks at what stands near enough to matter, not at every wall in the village
+const _colNone=[];
+function colNear(L,x,z){let G=L.__g;if(!G||G.n!==L.length){G=L.__g={n:L.length,m:new Map(),bad:0};for(let i=0;i<L.length;i++){const c=L[i];if(!c||!isFinite(c.x+c.z+c.r)||c.r>40){G.bad=1;break;}
+   const R=Math.hypot(c.r+2.2,c.r+.6)+.1,x1=Math.floor((c.x+R)/2),z0=Math.floor((c.z-R)/2),z1=Math.floor((c.z+R)/2);
+   for(let a=Math.floor((c.x-R)/2);a<=x1;a++)for(let b=z0;b<=z1;b++){const k=(a+4096)*8192+b+4096;let q=G.m.get(k);if(!q)G.m.set(k,q=[]);q.push(c);}}}
+ return G.bad?L:G.m.get((Math.floor(x/2)+4096)*8192+Math.floor(z/2)+4096)||_colNone;}
+function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.o&&c.o===skip)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rad;if(d>=m)continue;
   if(tx!=null&&Math.hypot(tx-c.x,tz-c.z)<(c.s?m-.02:m+.35))continue; // walking right up to it on purpose
   if(d<1e-4){p.x+=m;continue;}const k=(m-d)/d;p.x+=dx*k;p.z+=dz*k;
   if(tx!=null){const tdx=tx-p.x,tdz=tz-p.z,side=Math.sign(-dz*tdx+dx*tdz)||1;p.x+=(-dz/d)*side*.015;p.z+=(dx/d)*side*.015;}}}
@@ -329,7 +383,7 @@ function updRide(dt){const o=KS.riding;if(!o)return;if(!o.alive){dismount(true);
 
 /* ---------- conversations with other characters ---------- */
 function startConvo(o){if(!o.alive)return;o.talking=true;KS.convo=o;attend(0);KS.lookAt=o.g.position.clone().add(new THREE.Vector3(0,1.6*(o.model?o.model.scale.y:1),0));
- callAI('converse',{o}).then(lines=>{if(!lines||!lines.length){o.talking=false;KS.convo=null;KS.lookAt=null;return;}playLines(lines,o);});}
+ callAI('converse',{o}).then(lines=>{if(!lines||!lines.length){if(AI.fn&&o.alive&&o.ageStage!=='baby'&&!o.hostile)try{npcSay(o,pick(o.ageStage==='child'?NPC_LINES.child:NPC_LINES.toJob).replace('Job',S.name||'Job'),3,true);}catch(e){}o.talking=false;KS.convo=null;KS.lookAt=null;return;}playLines(lines,o);});}
 async function playLines(lines,o){const cv0=performance.now();
  for(const L of lines){if(!o.alive||CONVX.stop>cv0)break;const job=/^job$/i.test(L.who||'')||L.who===(S.name||'Job');
   if(job){KS.speakingUntil=T+2+L.line.length*.06;caption('',L.line,jobHeadAnchor);}else{o.speakUntil=T+2+L.line.length*.06;caption(L.who||o.spec.name||'Them',L.line,objAnchor(o));}
@@ -372,7 +426,7 @@ ${libSummary()}
 Anyone who can talk like a person is category "person" with no model: ordinary people (a wife, a friend, a child, a stranger, a villain) and equally any character, hero, robot, alien, giant, humanoid or talking animal the player asks for (see OWN LOOK below). Only an elf/orc/imp/goblin uses a library model. Animals, monsters, vehicles, furniture, food and nature should use a library model when one truly matches; otherwise build from parts.
 ${CREATE_SCHEMA}`;
  let spec=null;
- try{const r=await AI.fn(prompt,Object.assign(brain('create'),{cache:false}));spec=parseJSON(r&&r.text);}catch(e){if(e&&e.code==='not_granted'){AI.fn=null;AI.state='denied';updNote();}}
+ try{const r=await AI.fn(prompt,aiNow(Object.assign(brain('create'),{cache:false})));spec=parseJSON(r&&r.text);}catch(e){if(e&&e.code==='not_granted'){AI.fn=null;AI.state='denied';updNote();}}
  if(!spec||typeof spec!=='object'){toast('Hmm, that one fizzled. Try describing it differently.');return null;}
  if(spec.model&&!LIB[spec.model])delete spec.model;
  if(spec.model&&LIB[spec.model]){const L=LIB[spec.model];if(spec.rideable==null&&L.ride)spec.rideable=true;if(spec.edible==null&&L.edible)spec.edible=true;if(spec.drink==null&&L.drink)spec.drink=true;if(spec.sittable==null&&L.sit)spec.sittable=true;if(spec.sleepable==null&&L.sleep)spec.sleepable=true;if(spec.treasure==null&&L.treasure)spec.treasure=true;if(spec.holdable==null&&L.hold)spec.holdable=true;if(spec.hp==null&&L.hp)spec.hp=L.hp;if(!spec.category)spec.category=L.cat;if(L.train)spec.train=true;if(L.cook)spec.cook=true;}
@@ -412,7 +466,7 @@ Current state: ${stateSummary()}
 Things in the meadow now:
 ${OBJ.list.map(objLine).join('\n')||'(nothing)'}
 Return ONLY JSON: {"headline":"short title shown to the player","narration":"one vivid sentence of what happens","spawn":[up to 2 short descriptions of new things/people/creatures to create, or []],"weather":"clear"|"rain"|"storm"|"snow"|"fog"|"flood"|null,"needs":{"energy":-30..30,"social":..,"fun":..,"comfort":..,"hunger":..,"thirst":..},"health":-30..30,"remove_ids":[ids of existing things that are lost/stolen/destroyed, if any],"job_feels":"one of ${Object.keys(EMO).join(', ')}","life_note":"one sentence for his diary"}`;
- let ev=null;try{const r=await AI.fn(prompt,Object.assign(brain('create'),{cache:false}));ev=parseJSON(r&&r.text);}catch(e){}
+ let ev=null;try{const r=await AI.fn(prompt,aiNow(Object.assign(brain('create'),{cache:false})));ev=parseJSON(r&&r.text);}catch(e){}
  if(!ev){toast('Fate is quiet right now. Try again.');return;}
  if(ev.weather)setWeather(ev.weather);
  if(ev.needs)for(const k in ev.needs)if(S.needs[k]!=null)S.needs[k]=clamp(S.needs[k]+(+ev.needs[k]||0),0,100);
@@ -605,7 +659,7 @@ function updWorld(dt){
  WIND.uTime.value=T;WIND.uWind.value=1+W.rain*1.4+(W.storm?1.2:0);WIND.uJob.value.set(KS.pos.x,0,KS.pos.z);WIND.uCam.value.copy(camera.position);
  mixC('env',envGroundMat.color).lerp(SP.env,cv);          // the floor the armour mirrors: snow, not meadow
  envTimer-=dt;const key=Math.round(W.e*40)+'|'+Math.round(gray*5)+'|'+presetIdx+'|'+Math.round(s*4)+'|'+Math.round(cv*4);if(envTimer<=0&&key!==envKey){envKey=key;envTimer=MOBILE?6:2;updateEnv();}
- for(let i=0;i<FF;i++){const s=ffSeed[i];ffPos[i*3]=s.x+Math.sin(T*s.s+s.p)*.6;ffPos[i*3+1]=gY(s.x,s.z)+s.y+Math.sin(T*s.s*1.3+s.p*2)*.25;ffPos[i*3+2]=s.z+Math.cos(T*s.s*.8+s.p)*.6;}ffGeo.attributes.position.needsUpdate=true;
+ for(let i=0;i<FF;i++){const s=ffSeed[i];ffPos[i*3]=s.x+Math.sin(T*s.s+s.p)*.6;ffPos[i*3+1]=(RT<s.gt?s.gy:(s.gt=RT+2+i%7*.1,s.gy=gY(s.x,s.z)))+s.y+Math.sin(T*s.s*1.3+s.p*2)*.25;ffPos[i*3+2]=s.z+Math.cos(T*s.s*.8+s.p)*.6;}ffGeo.attributes.position.needsUpdate=true;
  rainMat.opacity=W.rain*.42;rainL.visible=W.rain>.02;const c=controls.target;
  if(rainL.visible){for(let i=0;i<rainN;i++){const s=rainSeed[i];s.y-=s.s*dt;if(s.y<-1){s.y+=15;s.x=Rn(-12,12);s.z=Rn(-12,12);}const x=c.x+s.x,z=c.z+s.z,y=c.y+s.y-3;rainPos[i*6]=x;rainPos[i*6+1]=y;rainPos[i*6+2]=z;rainPos[i*6+3]=x+.03;rainPos[i*6+4]=y+.38;rainPos[i*6+5]=z+.01;}rainGeo.attributes.position.needsUpdate=true;}
  sn54Tick(dt);
