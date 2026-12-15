@@ -31,7 +31,7 @@ let memLoaded=false;
 async function initMemory(){
  try{const s=localStorage.getItem(LS);if(s)applyMem(JSON.parse(s));}catch(e){}
  const cl=await waitClaude(1500);
- if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=db;sharedRef=db.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();if(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0))applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
+ if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=db;sharedRef=db.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0));if(use)applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.mem){try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
  SKEW=+mem.skew||0;if(!mem.born)mem.born=NOW();
  S.friendship=typeof mem.friendship==='number'?mem.friendship:8;S.health=mem.health==null?100:mem.health;S.dead=mem.dead||null;
  if(mem.needs)for(const k in S.needs)if(typeof mem.needs[k]==='number')S.needs[k]=mem.needs[k];

@@ -233,6 +233,15 @@ html.big #cap{font-size:16px;max-width:300px}
 .slN{font:800 12px Nunito,system-ui;color:#6a7a8c;text-transform:uppercase;letter-spacing:.5px}.slNow{color:#3b8fe8;text-transform:none;letter-spacing:0;margin-left:6px}.slT{font:900 18px Nunito,system-ui;color:#22303e;margin:2px 0}.slBtns{display:flex;gap:8px;margin-top:9px}.slBtns .chip{font-size:13px;padding:8px 12px}.slBtns .chip:first-child:not(.slWipe){background:#3b8fe8;color:#fff}.slWipe{color:#c0473a!important}.slCard.empty .chip{margin-top:8px;font-size:13px}
 #slWipe{position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(10,8,8,.6);padding:18px}#slWipe.show{display:flex}.swCard{width:min(90vw,380px);background:#fff;border-radius:20px;padding:20px 18px 14px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}.swH{font:900 19px Nunito,system-ui;color:#22303e}.swT{font-size:14px;line-height:1.45;color:#4a5866;margin:10px 0 16px}
 .swHold{position:relative;overflow:hidden;width:100%;border:0;border-radius:14px;padding:14px;background:#f1d9d5;color:#8a2a1f;font:900 15px Nunito,system-ui;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}.swHold b{position:relative}.swFill{position:absolute;left:0;top:0;bottom:0;width:0;background:#d9533f;opacity:.55}.swHint{font-size:12px;color:#8a97a6;margin:6px 0 10px}.swNo{width:100%;border:0;border-radius:12px;padding:11px;background:#3b8fe8;color:#fff;font:800 14px Nunito,system-ui}
+/* The app that shows this game lays a round sound button of its own over the bottom right corner of the game (about 40 px across,
+   32 px in from the right edge and 16 px up from the bottom). The game cannot move or remove it, so nothing of the
+   game's sits underneath: the bar for talking ends before it, and panels end above it. */
+:root{--hostW:74px;--hostH:48px}
+#bottom{padding-right:calc(env(safe-area-inset-right) + 10px + var(--hostW))}
+@media (min-width:700px){#bottom{padding-left:calc(env(safe-area-inset-left) + 10px + var(--hostW))}}
+.sheet{padding-bottom:calc(env(safe-area-inset-bottom) + 14px + var(--hostH))}
+.inSkip{right:calc(env(safe-area-inset-right,0px) + 16px + var(--hostW))}
+@media (max-width:540px){#watchBar{bottom:calc(14px + var(--hostH) + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -381,7 +390,7 @@ html.big #cap{font-size:16px;max-width:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
-(function(){window.__JOBV="3b1bb30e";var F=[["01-core.js", "c5cca66aee"], ["02-character.js", "a45b6e6e09"], ["03-autonomy.js", "2b14b2dcb2"], ["04-world.js", "8c03e92a62"], ["05-sound.js", "98d6ebdeb8"], ["06-input.js", "19b369bf18"], ["07-mind.js", "2f2fc8faf8"], ["08-loop.js", "702dc8a200"], ["09-village.js", "d371386e5b"], ["10-powers.js", "dc9298c5f4"], ["11-adventures.js", "e8debf0176"], ["12-systems.js", "485f035edf"]];var tries=0;
+(function(){window.__JOBV="974dace2";var F=[["01-core.js", "c5cca66aee"], ["02-character.js", "a45b6e6e09"], ["03-autonomy.js", "2b14b2dcb2"], ["04-world.js", "8c03e92a62"], ["05-sound.js", "98d6ebdeb8"], ["06-input.js", "19b369bf18"], ["07-mind.js", "6b67755eae"], ["08-loop.js", "702dc8a200"], ["09-village.js", "d371386e5b"], ["10-powers.js", "dc9298c5f4"], ["11-adventures.js", "e8debf0176"], ["12-systems.js", "634dd36598"]];var tries=0;
 window.__jobLine=function(n){var M=window.__JOBMAP||[];for(var i=M.length-1;i>=0;i--){if(n>=M[i][1])return M[i][0]+':'+(n-M[i][1]+1);}return 'line '+n;};
 function fail(){var el=document.getElementById('err');el.innerHTML='<div style="text-align:center;max-width:320px"><div style="margin-bottom:12px">Couldn\'t load the game files. Check your connection.</div><button id="errRetry2" style="border:0;border-radius:14px;padding:12px 22px;font:800 15px Nunito,system-ui;background:linear-gradient(180deg,#f3cf86,#d9a54e);color:#2b1e0c">Try again</button></div>';el.style.display='grid';var b=document.getElementById('errRetry2');if(b)b.onclick=function(){location.reload();};}
 function load(){Promise.all(F.map(function(f){return fetch('js/'+f[0]+'?h='+f[1]).then(function(r){if(!r.ok)throw new Error(f[0]+' '+r.status);return r.text();});})).then(function(parts){var map=[],line=1;for(var i=0;i<parts.length;i++){map.push([F[i][0],line]);line+=(parts[i].match(/\n/g)||[]).length;}window.__JOBMAP=map;
