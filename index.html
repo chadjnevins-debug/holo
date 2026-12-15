@@ -57,17 +57,25 @@
     box-sizing:border-box;padding:12px 14px;border-radius:14px;background:rgba(2,22,30,.92);border:1px solid rgba(120,230,255,.35);
     font-size:13px;line-height:1.4;opacity:0;transition:opacity .4s,transform .4s;pointer-events:none;text-align:center}
   #toast.on{opacity:1;transform:translate(-50%,0)}
-  #start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(1,8,13,.82);
-    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:20px;box-sizing:border-box}
+  body:has(#start:not([hidden])) .ui{visibility:hidden}
+  #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;
+    overflow:auto;touch-action:pan-y;background:linear-gradient(#010810 0%,transparent 19%,transparent 38%,#010810 55%)}
   #start[hidden]{display:none}
-  .card{width:min(360px,100%);text-align:center}
-  .card h1{margin:0 0 6px;font-size:30px;letter-spacing:.06em;color:#dffcff;text-shadow:0 0 18px rgba(80,220,255,.8)}
-  .card p{font-size:14px;line-height:1.5;color:#a6dde8;margin:8px 0 18px}
-  .card button{display:block;width:100%;margin:10px 0;padding:14px;border-radius:14px;font-size:16px;color:#eaffff;
-    background:rgba(60,200,240,.22);border:1px solid rgba(130,235,255,.55);box-shadow:0 0 18px rgba(60,200,255,.15)}
-  .card button small{display:block;font-size:12px;color:#9fdbe6;margin-top:3px}
-  .card button.ghost{background:transparent;border-color:rgba(130,235,255,.25)}
-  .card .small{font-size:12px;color:#7fb9c4}
+  .brand{position:absolute;top:max(3%,env(safe-area-inset-top));text-align:center}
+  .brand h1{margin:0;font-size:clamp(28px,5vh,52px);font-weight:300;letter-spacing:.35em;padding-left:.35em;color:white}
+  .brand span{font-size:10px;letter-spacing:.26em;color:#68e7fb;text-transform:uppercase}
+  .card{width:min(440px,90%);margin-top:max(185px,50dvh);padding-bottom:max(20px,env(safe-area-inset-bottom));text-align:center}
+  .card h2{font-size:21px;letter-spacing:-.025em;color:white;margin:10px 0 5px}
+  .card p{font-size:14px;line-height:1.5;color:#a6c4d5;margin:5px auto 19px;max-width:350px}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .card button{padding:15px 5px;border-radius:16px;font-size:15px;font-weight:600;color:#eaffff;
+    background:#0c1b2c;border:1px solid #1e3951}
+  .card button small{display:block;font-size:12px;color:#98b5cb;margin-top:5px;font-weight:400}
+  #goFace{background:linear-gradient(120deg,#a0fff4,#4ccdf9);color:#00142d;border:none}
+  #goFace small{color:#063751}
+  .card button:active{transform:scale(.97)}
+  .card .small{font-size:12px;color:#82a5bc;margin:18px auto}
+  @media(max-height:550px){.brand{top:10px}.card{margin-top:165px;background:#010810}}
 </style>
 </head>
 <body>
@@ -88,23 +96,28 @@
   </div>
   <div class="ttl">Hologram</div>
   <div class="seg wrap" id="models">
-    <button data-m="3">Envoy</button><button data-m="4">Explorer</button><button data-m="0">Pip</button><button data-m="1">Planet</button><button data-m="2">Ball</button>
+    <button data-m="5">Manta</button><button data-m="3">Envoy</button><button data-m="4">Explorer</button><button data-m="0">Pip</button><button data-m="1">Planet</button><button data-m="2">Ball</button>
   </div>
   <label class="chk"><input type="checkbox" data-key="mono"> Classic blue transmission look</label>
   <label class="chk"><input type="checkbox" data-key="sound"> Projector sound</label>
   <label>Glass reflection <output data-for="glass"></output><input type="range" data-key="glass" min="0" max="1" step="0.05"></label>
+  <label class="chk"><input type="checkbox" data-key="grid"> Show chamber grid</label>
+  <label>Lift <output data-for="lift"></output><input type="range" data-key="lift" min="0" max="0.28" step="0.01"></label>
   <label>Size <output data-for="size"></output><input type="range" data-key="size" min="0.6" max="1.3" step="0.01"></label>
 
-  <div class="ttl">Fit to your Duo</div>
-  <label>Fold line <output data-for="fold"></output><input type="range" data-key="fold" min="0.3" max="0.7" step="0.005"></label>
-  <label class="chk"><input type="checkbox" data-key="autoAngle"> Detect fold angle automatically</label>
+  <div class="ttl">Fit to iPhone Duo</div>
+  <label class="chk" id="autoFoldRow"><input type="checkbox" data-key="autoFold"> Use Safari’s fold position</label>
+  <label id="foldRow">Fold line <output data-for="fold"></output><input type="range" data-key="fold" min="0.3" max="0.7" step="0.005"></label>
+  <label class="chk"><input type="checkbox" data-key="autoAngle"> Estimate angle from tilt</label>
   <label>Fold angle <output data-for="angle"></output><input type="range" data-key="angle" min="85" max="140" step="1"></label>
-  <label>Screen size <output data-for="k"></output><input type="range" data-key="k" min="0.11" max="0.21" step="0.001"></label>
+  <label class="chk"><input type="checkbox" data-key="duo"> Scale to full inner display width</label>
+  <label id="manualScale">Screen size <output data-for="k"></output><input type="range" data-key="k" min="0.11" max="0.21" step="0.001"></label>
 
   <div id="faceOpts">
     <div class="ttl">Face tracking</div>
     <button class="btn" id="setCam">Set camera spot</button>
-    <label>Depth tuning <output data-for="fov"></output><input type="range" data-key="fov" min="45" max="95" step="1"></label>
+    <label>Eye spacing <output data-for="ipd"></output><input type="range" data-key="ipd" min="50" max="78" step="1"></label>
+  <label>Depth tuning <output data-for="fov"></output><input type="range" data-key="fov" min="45" max="95" step="1"></label>
     <label class="chk"><input type="checkbox" data-key="preview"> Show camera view</label>
     <label class="chk"><input type="checkbox" data-key="flipX"> Flip left/right</label>
   </div>
@@ -122,18 +135,21 @@
     <label>View distance <output data-for="dist"></output><input type="range" data-key="dist" min="200" max="800" step="5"></label>
   </div>
   <button class="btn" id="reset">Reset settings</button>
-  <div class="tip">Line the dashed line up with the crease. If the hologram looks too flat or too stretched when you move, nudge "Screen size" or "Depth tuning". Closing one eye makes the 3D pop the most.</div>
+  <div class="tip">Line the gold line up with the crease. If the hologram looks too flat or too stretched when you move, nudge "Screen size" or "Depth tuning". Closing one eye makes the 3D pop the most.</div>
 </div>
 
 <div id="start">
+  <div class="brand"><h1>HOLO</h1><span>iPhone Duo</span></div>
   <div class="card">
-    <h1>HOLO 3D</h1>
-    <p>Fold your Duo to about 90°, a little more open is fine, and set it on a table with the hinge running side to side.</p>
-    <button id="goFace">Face tracking<small>Front camera: look around the hologram</small></button>
-    <button id="goRoom">Room + face tracking<small>Snaps the room behind, then tracks your face. Most 3D</small></button>
-    <button id="goBack">See-through<small>Back camera: live room behind the hologram</small></button>
-    <button id="goNone" class="ghost">No camera<small>Drag to change your view</small></button>
-    <p class="small">Camera video stays on your phone. Nothing is uploaded.</p>
+    <h2>Set the fold to 90°</h2>
+    <p>Rest the lower half on a table with the crease running left to right. Start about 40 cm away.</p>
+    <div class="choices">
+      <button id="goFace">Face tracking<small>Move to look around</small></button>
+      <button id="goNone">No camera<small>Drag to look around</small></button>
+      <button id="goRoom">Room + face<small>Room photo with depth</small></button>
+      <button id="goBack">See-through<small>Live rear camera</small></button>
+    </div>
+    <p class="small">Camera images stay on your iPhone.</p>
   </div>
 </div>
 
@@ -146,10 +162,14 @@ function toast(msg,ms){const t=$('toast');t.textContent=msg;t.classList.add('on'
 if(!window.THREE){$('start').innerHTML='<div class="card"><h1>HOLO 3D</h1><p>Couldn’t load the 3D engine. Check your connection and reload.</p></div>';return;}
 
 /* ---------------- settings ---------------- */
-const DEF={fold:.5,angle:90,k:.156,model:3,camX:null,camY:null,fov:70,flipX:false,el:35,dist:380,size:1,bgZoom:2,bgShift:0,preview:false,mono:true,
-  autoAngle:true,sound:true,glass:0.5,roomDepth:150,sway:true};
+const DEF={fold:.5,autoFold:true,angle:90,k:.156,model:5,camX:null,camY:null,fov:70,ipd:63,flipX:false,el:35,dist:380,size:1,bgZoom:2,bgShift:0,preview:false,mono:false,duo:true,grid:false,lift:.055,
+  autoAngle:false,sound:true,glass:0.5,roomDepth:150,sway:true};
 let cfg=Object.assign({},DEF);
-try{Object.assign(cfg,JSON.parse(localStorage.getItem('holo3d')||'{}'))}catch(e){}
+try{
+  const old=JSON.parse(localStorage.getItem('holo3d')||'{}');
+  Object.assign(cfg,old);
+  if(old.duo==null && old.k!=null)cfg.duo=old.k===DEF.k;
+}catch(e){}
 function save(){try{localStorage.setItem('holo3d',JSON.stringify(cfg))}catch(e){}}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -344,14 +364,15 @@ function holoMat(hex,o){o=o||{};
       void main(){${REVEAL_GLSL}
         vec3 n=normalize(vN);vec3 v=normalize(-vV);
         float fr=pow(1.0-clamp(abs(dot(n,v)),0.0,1.0),2.2);
-        float d=max(dot(n,normalize(vec3(0.4,0.7,0.9))),0.0);
+        vec3 worldN=normalize((vec4(n,0.)*viewMatrix).xyz);
+        float d=max(dot(worldN,normalize(vec3(0.4,0.7,0.9))),0.0);
         vec3 c=uColor*(0.45+0.65*d);
         c+=vec3(0.35,0.95,1.0)*fr*uRim*1.1;
         float lum=dot(c,vec3(0.3,0.59,0.11));
         vec3 mono=vec3(0.3,0.7,1.0)*(0.18+lum*1.45)+vec3(0.55,0.9,1.0)*fr*0.7;
         c=mix(c,mono,uMono);
         float s=sin(vY*uScan-uTime*5.0);
-        float scan=mix(0.82+0.18*s,0.6+0.4*s,uMono);
+        float scan=mix(0.94+0.06*s,0.73+0.27*s,uMono);
         float band=smoothstep(0.06,0.0,abs(fract(vY*uBand-uTime*0.25)-0.5));
         float row=floor(vY*uScan*0.16);
         float il=step(0.985,fract(sin(row*12.9898+floor(uTime*9.0)*78.233)*43758.5453));
@@ -610,18 +631,117 @@ function makeExplorer(){ // spacesuit explorer who waves now and then
   return g;
 }
 
+// Manta. Cross sections wrap around the leading edge and taper to each wingtip.
+// Integrating the bend angle along the span keeps the wings from stretching.
+function makeManta(){
+  const ray=new THREE.Group(), body=new THREE.Group();
+  ray.add(body);
+  const skin=new THREE.ShaderMaterial({
+    uniforms:{uTime:U.time,uRefl:U.refl,uReveal:U.reveal,uMono:U.mono,uFlick:U.flick,uReflH:U.reflH},
+    vertexShader:`
+      varying vec3 vWorld,vNormalW; varying vec2 st; varying float vY;
+      void main(){
+        st=uv;
+        vec4 p=modelMatrix*vec4(position,1.);
+        vY=p.y;vWorld=p.xyz;vNormalW=mat3(modelMatrix)*normal;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec3 vWorld,vNormalW; varying vec2 st; varying float vY;
+      uniform float uTime,uRefl,uReveal,uMono,uFlick,uReflH;
+      void main(){
+        ${REVEAL_GLSL}
+        vec3 n=normalize(vNormalW),v=normalize(cameraPosition-vWorld);
+        float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.);
+        vec3 light=normalize(vec3(-.6,1.,.5));
+        float sun=max(0.,dot(n,light));
+        float shine=pow(max(dot(n,normalize(v+light)),0.),25.);
+        float x=abs(st.x),z=st.y;
+        float wave=sin(x*9.+z*4.-uTime*1.6);
+        float veins=pow(.5+.5*cos(78.*x+z*7.+wave*1.3),6.);
+        vec2 cell=vec2(x*23.,z*7.+wave*.4);
+        cell.x+=.5*mod(floor(cell.y),2.);
+        float spots=1.-smoothstep(.045,.165,length(fract(cell)-.5));
+        float fleck=.5+.5*sin(dot(floor(cell),vec2(21.,35.)));
+        vec3 ink=mix(vec3(.035,.07,.32),vec3(.02,.68,.81),.17+.67*sun*sun+.15*wave);
+        ink=mix(ink,vec3(.34,.16,.98),smoothstep(.48,1.,x)*.78);
+        ink+=vec3(.05,.42,.58)*veins*x;
+        ink+=vec3(.7,1.,1.)*(spots*fleck+shine*.7);
+        ink+=vec3(.34,.94,1.)*(rim+smoothstep(.88,1.,abs(z))*.58+ed);
+        ink=mix(ink,vec3(.22,.78,1.)*(ink.g+ink.b*.55),uMono);
+        gl_FragColor=vec4(ink*uFlick,mix(.98,.32*smoothstep(-uReflH,0.,vY),uRefl));
+      }`, transparent:true,side:THREE.DoubleSide
+  });
+  const span=48, slices=32, geo=new THREE.BufferGeometry();
+  const pos=new THREE.BufferAttribute(new Float32Array((2*span+1)*slices*3),3);
+  pos.setUsage(THREE.DynamicDrawUsage);
+  const uv=[],idx=[],sections=[];
+  for(let i=-span;i<=span;i++){
+    const u=Math.abs(i/span);
+    const chord=.82*Math.pow(1-u,.76)+.24*Math.exp(-u*u*30)+.012;
+    const mid=-.38*u*u-.08*Math.exp(-u*u*36);
+    const thickness=.17*Math.exp(-24*u*u)+.07*(1-u);
+    for(let j=0;j<slices;j++){
+      const a=j*Math.PI*2/slices,z=Math.cos(a),k=(i+span)*slices+j;
+      sections.push([mid+chord*z,thickness*Math.sin(a)+.063*(1-z*z)*(1-u),z]);
+      uv.push(i/span,z);
+      if(i<span){
+        const l=k-j+(j+1)%slices;
+        idx.push(k,k+slices,l,l,k+slices,l+slices);
+      }
+    }
+  }
+  geo.setAttribute('position',pos);geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+  const wings=new THREE.Mesh(geo,skin);wings.frustumCulled=false;body.add(wings);
+  const pearl=holoMat(0x74fcff),iris=holoMat(0x02102c),edge=holoMat(0x248abf);
+  function tube(pts,r,mat){
+    const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
+    body.add(new THREE.Mesh(new THREE.TubeGeometry(curve,30,r,8,false),mat));
+  }
+  for(const d of [-1,1]){
+    tube([[.29*d,.03,.46],[.39*d,.03,.82],[.42*d,.09,1.04],[.34*d,.16,1.21]],.064,edge);
+    tube([[.39*d,.124,1.06],[.36*d,.171,1.16],[.31*d,.22,1.23]],.026,pearl);
+    for(const [r,y,z,mat] of [[.113,.11,.596,pearl],[.087,.145,.64,iris],[.026,.206,.69,pearl]]){
+      const eye=new THREE.Mesh(S(r,18,12),mat);eye.position.set(.47*d,y,z);body.add(eye);
+    }
+  }
+  tube([[0,0,-.8],[0,.04,-1.3],[.09,.15,-1.84],[.26,.22,-2.26]],.025,edge);
+  tube([[.26,.22,-2.26],[.39,.25,-2.57],[.43,.29,-2.85]],.012,pearl);
+  const fin=new THREE.Mesh(S(1),edge);fin.scale.set(.044,.23,.29);fin.position.set(0,.13,-.75);fin.rotation.x=-.6;body.add(fin);
+  ray.userData.update=t=>{
+    const phase=t*1.84;
+    body.position.set(.18*Math.sin(.59*t),1.28+.13*Math.sin(phase-.7),.14*Math.cos(.74*t));
+    body.rotation.set(-.1+.075*Math.sin(phase),.56*Math.sin(t*.47+.6),.095*Math.cos(t*.74),'YXZ');
+    let x=0,y=0;
+    for(let i=0;i<=span;i++){
+      const u=i/span,bend=u*(.18+1.16*Math.sin(phase-u*1.7));
+      if(i){x+=2.03*Math.cos(bend)/span;y+=2.03*Math.sin(bend)/span;}
+      for(let j=0;j<slices;j++){
+        const [z,h,c]=sections[(span+i)*slices+j];
+        const py=y+h+.13*u*(1-c)*Math.sin(phase-u*2.3-1.1);
+        pos.setXYZ((span+i)*slices+j,x,py,z);
+        if(i)pos.setXYZ((span-i)*slices+j,-x,py,z);
+      }
+    }
+    pos.needsUpdate=true;geo.computeVertexNormals();
+  };
+  ray.userData.update(0);
+  return ray;
+}
+
 const holder=new THREE.Group();scene.add(holder);
 const wrap=new THREE.Group();holder.add(wrap);
-const models=[makePip(),makePlanet(),makeBall(),makeEnvoy(),makeExplorer()];
+const models=[makePip(),makePlanet(),makeBall(),makeEnvoy(),makeExplorer(),makeManta()];
 let cur=(cfg.model|0)%models.length;
-const flipMats=new Set();
-models.forEach(m=>m.traverse(o=>{if(o.isMesh&&o.material&&o.material.isShaderMaterial)flipMats.add(o.material);}));
-function flipSides(){flipMats.forEach(m=>{if(m.side===THREE.FrontSide)m.side=THREE.BackSide;else if(m.side===THREE.BackSide)m.side=THREE.FrontSide;});}
+const preview=new THREE.PerspectiveCamera(34,1,1,2000);
 models.forEach((m,i)=>{m.visible=i===cur;wrap.add(m);});
 
 /* ---------------- projector pad texture ---------------- */
-const rc=document.createElement('canvas');rc.width=rc.height=1024;const rx=rc.getContext('2d');
+const rc=document.createElement('canvas');rc.width=rc.height=512;const rx=rc.getContext('2d');
+rx.scale(.5,.5);
 const ringTex=new THREE.CanvasTexture(rc);
+ringTex.generateMipmaps=false;ringTex.minFilter=THREE.LinearFilter;
+let lastRing=-1;
 let pulses=[];
 function drawRing(t,boost){
   const c=rx,cx=512,cy=512,R=512/1.45,TAU=Math.PI*2;
@@ -722,10 +842,10 @@ function buildEnv(){
   pad.rotation.x=-Math.PI/2;pad.position.set(0,0.2,G.zc);env.add(pad);
   // light beams rising out of the pad
   const Hb=G.Hw*0.95;
-  const cone=new THREE.Mesh(new THREE.CylinderGeometry(G.Rr*1.05,G.Rr*0.82,Hb,64,1,true),beamMat(0.9,0));
+  const cone=new THREE.Mesh(new THREE.CylinderGeometry(G.Rr*1.05,G.Rr*0.82,Hb,64,1,true),beamMat(0.45,0));
   cone.position.set(0,Hb/2,G.zc);env.add(cone);
   for(let i=0;i<12;i++){const r=0.3+Math.random()*0.7,h=Hb*(0.45+Math.random()*0.55),a=Math.random()*Math.PI*2,rad=Math.sqrt(Math.random())*G.Rr*0.75;
-    const m=new THREE.Mesh(new THREE.CylinderGeometry(r*1.8,r,h,8,1,true),beamMat(1.5,Math.random()*6));
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r*1.8,r,h,8,1,true),beamMat(.6,Math.random()*6));
     m.position.set(Math.cos(a)*rad,h/2,G.zc+Math.sin(a)*rad);env.add(m);}
   // rising sparks
   partState=Array.from({length:90},()=>({p:Math.random(),a:Math.random()*Math.PI*2,r:Math.sqrt(Math.random())*G.Rr*0.9,s:0.08+Math.random()*0.25}));
@@ -736,9 +856,17 @@ function buildEnv(){
 
 function layout(){
   const dpr=Math.min(window.devicePixelRatio||1,2);
-  W=window.innerWidth;H=window.innerHeight;foldY=Math.round(H*cfg.fold);
+  $('manualScale').hidden=cfg.duo&&innerWidth<innerHeight;
+  W=window.innerWidth;H=window.innerHeight;// Use the real hinge in Safari when stacked segments are exposed.
+  const segments=window.viewport?.segments;
+  const stacked=segments?.length===2 && segments[1].top>0 &&
+    Math.abs(segments[1].top-segments[0].bottom)<4 && segments[1].top<H;
+  $('autoFoldRow').style.setProperty('display',stacked?'flex':'none','important');
+  $('foldRow').style.display=stacked&&cfg.autoFold?'none':'';
+  foldY=Math.round(stacked&&cfg.autoFold?segments[1].top:H*cfg.fold);
   renderer.setPixelRatio(dpr);renderer.setSize(W,H,false);
-  const k=cfg.k,A=cfg.angle*Math.PI/180;
+  // 1878 pixels across the short side, 430 ppi. Safari chrome can change height.
+  const k=cfg.duo&&W<H?(1878*25.4/430)/W:cfg.k,A=cfg.angle*Math.PI/180;
   G.W=W*k;G.Hw=foldY*k;G.Hf=(H-foldY)*k;
   G.dir=new THREE.Vector3(0,Math.sin(A),Math.cos(A));          // up along the standing screen
   G.wallN=new THREE.Vector3(0,-Math.cos(A),Math.sin(A));       // standing screen faces you
@@ -749,7 +877,7 @@ function layout(){
   G.objH=Math.min(G.Hw*0.72,G.Rr*2.3)*cfg.size;
   const cxp=cfg.camX!=null?cfg.camX*W:W/2,cyp=cfg.camY!=null?cfg.camY*H:12;
   G.camPos=new THREE.Vector3((cxp-W/2)*k,0,0).addScaledVector(G.dir,Math.max(0,(foldY-cyp)*k));
-  const s=G.objH/2.4;holder.scale.setScalar(s);holder.position.set(0,G.Rr*0.15,G.zc);
+  const s=G.objH/2.4;holder.scale.setScalar(s);holder.position.set(0,G.Rr*0.15+cfg.lift*G.Hw,G.zc);
   U.scan.value=140/s;U.band.value=0.35/s;U.reflH.value=G.objH*0.8;
   floorBgMat.uniforms.uPad.value.set(0.5,1-G.zc/G.Hf,G.Rr*1.6/G.Hf);
   floorBgMat.uniforms.uAspect.value=W/Math.max(1,H-foldY);
@@ -762,9 +890,10 @@ let mode='none',stream=null,detector=null,detectorP=null,camFacing=null;
 const camVideo=$('cam'),dots=$('camdots'),dctx=dots.getContext('2d');
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+const measured=new THREE.Vector3();
 const track={ok:false,lastSeen:-1e9,lastT:-1,eye:new THREE.Vector3(),kp:null};
 
-function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}camVideo.srcObject=null;track.ok=false;track.kp=null;}
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}camVideo.srcObject=null;track.ok=false;track.kp=null;track.lastSeen=-1e9;track.lastT=-1;}
 async function openCamera(facing){
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){const e=new Error('insecure');e.code='insecure';throw e;}
   stopCamera();
@@ -820,6 +949,7 @@ async function setMode(m){
 }
 function updateTracking(now){
   const v=camVideo;
+  if(now-track.lastSeen>350)track.ok=false;
   if(!detector||v.readyState<2||v.currentTime===track.lastT)return;
   track.lastT=v.currentTime;
   let res;try{res=detector.detectForVideo(v,now);}catch(e){return;}
@@ -828,12 +958,23 @@ function updateTracking(now){
   let best=ds[0];for(const d of ds){if(d.boundingBox&&best.boundingBox&&d.boundingBox.width>best.boundingBox.width)best=d;}
   const kp=best.keypoints;if(!kp||kp.length<2){track.ok=false;return;}
   const vw=v.videoWidth,vh=v.videoHeight;
-  const epx=Math.hypot((kp[0].x-kp[1].x)*vw,(kp[0].y-kp[1].y)*vh);if(epx<4)return;
+  const epx=Math.hypot((kp[0].x-kp[1].x)*vw,(kp[0].y-kp[1].y)*vh);if(epx<4){track.ok=false;return;}
   const fpx=(Math.max(vw,vh)/2)/Math.tan(cfg.fov*Math.PI/360);
-  const z=fpx*63/epx;                                  // 63 mm between the eyes
+  const z=fpx*cfg.ipd/epx;
   const mx=(kp[0].x+kp[1].x)/2,my=(kp[0].y+kp[1].y)/2;
   const xi=(mx-0.5)*vw/fpx*z*(cfg.flipX?-1:1),yi=(my-0.5)*vh/fpx*z;
-  track.eye.copy(G.camPos).addScaledVector(G.wallN,z).addScaledVector(G.camRight,xi).addScaledVector(G.dir,-yi);
+  if(!Number.isFinite(z)||z<100||z>1400){track.ok=false;return;}
+  measured.copy(G.camPos).addScaledVector(G.wallN,z).addScaledVector(G.camRight,xi).addScaledVector(G.dir,-yi);
+  // Filter small depth errors more strongly than deliberate lateral movement.
+  const elapsed=(now-track.lastSeen)/1000;
+  if(elapsed>.35)track.eye.copy(measured);
+  else{
+    const delta=measured.sub(track.eye),depth=delta.dot(G.wallN);
+    delta.addScaledVector(G.wallN,-depth);
+    const gain=(speed)=>1-Math.exp(-elapsed*speed);
+    track.eye.addScaledVector(delta,gain(9+Math.min(65,delta.length()*1.8)))
+      .addScaledVector(G.wallN,depth*gain(5+Math.min(30,Math.abs(depth)*.34)));
+  }
   track.ok=true;track.lastSeen=now;track.kp=kp;
 }
 function drawDots(){
@@ -874,11 +1015,12 @@ function placeMarker(){
   marker.style.display=show?'block':'none';
   marker.style.left=(cfg.camX!=null?cfg.camX*W:W/2)+'px';marker.style.top=(cfg.camY!=null?cfg.camY*H:12)+'px';
 }
-const FMT={fold:v=>Math.round(v*100)+'%',angle:v=>v+'°',k:v=>Math.round(v/0.156*100)+'%',size:v=>Math.round(v*100)+'%',
+const FMT={ipd:v=>v+' mm',lift:v=>Math.round(v*100)+"%",fold:v=>Math.round(v*100)+'%',angle:v=>v+'°',k:v=>Math.round(v/0.156*100)+'%',size:v=>Math.round(v*100)+'%',
   fov:v=>v+'°',el:v=>Math.round(v)+'°',dist:v=>Math.round(v/10)+' cm',bgZoom:v=>(+v).toFixed(1)+'×',bgShift:v=>(+v).toFixed(2),
   glass:v=>Math.round(v*100)+'%',roomDepth:v=>Math.round(v/10)+' cm'};
-const LAYOUT_KEYS=['fold','angle','k','size'];
+const LAYOUT_KEYS=['fold','autoFold','angle','k','size','duo','lift'];
 function syncInputs(){
+  $('manualScale').hidden=cfg.duo&&innerWidth<innerHeight;
   document.querySelectorAll('[data-key]').forEach(inp=>{const key=inp.dataset.key;
     if(inp.type==='checkbox')inp.checked=!!cfg[key];else inp.value=cfg[key];
     const o=document.querySelector(`output[data-for="${key}"]`);if(o)o.textContent=FMT[key]?FMT[key](cfg[key]):cfg[key];});
@@ -887,7 +1029,7 @@ document.querySelectorAll('[data-key]').forEach(inp=>{
   inp.addEventListener('input',()=>{const key=inp.dataset.key;
     cfg[key]=inp.type==='checkbox'?inp.checked:parseFloat(inp.value);
     const o=document.querySelector(`output[data-for="${key}"]`);if(o)o.textContent=FMT[key]?FMT[key](cfg[key]):cfg[key];
-    if(LAYOUT_KEYS.includes(key))layout();
+    if(LAYOUT_KEYS.includes(key)){layout();syncInputs();}
     if(key==='preview')camVideo.classList.toggle('show',mode==='face'&&cfg.preview);
     if(key==='angle'&&cfg.autoAngle){cfg.autoAngle=false;syncInputs();}   // moving the slider takes over from the sensor
     if(key==='autoAngle'&&cfg.autoAngle){flatWarned=false;enableMotion();}
@@ -923,7 +1065,7 @@ let down=null;
 canvas.addEventListener('pointerdown',e=>{
   if(calibrating){cfg.camX=e.clientX/W;cfg.camY=e.clientY/H;calibrating=false;$('calib').hidden=true;save();layout();
     toast('Camera spot set.',2500);return;}
-  if(!panel.hidden){panel.hidden=true;placeMarker();}
+  if(!panel.hidden){panel.hidden=true;placeMarker();return;}
   wake();down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),top:e.clientY<foldY,moved:false};
 });
 canvas.addEventListener('pointermove',e=>{
@@ -940,7 +1082,8 @@ function up(){
   if(down.moved&&mode!=='face'){save();syncInputs();}
   dragging=false;down=null;
 }
-canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',()=>{dragging=false;down=null;});
+navigator.devicePosture?.addEventListener('change',layout);
 window.addEventListener('resize',layout);
 window.addEventListener('orientationchange',()=>setTimeout(layout,300));
 
@@ -957,10 +1100,11 @@ function frame(now){
   if(t>nextPulse){pulses.push(t);nextPulse=t+2.6;}
 
   swayAz+=(((mode==='back'&&cfg.sway&&!down)?Math.sin(t*0.55)*0.09:0)-swayAz)*Math.min(1,dt*4);
+  autoAngleTick(now);
   // where are your eyes?
-  if(mode==='face'&&detector){updateTracking(now);if(track.ok||now-track.lastSeen<1500)eyeT.copy(track.eye);else manualEye(eyeT);}
+  if(mode==='face'&&detector){updateTracking(now);if(now-track.lastSeen<1500)eyeT.copy(track.eye);else manualEye(eyeT);}
   else manualEye(eyeT);
-  eye.lerp(eyeT,1-Math.exp(-dt*(mode==='face'?14:10)));
+  eye.lerp(eyeT,1-Math.exp(-dt*(mode==='face'&&track.ok?48:10)));
   clampEye(eye);
   offAxis(wallCam,G.wa,G.wb,G.wc,eye);
   offAxis(floorCam,G.fa,G.fb,G.fc,eye);
@@ -970,11 +1114,11 @@ function frame(now){
     statusEl.style.color=mode==='face'?(track.ok?'#7dffc0':'#ffcf8f'):'';
     drawDots();}
 
-  autoAngleTick(now);
+
 
   // hologram switch: dissolve top-down, then scan in from the projector upward
-  let prog=1,flick=0.94+0.06*Math.sin(t*37)*Math.sin(t*13);
-  const e=t-trans.t0,yBase=holder.position.y,yTop=yBase+G.objH*1.08+2,span=yTop-yBase+4;
+  let prog=1,flick=1-(cfg.mono ? .06 : .012)*(1-Math.sin(t*37)*Math.sin(t*13));
+  const e=t-trans.t0,yBase=holder.position.y,yTop=yBase+G.objH*1.27+2,span=yTop-yBase+4;
   if(trans.state==='out'){const q=Math.min(e/0.35,1);prog=1-q;U.reveal.value=yTop-span*q;
     if(e>=0.35){models[cur].visible=false;cur=trans.next;models[cur].visible=true;userYaw=0;yawVel=0;
       trans={state:'in',t0:t,next:cur};cfg.model=cur;save();updateUI();pulses.push(t);sparkBoost=5;snd.sweep(true);}}
@@ -983,11 +1127,11 @@ function frame(now){
   else U.reveal.value=1e4;
   fadeMats.forEach(f=>f.m.opacity=f.o*prog);
   sparkBoost+=(1-sparkBoost)*Math.min(1,dt*1.5);
-  if(t>glitchUntil&&Math.random()<0.004){glitchUntil=t+0.09+Math.random()*0.1;snd.crackle(1);}
+  if(cfg.mono&&t>glitchUntil&&Math.random()<0.004){glitchUntil=t+0.09+Math.random()*0.1;snd.crackle(1);}
   let jitter=0;if(t<glitchUntil){flick*=0.55+Math.random()*0.3;jitter=(Math.random()-0.5)*0.12;}
   wrap.position.x=jitter;
 
-  if(!dragging){userYaw+=yawVel;yawVel*=0.94;if(models[cur].userData.lookAt)userYaw*=0.97;}
+  if(!dragging){userYaw+=yawVel*dt*60;yawVel*=Math.pow(.94,dt*60);if(models[cur].userData.lookAt)userYaw*=Math.pow(.97,dt*60);}
   const m=models[cur];
   let look=0;
   if(m.userData.lookAt)look=clamp(Math.atan2(eye.x,eye.z-G.zc),-1.1,1.1)*0.75+Math.sin(t*0.5)*0.12;
@@ -1003,12 +1147,13 @@ function frame(now){
     const r=p.r*(1+0.25*p.p);pa.setXYZ(i,Math.cos(p.a)*r,p.p*G.Hb,G.zc+Math.sin(p.a)*r);}
   pa.needsUpdate=true;
   dust.rotation.y=Math.sin(t*0.05)*0.02;
-  chamber.visible=!see;floorGrid.visible=!see;pit.visible=!see;
+  chamber.visible=!see;chamber.children[0].visible=cfg.grid;
+  floorGrid.visible=pit.visible=!see&&cfg.grid;
   const mpos=motes.geometry.attributes.position;
   for(let i=0;i<moteState.length;i++){const m=moteState[i];
     mpos.setXYZ(i,m.x+Math.sin(t*0.3*m.sp+m.ph)*1.5,m.y+Math.sin(t*0.5*m.sp+m.ph*2)*2,m.z+Math.cos(t*0.25*m.sp+m.ph)*1.5);}
   mpos.needsUpdate=true;
-  drawRing(t,U.boost.value);
+  if(t-lastRing>=1/30){drawRing(t,U.boost.value);lastRing=t;}
 
   if(see){
     bgMat.uniforms.uTex.value=snap?snapTex:bgTex;
@@ -1029,8 +1174,20 @@ function frame(now){
   U.amb.value.lerp(see?_tmp.copy(ambT).multiplyScalar(0.55):_tmp.set(0,0,0),Math.min(1,dt*3));
   if(see){
     sampleRoom(now);
-    _gp.set(0,G.Rr*0.15+G.objH*0.5,G.zc).project(wallCam);   // hologram light spills onto the room behind it
+    _gp.set(0,G.Rr*0.15+cfg.lift*G.Hw+G.objH*0.5,G.zc).project(wallCam);   // hologram light spills onto the room behind it
     bgMat.uniforms.uGlow.value.set((_gp.x+1)/2,(_gp.y+1)/2,0.32*(0.85+0.15*flick));
+  }
+
+  // A single undistorted view before the user chooses the folded display.
+  if(!$('start').hidden){
+    const h=H*.40;
+    preview.aspect=W/h;preview.updateProjectionMatrix();
+    const d=G.objH*Math.max(2.44,3.5/preview.aspect);
+    preview.position.set(.16*d,.59*d+G.objH*.55,.84*d+G.zc);
+    preview.lookAt(0,G.objH*.55,G.zc);
+    renderer.setScissorTest(false);renderer.clear();
+    renderer.setViewport(0,H*.48,W,h);renderer.render(scene,preview);
+    requestAnimationFrame(frame);return;
   }
 
   // render: standing screen, then flat screen, each as a window from your eye
@@ -1043,9 +1200,9 @@ function frame(now){
   if(see){renderer.render(floorBgScene,bgCam);renderer.clearDepth();}
   // reflection of the hologram in the glossy surface
   const fl0=U.flick.value;
-  env.visible=false;holder.scale.y*=-1;holder.position.y*=-1;flipSides();U.refl.value=1;U.flick.value=fl0*(see?1:0.55);
+  env.visible=false;holder.scale.y*=-1;holder.position.y*=-1;U.refl.value=1;U.flick.value=fl0*(see?1:0.55);
   renderer.render(scene,floorCam);
-  holder.scale.y*=-1;holder.position.y*=-1;flipSides();U.refl.value=0;U.flick.value=fl0;env.visible=true;
+  holder.scale.y*=-1;holder.position.y*=-1;U.refl.value=0;U.flick.value=fl0;env.visible=true;
   renderer.clearDepth();
   renderer.render(scene,floorCam);
   if(camLive&&cfg.glass>0)drawGlass(G.fa,_v1.subVectors(G.fb,G.fa),_v2.subVectors(G.fc,G.fa),_v3.set(0,1,0));
