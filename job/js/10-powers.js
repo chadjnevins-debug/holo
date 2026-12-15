@@ -260,10 +260,10 @@ const SEASON_ICON={spring:'🌸',summer:'☀️',autumn:'🍂',winter:'❄️'};
 const SEAS={cur:null,snow:null,ice:null,t:0,petals:null};
 function seasonApply(first){const si=seasonInfo();const nm=si.name;if(SEAS.cur===nm)return;const was=SEAS.cur;SEAS.cur=nm;
  const tn=SEASON_TINT[nm];ground.material.color.setRGB(tn[0],tn[1],tn[2]);
- try{if(!GRASSM.length)scene.traverse(o=>{if(o.isInstancedMesh&&o.count>=200&&!o.userData.noGrass)GRASSM.push(o);});for(const g of GRASSM){g.material.color.setRGB(tn[0]*(nm==='winter'?.92:1),tn[1],tn[2]);}}catch(e){}
- if(nm==='winter'){if(!SEAS.snow){const sm=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xf3f6fb,roughness:.92,transparent:true,opacity:.86,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,depthWrite:false}));sm.receiveShadow=true;sm.renderOrder=1;scene.add(sm);SEAS.snow=sm;}SEAS.snow.visible=true;
+ try{vegTint();}catch(e){}      // grass, flowers and lavender take the season's tint (and the snow's, if any is lying)
+ if(nm==='winter'){            // the snow itself is not made here: it gathers in the ground's own shader (snwTick)
   if(!SEAS.ice){const ice=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r+.05,56),new THREE.MeshStandardMaterial({color:0xcfe6f5,roughness:.18,metalness:.1,transparent:true,opacity:.93,envMapIntensity:1.4}));ice.rotation.x=-Math.PI/2;ice.position.copy(LAKE.m.position);ice.position.y+=.03;ice.receiveShadow=true;scene.add(ice);SEAS.ice=ice;}SEAS.ice.visible=true;LAKE.frozen=true;}
- else{if(SEAS.snow)SEAS.snow.visible=false;if(SEAS.ice)SEAS.ice.visible=false;LAKE.frozen=false;}
+ else{if(SEAS.ice)SEAS.ice.visible=false;LAKE.frozen=false;}
  if(!first&&was){toast(SEASON_ICON[nm]+' '+nm[0].toUpperCase()+nm.slice(1)+' has come to the meadow.');addNews(SEASON_ICON[nm],nm[0].toUpperCase()+nm.slice(1)+' came to the meadow.');addEvent('The season turned. It is '+nm+' now.');}}
 function seasonTick(dt){if(RT>SEAS.t){SEAS.t=RT+20;seasonApply(false);const nm=SEAS.cur;
   if(nm==='winter'&&W.weather==='clear'&&Math.random()<.12)setWeather('snow');if(nm!=='winter'&&W.weather==='snow'&&Math.random()<.5)setWeather('clear');if(nm==='summer'&&W.weather==='rain'&&Math.random()<.2)setWeather('clear');

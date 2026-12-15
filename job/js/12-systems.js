@@ -1252,7 +1252,7 @@ function nanGuard(){try{for(const o of OBJ.list){const p=o.g&&o.g.position;if(p&
  const k=KS.pos;if(!(isFinite(k.x)&&isFinite(k.z))){k.set(CAMP.pos.x+2,0,CAMP.pos.z+2);softErr('nan','reset Job');}const t=controls.target;if(!(isFinite(t.x)&&isFinite(t.y)&&isFinite(t.z)))t.set(KS.pos.x,1,KS.pos.z);
  if(!(isFinite(controls.az)&&isFinite(controls.el)&&isFinite(controls.r))){controls.az=0;controls.el=.4;controls.r=8;controls.rE=8;}if(!isFinite(controls.rE))controls.rE=controls.r;}catch(e){}}
 // if the phone takes the graphics away (memory pressure), save and come back cleanly instead of sitting on a black screen
-try{canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{saveNow();}catch(_){}try{localStorage.setItem('job.ctxLost',String(Date.now()));}catch(_){}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:#0b0f17;color:#f3e8d2;font:800 16px Nunito,system-ui;text-align:center;padding:20px';d.innerHTML='The graphics needed a moment.<br><span style="font-weight:600;opacity:.7;font-size:13px">Reloading. Your game is saved.</span>';document.body.appendChild(d);setTimeout(()=>location.reload(),1800);},false);}catch(e){}
+try{canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{saveNow();}catch(_){}try{if(!document.hidden)localStorage.setItem('job.ctxLost',String(Date.now()));}catch(_){}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:#0b0f17;color:#f3e8d2;font:800 16px Nunito,system-ui;text-align:center;padding:20px';d.innerHTML='The graphics needed a moment.<br><span style="font-weight:600;opacity:.7;font-size:13px">Reloading. Your game is saved.</span>';document.body.appendChild(d);setTimeout(()=>location.reload(),1800);},false);}catch(e){}
 // a flight recorder that survives a crash, so the next bug report knows what happened last time
 setInterval(()=>{try{localStorage.setItem('job.lastRun',JSON.stringify({t:Date.now(),errs:(window.__ERRS||[]).slice(-12),fps:window.__fpsE?Math.round(window.__fpsE):null,ppl:people().length,heap:performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):null,info:renderer?{g:renderer.info.memory.geometries,t:renderer.info.memory.textures}:null}));}catch(e){}},15000);
 const PREV_RUN=(()=>{try{return JSON.parse(localStorage.getItem('job.lastRun')||'null');}catch(e){return null;}})();
@@ -1272,7 +1272,7 @@ const CAVEASK={btn:null,ok:false};
  CAVEASK.btn.style.display=n&&!CAVEASK.ok?'block':'none';if(n&&CAVEASK.ok){CAVEASK.ok=false;return true;}if(!n)CAVEASK.ok=false;return false;};}
 setInterval(()=>{try{if((CAVE.on&&!CAVE.scene)||(DRM.on&&!DRM.scene)||(!CAVE.on&&!DRM.on&&K.anchor.parent!==scene))sceneRescue('scene mismatch');}catch(e){}},3000);
 // after the phone took the graphics away, start the next session lighter so it can't happen again straight away
-{let lost=0;try{lost=+localStorage.getItem('job.ctxLost')||0;}catch(e){}if(lost&&Date.now()-lost<36*3600e3){try{dprCap=Math.min(dprCap,1.3);dprCur=Math.min(dprCur,1.3);renderer.setPixelRatio(dprCur);resize();sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}PERF.shadowEvery=Math.max(PERF.shadowEvery,4);PERF.tier=0;SAFE.light=true;}catch(e){}}}
+{let lost=0;try{lost=+localStorage.getItem('job.ctxLost')||0;}catch(e){}if(lost&&Date.now()-lost<15*60e3){try{dprCap=Math.min(dprCap,1.5);dprCur=Math.min(dprCur,1.5);renderer.setPixelRatio(dprCur);resize();sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}SAFE.light=true;}catch(e){}}}
 setTimeout(()=>{try{Object.assign(window.__JOB,{sceneRescue,CAVEASK,caveNear});}catch(e){}},0);
 /* ===== the real culprit: one object with a broken size poisoned the shared obstacle list, and everyone who steered around it got a broken position ===== */
 const BADOBS=new Set();
@@ -1666,7 +1666,7 @@ function cvIdle(){if(!CAVE.on||!CAVE.origin)return;if(KS.cur||KS.queue.length||T
   const pl=new THREE.Plane(new THREE.Vector3(0,1,0),-CAVE.floorY);const p=new THREE.Vector3();if(ray.ray.intersectPlane(pl,p)){cvWalk(p.x,p.z);try{poof(p.clone().add(new THREE.Vector3(0,.05,0)),4,'#ffd890');}catch(_){} }}catch(err){softErr('cave tap',err);}},{passive:true});}
 // make the way in obvious: a button in the powers menu, and a brighter, bigger mouth
 setTimeout(()=>{try{const panel=document.getElementById('pwPanel');const ref=document.getElementById('pCreate');if(panel&&ref&&!document.getElementById('pCave')){const b=document.createElement('button');b.className='pw glass';b.id='pCave';b.innerHTML='<i class="pl">Send him to the cave</i>🕳️';ref.after(b);b.addEventListener('click',ev=>{ev.stopPropagation();document.body.classList.remove('pwOpen');try{caveGo();}catch(_){}});}}catch(e){}
- try{const g=caveEntrance();if(g&&!g.userData.big){g.userData.big=1;g.scale.setScalar(1.35);const tm=new THREE.MeshStandardMaterial({color:0x5a4030,roughness:1});for(const sx of [-3.4,3.4]){const t=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,1.5,6),tm);t.position.set(sx,.75,.8);g.add(t);const f=new THREE.Sprite(new THREE.SpriteMaterial({map:radTex('rgba(255,200,120,1)','rgba(255,120,40,0)'),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));f.scale.set(.9,1.2,1);f.position.set(sx,1.6,.8);g.add(f);const L=new THREE.PointLight(0xffa860,1.2,7,1.5);L.position.set(sx,1.6,1);g.add(L);}}}catch(e){}},1500);
+ try{const g=caveEntrance();if(g&&!g.userData.big){g.userData.big=1;g.scale.setScalar(1.35);const tm=new THREE.MeshStandardMaterial({color:0x5a4030,roughness:1});for(const sx of [-3.4,3.4]){const t=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,1.5,6),tm);t.position.set(sx,.75,.8);g.add(t);const f=new THREE.Sprite(new THREE.SpriteMaterial({map:radTex('rgba(255,200,120,1)','rgba(255,120,40,0)'),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));f.scale.set(.9,1.2,1);f.position.set(sx,1.6,.8);g.add(f);/* the glow sprite is the torch: a real light here cost every pixel of every frame for a pool of light a hundred paces away */}}}catch(e){}},1500);
 setTimeout(()=>{try{Object.assign(window.__JOB,{CV,CV21,cvSearch,cvMural,cvTunnel,cvAltar,cvBeast,cvGoDeep,cvWalk});}catch(e){}},0);
 
 /* ---- more life: new moves for Job, new things for him and the villagers to do ---- */
@@ -4197,28 +4197,7 @@ function nmRename(o,to){if(!o||!o.alive||!o.person||!o.spec)return null;const ol
    body.querySelectorAll('.vbBtns').forEach(row=>{const b0=row.querySelector('[data-id]');const id=b0?+b0.dataset.id:NaN;if(!ids.has(id)||row.querySelector('.nm48'))return;const o=people().find(q=>q.id===id);if(!o)return;const b=document.createElement('button');b.className='chip glass nm48';b.textContent=o._nm48?'🎲 Another name':'✏️ New name';
     b.addEventListener('click',e=>{e.stopPropagation();try{nmRename(o);renderVillage();}catch(err){softErr('rename',err);}});row.appendChild(b);});}catch(e){}};}
 
-/* ---------- snow you can read: shaded, drifted, settling when it falls and melting when it stops ---------- */
-const SNW={c:0,mesh:null,first:true,geo:null};
-SEAS.snow=SEAS.snow&&SEAS.snow.isMesh?(scene.remove(SEAS.snow),{visible:false}):{visible:false};   // the old flat white sheet is not used any more
-function snwMesh(){if(SNW.mesh)return SNW.mesh;const src=groundGeo,g=new THREE.BufferGeometry();g.setIndex(src.index);g.setAttribute('position',src.attributes.position);g.setAttribute('normal',src.attributes.normal);if(src.attributes.uv)g.setAttribute('uv',src.attributes.uv);
- const P=src.attributes.position,N=src.attributes.normal,n=P.count,col=new Float32Array(n*4);const Lx=.42,Ly=.8,Lz=.43,cp=CAMP.pos;
- for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);
-  const f=clamp((nx*Lx+ny*Ly+nz*Lz-.62)/.3,0,1);                 // a soft light from the south-east, baked in: slopes and hollows read under a flat grey sky
-  const dr=vn(x*.09+3,z*.09)*.65+vn(x*.31,z*.31+7)*.35;           // long drifts and small ripples
-  const b=.6+f*.36+(dr-.5)*.6,cool=clamp((1-f)*.6+(.5-dr)*.6,0,1);
-  let a=1-smooth(.16,.4,1-ny)*.88;                                // it does not lie on steep ground
-  a*=.4+.6*smooth(1.1,3.4,Math.hypot(x-cp.x,z-cp.z));             // trodden thin round the fire
-  a*=.3+.7*smooth(PONDC.r+.1,PONDC.r+1.3,Math.hypot(x-PONDC.x,z-PONDC.z));a*=.3+.7*smooth(LAKEC.r+.1,LAKEC.r+1.6,Math.hypot(x-LAKEC.x,z-LAKEC.z));
-  a*=.62+.38*smooth(.3,.62,vn(x*.21+11,z*.21)*.62+vn(x*.83,z*.83+5)*.38);            // broken cover: earth and grass show through in patches instead of one white sheet
-  col[i*4]=.41*b*(1-cool*.28);col[i*4+1]=.47*b*(1-cool*.13);col[i*4+2]=.58*b;col[i*4+3]=a;}
- g.setAttribute('color',new THREE.BufferAttribute(col,4));SNW.geo=g;
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0,transparent:true,opacity:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,depthWrite:false}));
- m.receiveShadow=true;m.renderOrder=1;m.visible=false;m.frustumCulled=false;m.userData.noGrass=1;scene.add(m);SNW.mesh=m;return m;}
-function snwTick(dt){if(ground.material.emissive)ground.material.emissive.setRGB(0,0,0);                    // no more white glow washing the ground out
- if(SEAS.cur==null)return;const winter=SEAS.cur==='winter',want=winter?1:(W.snow>.35?.72:0);                        // outside winter a snowfall leaves a dusting, not a blanket
- if(SNW.first){SNW.first=false;SNW.c=winter?1:(W.weather==='snow'?.72:0);}else SNW.c+=clamp(want-SNW.c,-dt/55,dt/(winter?10:38));
- if(SNW.c>.004){const m=snwMesh();m.visible=true;m.material.opacity=.93*smooth(0,1,SNW.c);}else if(SNW.mesh)SNW.mesh.visible=false;}
-{const _uw48=updWorld;updWorld=function(dt){_uw48(dt);try{snwTick(dt);}catch(e){softErr('snow',e);}};}
+/* ---------- snow you can read: it gathers when it falls and melts when it stops. The snow now lies in the ground's own shader; all of it (SNW, snwTick) is with the weather in 04-world.js ---------- */
 
 setTimeout(()=>{try{Object.assign(window.__JOB,{DR48,drZone,drVia,FC,fcApply,fcThin,fcMover,NM48,nmDupes,nmRename,nmTaken,nmMade,freeName:l=>freeName(l),NAMES39,NEWCOMERS,SNW,snwMesh,snwTick,SEAS,seasonApply,setWeather:w=>setWeather(w),HOMES,wrapA});}catch(e){}},0);
 
@@ -4530,7 +4509,7 @@ function duoTick(dt){const now=performance.now();if(now>DUO.chk){DUO.chk=now+160
  if(px!==DUO.off||DUO.force){DUO.off=px;DUO.force=false;try{if(PIP.active)return;const w=innerWidth,h=innerHeight;if(px>0)camera.setViewOffset(w,h,px,0,w,h);else if(camera.view&&camera.view.enabled)camera.clearViewOffset();}catch(e){}}}
 {const _rs52=resize;resize=function(){const r=_rs52.apply(this,arguments);try{duoClasses();if(PIP.active&&camera.view&&camera.view.enabled){camera.clearViewOffset();DUO.off=0;DUO.cur=0;}}catch(e){}return r;};}
 duoClasses();addEventListener('resize',()=>{try{duoClasses();}catch(e){}});
-(function duoLoop(t0){let last=performance.now();const f=()=>{requestAnimationFrame(f);const n=performance.now(),dt=Math.min(.1,(n-last)/1000);last=n;try{duoTick(dt);}catch(e){}};requestAnimationFrame(f);})();
+(function duoLoop(t0){let last=performance.now();const f=()=>{const n=performance.now(),dt=Math.min(.1,(n-last)/1000);last=n;try{duoTick(dt);}catch(e){}if(MOBILE&&!DUO.w&&!DUO.off&&!DUO.cur)setTimeout(()=>requestAnimationFrame(f),500);else requestAnimationFrame(f);};requestAnimationFrame(f);})();
 setTimeout(()=>{try{Object.assign(window.__JOB,{DUO,duoClasses,duoPanel,duoTick});}catch(e){}},0);
 
 /* ================= talk 53: villagers wait their turn to speak, and a mark over the head shows whose voice you are hearing ================= */
@@ -4576,18 +4555,7 @@ function spkTick(){const who=spkWho();SPK.who=who;let carried=false;
 {const _un53=updNB;updNB=function(){const r=_un53.apply(this,arguments);try{spkTick();}catch(e){}return r;};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{SPK,spkWho,spkTick,spkMark,npcSay,NB,CAP,VOICE,KS,speakLine53:(...a)=>speakLine(...a),spkRT:()=>RT});}catch(e){}},0);
 
-/* ================= snow 54: snowfall that reads as snow, not as white-out. A darker slate sky, far less haze, bigger flakes, frosted grass. ================= */
-const SN54={top:new THREE.Color('#33415a'),hor:new THREE.Color('#6b7b96'),cb:new THREE.Color('#47556c'),cl:new THREE.Color('#97a4b8'),fog:new THREE.Color('#55647d'),frost:new THREE.Color(.78,.7,.5),last:-1,base:new THREE.Color()};
-function sn54Tick(dt){const s=W.snow||0;
- if(s>.01){const k=s*(1-W.night*.6);
-  SU.uTop.value.lerp(SN54.top,k*.6);SU.uHorizon.value.lerp(SN54.hor,k*.55);SU.uCloudBase.value.lerp(SN54.cb,k*.55);SU.uCloudLit.value.lerp(SN54.cl,k*.4);
-  scene.fog.color.lerp(SN54.fog,k*.75);scene.fog.density=.0055+W.rain*.01+s*.004+W.fog*.05;      // was .012 for snow: the far meadow no longer vanishes into white
-  renderer.toneMappingExposure*=1-s*.1*(1-W.night);hemi.intensity*=1-s*.1;
-  snowMat.size=.07+s*.075;snowMat.opacity=Math.min(1,s*1.05);}
- else if(snowMat.size!==.07)snowMat.size=.07;
- // grass under snow: dry and dull instead of summer green
- const c=Math.round(clamp((SNW.c||0),0,1)*20)/20,key=c+'|'+SEAS.cur;if(key!==SN54.last&&SEAS.cur&&GRASSM.length){SN54.last=key;const tn=SEASON_TINT[SEAS.cur];SN54.base.setRGB(tn[0]*(SEAS.cur==='winter'?.92:1),tn[1],tn[2]);for(const g of GRASSM)g.material.color.copy(SN54.base).lerp(SN54.frost,c*.7).multiplyScalar(1-c*.2);}}
-{const _uw54=updWorld;updWorld=function(dt){_uw54(dt);try{sn54Tick(dt);}catch(e){softErr('snow54',e);}};}
+/* ================= snow 54: snowfall that reads as snow, not as white-out. The sky, the light, the flakes and the straw grass are part of the weather now (SN54, sn54Tick in 04-world.js). ================= */
 setTimeout(()=>{try{Object.assign(window.__JOB,{SN54,sn54Tick,GRASSM,scene54:scene,snowMat54:snowMat});}catch(e){}},0);
 
 /* ================= stage 54: stages you can stand on. People step up onto a stage instead of bumping into it or standing inside it,
@@ -6122,9 +6090,12 @@ $('#spaceDown').addEventListener('click',e=>{e.stopPropagation();sendDown();});$
 document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('immersive')&&e.clientY<60){document.body.classList.add('peek');clearTimeout(window.__pk);window.__pk=setTimeout(()=>document.body.classList.remove('peek'),4000);}},true);
 $('#fateCard').addEventListener('click',()=>{$('#fateCard').classList.remove('show');clearTimeout(FATE.t);stopNarration();});$('#wSync').addEventListener('click',syncClock);
 $('#wPip').addEventListener('click',()=>{PIP.active?stopPiP():startPiP();});
-function frame(){requestAnimationFrame(frame);const g=coolGap();if(g){const n=performance.now();if(n-COOL.lastF<g-5)return;COOL.lastF=n;}COOL.k=g?g/16.667:1;COOL.n++;tick();}
-function tick(){const now=performance.now()/1000;if(!document.hidden&&last)adaptRes((now-last)*1000/(COOL.k||1));const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),now-last);last=now;RT+=dt0;
- const sp=WATCH.speed||1,ag=Math.min(sp,4),steps=Math.max(ag>1?Math.round(ag):1,Math.ceil(dt0*ag/(.0501*(window.__dtScale||1)))),dt=dt0*ag/steps;if(sp>1)SKEW+=dt0*(sp-1)*1000;
+function frame(ts){requestAnimationFrame(frame);if(!(ts>0))ts=performance.now();const d=ts-COOL.lastTs;COOL.lastTs=ts;if(d>6&&d<12){if(++COOL.small>=8)COOL.per=8.333;}else if(d>=12)COOL.small=0;
+ if(!coolPaced()){COOL.step=0;COOL.k=1;COOL.n++;tick(ts);return;}
+ const step=Math.max(1,Math.round(1000/COOL.rate/COOL.per))*COOL.per;if(ts<COOL.next-COOL.per*.5)return;{const e=ts-COOL.next;COOL.next=(e>step)?ts+step:COOL.next+step+(Math.abs(e)<COOL.per*.5?e*.15:0);}
+ COOL.step=step;COOL.k=step/16.667;COOL.lastF=ts;COOL.n++;tick(ts);}
+function tick(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,now-last);if(!document.hidden&&last)adaptRes(el*1000);{const p=COOL.per/1000;if(COOL.step&&el>p*.5&&el<p*6.5)el=Math.round(el/p)*p;}const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),el);last=now;RT+=dt0;
+ const sp=WATCH.speed||1,ag=Math.min(sp,4),steps=Math.max(ag>1?Math.round(ag):1,Math.ceil(dt0*ag/(.0501*(window.__dtScale||1))-1e-6)),dt=dt0*ag/steps;if(sp>1)SKEW+=dt0*(sp-1)*1000;
  for(let i=0;i<steps;i++){T+=dt;
  safeStep('world',updWorld,dt);safeStep('job',updJob,dt);safeStep('objects',updObjects,dt);safeStep('butterflies',updButterflies,dt);try{if(running&&!startOpen&&Math.random()<dt/20)situationCheck(false);}catch(e){stepErr('situation',e);}safeStep('apples',updApples,dt);safeStep('particles',updParticles,dt);
  if(running&&!startOpen&&!S.dead){try{updNeeds(dt*sp/ag);decide();}catch(e){stepErr('decide',e);}}}nanGuard();

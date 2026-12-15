@@ -2,25 +2,51 @@
 const DPR_MAX=Math.min(window.devicePixelRatio||1,GFX==='smooth'?1.5:GFX==='sharp'?3:(MOBILE?2.5:2));const PIX_BUDGET=GFX==='smooth'?1.3e6:GFX==='sharp'?6e6:(MOBILE?2.7e6:2.4e6);const DPR_MIN=GFX==='sharp'?Math.min(2,DPR_MAX):GFX==='smooth'?1:(MOBILE?1.2:1);let dprCap=DPR_MAX,dprCur=dpr,ftAvg=16.7,dprT=0,slowN=0,fastN=0;
 function fitDpr(w,h){return Math.max(DPR_MIN,Math.min(dprCap,Math.sqrt(PIX_BUDGET/(w*h))));}
 dprCur=Math.max(DPR_MIN,Math.min(DPR_MAX,GFX==='sharp'?3:MOBILE?1.75:2,Math.sqrt(PIX_BUDGET/Math.max(1,innerWidth*innerHeight))));
-function resize(){if(PIP.active){renderer.setPixelRatio(1);renderer.setSize(PIP.w,PIP.h,false);camera.aspect=PIP.w/PIP.h;camera.fov=44;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(1);composer.setSize(PIP.w,PIP.h);}return;}const w=innerWidth,h=innerHeight;dprCur=Math.min(dprCur,fitDpr(w,h));if(!(dprCur>0))dprCur=fitDpr(w,h);renderer.setPixelRatio(dprCur);renderer.setSize(w,h,false);const a=w/h;camera.aspect=a;CAMFOV=clamp(45+(.75-a)*38,40,56);camera.fov=CAMFOV;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(dprCur);composer.setSize(w,h);}document.documentElement.classList.toggle('big',Math.min(w,h)>=600);document.documentElement.classList.toggle('wide',a>1.05);}
+function resize(){if(PIP.active){renderer.setPixelRatio(1);renderer.setSize(PIP.w,PIP.h,false);camera.aspect=PIP.w/PIP.h;camera.fov=44;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(1);composer.setSize(PIP.w,PIP.h);}return;}const w=innerWidth,h=innerHeight;dprCur=Math.min(dprCur,fitDpr(w,h));if(!(dprCur>0))dprCur=fitDpr(w,h);if(QG.lad){const keep=QG.lad[QG.lvl];QG.lad=qgLadder();QG.lvl=qgNear(Math.min(keep,dprCur));dprCur=QG.lad[QG.lvl];QG.hold=Math.max(QG.hold,1500);qgReset();}renderer.setPixelRatio(dprCur);renderer.setSize(w,h,false);const a=w/h;camera.aspect=a;CAMFOV=clamp(45+(.75-a)*38,40,56);camera.fov=CAMFOV;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(dprCur);composer.setSize(w,h);}document.documentElement.classList.toggle('big',Math.min(w,h)>=600);document.documentElement.classList.toggle('wide',a>1.05);}
 function fpsTick(dtms){if(!FPSM.on)return;if(!FPSM.el){FPSM.el=document.createElement('div');FPSM.el.id='fpsM';document.body.appendChild(FPSM.el);}FPSM.n++;FPSM.t+=dtms;if(FPSM.t>500){const f=FPSM.n*1000/FPSM.t;FPSM.el.textContent=Math.round(f)+' fps · '+dprCur.toFixed(2)+'x';FPSM.el.style.color=f<28?'#ff6b6b':f<45?'#ffd166':'#7dff9a';FPSM.n=0;FPSM.t=0;}}
-function adaptRes(dtms){fpsTick(dtms*(COOL.k||1));if(PIP.active)return;if(dtms>250)return;ftAvg+=(dtms-ftAvg)*.05;dprT+=dtms;if(dprT<1000)return;dprT=0;const w=innerWidth,h=innerHeight,fit=fitDpr(w,h);let n=dprCur;
- if(ftAvg>21.5){slowN++;fastN=0;}else if(ftAvg<18){fastN++;slowN=0;}else{slowN=0;fastN=0;}
- if(slowN>=2){slowN=0;
-  if(PERF.shadowEvery<4){PERF.shadowEvery++;}                                  // 1) refresh shadows less often
-  else if(!PERF.thinned){PERF.thinned=true;thinGrass(.7);}                       // 2) thin out the far grass
-  else if(dprCur>DPR_MIN+.05)n=Math.max(DPR_MIN,dprCur-.15);                     // 3) then lower resolution a little
-  else if(PERF.tier>0){PERF.tier--;if(sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}}
-  else if(dprCur>.95)n=Math.max(.9,dprCur-.15);}
- else if(fastN>=3){fastN=0;if(dprCur<fit-.05)n=Math.min(fit,dprCur+.1);else if(PERF.shadowEvery>2)PERF.shadowEvery--;}
- if(Math.abs(n-dprCur)>.04){dprCur=n;renderer.setPixelRatio(n);renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(n);composer.setSize(w,h);}}}
-function thinGrass(k){scene.traverse(o=>{if(o.isInstancedMesh&&o.count>3000&&!o.userData.thin){o.userData.thin=1;o.userData.full=o.count;o.count=Math.round(o.count*k);}});}
+/* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
+const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0};
+function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GFX==='auto'?2:DPR_MAX),L=[+top.toFixed(2)];for(let d=top*.85;d>DPR_MIN*1.1;d*=.85)L.push(+d.toFixed(2));if(L[L.length-1]>DPR_MIN+.04)L.push(DPR_MIN);if(GFX==='auto')L.push(+Math.max(.9,L[L.length-1]*.85).toFixed(2));return L;}
+function qgNear(v){let b=0;for(let i=1;i<QG.lad.length;i++)if(Math.abs(QG.lad[i]-v)<Math.abs(QG.lad[b]-v))b=i;return b;}
+function qgReset(){QG.winT=0;QG.iv=[];}
+function qgInit(){QG.lad=qgLadder();QG.map0=sun.shadow.mapSize.x;let l=qgNear(dprCur);const t=performance.now();QG.upAt=t+30000;QG.rAt=t+12000;
+ try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.v===window.__JOBV&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0)l=Math.max(l,qgNear(Math.min(s.d,QG.lad[0])));}catch(e){}
+ qgLevel(l,true);QG.hold=3000;}
+function qgLevel(l,quiet){const L=QG.lad;l=Math.max(0,Math.min(L.length-1,l));if(l===QG.lvl)return;QG.lvl=l;const n=L[l],w=innerWidth,h=innerHeight;
+ if(Math.abs(n-dprCur)>.04){dprCur=n;renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(w,h);}QG.changes++;}
+ const low=L.length>1&&l===L.length-1,map=low?Math.min(QG.map0,1024):QG.map0;
+ if(sun.shadow.mapSize.x!==map){sun.shadow.mapSize.set(map,map);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}renderer.shadowMap.needsUpdate=true;}
+ if(low!==PERF.thinned){PERF.thinned=low;thinGrass(low?.7:1);}
+ QG.hold=2000;QG.clean=0;QG.bad=0;qgReset();if(!quiet){try{localStorage.setItem('job.qg',JSON.stringify({d:L[l],w,h,g:GFX,v:window.__JOBV,t:Date.now()}));}catch(e){}}}
+function qgRate(r){if(r===COOL.rate)return;COOL.rate=r;COOL.next=0;QG.hold=700;QG.clean=0;QG.bad=0;qgReset();}
+function qgJudge(step,per){const a=QG.iv,n=a.length;let late=0;for(let i=0;i<n;i++)if(a[i]>step+per*.5)late++;a.sort((x,y)=>x-y);const med=n?a[n>>1]:step;QG.iv=[];QG.winT=0;return {f:n?late/n:0,slow:med>step*1.06,far:med>step*1.75};}
+function adaptRes(dtms){fpsTick(dtms);if(PIP.active)return;if(!QG.lad)qgInit();
+ const per=COOL.per,step=COOL.step||Math.max(per,16.667),auto=MOBILE&&!COOL.on&&coolPaced(),ts=performance.now();
+ if(!auto&&COOL.rate===60){QG.probe=null;qgRate(30);}                                 // "Keep cool" was switched on: an even 30 at once
+ if(dtms>250){qgReset();QG.hold=Math.max(QG.hold,1000);return;}                       // a hitch or a return from the background is not evidence
+ if(QG.hold>0){QG.hold-=dtms;return;}                                                 // let a change settle before judging it
+ ftAvg+=(dtms-ftAvg)*.05;QG.iv.push(dtms);QG.winT+=dtms;
+ if(QG.probe){if(QG.winT<1000)return;const j=qgJudge(step,per),p=QG.probe;p.t+=1000;     // on trial after a step up: out at the first bad second
+  if(j.f>.12||j.slow){QG.probe=null;if(p.kind==='rate'){if(p.to===60)QG.r60Fail++;qgRate(p.from);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}else{qgLevel(p.from);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}
+  else if(p.t>=6000)QG.probe=null;return;}
+ if(QG.winT<2000)return;const j=qgJudge(step,per);
+ if(j.f>=.5||j.far||((j.f>=.2||j.slow)&&++QG.bad>=2)){QG.bad=0;QG.clean=0;
+  if(COOL.rate===60){qgRate(30);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}            // 1) 60 -> 30: free and instant
+  else if(QG.lvl<QG.lad.length-1){qgLevel(QG.lvl+(j.far?2:1));QG.upAt=ts+QG.upBack;}                // 2) one rung of resolution (two if far off)
+  else if(COOL.rate===30&&coolPaced()){qgRate(20);QG.rAt=ts+QG.rBack;}                              // 3) last resort: an even 20 beats a ragged 24
+  return;}
+ if(j.f<.2&&!j.slow)QG.bad=0;if(j.f<=.03&&!j.slow)QG.clean+=2000;else QG.clean=0;
+ if(QG.clean<20000)return;
+ if(COOL.rate===20&&ts>=QG.rAt){QG.probe={kind:'rate',from:20,to:30,t:0};qgRate(30);return;}
+ if(auto&&COOL.rate===30&&QG.lvl<=qgNear(1.75)&&ts>=QG.rAt&&per<20){QG.probe={kind:'rate',from:30,to:60,t:0};qgRate(60);return;}
+ if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0};qgLevel(QG.lvl-1);}}
+function thinGrass(k){for(const o of VEG)if(o.userData.veg==='grass'){o.userData.thin=k<1?1:0;o.userData.thinK=k;}vegSnow(VEG.q);}   // only notes the wish (1 brings every blade back): vegSnow sets the count, so snow and thinning never fight over it
 let rzT=0;const rz=()=>{clearTimeout(rzT);rzT=setTimeout(()=>{dprCur=Math.min(fitDpr(innerWidth,innerHeight),Math.max(dprCur,DPR_MIN));resize();},60);};
 addEventListener('resize',rz);addEventListener('orientationchange',rz);if(window.visualViewport)visualViewport.addEventListener('resize',rz);try{new ResizeObserver(rz).observe(document.documentElement);}catch(e){}
 if(window.visualViewport){const vv=window.visualViewport;const u=()=>{const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty('--kb',kb+'px');};vv.addEventListener('resize',u);vv.addEventListener('scroll',u);}
 resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
-function render(){if(DRM.on||CAVE.on){renderer.render(DRM.on?DRM.scene:CAVE.scene,camera);return;}PERF.frameN++;if(PERF.frameN%(PERF.tier>=2?PERF.shadowEvery:PERF.shadowEvery+1)===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
+function render(){if(DRM.on||CAVE.on){renderer.render(DRM.on?DRM.scene:CAVE.scene,camera);return;}PERF.frameN++;PERF.shadowEvery=coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
 function skillWord(v){return v<20?'novice':v<40?'learning':v<60?'capable':v<80?'skilled':'master';}
@@ -226,7 +252,7 @@ function buildCamp(){if(CAMPFIRE)return;const C=campState();const gy=p=>gY(p.x,p
  for(let i=0;i<5;i++){const a=i/5*TAU;const l=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.62,7),logM);l.position.set(Math.sin(a)*.13,.16,Math.cos(a)*.13);l.lookAt(fg.position.x,fg.position.y+.5,fg.position.z);l.rotateX(Math.PI/2);l.castShadow=true;fg.add(l);}
  const flameM=new THREE.MeshStandardMaterial({color:LC('#ffb347'),emissive:LC('#ff7b1c'),emissiveIntensity:1.8,transparent:true,opacity:.88,depthWrite:false});
  const fl=[];for(let i=0;i<3;i++){const f=new THREE.Mesh(new THREE.ConeGeometry(.13-i*.03,.46-i*.1,7),flameM);f.position.set((i-1)*.05,.34-i*.03,(i%2)*.04);fg.add(f);fl.push(f);}
- const light=new THREE.PointLight(0xff8a3a,0,8,1.6);light.position.set(0,.7,0);fg.add(light);
+ const light=campLight;light.intensity=0;light.position.set(0,.7,0);fg.add(light);
  CAMPFIRE={alive:true,camp:true,id:-1,spec:{name:'campfire',doused:!!C.doused},g:fg,flames:fl,light,flameM,size:new THREE.Vector3(1,.5,1)};
  // log seats around the fire
  for(const s of CAMP.seats){const sg=new THREE.Group();sg.position.set(s.p.x,gy(s.p),s.p.z);sg.rotation.y=s.yaw;const lg=new THREE.Mesh(new THREE.CylinderGeometry(.2,.21,1.15,10),logM);lg.rotation.z=Math.PI/2;lg.position.y=.22;lg.castShadow=true;lg.receiveShadow=true;sg.add(lg);
@@ -242,8 +268,9 @@ function buildCamp(){if(CAMPFIRE)return;const C=campState();const gy=p=>gY(p.x,p
  for(let r=0;r<3;r++)for(let c=0;c<6;c++){const p=new THREE.Group();p.position.set(-1+c*.4,.1,-.5+r*.5);const lf=new THREE.Mesh(new THREE.ConeGeometry(.09,.3,5),leafM);lf.position.y=.15;p.add(lf);const lf2=lf.clone();lf2.rotation.z=.5;lf2.position.x=.05;p.add(lf2);const fr=new THREE.Mesh(new THREE.SphereGeometry(.06,7,5),fruitM);fr.position.y=.02;fr.scale.y=1.6;p.add(fr);p.userData.fruit=fr;gg.add(p);CAMPV.plants.push(p);}
  clearGrass([[CAMP.pos,2.7],[CAMP.block,1.5],[CAMP.garden,1.9]]);updCampVisuals(true);}
 // trampled ground: take grass and flowers out of the camp, the woodpile and the garden
-const GRASSM=[];function clearGrass(zones){if(!zones||!zones.length)return;if(!GRASSM.length)scene.traverse(o=>{if(o.isInstancedMesh&&o.count>=200&&!o.userData.noGrass)GRASSM.push(o);});const m4=new THREE.Matrix4(),pos=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
- for(const o of GRASSM){const a=o.instanceMatrix.array,n=o.userData.full||o.count;let ch=false;for(let i=0;i<n;i++){const b=i*16;if(a[b]===0&&a[b+1]===0&&a[b+2]===0)continue;const x=a[b+12],z=a[b+14];for(const [c,r] of zones){const dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz<r*r){o.getMatrixAt(i,m4);m4.decompose(pos,q,sc);sc.set(0,0,0);m4.compose(pos,q,sc);o.setMatrixAt(i,m4);ch=true;break;}}}if(ch)o.instanceMatrix.needsUpdate=true;}}
+const GRASSM=[];function grassList(){if(!GRASSM.length)scene.traverse(o=>{if(o.isInstancedMesh&&(o.userData.n0||o.count)>=200&&!o.userData.noGrass)GRASSM.push(o);});return GRASSM;}
+function clearGrass(zones){if(!zones||!zones.length)return;const m4=new THREE.Matrix4(),pos=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
+ for(const o of grassList()){const a=o.instanceMatrix.array,n=o.userData.n0||o.count;/* every blade that was planted, also the ones snow or thinning hide right now */let ch=false;for(let i=0;i<n;i++){const b=i*16;if(a[b]===0&&a[b+1]===0&&a[b+2]===0)continue;const x=a[b+12],z=a[b+14];for(const [c,r] of zones){const dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz<r*r){o.getMatrixAt(i,m4);m4.decompose(pos,q,sc);sc.set(0,0,0);m4.compose(pos,q,sc);o.setMatrixAt(i,m4);ch=true;break;}}}if(ch)o.instanceMatrix.needsUpdate=true;}}
 function updCampVisuals(force){if(!CAMPV.stack)return;const C=campState();const n=Math.max(0,Math.min(24,Math.round(C.wood)));if(force||CAMPV.n!==n){CAMPV.n=n;CAMPV.stack.clear();for(let i=0;i<n;i++){const row=Math.floor(i/6),k=i%6;const l=new THREE.Mesh(CAMPV.logGeo,CAMPV.logM);l.rotation.x=Math.PI/2;l.position.set((k-2.5)*.172+(row%2)*.086,.081+row*.152,0);l.castShadow=true;l.receiveShadow=false;CAMPV.stack.add(l);}}
  const g=clamp(C.garden.growth,0,1);for(const p of CAMPV.plants){p.scale.setScalar(.25+g*.85);p.userData.fruit.visible=g>=1;}}
 function updCamp(dt){if(!CAMPFIRE)return;const C=campState(),f=CAMPFIRE;const lit=!f.spec.doused&&C.wood>0;C.doused=f.spec.doused;

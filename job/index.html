@@ -12,6 +12,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;color:var(--ink);font-family:Nunito,system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .glass{background:var(--glass);border:1.5px solid var(--line);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 4px 18px rgba(20,60,110,.18)}
+html.mobile{--glass:rgba(255,255,255,.84)}html.mobile .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
 button{font:inherit;color:inherit;cursor:pointer}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5}
 #top>*{pointer-events:auto}
@@ -331,7 +332,7 @@ html.big #cap{font-size:16px;max-width:300px}
     <div class="row">Land size<select class="sel" id="landSel"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="huge">Huge</option><option value="vast">Vast</option></select></div>
     <div class="row"><span>Graphics<br><span class="dim" style="font-size:11px">Smooth = faster, Sharp = crisper</span></span><select class="sel" id="gfxSel"><option value="auto">Auto</option><option value="smooth">Smooth</option><option value="sharp">Sharp</option></select></div>
     <div class="row"><span>Art style<br><span class="dim" style="font-size:11px">Classic is the original look</span></span><select id="styleSel" aria-label="Art style"><option value="classic">🎬 Classic</option><option value="animated">🎨 Animated</option></select></div>
-    <div class="row"><span>Keep cool<br><span class="dim" style="font-size:11px">Draws fewer frames so the phone stays cooler</span></span><button class="tog" id="tCool" aria-label="Keep cool"></button></div>
+    <div class="row"><span>Keep cool<br><span class="dim" style="font-size:11px">An even 30 frames a second, so the phone stays cooler</span></span><button class="tog" id="tCool" aria-label="Keep cool"></button></div>
     <div class="row">Show frame rate<button class="tog" id="tFps" aria-label="Show frame rate"></button></div>
     <div class="row">Villager activity icons<button class="tog" id="tIcons" aria-label="Villager activity icons"></button></div>
     <div class="row">Save files<button class="chip" id="setSaves" style="font-size:13px">📚 Open</button></div>
@@ -380,7 +381,7 @@ html.big #cap{font-size:16px;max-width:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
-(function(){window.__JOBV="8d31f080";var F=[["01-core.js", "1beda66469"], ["02-character.js", "a45b6e6e09"], ["03-autonomy.js", "2b14b2dcb2"], ["04-world.js", "f62f21d8ad"], ["05-sound.js", "7af547b856"], ["06-input.js", "19b369bf18"], ["07-mind.js", "037684fde6"], ["08-loop.js", "094ea9e768"], ["09-village.js", "d371386e5b"], ["10-powers.js", "f3b23db69d"], ["11-adventures.js", "47368a932d"], ["12-systems.js", "c3bef42de5"]];var tries=0;
+(function(){window.__JOBV="3b1bb30e";var F=[["01-core.js", "c5cca66aee"], ["02-character.js", "a45b6e6e09"], ["03-autonomy.js", "2b14b2dcb2"], ["04-world.js", "8c03e92a62"], ["05-sound.js", "98d6ebdeb8"], ["06-input.js", "19b369bf18"], ["07-mind.js", "2f2fc8faf8"], ["08-loop.js", "702dc8a200"], ["09-village.js", "d371386e5b"], ["10-powers.js", "dc9298c5f4"], ["11-adventures.js", "e8debf0176"], ["12-systems.js", "485f035edf"]];var tries=0;
 window.__jobLine=function(n){var M=window.__JOBMAP||[];for(var i=M.length-1;i>=0;i--){if(n>=M[i][1])return M[i][0]+':'+(n-M[i][1]+1);}return 'line '+n;};
 function fail(){var el=document.getElementById('err');el.innerHTML='<div style="text-align:center;max-width:320px"><div style="margin-bottom:12px">Couldn\'t load the game files. Check your connection.</div><button id="errRetry2" style="border:0;border-radius:14px;padding:12px 22px;font:800 15px Nunito,system-ui;background:linear-gradient(180deg,#f3cf86,#d9a54e);color:#2b1e0c">Try again</button></div>';el.style.display='grid';var b=document.getElementById('errRetry2');if(b)b.onclick=function(){location.reload();};}
 function load(){Promise.all(F.map(function(f){return fetch('js/'+f[0]+'?h='+f[1]).then(function(r){if(!r.ok)throw new Error(f[0]+' '+r.status);return r.text();});})).then(function(parts){var map=[],line=1;for(var i=0;i<parts.length;i++){map.push([F[i][0],line]);line+=(parts[i].match(/\n/g)||[]).length;}window.__JOBMAP=map;

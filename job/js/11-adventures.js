@@ -487,7 +487,7 @@ async function selfTest(){if(SELFTEST.on||S.dead)return;SELFTEST.on=true;SELFTES
   SELFTEST.res.push({name,ok,msg});ui.add(name,ok,msg);await W8(350);};
  const jobReady=async()=>{if(FREECAM.on)setFreecam(false);if(KS.sleeping){try{wake(false);}catch(e){}}await until(()=>KS.mode==='normal',8000);await W8(1500);};
  await step('Game loop',async()=>{const r0=RT;await W8(1200);return RT>r0?'':false;});
- await step('Frame rate',async()=>{let n=0,go=true;const f=()=>{n++;if(go)requestAnimationFrame(f);};requestAnimationFrame(f);await W8(3000);go=false;const fps=Math.round(n/3);if(fps<15)throw new Error(fps+' fps (low)');return fps+' fps';});
+ await step('Frame rate',async()=>{const n0=COOL.n;await W8(3000);const fps=Math.round((COOL.n-n0)/3);if(fps<24)throw new Error(fps+' fps (low)');return fps+' fps';});
  await step('Tap Job to open his menu',async()=>{await jobReady();const [x,y]=scr(new THREE.Vector3(KS.pos.x,gY(KS.pos.x,KS.pos.z)+1.1,KS.pos.z));ptr('pointerdown',x,y);await W8(60);ptr('pointerup',x,y);const ok=await until(()=>menuOpen,2500);closeMenu();return ok;});
  await step('Pick up and carry Job',async()=>{await jobReady();const p0=KS.pos.clone();const [x,y]=scr(new THREE.Vector3(KS.pos.x,gY(KS.pos.x,KS.pos.z)+1.1,KS.pos.z));ptr('pointerdown',x,y);
   if(!await until(()=>KS.mode==='held',4000)){ptr('pointerup',x,y);throw new Error('long-press did not pick him up');}

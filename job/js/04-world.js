@@ -81,7 +81,18 @@ const LIB={
 };
 function libSummary(){return Object.entries(LIB).map(([k,v])=>k+': '+v.d).join('\n');}
 const MODEL_CACHE={};
-function loadModel(file){if(!MODEL_CACHE[file])MODEL_CACHE[file]=loadGLB('lib/'+file+'.glb');return MODEL_CACHE[file];}
+/* frost: leaves, bushes and rocks whiten as snow settles (one shared amount, FROST.k). The shader is given the frost when the material first arrives,
+   so every tree is built with it from the start and nothing has to compile when the first snow falls. Works the same on standard and lambert materials. */
+const FROST={k:{value:0},c:{value:new THREE.Color(.8,.86,.95)}};
+function frostMat(m){if(!m||!m.isMaterial||m._frost)return;const nm=m.name||'',leaf=/^Leaves|^Flowers/.test(nm),rock=/^(Path)?Rocks$/.test(nm);if(!leaf&&!rock)return;m._frost=1;
+ const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():''),amt={value:/Pine/.test(nm)?.62:.85};   // needles hold less than broad leaves
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uFrost=FROST.k;sh.uniforms.uFrostC=FROST.c;sh.uniforms.uFrostA=amt;
+  if(leaf)sh.fragmentShader='uniform float uFrost,uFrostA;uniform vec3 uFrostC;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float fl=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uFrostC*(.5+fl*2.4),uFrost*uFrostA*smoothstep(.01,.16,fl));}');   // the lit side of each leaf takes the rime
+  else{sh.vertexShader='varying float vFrostUp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFrostUp=(modelMatrix*vec4(objectNormal,0.)).y/max(length(modelMatrix[1].xyz),1e-4);');
+   sh.fragmentShader='uniform float uFrost;uniform vec3 uFrostC;varying float vFrostUp;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,uFrostC,uFrost*smoothstep(.35,.75,vFrostUp));');}};        // rocks: a white cap on whatever faces up
+ m.customProgramCacheKey=()=>pk+(leaf?'|frostL':'|frostR');m.needsUpdate=true;}
+function frostAll(root){root.traverse(m=>{if(m.isMesh&&m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(frostMat);});}
+function loadModel(file){if(!MODEL_CACHE[file])MODEL_CACHE[file]=loadGLB('lib/'+file+'.glb').then(g=>{try{frostAll(g.scene);}catch(e){}return g;});return MODEL_CACHE[file];}
 
 /* ================= world objects ================= */
 const OBJ={list:[],seq:1};
@@ -125,7 +136,7 @@ async function spawnObject(spec,at,opts={}){if(/boat|raft|canoe/i.test(spec.name
   else if(L){const g=await loadModel(L.f);const scn=L.human?THREE.SkeletonUtils.clone(g.scene):(g.animations.length?THREE.SkeletonUtils.clone(g.scene):g.scene.clone(true));
    if(flipFBX(L.f))scn.rotation.y=Math.PI;const {s,box}=fitModel(scn,L);const sc=s*(clamp(+spec.scale||1,.2,4));scn.scale.setScalar(sc);
    const b2=new THREE.Box3().setFromObject(scn);scn.position.y=-b2.min.y;if(o.move==='swim')scn.position.y=-b2.min.y*.0-.05;
-   scn.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;if(spec.tint){m.material=m.material.clone();m.material.color.lerp(LC(spec.tint),.55);}}});
+   scn.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;if(spec.tint){m.material=m.material.clone();m.material.color.lerp(LC(spec.tint),.55);frostMat(m.material);}}});
    o.g.add(scn);o.model=scn;o.size=b2.getSize(new THREE.Vector3());
    if(g.animations.length){o.mixer=new THREE.AnimationMixer(scn);o.clips={};g.animations.forEach(c=>{const k=c.name.split('|').pop();o.clips[k]=c;});o.amap=L.a||{};}
    else if(L.human){o.mixer=new THREE.AnimationMixer(scn);o.clips=CH.clips;o.amap={idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',attack:'Punch_Jab',death:'Death01',hit:'Hit_Chest',talk:'Idle_Talking_Loop',dance:'Dance_Loop',sit:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',work:'Fixing_Kneeling',chop:'Sword_Attack',crouch:'Crouch_Idle_Loop',pick:'PickUp_Table',interact:'Interact',lie:'Death01',flail:'Jump_Loop',chop2:'TreeChopping_Loop',water:'Farm_Watering',harvest:'Farm_Harvest',plant:'Farm_PlantSeed',fold:'Idle_FoldArms_Loop',eat:'Consume',nod:'Yes',no:'Idle_No_Loop',getup:'LayToIdle',lantern:'Idle_Lantern_Loop'};}
@@ -425,7 +436,7 @@ function deinterleave(g){const out=new THREE.BufferGeometry();const G=['getX','g
 function mergeScenery(list){if(!THREE.BufferGeometryUtils||!list.length)return;const groups=new Map();const keep=[];
  for(const s of list){if(!s.parent)continue;s.updateMatrixWorld(true);let bad=false;s.traverse(m=>{if(m.isMesh&&(Array.isArray(m.material)||m.isSkinnedMesh||m.isInstancedMesh))bad=true;});if(bad){keep.push(s);continue;}
   const a=Math.atan2(s.position.x,s.position.z);const sector=Math.floor(((a+Math.PI)/TAU)*4)%4;const ring=0;
-  s.traverse(m=>{if(!m.isMesh)return;const g=m.geometry;const sig=Object.keys(g.attributes).sort().join(',')+(g.index?'|i':'|n');const key=m.material.uuid+'|'+sig+'|'+sector+'|'+ring+'|'+(m.castShadow?1:0);
+  s.traverse(m=>{if(!m.isMesh)return;frostMat(m.material);const g=m.geometry;const sig=Object.keys(g.attributes).sort().join(',')+(g.index?'|i':'|n');const key=m.material.uuid+'|'+sig+'|'+sector+'|'+ring+'|'+(m.castShadow?1:0);
    let e=groups.get(key);if(!e){e={mat:m.material,cast:m.castShadow,geos:[]};groups.set(key,e);}const gg=deinterleave(g);gg.applyMatrix4(m.matrixWorld);e.geos.push(gg);});
   s.parent.remove(s);}
  let made=0;groups.forEach(e=>{let geo=null;try{geo=THREE.BufferGeometryUtils.mergeBufferGeometries(e.geos,false);}catch(err){geo=null;}
@@ -435,7 +446,7 @@ function mergeScenery(list){if(!THREE.BufferGeometryUtils||!list.length)return;c
 const PERF={tier:2,merged:0,frameN:0,shadowEvery:GFX==='smooth'?4:GFX==='sharp'?2:(MOBILE?3:2),thinned:false};
 async function loadScenery(){
  const get=f=>loadModel(f).catch(()=>null);const TINTC=new Map();const SCN=[];
- const lumTint=(mat,col)=>{mat.color=LC(col);mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 texelColor=mapTexelToLinear(texture2D(map,vUv));float lum=dot(texelColor.rgb,vec3(.3,.59,.11));diffuseColor*=vec4(vec3(.35+lum*1.5),texelColor.a);\n#endif');};mat.customProgramCacheKey=()=>'lum';mat.needsUpdate=true;};
+ const lumTint=(mat,col)=>{mat.color=LC(col);mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 texelColor=mapTexelToLinear(texture2D(map,vUv));float lum=dot(texelColor.rgb,vec3(.3,.59,.11));diffuseColor*=vec4(vec3(.35+lum*1.5),texelColor.a);\n#endif');};mat.customProgramCacheKey=()=>'lum';mat.needsUpdate=true;frostMat(mat);};
  const tint=(scn,autumn)=>{scn.traverse(m=>{if(!m.isMesh)return;m.castShadow=false;m.receiveShadow=true;const n=(m.material&&m.material.name)||'';if(!/leaf|leaves|foliage/i.test(n)||/bark|trunk/i.test(n))return;const tw=/Twisted/i.test(n);if(!autumn&&!tw)return;const col=autumn?pick(['#c98a2e','#d6a03a','#b8742a','#a8a03c']):pick(['#5f8a36','#6b9a3c']);const key=m.material.uuid+col;let mm=TINTC.get(key);if(!mm){mm=m.material.clone();lumTint(mm,col);TINTC.set(key,mm);}m.material=mm;});};
  const place=(g,x,z,h,yaw,shadow,autumn)=>{if(!g)return null;const s=g.scene.clone(true);const box=new THREE.Box3().setFromObject(s);const sz=box.getSize(new THREE.Vector3());const k=h/Math.max(sz.y,.01);s.scale.setScalar(k);s.position.set(x,gY(x,z)-box.min.y*k-.05,z);s.rotation.y=yaw;tint(s,autumn);if(shadow)s.traverse(m=>{if(m.isMesh)m.castShadow=true;});scene.add(s);SCN.push(s);return s;};
  // the old oak becomes a real twisted tree
@@ -474,7 +485,7 @@ async function loadScenery(){
 const BF=[];(function(){const wingG=new THREE.PlaneGeometry(.09,.07);wingG.translate(.045,0,0);const cols=['#ffb347','#7fc4ff','#ffffff','#ff8fc2','#ffe066','#b39dff'];
  for(let i=0;i<12;i++){const g=new THREE.Group();const m=new THREE.MeshStandardMaterial({color:LC(pick(cols)),side:THREE.DoubleSide,roughness:.6,emissive:LC('#000000')});const l=new THREE.Mesh(wingG,m),r=new THREE.Mesh(wingG,m);r.scale.x=-1;g.add(l);g.add(r);scene.add(g);
   const [x,z]=diskPointR(1,10);BF.push({g,l,r,home:new THREE.Vector3(x,0,z),ph:Math.random()*TAU,sp:Rn(.4,.9)});}})();
-function updButterflies(dt){const vis=W.day>.4&&W.rain<.3&&W.snow<.3;for(const b of BF){b.g.visible=vis;if(!vis)continue;b.ph+=dt*b.sp;const t=b.ph;const x=b.home.x+Math.sin(t*.7)*1.6+Math.sin(t*1.9)*.4,z=b.home.z+Math.cos(t*.5)*1.6;const y=gY(x,z)+.5+Math.sin(t*1.3)*.25;const p=b.g.position;const dx=x-p.x,dz=z-p.z;p.set(x,y,z);if(dx*dx+dz*dz>1e-6)b.g.rotation.y=Math.atan2(dx,dz);const f=Math.sin(T*18+b.ph*7)*1.1;b.l.rotation.y=f;b.r.rotation.y=-f;}}
+function updButterflies(dt){const vis=W.day>.4&&W.rain<.3&&W.snow<.3&&SNW.k<.3;for(const b of BF){b.g.visible=vis;if(!vis)continue;b.ph+=dt*b.sp;const t=b.ph;const x=b.home.x+Math.sin(t*.7)*1.6+Math.sin(t*1.9)*.4,z=b.home.z+Math.cos(t*.5)*1.6;const y=gY(x,z)+.5+Math.sin(t*1.3)*.25;const p=b.g.position;const dx=x-p.x,dz=z-p.z;p.set(x,y,z);if(dx*dx+dz*dz>1e-6)b.g.rotation.y=Math.atan2(dx,dz);const f=Math.sin(T*18+b.ph*7)*1.1;b.l.rotation.y=f;b.r.rotation.y=-f;}}
 /* cinematic grade */
 function addGrade(){if(!composer||!THREE.ShaderPass)return;const sh={uniforms:{tDiffuse:{value:null},uVig:{value:.32},uSat:{value:1.12},uWarm:{value:.03}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -506,8 +517,69 @@ for(let i=0;i<rainN;i++)rainSeed.push({x:Rn(-12,12),y:Rn(0,14),z:Rn(-12,12),s:Rn
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
 const rainMat=new THREE.LineBasicMaterial({color:LC('#c8d8ec'),transparent:true,opacity:0,depthWrite:false});
 const rainL=new THREE.LineSegments(rainGeo,rainMat);rainL.frustumCulled=false;scene.add(rainL);
-const snowN=1200;const snowGeo=new THREE.BufferGeometry();const snowPos=new Float32Array(snowN*3);const snowSeed=[];for(let i=0;i<snowN;i++)snowSeed.push({x:Rn(-12,12),y:Rn(0,12),z:Rn(-12,12),s:Rn(.6,1.2),p:Math.random()*TAU});
-snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));const snowMat=new THREE.PointsMaterial({size:.07,map:TEX.glow,color:0xffffff,transparent:true,opacity:0,depthWrite:false});const snowP=new THREE.Points(snowGeo,snowMat);snowP.frustumCulled=false;scene.add(snowP);
+/* ---------- snow ----------
+   Falling: small crisp flakes that fall in the world, not round the camera. They fill a 24 x 14 x 24 m box that wraps ahead of the view; the fall, the sway and
+   the drift are all worked out in the vertex shader from one clock (no per-flake work here, nothing uploaded each frame). The clock wraps every 840 s without a
+   seam: every fall speed is a whole number of box heights per 840 s and every sway a whole number of turns. The flakes are always in the draw list with an empty
+   draw range while it is dry, so their shader is built at start-up with all the others and not at the first snowfall. */
+const snowN=1400;const snowGeo=new THREE.BufferGeometry();{const p=new Float32Array(snowN*3),a=new Float32Array(snowN*4);
+ for(let i=0;i<snowN;i++){p[i*3]=Math.random()*24;p[i*3+1]=Math.random()*14;p[i*3+2]=Math.random()*24;a[i*4]=Math.floor(33+Math.random()*42)/60;a[i*4+1]=Math.random()*TAU;a[i*4+2]=.6+Math.random()*.9;a[i*4+3]=TAU*Math.floor(80+Math.random()*95)/840;}   // aS: fall m/s, phase, size, sway rad/s
+ snowGeo.setAttribute('position',new THREE.BufferAttribute(p,3));snowGeo.setAttribute('aS',new THREE.BufferAttribute(a,4));snowGeo.setDrawRange(0,0);}
+const snowMat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uC:{value:new THREE.Vector3()},uH:{value:600},uOp:{value:0},uCol:{value:new THREE.Color(1,1,1)},uDrift:{value:new THREE.Vector2()}},transparent:true,depthWrite:false,fog:false,
+vertexShader:`uniform float uT,uH;uniform vec3 uC;uniform vec2 uDrift;attribute vec4 aS;varying float vA;
+void main(){vec3 p=position;p.y-=uT*aS.x;p.x+=uDrift.x+sin(uT*aS.w+aS.y)*.28;p.z+=uDrift.y+cos(uT*aS.w+aS.y*1.7)*.28;
+ vec3 B=vec3(24.,14.,24.);p=mod(p-uC+B*.5,B)-B*.5+uC;
+ vec4 mv=viewMatrix*vec4(p,1.);float d=-mv.z;gl_Position=projectionMatrix*mv;
+ float px=aS.z*.02*uH*projectionMatrix[1][1]/max(d,.1);gl_PointSize=clamp(px,1.5,uH*.0075);
+ vA=smoothstep(.6,2.2,d)*(1.-smoothstep(9.,12.,length(p-uC)))*min(1.,px/1.5);}`,
+fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vA;
+void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,.12,r)*vA*uOp;if(a<.01)discard;gl_FragColor=vec4(uCol,a);}`});
+const snowP=new THREE.Points(snowGeo,snowMat);snowP.frustumCulled=false;snowP.renderOrder=3;scene.add(snowP);
+/* Lying: SNW.c is the one driver (0 bare .. 1 full). Winter keeps a full cover, a snowfall in any other season leaves a dusting of .5, and it melts when the
+   snow stops. The snow is painted inside the ground's own shader (no second sheet over the land): each ground vertex carries how well snow holds there (aSnow.x:
+   not on steep faces, thin round the fire, none under the water) and how bright it lies (aSnow.y: lit slopes and drifts), and that brightness is also its
+   threshold, so open lit ground whitens first (from a cover of about .1) and shaded hollows fill in last (by about .9). The same cover frosts trees and rocks
+   (FROST) and turns the bounce light and the reflections in the armour from meadow green to snow. The meadow follows a little behind (SNW.v): a dusting leaves the
+   grass green and most flowers out; only as the blanket closes does the grass shorten to pale straw and the flowers go under (vegSnow). */
+const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
+function snwGround(m){if(!m||m._snw)return;m._snw=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;
+  sh.vertexShader='attribute vec2 aSnow;varying vec2 vSnow;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSnow=aSnow;');
+  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB;varying vec2 vSnow;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+{float sg=.5;
+#ifdef USE_MAP
+ sg=texelColor.g;
+#endif
+ float st=clamp((uSnowC-.06-(1.-vSnow.y)*.72)*5.,0.,1.);float sk=smoothstep(.2,.45,vSnow.x*st+(sg-.5)*.12);
+ diffuseColor.rgb=mix(diffuseColor.rgb,mix(uSnowB,uSnowA,vSnow.y)*(.94+.12*sg),sk);}`);};
+ m.customProgramCacheKey=()=>pk+'|gsnow';m.needsUpdate=true;}
+snwGround(ground.material);
+function snwPaint(){const P=groundGeo.attributes.position,N=groundGeo.attributes.normal,n=P.count,a2=new Float32Array(n*2),cp=CAMP.pos;
+ for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);
+  let a=1-smooth(.2,.5,1-ny)*.92;                                     // it does not lie on steep ground
+  a*=.3+.7*smooth(.9,2.8,Math.hypot(x-cp.x,z-cp.z));                 // trodden thin round the fire
+  a*=smooth(PONDC.r-2.4,PONDC.r-.8,Math.hypot(x-PONDC.x,z-PONDC.z));a*=smooth(LAKEC.r-3,LAKEC.r-1,Math.hypot(x-LAKEC.x,z-LAKEC.z));   // none on the pond and lake beds (the edge of it is hidden under the water)
+  const f=clamp((nx*.42+ny*.8+nz*.43-.62)/.3,0,1),dr=vn(x*.09+3,z*.09)*.65+vn(x*.31,z*.31+7)*.35;   // a soft light from the south-east, and long drifts with small ripples
+  a2[i*2]=a;a2[i*2+1]=clamp(.25+f*.45+(dr-.5)*.9,0,1);}
+ groundGeo.setAttribute('aSnow',new THREE.BufferAttribute(a2,2));SNW.geo=groundGeo;}
+/* the look of snowy weather, as it should appear on screen: a bright soft overcast, never a dark lid. Day, dusk/dawn and night are blended like the main palette.
+   The sky and the fog reach the screen as they are on a phone (no post pass) but go through the gamma pass on a desktop, so each colour is kept both ways. */
+const SN54={last:-1,frost:new THREE.Color(.78,.7,.5),white:new THREE.Color(1,1,1),v:new THREE.Vector3(),raw:{},lin:{},mix:{},
+ scr:{day:{top:'#8497b5',hor:'#c3d0e2',cb:'#93a3bc',cl:'#e2e9f2',fog:'#a9b8d0',sun:'#ccccd9',flake:'#ffffff'},dusk:{top:'#7c86a6',hor:'#cfc6d3',cb:'#8a90ad',cl:'#e9d9da',fog:'#cfc6d3',sun:'#ccccd9',flake:'#f4f0f4'},night:{top:'#1c2438',hor:'#3a4763',cb:'#252e45',cl:'#45526f',fog:'#2a3550',sun:'#ccccd9',flake:'#8ca1cc'}},
+ lit:{day:{hs:[.8,.87,1],hg:[.55,.62,.75],env:[.62,.7,.82]},dusk:{hs:[.72,.66,.82],hg:[.5,.46,.55],env:[.42,.38,.45]},night:{hs:[.33,.44,.78],hg:[.1,.14,.26],env:[.045,.06,.13]}}};   // scr: colours as seen (sky, cloud, fog, sun haze, flakes); lit: light that falls on things (sky light, bounce off the snow, the floor the armour mirrors)
+for(const t in SN54.scr){SN54.raw[t]={};SN54.lin[t]={};for(const f in SN54.scr[t]){SN54.raw[t][f]=new THREE.Color(SN54.scr[t][f]);SN54.lin[t][f]=LC(SN54.scr[t][f]);SN54.mix[f]=new THREE.Color();}for(const f in SN54.lit[t]){SN54.raw[t][f]=SN54.lin[t][f]=new THREE.Color(...SN54.lit[t][f]);SN54.mix[f]=new THREE.Color();}}
+function snowPal(){const P=(composer&&PERF.tier>0)?SN54.lin:SN54.raw,o=SN54.mix,d=W.day,k=W.dusk,n=W.night;for(const f in o){const a=P.day[f],b=P.dusk[f],c=P.night[f];o[f].setRGB(a.r*d+b.r*k+c.r*n,a.g*d+b.g*k+c.g*n,a.b*d+b.b*k+c.b*n);}return o;}
+function vegTint(){const cur=SEAS.cur;if(!cur)return;const tn=SEASON_TINT[cur],q=VEG.q;     // the season's tint; under snow the grass is left to its own straw colours and what flowers still show look dry and dull
+ for(const g of grassList()){const c=g.material.color.setRGB(tn[0]*(cur==='winter'?.92:1),tn[1],tn[2]);if(g.userData.veg==='grass')c.lerp(SN54.white,q);else c.lerp(SN54.frost,q*.7).multiplyScalar(1-q*.2);}}
+function snwTick(dt){if(!SNW.geo)snwPaint();if(!ground.material._snw)snwGround(ground.material);
+ const winter=(SEAS.cur||SEASON0.name)==='winter',want=winter?1:(W.snow>.35?.5:0);                                      // outside winter a snowfall leaves a dusting, not a blanket
+ if(SNW.first){SNW.first=false;SNW.c=winter?1:(W.weather==='snow'?.5:0);}else SNW.c+=clamp(want-SNW.c,-dt/55,dt/(winter?10:38));
+ const k=SNW.k=smooth(0,1,SNW.c),v=SNW.v=smooth(.35,1,k);SNW.uC.value=k;FROST.k.value=k;WIND.uSnowG.value=v;
+ const q=Math.round(v*20)/20,key=q+'|'+SEAS.cur;if(key!==SN54.last){SN54.last=key;vegSnow(q);vegTint();}}                // grass and flowers follow in twenty small steps
+function sn54Tick(dt){const s=W.snow,on=s>.02,U=snowMat.uniforms;snowGeo.setDrawRange(0,on?snowN:0);if(!on)return;
+ camera.getWorldDirection(SN54.v);U.uT.value=T%840;U.uH.value=renderer.domElement.height;U.uC.value.set(camera.position.x+SN54.v.x*6,controls.target.y+4,camera.position.z+SN54.v.z*6);
+ const d=U.uDrift.value;d.x=(d.x+dt*.22)%24;d.y=(d.y+dt*.08)%24;U.uOp.value=Math.min(1,s*1.1);U.uCol.value.copy(SN54.mix.flake);}
+function snwMesh(){return null;}   // there is no snow sheet any more (kept for anything that still asks)
 const WEATHERS=['clear','rain','storm','snow','fog','flood'];const WICON={clear:'🌤️',rain:'🌧️',storm:'⛈️',snow:'❄️',fog:'🌫️',flood:'🌊'};
 let nextStormBolt=0;
 function setWeather(w){if(!WEATHERS.includes(w))return;W.weather=w;W.rainT=(w==='rain'||w==='storm'||w==='flood')?1:0;W.floodT=w==='flood'?1:0;W.storm=w==='storm'||w==='flood';if(w==='flood'){addEvent('A flood is rising over the meadow.');setTimeout(()=>situationCheck(true),6000);}W.snowT=w==='snow'?1:0;W.fogT=w==='fog'?1:0;$('#pRain').firstChild.nodeValue=WICON[w];$('#pRainLbl').textContent=w[0].toUpperCase()+w.slice(1);mem.weather=w;saveSoon();}
@@ -515,28 +587,28 @@ function updWorld(dt){
  const ss=sunState();W.hr=ss.hr;W.morning=ss.morning;const sd=sunDirFor(ss.t);W.e=sd.y;
  W.night=smooth(-.02,-.22,W.e);W.day=smooth(.06,.38,W.e);W.dusk=Math.max(0,1-W.night-W.day);
  W.rain+=(W.rainT-W.rain)*Math.min(1,dt*.35);W.flood=(W.flood||0)+((W.floodT||0)-(W.flood||0))*Math.min(1,dt*.05);{const k=1+W.flood*4.3;POND.m.scale.set(k,k,1);POND.m.position.y=POND.y0+W.flood*.14;POND.rEff=POND.r*k;}W.snow+=(W.snowT-W.snow)*Math.min(1,dt*.3);W.fog+=(W.fogT-W.fog)*Math.min(1,dt*.3);
- const gray=Math.max(W.rain,W.snow*.6,W.fog*.7)*.8;
- mixC('top',SU.uTop.value).lerp(RL.top,gray*(1-W.night*.7));mixC('hor',SU.uHorizon.value).lerp(RL.hor,gray*(1-W.night*.7));
- mixC('cb',SU.uCloudBase.value).lerp(RL.cb,gray*(1-W.night*.7));mixC('cl',SU.uCloudLit.value).lerp(RL.cl,gray*(1-W.night*.7));mixC('sun',SU.uSunColor.value);
- SU.uSunDir.value.copy(sd);SU.uTime.value=T;SU.uNight.value=W.night;SU.uDusk.value=W.dusk;SU.uCover.value=lerp(mixN('cover'),.97,Math.max(W.rain,W.snow*.8));SU.uRain.value=Math.max(W.rain,W.snow,W.fog*.6);
+ snwTick(dt);const s=W.snow,cv=SNW.k,SP=snowPal();        // s: snow falling, cv: snow lying, SP: the snowy-weather colours for this hour
+ const gray=Math.max(W.rain,W.fog*.7)*.8;                 // rain and fog grey the sky; snow has its own bright overcast, blended in by s
+ mixC('top',SU.uTop.value).lerp(RL.top,gray*(1-W.night*.7)).lerp(SP.top,s);mixC('hor',SU.uHorizon.value).lerp(RL.hor,gray*(1-W.night*.7)).lerp(SP.hor,s);
+ mixC('cb',SU.uCloudBase.value).lerp(RL.cb,gray*(1-W.night*.7)).lerp(SP.cb,s);mixC('cl',SU.uCloudLit.value).lerp(RL.cl,gray*(1-W.night*.7)).lerp(SP.cl,s);mixC('sun',SU.uSunColor.value);
+ SU.uSunDir.value.copy(sd);SU.uTime.value=T;SU.uNight.value=W.night;SU.uDusk.value=W.dusk;SU.uCover.value=lerp(lerp(mixN('cover'),.97,W.rain),.82,s);SU.uRain.value=Math.max(W.rain,W.snow,W.fog*.6);SU.uSnow.value=Math.max(s,cv);
  W.flash=Math.max(0,W.flash-dt*4.5);SU.uFlash.value=W.flash>.01?W.flash*(.6+.4*Math.sin(T*90)):0;
- mixC('hs',hemi.color);mixC('hg',hemi.groundColor);hemi.intensity=mixN('hI')*(1-gray*.2)*styleHemi()+W.flash*.8;
- const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);
- sun.intensity=mixN('sunI')*(1-gray*.85)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):1);
+ mixC('hs',hemi.color).lerp(SP.hs,Math.max(s,cv*.5));mixC('hg',hemi.groundColor).lerp(SP.hg,cv);hemi.intensity=mixN('hI')*(1-gray*.2)*lerp(1,.9,Math.max(s,cv*.5))*styleHemi()+W.flash*.8;   // light bounced up off snow is pale blue, not meadow green
+ const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);SU.uSunColor.value.lerp(SP.sun,s*.75);
+ sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.65,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
  const f=KS.pos;sun.position.set(f.x+lightDir.x*25,gY(f.x,f.z)+Math.max(lightDir.y,.12)*25,f.z+lightDir.z*25);sun.target.position.set(f.x,gY(f.x,f.z),f.z);
- mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6));scene.fog.density=.0055+W.rain*.01+W.snow*.012+W.fog*.05;
- renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp();
- glowMat.emissiveIntensity=mixN('glow')*1.7;ffMat.opacity=mixN('glow')*(1-W.rain)*(1-W.snow)*.95;
+ mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0055+W.rain*.01+W.snow*.0065+W.fog*.05;
+ renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.25*W.day+.38*W.night+.1*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one
+ glowMat.emissiveIntensity=mixN('glow')*1.7;ffMat.opacity=mixN('glow')*(1-W.rain)*(1-W.snow)*(1-cv)*.95;
  if(bloom){bloom.strength=.32+W.night*.42;bloom.threshold=.88-W.night*.2;}
  boltLight.intensity=Math.max(0,boltLight.intensity-dt*200);
  WIND.uTime.value=T;WIND.uWind.value=1+W.rain*1.4+(W.storm?1.2:0);WIND.uJob.value.set(KS.pos.x,0,KS.pos.z);WIND.uCam.value.copy(camera.position);
- ground.material.emissive=ground.material.emissive||new THREE.Color();ground.material.emissive.setRGB(.55,.58,.62).multiplyScalar(W.snow*.5);
- mixC('env',envGroundMat.color);
- envTimer-=dt;const key=Math.round(W.e*40)+'|'+Math.round(gray*5)+'|'+presetIdx;if(envTimer<=0&&key!==envKey){envKey=key;envTimer=MOBILE?6:2;updateEnv();}
+ mixC('env',envGroundMat.color).lerp(SP.env,cv);          // the floor the armour mirrors: snow, not meadow
+ envTimer-=dt;const key=Math.round(W.e*40)+'|'+Math.round(gray*5)+'|'+presetIdx+'|'+Math.round(s*4)+'|'+Math.round(cv*4);if(envTimer<=0&&key!==envKey){envKey=key;envTimer=MOBILE?6:2;updateEnv();}
  for(let i=0;i<FF;i++){const s=ffSeed[i];ffPos[i*3]=s.x+Math.sin(T*s.s+s.p)*.6;ffPos[i*3+1]=gY(s.x,s.z)+s.y+Math.sin(T*s.s*1.3+s.p*2)*.25;ffPos[i*3+2]=s.z+Math.cos(T*s.s*.8+s.p)*.6;}ffGeo.attributes.position.needsUpdate=true;
  rainMat.opacity=W.rain*.42;rainL.visible=W.rain>.02;const c=controls.target;
  if(rainL.visible){for(let i=0;i<rainN;i++){const s=rainSeed[i];s.y-=s.s*dt;if(s.y<-1){s.y+=15;s.x=Rn(-12,12);s.z=Rn(-12,12);}const x=c.x+s.x,z=c.z+s.z,y=c.y+s.y-3;rainPos[i*6]=x;rainPos[i*6+1]=y;rainPos[i*6+2]=z;rainPos[i*6+3]=x+.03;rainPos[i*6+4]=y+.38;rainPos[i*6+5]=z+.01;}rainGeo.attributes.position.needsUpdate=true;}
- snowMat.opacity=W.snow*.95;snowP.visible=W.snow>.02;if(snowP.visible){for(let i=0;i<snowN;i++){const s=snowSeed[i];s.y-=s.s*dt;if(s.y<-1){s.y+=13;s.x=Rn(-12,12);s.z=Rn(-12,12);}snowPos[i*3]=c.x+s.x+Math.sin(T+s.p)*.3;snowPos[i*3+1]=c.y+s.y-3;snowPos[i*3+2]=c.z+s.z+Math.cos(T*.7+s.p)*.3;}snowGeo.attributes.position.needsUpdate=true;}
+ sn54Tick(dt);
  if(W.storm&&T>nextStormBolt){nextStormBolt=T+Rn(6,15);const a=Math.random()*TAU,r=Rn(18,40);strike(Math.cos(a)*r,Math.sin(a)*r,true);}
  if(fallMesh){for(let i=0;i<falling.length;i++){const l=falling[i];l.y-=l.vy*dt*(1+W.rain);l.x+=Math.sin(T*l.sp+l.ph)*dt*.35+dt*.12;l.z+=Math.cos(T*l.sp*.7+l.ph)*dt*.2;if(l.y<gY(l.x,l.z))resetLeaf(l);dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(T*l.sp+l.ph,T*l.sp*.6,l.ph);dummy.scale.set(1,1,1);dummy.updateMatrix();fallMesh.setMatrixAt(i,dummy.matrix);}fallMesh.instanceMatrix.needsUpdate=true;}
  for(let i=bolts.length-1;i>=0;i--){const b=bolts[i];b.life-=dt;b.g.visible=b.life>0&&Math.sin(T*70)>-.4;if(b.life<=0){scene.remove(b.g);bolts.splice(i,1);}}

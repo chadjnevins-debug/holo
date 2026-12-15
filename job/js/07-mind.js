@@ -229,11 +229,11 @@ async function callAI(kind,p){
   AI.state='ok';updNote();return t||null;
  }catch(e){const code=e&&e.code;if(AI.ctrl!==ctrl)return null;
   if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();}
-  else if(code==='rate_limited'){AI.pauseUntil=T+180;if(kind==='chat')say("Give me a second… my head's spinning.");else BUB.until=T;}
+  else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();say("Give me a second… my head's spinning.");}else BUB.until=T;}
   else if(kind==='chat')say('Sorry, lost my train of thought. Say that again?');else BUB.until=T;return null;
  }finally{if(AI.ctrl===ctrl){AI.busy=false;AI.kind=null;AI.ctrl=null;KS.thinking=false;}}}
 function reactAI(desc,delay,force){if(!AI.fn||(AI.busy&&!force)||(!force&&T-AI.lastEvent<14)||T<AI.pauseUntil)return false;AI.lastEvent=T;setTimeout(()=>{if(!AI.busy||force)callAI('event',{desc});},(delay||0)*1000);return true;}
-function updNote(){const n=$('#note');if(AI.state==='denied'){n.textContent="Job can't think without permission to use Claude. Reload and allow it.";n.style.display='block';}else if(AI.state==='none'&&aiChecked){n.textContent='Open this in the Claude app to give Job a mind. Everything else works.';n.style.display='block';}else n.style.display='none';}
+function updNote(){const n=$('#note');if(AI.state==='limited'||AI.state==='signin'){n.textContent=AI.state==='signin'?"Job can't hear you: your Claude sign-in has expired. Sign in again, then reload.":"Job can't think right now: Claude is busy, or your usage limit is used up. He'll answer again once it frees up.";n.style.display='block';}else if(AI.state==='denied'){n.textContent="Job can't think without permission to use Claude. Reload and allow it.";n.style.display='block';}else if(AI.state==='none'&&aiChecked){n.textContent='Open this in the Claude app to give Job a mind. Everything else works.';n.style.display='block';}else n.style.display='none';}
 let aiChecked=false;
 const CANNED_REPLY=['…Was that you? Up there?','I hear you. I always hear you.','Okay. Okay. I\'m listening.','You could just send a sign, you know.','Huh. The sky talks again.'];
 async function sendMsg0(text){text=text.trim();if(!text||S.dead)return;try{CONVX.stop=performance.now();}catch(e){}try{godLog('talk');eveAnswered(text);}catch(e){}

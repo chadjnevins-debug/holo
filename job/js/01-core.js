@@ -26,9 +26,11 @@ let STYLE='classic';try{const v=localStorage.getItem('job.style');if(STYLES[v])S
 let SET_ICONS=true;try{SET_ICONS=localStorage.getItem('job.icons')!=='0';}catch(e){}try{FPSM.on=localStorage.getItem('job.fps')==='1';}catch(e){}
 const LAND_SIZES={small:15,medium:24,large:36,huge:55,vast:85};let LAND='vast';try{LAND=localStorage.getItem('job.land')||'vast';if(!LAND_SIZES[LAND])LAND='vast';}catch(e){}const WR=LAND_SIZES[LAND];
 const MOBILE=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/iPhone|iPad|Android/i.test(navigator.userAgent);
-/* keep cool: 30 frames a second instead of every frame the screen can show, easing to 20 while nobody is touching */
-const COOL={on:MOBILE,inT:performance.now(),down:0,lastF:0,k:1,n:0};try{const v=localStorage.getItem('job.cool');if(v==='1')COOL.on=true;else if(v==='0')COOL.on=false;}catch(e){}
-function coolGap(){if(!COOL.on||window.__noCool)return 0;return (!COOL.down&&performance.now()-COOL.inT>20000)?50:33.33;}
+/* pacing: a phone draws an even 30 frames a second and steps up to 60 once it has shown it can hold that; it never slows down just because nobody is touching.
+   "Keep cool" pins it to 30. (COOL.rate is set by the quality governor in 08-loop.js) */
+const COOL={on:false,inT:performance.now(),down:0,lastF:0,k:1,n:0,per:16.667,small:0,next:0,lastTs:0,step:0,rate:30};try{const v=localStorage.getItem('job.cool');if(v==='1')COOL.on=true;else if(v==='0')COOL.on=false;}catch(e){}
+function coolPaced(){return !window.__noCool&&(COOL.on||MOBILE);}
+function coolGap(){return coolPaced()?1000/COOL.rate:0;}
 {const hit=()=>{COOL.inT=performance.now();};for(const ev of ['pointerdown','pointermove','keydown','wheel','touchstart','touchmove'])addEventListener(ev,hit,{capture:true,passive:true});addEventListener('pointerdown',()=>{COOL.down=1;},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel','touchend','touchcancel','blur'])addEventListener(ev,()=>{COOL.down=0;},{capture:true,passive:true});}
 let dpr=Math.min(window.devicePixelRatio||1,2);
 renderer.setPixelRatio(dpr);
@@ -36,6 +38,8 @@ renderer.outputEncoding=THREE.sRGBEncoding;if(MOBILE){document.documentElement.c
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+// phones: 5 shadow samples a pixel instead of 17. At phone size the soft edge looks the same and every lit pixel gets cheaper.
+if(MOBILE){try{const c0=THREE.ShaderChunk.shadowmap_pars_fragment;THREE.ShaderChunk.shadowmap_pars_fragment=c0.replace(/shadow = \(\s*texture2DCompare\( shadowMap, shadowCoord\.xy \+ vec2\( dx0, dy0 \)[\s\S]*?\) \* \( 1\.0 \/ 17\.0 \);/,'shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx2, dy2 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx3, dy2 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx2, dy3 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx3, dy3 ), shadowCoord.z ) ) * 0.2;');}catch(e){}}
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(45,1,.05,900);
 scene.fog=new THREE.FogExp2(0x888888,.0065);
@@ -81,10 +85,10 @@ function heightRaw(x,z){
 const gY=(x,z)=>heightAt(x,z);
 
 /* ================= sky ================= */
-const SU={uTop:{value:new THREE.Color()},uHorizon:{value:new THREE.Color()},uCloudBase:{value:new THREE.Color()},uCloudLit:{value:new THREE.Color()},uSunColor:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},uMoonDir:{value:new THREE.Vector3(-.28,.42,-1).normalize()},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uCover:{value:.5},uFlash:{value:0},uRain:{value:0}};
+const SU={uTop:{value:new THREE.Color()},uHorizon:{value:new THREE.Color()},uCloudBase:{value:new THREE.Color()},uCloudLit:{value:new THREE.Color()},uSunColor:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},uMoonDir:{value:new THREE.Vector3(-.28,.42,-1).normalize()},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uCover:{value:.5},uFlash:{value:0},uRain:{value:0},uSnow:{value:0}};
 const skyMat=new THREE.ShaderMaterial({uniforms:SU,side:THREE.BackSide,depthWrite:false,fog:false,
 vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
-fragmentShader:`uniform vec3 uTop,uHorizon,uCloudBase,uCloudLit,uSunColor,uSunDir,uMoonDir;uniform float uTime,uNight,uDusk,uCover,uFlash,uRain;varying vec3 vDir;
+fragmentShader:`uniform vec3 uTop,uHorizon,uCloudBase,uCloudLit,uSunColor,uSunDir,uMoonDir;uniform float uTime,uNight,uDusk,uCover,uFlash,uRain,uSnow;varying vec3 vDir;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y);}
@@ -118,7 +122,7 @@ void main(){
  col=mix(col,cc,c*.92);
  float above=smoothstep(-.04,.02,uSunDir.y);
  col+=uSunColor*(pow(sd,6.)*.18*uDusk+pow(sd,60.)*.3+pow(sd,1100.)*6.)*above*(1.-c*.7)*(1.-uRain*.85);
- col=mix(col,uHorizon*.55,smoothstep(0.,-.12,h));
+ col=mix(col,uHorizon*mix(.55,1.,uSnow),smoothstep(0.,-.12,h)); // under the horizon: dark over a green land, light as the horizon over a snowy one
  col+=vec3(.8,.85,1.)*uFlash;
  gl_FragColor=vec4(col,1.);
 }`});
@@ -152,6 +156,7 @@ const sc=sun.shadow.camera;sc.left=-8;sc.right=8;sc.top=8;sc.bottom=-8;sun.shado
 sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
 scene.add(sun);scene.add(sun.target);
 const boltLight=new THREE.PointLight(0xcfe0ff,0,30,2);scene.add(boltLight);
+const campLight=new THREE.PointLight(0xff8a3a,0,8,1.6);scene.add(campLight);   // the campfire's light exists from the first frame (dark until the fire is built), so the number of lights never changes during play
 
 /* ================= ground ================= */
 const groundGeo=new THREE.PlaneGeometry(440,440,MOBILE?190:240,MOBILE?190:240);groundGeo.rotateX(-Math.PI/2);
@@ -170,17 +175,17 @@ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32Bu
 const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:LC('#6f8aa6'),roughness:1,flatShading:true,side:THREE.DoubleSide}));scene.add(m);}
 
 /* ================= wind shader injection ================= */
-const WIND={uTime:{value:0},uWind:{value:1},uJob:{value:new THREE.Vector3(0,0,0)},uCam:{value:new THREE.Vector3(0,9,9)}};
+const WIND={uTime:{value:0},uWind:{value:1},uJob:{value:new THREE.Vector3(0,0,0)},uCam:{value:new THREE.Vector3(0,9,9)},uSnowG:{value:0}};   // uSnowG: how deep the meadow lies under snow (0..1): blades stand shorter and stiffer
 function addWind(mat,strength,whole){
   mat.onBeforeCompile=sh=>{
-    sh.uniforms.uTime=WIND.uTime;sh.uniforms.uWind=WIND.uWind;sh.uniforms.uJob=WIND.uJob;sh.uniforms.uCam=WIND.uCam;
-    sh.vertexShader='uniform float uTime;uniform float uWind;uniform vec3 uJob;uniform vec3 uCam;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    sh.uniforms.uTime=WIND.uTime;sh.uniforms.uWind=WIND.uWind;sh.uniforms.uJob=WIND.uJob;sh.uniforms.uCam=WIND.uCam;sh.uniforms.uSnowG=WIND.uSnowG;
+    sh.vertexShader='uniform float uTime;uniform float uWind;uniform vec3 uJob;uniform vec3 uCam;uniform float uSnowG;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
  vec3 ip=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);
 #else
  vec3 ip=vec3(0.);
 #endif
- float bend=${whole?'1.0':'max(position.y,0.0)*position.y*4.0'}*${strength.toFixed(3)}*uWind;
+${whole?'':' transformed.y*=1.-uSnowG*.62;\n'} float bend=${whole?'1.0':'(1.-uSnowG*.55)*max(position.y,0.0)*position.y*4.0'}*${strength.toFixed(3)}*uWind;
  float w=sin(uTime*1.4+ip.x*.35+ip.z*.22)+.45*sin(uTime*2.9+ip.x*1.3+ip.z*.7);
  transformed.x+=w*bend;transformed.z+=w*bend*.45;
 #ifdef USE_INSTANCING
@@ -190,6 +195,7 @@ function addWind(mat,strength,whole){
    vec2 push=lj>.001?dj/lj:vec2(0.); transformed.xz+=push*(1.-pj)*max(position.y,0.)*1.2; }
 #endif`);
   };
+  mat.customProgramCacheKey=()=>'wind'+strength+(whole?'w':'b');   // each kind of sway is its own program: never shared by accident
 }
 
 /* ================= vegetation ================= */
@@ -201,6 +207,9 @@ const SEASON0=seasonInfo();const AUTUMN=SEASON0.name==='autumn', WINTER=SEASON0.
 const dummy=new THREE.Object3D();
 function diskPoint(r0,r1){const u=rnd();const r=Math.sqrt(r0*r0+u*(r1*r1-r0*r0));const a=rnd()*TAU;return [Math.sin(a)*r,Math.cos(a)*r];}
 function nearOak(x,z,rr){return Math.hypot(x-OAK.x,z-OAK.z)<rr;}
+function pondVeg(x,z,m){return Math.hypot(x-PONDC.x,z-PONDC.z)<PONDC.r+m;}
+/* every patch of grass, flowers and lavender. userData.veg says which; userData.n0 is how many were planted and never changes (vegSnow alone decides how many are drawn) */
+const VEG=[];function vegAdd(o,kind){o.userData.veg=kind;o.userData.n0=o.count;VEG.push(o);}
 
 /* grass */
 {const gg=new THREE.PlaneGeometry(.04,.46,1,MOBILE?3:4);gg.translate(0,.23,0);const p=gg.attributes.position;
@@ -208,11 +217,12 @@ for(let i=0;i<p.count;i++){const y=p.getY(i),t=y/.46;p.setX(i,p.getX(i)*(1-t*.92
 const nrm=gg.attributes.normal;for(let i=0;i<nrm.count;i++)nrm.setXYZ(i,0,1,0);
 const mat=new THREE.MeshStandardMaterial({roughness:.85,side:THREE.DoubleSide});addWind(mat,.09,false);
 const N=Math.round((MOBILE?14000:17000)*(GFX==='smooth'?.55:GFX==='sharp'?1.15:1));const im=new THREE.InstancedMesh(gg,mat,N);const c=new THREE.Color();
-const cols=[LC('#4f8a28'),LC('#66a432'),LC('#7cae3a'),LC('#9aae48'),LC('#428020')];
+const cols=[LC('#4f8a28'),LC('#66a432'),LC('#7cae3a'),LC('#9aae48'),LC('#428020')];let k=0;
 for(let i=0;i<N;i++){const [x,z]=i<10000?diskPoint(0,8.5):diskPoint(8.5,Math.min(WR+6,40));if(nearOak(x,z,.45)){i--;continue;}
-dummy.position.set(x,gY(x,z),z);dummy.rotation.set(0,rnd()*TAU,0);const s=R(.6,1.55);dummy.scale.set(1,s,1);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
-c.copy(cols[Math.floor(rnd()*cols.length)]);im.setColorAt(i,c);}
-im.receiveShadow=true;scene.add(im);}
+dummy.position.set(x,gY(x,z),z);dummy.rotation.set(0,rnd()*TAU,0);const s=R(.6,1.55);dummy.scale.set(1,s,1);c.copy(cols[Math.floor(rnd()*cols.length)]);
+if(pondVeg(x,z,.38))continue;   // nothing grows in the pond or through its rim (the dice are rolled all the same, so every other blade stands where it always did)
+dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
+im.count=k;im.receiveShadow=true;scene.add(im);vegAdd(im,'grass');}
 
 /* flowers */
 function flowerGeo(petals,r){const segs=petals*(MOBILE?4:6);const pos=[0,.004,0],col=[1,.78,.32];
@@ -222,11 +232,11 @@ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32Bu
 const n=[];for(let i=0;i<pos.length/3;i++)n.push(0,1,0);g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(idx);return g;}
 function placeFlowers(geo,mat,N,palette,area,hmin,hmax,scaleR){
   if(MOBILE)N=Math.round(N*.7);
-  const im=new THREE.InstancedMesh(geo,mat,N);const c=new THREE.Color();
+  const im=new THREE.InstancedMesh(geo,mat,N);const c=new THREE.Color();let k=0;
   for(let i=0;i<N;i++){const [x,z]=area();if(nearOak(x,z,.5)){i--;continue;}
-    dummy.position.set(x,gY(x,z)+R(hmin,hmax),z);dummy.rotation.set(R(-.45,.45),rnd()*TAU,R(-.45,.45));const s=R(scaleR[0],scaleR[1]);dummy.scale.set(s,s,s);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
-    c.copy(palette[Math.floor(rnd()*palette.length)]);im.setColorAt(i,c);}
-  scene.add(im);return im;}
+    dummy.position.set(x,gY(x,z)+R(hmin,hmax),z);dummy.rotation.set(R(-.45,.45),rnd()*TAU,R(-.45,.45));const s=R(scaleR[0],scaleR[1]);dummy.scale.set(s,s,s);c.copy(palette[Math.floor(rnd()*palette.length)]);
+    if(pondVeg(x,z,.38))continue;dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
+  im.count=k;scene.add(im);vegAdd(im,'flower');return im;}
 const fMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});addWind(fMat,.035,true);
 const palReg=[LC('#ff8fc2'),LC('#f7a6c9'),LC('#f4efe8'),LC('#f4efe8'),LC('#7aa3ff'),LC('#b9a0ff'),LC('#e8322a'),LC('#ff6b9a')];
 const fg5=flowerGeo(5,.05),fg8=flowerGeo(8,.04);
@@ -241,9 +251,17 @@ const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32Bu
 const lg=mergeGeos([{g:spike,c:LC('#7d5bd6')},{g:stem,c:LC('#4d6b2e')}]);
 const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});addWind(mat,.06,false);
 const centers=[];for(let i=0;i<16;i++)centers.push(diskPoint(1.5,12));
-const im=new THREE.InstancedMesh(lg,mat,800);const c=new THREE.Color();
-for(let i=0;i<800;i++){const ce=centers[i%16];const x=ce[0]+R(-1.2,1.2),z=ce[1]+R(-1.2,1.2);dummy.position.set(x,gY(x,z),z);dummy.rotation.set(R(-.2,.2),rnd()*TAU,R(-.2,.2));const s=R(.75,1.35);dummy.scale.set(s,s,s);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);const v=R(.75,1.05);c.setRGB(v,v,v);im.setColorAt(i,c);}
-scene.add(im);}
+const im=new THREE.InstancedMesh(lg,mat,800);const c=new THREE.Color();let k=0;
+for(let i=0;i<800;i++){const ce=centers[i%16];const x=ce[0]+R(-1.2,1.2),z=ce[1]+R(-1.2,1.2);dummy.position.set(x,gY(x,z),z);dummy.rotation.set(R(-.2,.2),rnd()*TAU,R(-.2,.2));const s=R(.75,1.35);dummy.scale.set(s,s,s);const v=R(.75,1.05);c.setRGB(v,v,v);if(pondVeg(x,z,.38))continue;dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
+im.count=k;scene.add(im);vegAdd(im,'flower');}
+/* snow on the meadow: the grass turns to short pale straw and thins out, flowers and lavender go under. q is the snow cover, 0..1 in steps.
+   This is the one place that says how many of each are drawn: thinGrass and the snow both come through here, so nothing is ever lost for spring. */
+const STRAW=['#b9a777','#a8996b','#cfc59c','#8f8a5c','#d8d6c2','#9c8f62'];VEG.q=0;
+function vegSnow(q){VEG.q=q;for(const o of VEG){const u=o.userData;
+  if(u.veg!=='grass'){o.count=Math.round(u.n0*(1-q));continue;}
+  o.count=Math.round(u.n0*(u.thinK||1)*(1-.6*q));const ic=o.instanceColor;if(!ic||(!o._g0&&!q))continue;
+  if(!o._g0){o._g0=ic.array.slice();const g1=o._g1=new Float32Array(ic.array.length),st=STRAW.map(LC);for(let i=0;i<g1.length;i+=3){const c=st[Math.floor(h2(i,7.3)*st.length)%st.length];g1[i]=c.r;g1[i+1]=c.g;g1[i+2]=c.b;}}
+  if(o._gq!==q){o._gq=q;const a=ic.array,g0=o._g0,g1=o._g1;for(let i=0;i<a.length;i++)a[i]=g0[i]+(g1[i]-g0[i])*q;ic.needsUpdate=true;}}}
 
 /* oak */
 const oakG=new THREE.Group();oakG.position.copy(OAK);scene.add(oakG);
