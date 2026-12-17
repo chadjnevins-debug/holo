@@ -65,9 +65,10 @@ function pickWebVoice(){if(!window.speechSynthesis)return;const vs=speechSynthes
  const pref=['Evan','Nathan','Aaron','Arthur','Daniel','Alex','Tom','Reed','Oliver','Rishi','Gordon','Fred'];
  let best=null,bs=-1;for(const v of vs){let s=0;if(/premium|enhanced|neural|natural/i.test(v.name))s+=6;if(pref.some(p=>v.name.includes(p)))s+=3;if(/en-US/i.test(v.lang))s+=1;if(/female|samantha|victoria|karen|moira|tessa|fiona|zira/i.test(v.name))s-=4;if(s>bs){bs=s;best=v;}}VOICE.web=best;fillVoiceSel();}
 async function initVoice(cl){
- if(cl){try{VOICE.tts=await withTO(cl.use('tts'),8000);}catch(e){VOICE.tts=null;}try{VOICE.dict=await withTO(cl.use('dictation'),8000);}catch(e){VOICE.dict=null;}}
- if(VOICE.tts){VOICE.tts.onState(({state})=>{VOICE.speaking=state!=='idle';duck(VOICE.speaking);});}
- else if(window.speechSynthesis){pickWebVoice();speechSynthesis.onvoiceschanged=pickWebVoice;}
+ if(cl){try{VOICE.tts=await withTO(cl.use('tts'),apvWaitMs());}catch(e){VOICE.tts=null;}}
+ try{apvInit();}catch(e){}                                  // the app's voice is remembered, and the voice you chose for him is the one he gets (see "the Claude app's voice" in the last part)
+ if(cl){try{VOICE.dict=await withTO(cl.use('dictation'),8000);}catch(e){VOICE.dict=null;}}
+ if(!VOICE.tts&&window.speechSynthesis){pickWebVoice();speechSynthesis.onvoiceschanged=pickWebVoice;}
  if(VOICE.dict){$('#mic').style.display='grid';initDictation();}
  fillVoiceSel();
 }
@@ -87,13 +88,15 @@ window.__AU=()=>[AU.ctx&&AU.ctx.state,AU.started,!!silentEl&&!silentEl.paused];
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AU.ctx&&AU.ctx.state!=='running'){try{AU.ctx.resume();}catch(e){}}});
 setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const bad=typeof running!=='undefined'&&running&&(AU.on||AU.music||(VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'))&&(!AU.ctx||AU.ctx.state!=='running');h.style.display=bad?'flex':'none';},1200);
 
+const APVN=['buttery','rounded','airy','glassy'];             // the voices the Claude app has
 function fillVoiceSel(){const sel=$('#voiceSel');sel.innerHTML='';let note='';
- if(VOICE.tts){['buttery','rounded','airy','glassy'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v[0].toUpperCase()+v.slice(1);sel.appendChild(o);});sel.value=VOICE.name;note='Job speaks with a Claude voice.';}
+ if(VOICE.tts||VOICE.tts0){APVN.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v[0].toUpperCase()+v.slice(1)+' (Claude app)';sel.appendChild(o);});const oj=document.createElement('option');oj.value='__job';oj.textContent='Job\'s own voice (built in)';sel.appendChild(oj);
+  if(VOICE.tts){sel.value=VOICE.name;note=apvNoteText();}else{sel.value='__job';note='Job speaks with his own built-in voice (it downloads once, about 70MB, then loads from your phone). The Claude app\'s voices are in the list as well.';}}
  else if(true){const oj=document.createElement('option');oj.value='__job';oj.textContent='Job (built-in voice)';sel.appendChild(oj);const vs=window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' (device)';sel.appendChild(o);});sel.value=VOICE.mode==='device'&&VOICE.web?VOICE.web.name:'__job';note='Job has his own built-in voice (it downloads once, about 70MB, then loads from your phone). To talk to him by voice, tap the text box and use the 🎤 on your keyboard.';}
  else{$('#voiceRow').style.display='none';note='Voice isn\'t available in this view, so Job\'s words show as subtitles.';}
  $('#voiceNote').textContent=note;}
 $('#vTest').addEventListener('click',()=>{audioInit();VOICE.on=true;const st=$('#vStat');const log=m=>{st.textContent=m;};
- if(VOICE.tts){log('Claude voice: speaking…');VOICE.tts.speak("Hey. It's me, Job. Can you hear me?",{voice:VOICE.name,language:'en'}).then(()=>log('Claude voice: finished ✓')).catch(e=>log('Claude voice error: '+((e&&(e.code||e.message))||e)));return;}
+ if(VOICE.tts){log('Claude voice: speaking…');apvDirect("Hey. It's me, Job. Can you hear me?",VOICE.name).then(r=>log(r.ok?'Claude voice: finished ✓':r.why));return;}
  if(VOICE.mode!=='device'){if(JV.state==='ready'){log('Speaking…');jvSpeak("Hey. It's me, Job. Can you hear me?",null).then(ok=>log(ok?'Job\'s voice is ready ✓':'Voice had trouble with that line.'));}else{jvLoad().then(()=>{if(JV.state==='ready'){log('Speaking…');jvSpeak("Hey. It's me, Job. Can you hear me?",null).then(()=>log('Job\'s voice is ready ✓'));}});}return;}
  const ss=window.speechSynthesis;if(!ss){log('No speech engine in this view.');return;}
  try{ss.cancel();}catch(e){}const u=new SpeechSynthesisUtterance("Hey. It's me, Jobe. Can you hear me?");u.lang='en-US';if(VOICE.web)u.voice=VOICE.web;u.volume=1;let started=false;const t0=performance.now();
@@ -102,7 +105,9 @@ $('#vTest').addEventListener('click',()=>{audioInit();VOICE.on=true;const st=$('
  u.onerror=e=>log('Speech error: '+(e.error||'unknown'));
  log('Sending to speech engine…');ss.speak(u);if(ss.paused)ss.resume();
  setTimeout(()=>{if(!started)log('Speech engine never started (speaking='+ss.speaking+', pending='+ss.pending+', paused='+ss.paused+')');},3500);});
-$('#voiceSel').addEventListener('change',e=>{if(VOICE.tts)VOICE.name=e.target.value;else if(e.target.value==='__job'){VOICE.mode='builtin';if(JV.state!=='ready')jvLoad();}else{VOICE.mode='device';VOICE.web=speechSynthesis.getVoices().find(v=>v.name===e.target.value)||VOICE.web;}speakLine("Hey. This is how I sound now.");});
+$('#voiceSel').addEventListener('change',e=>{const v=e.target.value;
+ if(APVN.includes(v)&&(VOICE.tts||VOICE.tts0)){apvPick('claude:'+v);apvDirect("Hey. This is how I sound now.",v).then(r=>{if(!r.ok)$('#vStat').textContent=r.why;});return;}
+ if(v==='__job'){if(VOICE.tts0)apvPick('builtin');VOICE.mode='builtin';if(JV.state!=='ready')jvLoad();}else{VOICE.mode='device';VOICE.web=speechSynthesis.getVoices().find(x=>x.name===v)||VOICE.web;}speakLine("Hey. This is how I sound now.");});
 let unlockedWebVoice=false;
 function unlockVoice(){const ss=window.speechSynthesis;if(!ss)return;try{if(!unlockedWebVoice){unlockedWebVoice=true;const u=new SpeechSynthesisUtterance('.');u.volume=.01;u.rate=2;ss.speak(u);}if(ss.paused)ss.resume();}catch(e){}}
 /* ================= Job's built-in voice (Piper "Ryan", runs on-device in a worker) ================= */

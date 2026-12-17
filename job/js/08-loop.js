@@ -10,7 +10,7 @@ function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GF
 function qgNear(v){let b=0;for(let i=1;i<QG.lad.length;i++)if(Math.abs(QG.lad[i]-v)<Math.abs(QG.lad[b]-v))b=i;return b;}
 function qgReset(){QG.winT=0;QG.iv=[];}
 function qgInit(){QG.lad=qgLadder();QG.map0=sun.shadow.mapSize.x;let l=qgNear(dprCur);const t=performance.now();QG.upAt=t+30000;QG.rAt=t+12000;
- try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.v===window.__JOBV&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0)l=Math.max(l,qgNear(Math.min(s.d,QG.lad[0])));}catch(e){}
+ try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0)l=Math.max(l,qgNear(Math.min(s.d,QG.lad[0])));}catch(e){}   // what this phone settled on is kept across updates of the game (it used to start from the top again after each one); it still climbs by itself when a version runs lighter
  qgLevel(l,true);QG.hold=3000;}
 function qgLevel(l,quiet){const L=QG.lad;l=Math.max(0,Math.min(L.length-1,l));if(l===QG.lvl)return;QG.lvl=l;const n=L[l],w=innerWidth,h=innerHeight;
  if(Math.abs(n-dprCur)>.04){dprCur=n;renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(w,h);}QG.changes++;}

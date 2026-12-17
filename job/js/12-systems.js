@@ -699,7 +699,7 @@ async function loreTick(){const f=LORE();if(f.busy||S.dead||NOW()<f.next)return;
 Invent ONE new piece of it. Kind: ${kind} (name = a new name or title they call the god; myth = a short story that explains something the god did, the way villagers would tell it around a fire; tenet = a belief, rule or commandment they now follow; holy = a holy day they keep and why; sect = a group that splits off with its own belief about the god). It should come from a specific person: ${who}. Original, specific, believable for simple medieval people; it can be reverent, fearful, bitter or wrong. Return ONLY JSON: {"kind":"${kind}","title":"a short title or name","text":"one or two sentences","by":"${who}"}`,{modelTier:'quick',cache:false});
    const j=parseJSON(r&&r.text);if(j&&j.title)item={kind,title:String(j.title).slice(0,60),text:String(j.text||'').slice(0,320),by:String(j.by||who).slice(0,30)};}
   if(!item){const c=LORE_CANNED[kind==='sect'?'tenet':kind];if(kind==='name')item={kind,title:pick(c.filter(x=>!f.names.some(n=>n.n===x))||c)||'The Hand',text:'',by:who};else if(kind==='myth'||kind==='holy'){const m=pick(c);item={kind,title:m[0],text:m[1],by:who};}else if(kind==='sect'){item={kind,title:pick(['The Children of the Hand','The Unbound','The Watchers','The Quiet Ones']),text:pick(['They believe the god is testing them, and that suffering is a gift.','They believe the god is cruel, and refuse to pray.','They believe the god will come down one day and walk among them.']),by:who};}else item={kind,title:pick(c),text:'',by:who};}
-  loreAdd(item,true);}catch(e){console.warn('lore',e);}finally{f.busy=0;saveSoon();}}
+  loreAdd(item,true);}catch(e){if(!/busy|rate_limited/.test(String((e&&(e.code||e.message))||e)))console.warn('lore',e);}finally{f.busy=0;saveSoon();}}
 function loreAdd(it,live){const f=LORE(),t=NOW();if(!it||!it.title)return;for(const [k,n] of [['names',12],['myths',30],['tenets',20],['holy',8],['sects',5]])if(f[k].length>=n)f[k].splice(0,f[k].length-n+1);
  if(it.kind==='name'){if(f.names.some(n=>n.n.toLowerCase()===it.title.toLowerCase()))return;f.names.push({n:it.title,by:it.by,t,why:it.text});addNews('🗣️',it.by+' has started calling the god "'+it.title+'". It is catching on.');}
  else if(it.kind==='myth'){f.myths.push({title:it.title,text:it.text,by:it.by,t});addNews('📖','A new story is going around the village: "'+it.title+'".');}
@@ -2345,7 +2345,7 @@ const vNote=m=>{try{VFIX.log.push(Math.round(RT)+' '+m);if(VFIX.log.length>12)VF
 try{if(!MOBILE&&localStorage.getItem('job.voiceEngine')==='builtin')setTimeout(()=>{try{if(JV.state==='idle')jvLoad();}catch(e){}},800);}catch(e){}
 function jobVoiceReady(){if(JV.state!=='ready')return false;if(JOBV==='ryan')return true;if(JVM.state==='ready'&&JVM.key===JOBV)return true;if(JVM.state==='error')return true;try{jvLoadM();}catch(e){}return false;}
 const vWait=(ok,ms)=>new Promise(r=>{const t0=performance.now();(function c(){let y=false;try{y=ok();}catch(e){}if(y||performance.now()-t0>ms)return r(y);setTimeout(c,140);})();});
-speakLine=function(text,altVoice,obj){return new Promise(res=>{if(!VOICE.on||!text){res();return;}
+speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new Promise(res=>{if(!VOICE.on||!text){res();return;}
  let fin=false;const done=()=>{if(fin)return;fin=true;VOICE.speaking=false;duck(false);res();};
  // only the very first line of a visit is worth holding back for the voice to finish loading
  const early=!VFIX.first&&RT<60,t0=performance.now();VFIX.first=1;
@@ -2353,13 +2353,9 @@ speakLine=function(text,altVoice,obj){return new Promise(res=>{if(!VOICE.on||!te
   if(!VFIX.inited)await vWait(()=>VFIX.inited,early?9000:1500);
   if(VOICE.mode==='device'){webSpeak(text,altVoice,obj,done);return;}
   if(VFIX.dev){vDev(text,altVoice,obj,done);return;}
-  if(VOICE.tts){const t2=speakable(text);if(!t2){done();return;}
-   try{await Promise.race([VOICE.tts.speak(sayName(t2),{voice:altVoice||VOICE.name,language:'en'}),new Promise(r=>setTimeout(r,14000+t2.length*90))]);VFIX.fails=0;}
-   catch(e){const code=(e&&e.code)||'';VFIX.fails++;vNote('claude voice failed: '+(code||(e&&e.message)||'?'));
-    // a missed line stays a missed line. Only when the app's voice is really gone does he move, once, to his built-in voice.
-    if(/not_granted|capability_disabled|capability_removed|revoked/.test(code)||VFIX.fails>=6){VOICE.tts=null;vNote('moved to built-in voice');try{fillVoiceSel();}catch(_){}try{if(JV.state==='idle'||JV.state==='error')jvLoad();}catch(_){}try{localStorage.setItem('job.voiceEngine','builtin');}catch(_){}}}
-   done();return;}
+  if(VOICE.tts){await apvSpeak(text,altVoice,obj,cont);if(VOICE.tts&&APV.state!=='idle'){fin=true;res();}else done();return;}   // the app's voice, by the app's rules (see below); while it is still reading, the sound is not marked as over
   // his built-in voice
+  if(!APV.known){done();return;}                                // which voice is his is not known yet: nothing is fetched on a guess
   if(JV.state==='idle'){try{jvLoad();}catch(e){}}
   if(JV.state==='error'&&(VFIX.lf||0)<3&&performance.now()-(VFIX.failT||0)>5000){try{jvLoad();}catch(e){}}   // (it also tries again by itself; see vDone)
   if(JV.state==='error'&&(VFIX.lf||0)>=3){done();return;}     // it has given up for now: nothing to wait for
@@ -2406,6 +2402,163 @@ function voiceRows(){try{const row=id=>{const e=document.getElementById(id);retu
 {const _fv34=fillVoiceSel;fillVoiceSel=function(){const r=_fv34.apply(this,arguments);voiceRows();return r;};}
 setTimeout(voiceRows,1500);
 setTimeout(()=>Object.assign(window.__JOB,{VFIX,jobVoiceReady,VOICE,JV,JVM,speakLine:(...a)=>speakLine(...a)}),0);
+
+/* ---- the Claude app's voice, by the app's own rules (67) ----
+   Inside the Claude app Job speaks with one of the app's voices, and that voice has rules the game did not keep:
+   1. The app has four voices. Villagers were asked for a voice that does not exist, so every one of them was read in the default voice, Job's.
+      Now the women have one of the other voices and the men another (yours to choose in Settings), children take the women's at a quicker pace,
+      and everyone keeps a pace of their own.
+   2. The app may end a reading (its own Stop, or its allowance for the hour). From then on it refuses every line until you press something,
+      and the game took those refusals for a broken voice: six of them and it went looking for another one. Now a refusal is read for what it is.
+      The words show as text, the game says why once, and his voice is switched back on by the next thing you send him or by the note above the message box.
+   3. Reading aloud switched off for this game in the app means text. No other voice starts by itself.
+   4. The app counts how often a reading starts. A reply is now one reading (its first sentence, the rest added to it), a villager's passing
+      remark never cuts Job off, and such remarks have an allowance of their own so that they cannot use up the hour before he has spoken.
+   5. Which voice is his is your choice and is remembered: one of the app's four, or his own built-in voice, which asks nothing of the app. ---- */
+const APV={known:0,need:0,why:'',until:0,needT:0,off:false,rest:0,lim:0,limT:-1e9,limN:0,state:'idle',fails:0,n:{},told:{},amb:[],ambMax:4,ambGap:8000,limSeen:0,armT:-1e9,armOkT:-1e9,armBad:0,probeT:-1e9,seen:0,pressed:0,okN:0,stopN:0,ngN:0,jobPend:0,jobBusy:0,sent:0,adds:0,skip:0,vill:{fem:'airy',male:'glassy',mode:'all',spare:'none',sf:0,sm:0},cont:0,log:[]};
+const apvNow=()=>performance.now();
+function apvCount(k){APV.n[k]=(APV.n[k]||0)+1;}
+function apvLog(m){try{APV.log.push(Math.round(RT)+' '+m);if(APV.log.length>14)APV.log.shift();}catch(e){}}
+function apvAmbSet(n){APV.ambMax=n>=2?1:n===1?2:4;APV.ambGap=n>=2?30000:n===1?15000:8000;}   // passing remarks a minute: four; two once the app's allowance has run out; one if it ran out again
+function apvWaitMs(){try{return localStorage.getItem('job.voiceEngine')==='claude'&&localStorage.getItem('job.voicePick')!=='builtin'?11000:8000;}catch(e){return 8000;}}   // where the app's voice spoke last time, it is waited for until the app has surely answered
+try{if(localStorage.getItem('job.voicePick')==='builtin')APV.known=1;}catch(e){}   // you chose his own voice: it does not wait for the app's answer
+function apvInit(){const t=VOICE.tts||null;VOICE.tts0=t;APV.known=1;let pick='';try{pick=localStorage.getItem('job.voicePick')||'';}catch(e){}
+ try{const v=JSON.parse(localStorage.getItem('job.apvVill')||'null');if(v&&typeof v==='object'){if(APVN.includes(v.fem))APV.vill.fem=v.fem;if(APVN.includes(v.male))APV.vill.male=v.male;if(/^(all|talk|none)$/.test(v.mode))APV.vill.mode=v.mode;if(/^(none|men|women|both)$/.test(v.spare))APV.vill.spare=v.spare;APV.vill.sf=v.sf?1:0;APV.vill.sm=v.sm?1:0;}}catch(e){}
+ try{const L=JSON.parse(localStorage.getItem('job.apvLim')||'null');if(L&&L.t&&Date.now()-L.t<6*3600000){APV.limSeen=Math.max(1,L.n|0);apvAmbSet(APV.limSeen);}}catch(e){}     // the allowance ran out not long ago: passing remarks are kept fewer
+ if(t){try{t.onState(apvState);}catch(e){}
+  if(pick==='builtin')VOICE.tts=null;else{const m=/^claude:([a-z]+)$/.exec(pick);if(m&&APVN.includes(m[1]))VOICE.name=m[1];}}
+ try{if(!VOICE.tts&&VOICE.mode!=='device'&&typeof running!=='undefined'&&running&&!startOpen&&JV.state==='idle')setTimeout(()=>{try{if(!VOICE.tts&&JV.state==='idle')jvLoad();}catch(e){}},300);}catch(e){}}   // you were already in the game when the app answered: his own voice, if that is the one, starts loading now
+// your choice of his voice, from Settings: kept for every later visit
+function apvPick(p){try{localStorage.setItem('job.voicePick',p);}catch(e){}
+ if(p==='builtin'){if(VOICE.tts){try{const q=VOICE.tts.stop();if(q&&q.catch)q.catch(()=>{});}catch(e){}VOICE.tts=null;VOICE.speaking=false;try{duck(false);}catch(e){}}}
+ else{const v=p.slice(7);if(VOICE.tts0&&APVN.includes(v)){if(!VOICE.tts){try{jvStop();}catch(e){}VOICE.tts=VOICE.tts0;VFIX.dev=false;if(VOICE.mode==='device')VOICE.mode='builtin';}VOICE.name=v;}}
+ try{localStorage.setItem('job.voiceEngine',VOICE.tts?'claude':'builtin');}catch(e){}apvLog('chosen: '+p);try{fillVoiceSel();}catch(e){}}
+function apvNoteText(){return APV.off?'Reading aloud is switched off for this game in the Claude app, so Job\'s words show as text. It is switched back on in the app, in this game\'s Permissions menu; then press Test here.'
+  :'Job speaks with a voice of the Claude app. While it reads aloud, the app may show a speaker button of its own over the game. Job\'s own built-in voice (in the list; about 70MB, fetched once) does not use the app\'s voice.';}
+// what the app says about a reading: speaking or silent, and why it fell silent
+function apvState(e){try{const st=(e&&e.state)||'idle',r=e&&e.reason;APV.state=st;
+  if(VOICE.tts){VOICE.speaking=st!=='idle';duck(VOICE.speaking);}
+  if(st!=='idle'||!r)return;apvCount('ended '+r);
+  if(r==='viewer_stopped'){APV.stopN++;apvNeed('stop',6000);}else if(r==='rate_limited')apvNeed('limit',0);else if(r==='not_granted')apvOff();else if(r==='unavailable')apvRest(120000);}catch(_){}}
+// the app wants a fresh press from you before it reads again: after its Stop (about six seconds on), and after its allowance has run out (when that has passed)
+function apvNeed(why,ms){const now=apvNow();ms=ms>0?ms:0;
+ if(why==='limit'){const dup=now-APV.limT<3000;                                                   // one ending is told twice: by the state, and by the line that was refused
+   if(ms)APV.until=now+ms;else if(!dup){APV.lim=APV.lim?Math.min(3600000,APV.lim*2):300000;APV.until=now+APV.lim;}
+   if(!dup){APV.limN++;APV.limSeen=(APV.limSeen||0)+1;apvAmbSet(APV.limSeen);try{localStorage.setItem('job.apvLim',JSON.stringify({t:Date.now(),n:APV.limSeen}));}catch(e){}}
+   APV.limT=now;APV.why='limit';}
+ else if(!(APV.need&&APV.why==='limit'&&now<APV.until)){APV.why='stop';APV.until=Math.max(APV.until,now+ms);}   // a refusal while the allowance is used up changes nothing
+ if(!APV.need){APV.need=1;APV.needT=now;apvLog(APV.why==='limit'?'the app\'s allowance is used up':'stopped in the app');}
+ apvTell(APV.why);}
+function apvTell(why){if(!VOICE.on)return;const now=apvNow(),k=why==='limit'?'limit':'stop';if(now-(APV.told[k]||-1e9)<(k==='limit'?600000:45000))return;APV.told[k]=now;
+ toast(k==='limit'?'🔇 The Claude app has read aloud as much as it allows for now, so words show as text. Job\'s voice comes back when you write to him a little later.'
+   :APV.armBad?'🔇 The voice was stopped. The note above the message box turns it back on.':'🔇 The voice was stopped. Job speaks again when you next write to him.');}
+function apvOff(){if(!APV.off){APV.off=true;APV.probeT=apvNow();APV.seen=0;apvLog('reading aloud is off in the app');try{fillVoiceSel();}catch(e){}}
+ if(VOICE.on&&!APV.told.off){APV.told.off=1;toast('🔇 Reading aloud is switched off for this game in the Claude app, so words show as text. It is switched back on in the app, in this game\'s Permissions menu.');}}
+function apvRest(ms){const now=apvNow();APV.rest=Math.max(APV.rest,now+ms);if(VOICE.on&&now-(APV.told.rest||-1e9)>600000){APV.told.rest=now;toast('🔇 The Claude app\'s voice is not answering just now, so words show as text for a few minutes.');}}
+function apvArmed(){const was=APV.need||APV.off;APV.need=0;APV.why='';APV.until=0;APV.rest=0;APV.fails=0;if(APV.off){APV.off=false;APV.told.off=0;try{fillVoiceSel();}catch(e){}}if(was)apvLog('voice back on');apvChip();}
+function apvFail(e){const code=String((e&&e.code)||''),r=String((e&&e.reason)||''),ms=+(e&&e.retryAfterMs)||0;apvCount(code==='stopped'?'stopped '+(r||'?'):(code||'error'));
+ if(code==='stopped'){APV.okN++;if(r==='viewer_stopped'){APV.stopN++;apvNeed('stop',6000);}else if(r==='rate_limited')apvNeed('limit',ms);else if(r==='not_granted')apvOff();else if(r==='unavailable')apvRest(120000);return;}   // replaced, the game's own stop, an interruption, a hidden page: nothing is wrong
+ if(code==='no_gesture'){if(apvNow()-APV.armOkT<60000)APV.armBad++;APV.ngN++;if(APV.okN||APV.stopN||ms||(APV.pressed&&APV.ngN>=4))apvNeed('stop',ms);else APV.rest=Math.max(APV.rest,apvNow()+1500);return;}   // where the app has read nothing yet this visit it has only not seen your first touch: the line goes unspoken and nothing else changes
+ if(code==='rate_limited'){apvNeed('limit',ms);return;}
+ if(code==='not_granted'){apvOff();return;}
+ if(code==='busy'){APV.rest=Math.max(APV.rest,apvNow()+4000);return;}                                             // you are dictating, or the app is asking you something
+ if(code==='invalid_argument'){apvLog('refused: '+String((e&&e.message)||'').slice(0,60));return;}
+ APV.fails++;apvLog('failed: '+(code||String((e&&e.message)||e).slice(0,50)));                                   // the speech service, or anything unknown: a missed line stays a missed line
+ if(code==='unavailable')apvRest(120000);else if(APV.fails>=3)apvRest(Math.min(600000,60000*(APV.fails-2)));}
+function apvWhy(e){const c=String((e&&e.code)||''),r=String((e&&e.reason)||''),ms=+(e&&e.retryAfterMs)||0,wait=ms>0?' Try again in '+(ms<90000?Math.ceil(ms/1000)+' seconds':Math.ceil(ms/60000)+' minutes')+'.':'';
+ if(c==='no_gesture'||r==='viewer_stopped')return 'The voice was just stopped in the app. Press Test once more in a few seconds.';
+ if(c==='rate_limited'||r==='rate_limited')return 'The Claude app has read aloud as much as it allows for now.'+wait;
+ if(c==='not_granted'||r==='not_granted')return 'Reading aloud is switched off for this game in the Claude app (its Permissions menu).';
+ if(c==='busy')return 'The app is busy with something else just now (dictation, or a question on screen).';
+ return 'The Claude app\'s voice did not answer ('+(c||'no reason given')+').';}
+// a line you asked for with your own press (Test, a voice you chose, the note above the message box): said at once, and it is what switches the voice back on
+function apvDirect(text,voice,rate){return new Promise(res=>{const t=VOICE.tts;if(!t){res({ok:false,why:'The Claude app\'s voice is not here.'});return;}
+  let p;try{p=t.speak(text,{voice:voice||VOICE.name,language:'en',rate:rate||1});}catch(e){p=Promise.reject(e);}APV.sent++;apvCount('asked by you');
+  Promise.resolve(p).then(()=>{APV.okN++;APV.ngN=0;apvArmed();res({ok:true});},e=>{const c=e&&e.code,r=e&&e.reason;if(c==='stopped'&&(r==='replaced'||r==='stopped')){APV.okN++;apvArmed();res({ok:true});return;}apvFail(e);res({ok:false,why:apvWhy(e)});});});}
+// what you send him is a press of your own: where the app is waiting for one, the voice is asked for there and then (no sound: the answer follows in his voice)
+function apvArm(){try{const t=VOICE.tts;if(!t||!VOICE.on)return;const now=apvNow();
+  if(APV.off){if(!(APV.seen||now-APV.probeT>300000))return;}else if(!APV.need)return;                 // switched off in the app: asked again only after you have been away from the game, or a good while later
+  if(now<APV.until||now-APV.armT<1200||APV.armBad)return;APV.armT=now;APV.probeT=now;APV.seen=0;apvCount('press');
+  let p,fin=0;const ok=()=>{if(fin)return;fin=1;APV.armOkT=apvNow();apvArmed();};
+  try{p=t.speak('Mm.',{voice:VOICE.name,language:'en',rate:1});}catch(e){p=Promise.reject(e);}
+  try{const q=t.stop();if(q&&q.catch)q.catch(()=>{});}catch(e){}
+  Promise.resolve(p).then(ok,e=>{const c=e&&e.code,r=e&&e.reason;if(c==='stopped'&&(r==='stopped'||r==='replaced'))ok();else if(!fin){fin=1;apvFail(e);}});
+  setTimeout(ok,900);}catch(_){}}                                                                    // no refusal by then: his next line will tell
+document.addEventListener('submit',e=>{try{if(e.target&&e.target.id==='form')apvArm();}catch(_){}},true);
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{APV.pressed=1;},true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)APV.seen=1;});addEventListener('focus',()=>{APV.seen=1;});
+// the note above the message box: only while the app is waiting for your press and the wait is over. It sits in the bottom bar's own flow, so it covers nothing
+(function(){const st=document.createElement('style');st.id='apv67css';st.textContent='#apvHint{display:none;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:100%;margin:0 auto 8px;padding:8px 14px;border-radius:999px;border:none;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 13px Nunito,system-ui,sans-serif;color:#2b3a4a;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:nowrap;-webkit-tap-highlight-color:transparent}';document.head.appendChild(st);})();
+function apvChip(){try{let el=document.getElementById('apvHint');const now=apvNow();
+  const show=!!(VOICE.tts&&VOICE.on&&APV.need&&!APV.off&&now>=APV.until&&typeof running!=='undefined'&&running&&(APV.armBad||now-Math.max(APV.needT,APV.until)<240000))&&!document.querySelector('#spaceDown.show,#caveOut.show');
+  if(!show){if(el)el.style.display='none';return;}
+  if(!el){const form=document.getElementById('form');if(!form)return;el=document.createElement('button');el.id='apvHint';el.type='button';el.textContent='🔈 Tap to turn Job\'s voice back on';
+   el.addEventListener('click',e=>{e.stopPropagation();try{audioInit();}catch(_){}el.style.display='none';APV.needT=apvNow();apvDirect("I'm here.");});form.parentNode.insertBefore(el,form);}
+  const snd=document.getElementById('sndHint');el.style.display=snd&&snd.style.display==='flex'?'none':'flex';}catch(e){}}
+setInterval(apvChip,1000);
+// whose voice: Job's is the one you chose; a villager's is the women's or the men's (never Job's unless you chose it so), and the fourth voice goes to whom you say
+function apvBase(fem){let v=fem?APV.vill.fem:APV.vill.male;if(v===VOICE.name&&!(fem?APV.vill.sf:APV.vill.sm)){const other=fem?APV.vill.male:APV.vill.fem;v=['rounded','buttery','airy','glassy'].find(x=>x!==VOICE.name&&x!==other)||v;}return v;}
+function apvSpare(){const used=[VOICE.name,apvBase(true),apvBase(false)];return ['rounded','buttery','airy','glassy'].find(x=>!used.includes(x))||null;}
+function apvVoice(o){const s=(o&&o.spec)||{},kid=s.age_stage==='baby'||s.age_stage==='child',fem=!!(o&&o.fem)||kid;let v=apvBase(fem);const sp=APV.vill.spare;
+ if(!kid&&s.name&&(sp==='both'||sp===(fem?'women':'men'))&&hashStr(s.name+'|fourth')%2===0){const x=apvSpare();if(x)v=x;}return v;}     // always the same half of them: a person keeps their voice
+// their pace: the same nature, trade and age that shape a built-in voice, as far as pace can carry them. Never much slower than plain: slow speech costs more of the app's allowance
+function apvRate(o){try{const s=(o&&o.spec)||{},kid=s.age_stage==='baby'||s.age_stage==='child',l=voxChar(o).l||1;return +clamp((kid?1.13:1)/l,kid?1.05:.92,kid?1.25:1.18).toFixed(2);}catch(e){return 1;}}
+function apvReal(o){try{return !!qolReal(o);}catch(e){return false;}}                           // said to you, or by someone you are speaking with or have just touched
+function apvJobBusy(){return APV.jobPend>0&&apvNow()<APV.jobBusy;}
+// may this villager's line be read aloud now? Someone speaking with you: yes. A passing remark: a few a minute, well apart, and never over Job
+function apvAmbOK(o,take){const now=apvNow();if(!VOICE.tts||APV.off||APV.need||now<APV.until||now<APV.rest||APV.vill.mode==='none')return false;
+ if(o&&apvReal(o))return true;if(APV.vill.mode!=='all'||apvJobBusy())return false;
+ APV.amb=APV.amb.filter(t=>now-t<60000);if(APV.amb.length>=APV.ambMax||(APV.amb.length&&now-APV.amb[APV.amb.length-1]<APV.ambGap))return false;if(take)APV.amb.push(now);return true;}
+function apvLines(t){if(t.length<=1800)return t;const out=[];let rest=t;while(rest.length>1800&&out.length<99){let cut=rest.lastIndexOf('. ',1800);if(cut<600)cut=rest.lastIndexOf(' ',1800);if(cut<1)cut=1800;out.push({text:rest.slice(0,cut+1).trim()});rest=rest.slice(cut+1);}if(rest.trim())out.push({text:rest.trim().slice(0,1990)});return out;}
+/* one line to the app's voice. Resolves true when it was spoken, false when it was not (the words are on screen either way). */
+function apvSpeak(text,altVoice,obj,cont){const t2=speakable(text),t=VOICE.tts;if(!t2||!t)return Promise.resolve(false);
+ const vill=!!(obj&&obj.spec&&!obj.narrator),now=apvNow();
+ if(!APV.pressed||APV.off||APV.need||now<APV.until||now<APV.rest){APV.skip++;return Promise.resolve(false);}   // the app is not reading just now (or has not seen a touch of yours yet): text only, and no call that it would only refuse
+ let fn='speak';
+ if(vill){if(!apvAmbOK(obj,true)){APV.skip++;return Promise.resolve(false);}if(apvJobBusy())fn='add';}   // someone answering you while Job speaks waits for him to finish
+ else if(cont)fn='add';                                                                        // the rest of a reply joins the reading that its first sentence began
+ if(fn==='add'&&typeof t.add!=='function')fn='speak';
+ const voice=vill?apvVoice(obj):(typeof altVoice==='string'&&APVN.includes(altVoice)?altVoice:VOICE.name),opts={voice,language:'en',rate:vill?apvRate(obj):1};
+ APV.sent++;if(fn==='add')APV.adds++;apvCount(vill?'villager lines':'job lines');const wait=14000+t2.length*90+(fn==='add'?20000:0);
+ let p;try{p=t[fn](apvLines(sayName(t2)),opts);}catch(e){p=Promise.reject(e);}p=Promise.resolve(p);
+ if(!vill){APV.jobPend++;APV.jobBusy=Math.max(APV.jobBusy,now)+wait;const dn=()=>{APV.jobPend=Math.max(0,APV.jobPend-1);if(!APV.jobPend)APV.jobBusy=0;};p.then(dn,dn);}
+ return Promise.race([p.then(()=>{APV.fails=0;APV.lim=0;APV.okN++;APV.ngN=0;apvCount('spoken');return true;},e=>{apvFail(e);return false;}),new Promise(r=>setTimeout(()=>r(false),wait))]);}
+// Settings, where the app's voice is the one in use: the women's voice, the men's, and who is read aloud
+function apvRowsMake(){try{if(document.getElementById('apvSelF'))return true;const fs=document.getElementById('femStat'),anchor=document.getElementById('voxNote')||(fs&&fs.closest('.row'));if(!anchor)return false;
+  const mk=(id,label,opts)=>{const d=document.createElement('div');d.className='row apvRow';d.innerHTML=label+'<span style="display:flex;gap:6px;align-items:center"><select class="sel" id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></span>';return d;};
+  const vo=APVN.map(v=>[v,v[0].toUpperCase()+v.slice(1)]);
+  const a=mk('apvSelF','Women\'s voice',vo),b=mk('apvSelM','Men\'s voice',vo),d4=mk('apvSelX','The fourth voice',[['none','Nobody'],['men','Some of the men'],['women','Some of the women'],['both','Some of both']]),c=mk('apvSelS','Villagers aloud',[['all','Everyone nearby'],['talk','Only who I talk with'],['none','No one']]);
+  const n=document.createElement('div');n.id='apvNote';n.className='dim apvRow';n.style.cssText='font-size:12px;opacity:.7;margin:2px 0 8px';
+  let at=anchor;for(const el of [a,b,d4,c,n]){at.parentNode.insertBefore(el,at.nextSibling);at=el;}
+  const save=()=>{try{localStorage.setItem('job.apvVill',JSON.stringify(APV.vill));}catch(e){}};const stat=r=>{try{if(!r.ok)document.getElementById('vStat').textContent=r.why;}catch(e){}};
+  a.querySelector('select').addEventListener('change',e=>{APV.vill.fem=e.target.value;APV.vill.sf=1;save();apvRows();apvDirect('This is how the women of the village sound now.',APV.vill.fem).then(stat);});
+  b.querySelector('select').addEventListener('change',e=>{APV.vill.male=e.target.value;APV.vill.sm=1;save();apvRows();apvDirect('This is how the men of the village sound now.',APV.vill.male).then(stat);});
+  d4.querySelector('select').addEventListener('change',e=>{APV.vill.spare=/^(men|women|both)$/.test(e.target.value)?e.target.value:'none';save();apvRows();const x=apvSpare();if(x&&APV.vill.spare!=='none')apvDirect('This is the fourth voice.',x).then(stat);});
+  c.querySelector('select').addEventListener('change',e=>{APV.vill.mode=/^(talk|none)$/.test(e.target.value)?e.target.value:'all';save();apvRows();});
+  return true;}catch(e){return true;}}
+function apvRows(){try{if(!apvRowsMake())return;const on=!!VOICE.tts;document.querySelectorAll('.apvRow').forEach(el=>{el.style.display=on?'':'none';});if(!on)return;
+  const f=document.getElementById('apvSelF'),m=document.getElementById('apvSelM'),s=document.getElementById('apvSelS'),n=document.getElementById('apvNote');
+  const x4=document.getElementById('apvSelX'),sp=apvSpare();if(f)f.value=apvBase(true);if(m)m.value=apvBase(false);if(s)s.value=APV.vill.mode;if(x4){x4.value=sp?APV.vill.spare:'none';x4.disabled=!sp;}
+  if(n)n.textContent='The Claude app has four voices in all: one is Job\'s, the women share one and the men another, and the fourth'+(sp?' ('+sp[0].toUpperCase()+sp.slice(1)+')':'')+' can go to some of them. Everyone speaks at a pace of their own; children take the women\'s voice, quicker. With Job\'s own built-in voice every villager can have a voice of their own.';}catch(e){}}
+{const _vr67=voiceRows;voiceRows=function(){const r=_vr67.apply(this,arguments);apvRows();return r;};}
+setTimeout(apvRows,2200);setTimeout(apvRows,6500);
+// "Spoken voices" switched off ends what is being said, at once
+try{document.getElementById('tVoice').addEventListener('click',()=>setTimeout(()=>{try{if(VOICE.on)return;if(VOICE.tts){const q=VOICE.tts.stop();if(q&&q.catch)q.catch(()=>{});}else jvStop();}catch(e){}},0));}catch(e){}
+setTimeout(()=>{try{Object.assign(window.__JOB,{APV,apvVoice,apvBase,apvSpare,apvRate,apvState,apvNeed,apvArm,apvPick,apvAmbOK});}catch(e){}},0);
+function apvReport(){try{const now=apvNow();if(!VOICE.tts0&&!VOICE.tts)return 'not offered here';
+  return (VOICE.tts?'in use · '+VOICE.name+' · women '+apvBase(true)+' · men '+apvBase(false)+' · fourth ('+(apvSpare()||'none left')+') to '+APV.vill.spare+' · villagers aloud: '+APV.vill.mode:'offered, but his built-in voice is chosen')
+   +' · state '+APV.state+(APV.off?' · READING ALOUD IS OFF IN THE APP':'')+(APV.need?' · waiting for a press ('+APV.why+(now<APV.until?', '+Math.ceil((APV.until-now)/1000)+'s to go':', ready')+')':'')+(now<APV.rest?' · resting '+Math.ceil((APV.rest-now)/1000)+'s':'')
+   +' · sent '+APV.sent+' (joined '+APV.adds+') · not sent '+APV.skip+' · allowance ran out '+APV.limN+'× this visit'+(APV.limSeen>APV.limN?' ('+APV.limSeen+'× lately)':'')+' · remarks '+APV.ambMax+' a minute'+(APV.armBad?' · a press without sound does not switch it back on':'')
+   +'\n  answers: '+(Object.keys(APV.n).map(k=>k+' '+APV.n[k]).join(', ')||'none yet')+(APV.log.length?'\n  notes: '+APV.log.join(' | '):'');}catch(e){return '?';}}
+/* ---- the bug report says how fast the game is really running: the pace asked for, the picture size it settled on, and the last two minutes frame by frame ---- */
+const FSPD={n:0,sum:0,l50:0,l100:0,max:0,t0:0,last:null};
+{const _ar67=adaptRes;adaptRes=function(dtms){try{const now=performance.now();if(!FSPD.t0)FSPD.t0=now;if(dtms>0&&dtms<5000){FSPD.n++;FSPD.sum+=dtms;if(dtms>50)FSPD.l50++;if(dtms>100)FSPD.l100++;if(dtms>FSPD.max)FSPD.max=dtms;}
+   if(now-FSPD.t0>=60000){FSPD.last={n:FSPD.n,sum:FSPD.sum,l50:FSPD.l50,l100:FSPD.l100,max:FSPD.max};FSPD.n=0;FSPD.sum=0;FSPD.l50=0;FSPD.l100=0;FSPD.max=0;FSPD.t0=now;}}catch(e){}return _ar67.apply(this,arguments);};}
+function spdReport(){try{const f=o=>o&&o.n?Math.round(o.n*1000/o.sum)+' frames a second over '+Math.round(o.sum/1000)+'s ('+o.n+' frames; '+o.l50+' took over 50ms, '+o.l100+' over 100ms, the worst '+Math.round(o.max)+'ms)':'nothing yet';
+  let ri='';try{const i=renderer.info.render;ri=' · drawn '+i.calls+' calls, '+Math.round(i.triangles/1000)+'k triangles';}catch(e){}
+  return 'since the game opened '+Math.round(RT)+'s · pace '+(coolPaced()?COOL.rate+' a second':'free')+' (keep cool '+(COOL.on?'on':'off')+') · picture '+dprCur.toFixed(2)+'x, step '+(QG.lvl+1)+' of '+(QG.lad?QG.lad.length:'?')+', changed '+QG.changes+'× · canvas '+renderer.domElement.width+'x'+renderer.domElement.height+' · shadows every '+PERF.shadowEvery+' frames'+ri
+   +'\n  this minute so far: '+f(FSPD)+'\n  the minute before: '+f(FSPD.last);}catch(e){return '?';}}
+{const _br67=bugReport;bugReport=function(){let s=_br67();try{s+='\n— speed —\n'+spdReport();}catch(e){}return s;};}
 
 /* ---- talking: words no longer go missing from what he says ----
    1. A word he stressed (*you*) was treated as a private thought and cut out of the sentence.
@@ -2520,7 +2673,8 @@ speechStream=function(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
     if(style.trem){const lfo=c.createOscillator();lfo.frequency.value=style.tremHz||5;const lg=c.createGain();lg.gain.value=(style.gain||1)*style.trem;lfo.connect(lg);lg.connect(gn.gain);lfo.start();lfo.stop(c.currentTime+buf.duration+1);}
     const at=Math.max(st.t,c.currentTime+.02);s.start(at);JV.cur.push(s);vcAdd(sent,at,buf.duration,meta);st.t=at+buf.duration+(/[?!.…]["”']?$/.test(sent)?.22:.08);VOICE.speaking=true;duck(true);KS.speakingUntil=Math.max(KS.speakingUntil||0,T+(st.t-c.currentTime));
     setTimeout(()=>{if(JV.turn===st.turn&&c.currentTime>=st.t-.05){VOICE.speaking=false;duck(false);}},(st.t-c.currentTime)*1000+80);}catch(e){}finally{VC.busy=Math.max(0,VC.busy-1);}});}
-  else if(VOICE.on)st.play=st.play.then(()=>speakLine(sent));};
+  else if(VOICE.on){if(VOICE.tts){const first=!st.apv;st.apv=1;APV.cont=first?0:1;let p;try{p=speakLine(sent);}finally{APV.cont=0;}st.play=st.play.then(()=>p);}   // the app's voice: handed over at once, so the app reads the reply as one piece
+   else st.play=st.play.then(()=>speakLine(sent));}};
  return st;};
 
 /* ---- the narrator finishes ---- */
@@ -4611,6 +4765,7 @@ document.addEventListener('click',e=>{try{if(!e.target||e.target.id!=='voxNote'|
   s+='\n— voice —\nengine '+(VOICE.tts?'claude':VFIX.dev?'phone (standing in)'+(VFIX.devDead?', silent':''):VOICE.mode==='device'?'phone (chosen)':'built-in '+JOBV)+' · spoken voices '+(VOICE.on?'on':'off')+' · audio '+(AU.ctx?AU.ctx.state:'none')+' · phone voice '+pv
    +'\njob voice '+JV.state+' '+(JV.pct||0)+'%'+(JV.stage?' at '+JV.stage:'')+(JV.how?' · built '+JV.how:'')+' · loads '+(JV.run||0)+' · failed '+(JV.fail||0)+(JV.why?' · last error: '+String(JV.why).slice(0,160):'')+' · kept on device '+kc+(JV.kept==='slow'?' (slow to write)':'')+(JV.threw?' · threw out a broken copy '+JV.threw+'×':'')
    +'\nvillager voices: '+VOX.mode+' · set '+sl(VOX.X)+' · women '+sl(JVF)+' · spare '+sl(JVM)+' · held back '+(voxHold()||'no')+(VMEM.forced?' (asked for anyway)':'')+' · put away '+VMEM.rests+' · lines '+VOX.said+' · people '+voxCount()
+   +'\nclaude app voice: '+apvReport()
    +'\nlast visit ended '+(VMEM.unclean?'UNCLEANLY (the page died while open)':'cleanly')+(VMEM.ctx?' · graphics lost in the last day':'')+'\nnotes: '+(VFIX.log.join(' | ')||'none');}catch(e){}return s;};}
 /* the voice for this line: theirs if it is loaded. If it is not, it starts loading and this once the words show without sound
    (a woman may borrow another woman's voice that is ready). Never Job's. */
@@ -5829,7 +5984,7 @@ function npcSayYou(o,text,dur,force){QOL.you=1;try{return npcSay(o,text,dur,forc
 function qolFull(o){const b=qolBub(o);if(b){b.el.classList.remove('mini');b.full=null;}}
 /* Will this line be spoken aloud so that you hear it? The same test the game makes, plus: the villager's voice has to be loaded. */
 function qolVoiced(o){try{if(typeof window.__qolVoice==='boolean')return window.__qolVoice;if(!VOICE.on||(WATCH.speed||1)!==1||document.hidden)return false;if(camera.position.distanceTo(o.g.position)>=11||T<=(KS.speakingUntil||0)||RT<=NBvoice)return false;
-  if(VOICE.tts||VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');return !!voxFind(k);}catch(e){return false;}}
+  if(VOICE.tts)return apvAmbOK(o,false);if(VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');return !!voxFind(k);}catch(e){return false;}}
 function qolHide(o){const b=qolBub(o);if(b){b.until=0;b.el.classList.remove('show','mini');b.full=null;}}
 function qolBudget(){const now=RT;QOL.amb=QOL.amb.filter(t=>now-t<QOL.win);return QOL.amb.length<QOL.max;}
 function qolMiniOK(o){const cur=qolBub(o);if(cur&&RT<cur.until&&!cur.el.classList.contains('mini'))return false;if(RT<QOL.miniT)return false;return !NB.some(b=>b.o!==o&&RT<b.until&&b.el.classList.contains('mini'));}
@@ -6409,7 +6564,7 @@ const GUIDE=[['👆','Tap Job','Talk to him, comfort him, or give him something 
 function showGuide(){const g=$('#guide');let i=0;const show=()=>{const [ic,t,d]=GUIDE[i];g.querySelector('.gi').textContent=ic;g.querySelector('.gt').textContent=t;g.querySelector('.gd').textContent=d;g.querySelector('.gdots').textContent=GUIDE.map((_,k)=>k===i?'●':'○').join('');g.querySelector('.gn').textContent=i===GUIDE.length-1?'Begin':'Next';};
  const done=()=>{g.classList.remove('open');mem.guided=1;try{localStorage.setItem('job.guided','1');}catch(e){}saveSoon();document.body.classList.add('plabels');setTimeout(()=>document.body.classList.remove('plabels'),7000);};
  g.querySelector('.gn').onclick=()=>{i++;if(i>=GUIDE.length)done();else show();};g.querySelector('.gs').onclick=done;show();g.classList.add('open');}
-function enterGame(){running=true;if(!window.__townIv)window.__townIv=setInterval(()=>{try{townCheck();}catch(e){console.warn('town',e);}try{vprayTick();}catch(e){console.warn('vpray',e);}try{heartTick();}catch(e){console.warn('heart',e);}},3000);try{freeBtnInit();}catch(e){}try{if(localStorage.getItem('job.guided')==='1'||(mem.visits||1)>2)mem.guided=mem.guided||1;}catch(e){}if(firstMeeting()){}else if(!mem.guided&&!WATCH.on)setTimeout(showGuide,1200);else{greetSky();if((mem.visits||1)<=4){document.body.classList.add('plabels');setTimeout(()=>document.body.classList.remove('plabels'),5000);}}setTimeout(()=>{mem.lastNewsSeen=NOW();saveSoon();},4000);audioInit();unlockVoice();if(!VOICE.tts)setTimeout(()=>{if(!VOICE.tts)jvLoad();},1200);
+function enterGame(){running=true;if(!window.__townIv)window.__townIv=setInterval(()=>{try{townCheck();}catch(e){console.warn('town',e);}try{vprayTick();}catch(e){console.warn('vpray',e);}try{heartTick();}catch(e){console.warn('heart',e);}},3000);try{freeBtnInit();}catch(e){}try{if(localStorage.getItem('job.guided')==='1'||(mem.visits||1)>2)mem.guided=mem.guided||1;}catch(e){}if(firstMeeting()){}else if(!mem.guided&&!WATCH.on)setTimeout(showGuide,1200);else{greetSky();if((mem.visits||1)<=4){document.body.classList.add('plabels');setTimeout(()=>document.body.classList.remove('plabels'),5000);}}setTimeout(()=>{mem.lastNewsSeen=NOW();saveSoon();},4000);audioInit();unlockVoice();if(!VOICE.tts)setTimeout(()=>{if(!VOICE.tts&&APV.known)jvLoad();},1200);
  if(S.dead)return;
  attend(20);
  setTimeout(()=>{const c=colonyInit();if(c.pending.length>1){const n=c.pending.length;colonyFlushAll();}else colonyFlush(true);},9000);
