@@ -354,7 +354,7 @@ Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
  if(!reply)reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter']);
  reply=cutNice(clean(String(reply)),260);if(!o.alive)return;
  s.heard.push({w:'me',t:reply});s.faith=clamp(villagerFaith(o)+dF,-100,100);npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
- try{voiceNpc&&voiceNpc(o,reply);}catch(e){}if(jOpen)renderJ();saveSoon();
+ if(jOpen)renderJ();saveSoon();
  if(!s.toldJob&&Math.random()<.5){s.toldJob=1;setTimeout(()=>{const near=Math.hypot(KS.pos.x-o.g.position.x,KS.pos.z-o.g.position.z)<14;if(near&&KS.mode==='normal'&&!KS.sleeping)say(pick(['Did… the sky just talk to '+nm+'?','Why does it talk to '+nm+' and not me?','Huh. '+nm+' too?']));addEvent('The god spoke to '+nm+' directly.');},5000);}}
 /* ---------- villagers pray to you ---------- */
 const VPRAY={cur:null,next:0,el:null};
@@ -499,7 +499,8 @@ async function selfTest(){if(SELFTEST.on||S.dead)return;SELFTEST.on=true;SELFTES
   await until(()=>!o.held&&!o.air,8000);return o.g.position.distanceTo(p0)>.5?'':false;});
  await step('Weather',async()=>{for(const w of ['rain','snow','storm','clear']){setWeather(w);await W8(900);}setWeather(snap.weather);});
  await step('Time of day',async()=>{const b=$('#pTime');for(let i=0;i<PRESETS.length;i++){b.click();await W8(500);}});
- await step('Free look camera',async()=>{setFreecam(true);await W8(400);const t0=controls.target.clone();let x=innerWidth/2,y=innerHeight*.72;for(const [fx,fy] of [[.5,.72],[.25,.68],[.75,.68],[.5,.58],[.3,.5],[.7,.5]]){const cx=innerWidth*fx,cy=innerHeight*fy;if(!hitKnight(cx,cy)&&!hitPerson(cx,cy)&&!hitMovable(cx,cy)&&freeGround(cx,cy)){x=cx;y=cy;break;}}ptr('pointerdown',x,y,93);for(let i=1;i<=8;i++){ptr('pointermove',x-i*12,y-i*10,93);await W8(30);}ptr('pointerup',x-96,y-80,93);await W8(500);const moved=controls.target.distanceTo(t0);setFreecam(false);await W8(800);return moved>.5?'':false;});
+ await step('Free look camera',async()=>{setFreecam(true);await W8(400);const t0=controls.target.clone();let x=-1,y=-1;const pts=[[.5,.72],[.25,.68],[.75,.68],[.5,.58],[.3,.5],[.7,.5]];for(const fy of [.8,.66,.54,.44,.36])for(const fx of [.12,.88,.4,.6,.22,.78])pts.push([fx,fy]);   // in a full village most of the screen is somebody: look further for open ground, and never drag on a person instead
+  for(const [fx,fy] of pts){const cx=innerWidth*fx,cy=innerHeight*fy;if(!hitKnight(cx,cy)&&!hitPerson(cx,cy)&&!hitMovable(cx,cy)&&freeGround(cx,cy)){x=cx;y=cy;break;}}if(x<0){setFreecam(false);await W8(300);return 'skipped (no open ground on screen)';}ptr('pointerdown',x,y,93);for(let i=1;i<=8;i++){ptr('pointermove',x-i*12,y-i*10,93);await W8(30);}ptr('pointerup',x-96,y-80,93);await W8(500);const moved=controls.target.distanceTo(t0);setFreecam(false);await W8(800);return moved>.5?'':false;});
  await step('Village book',async()=>{for(const t of ['grow','people','gone']){openVillage(t);await W8(500);if(!$('#vbBody').innerHTML.length)throw new Error(t+' tab empty');}closeSheets();});
  await step('Journal',async()=>{$('#journalBtn').click();await W8(400);for(const b of document.querySelectorAll('#journal .tab')){b.click();await W8(250);if(!$('#jbody').innerHTML.length)throw new Error(b.textContent+' tab empty');}$('#jClose').click();});
  await step('Settings',async()=>{$('#setBtn').click();await W8(500);const sh=document.querySelector('#settings .sheet');sh.scrollTop=sh.scrollHeight;await W8(300);const r=$('#tMature').getBoundingClientRect();$('#sClose').click();return r.bottom<=innerHeight+2&&r.top>=0?'':'mature toggle not reachable';});

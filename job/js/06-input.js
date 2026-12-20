@@ -60,7 +60,7 @@ function hitKnight(x,y){setNDC(x,y);if(ray.intersectObject(K.hit,false).length>0
  const a=new THREE.Vector3(KS.pos.x,(K.root?K.root.getWorldPosition(new THREE.Vector3()).y:0)+.1,KS.pos.z).project(camera),b=a.clone();const top=new THREE.Vector3(KS.pos.x,(K.root?K.root.getWorldPosition(new THREE.Vector3()).y:0)+(KS.base==='lie'?.5:1.75),KS.pos.z).project(camera);
  if(a.z>1||top.z>1)return false;const ax=(a.x*.5+.5)*innerWidth,ay=(-a.y*.5+.5)*innerHeight,bx=(top.x*.5+.5)*innerWidth,by=(-top.y*.5+.5)*innerHeight;
  const vx=bx-ax,vy=by-ay,l2=vx*vx+vy*vy||1;const t=clamp(((x-ax)*vx+(y-ay)*vy)/l2,0,1);const d=Math.hypot(x-(ax+vx*t),y-(ay+vy*t));const len=Math.sqrt(l2);
- return d<Math.max(34,len*(KS.base==='lie'?.5:.24));}
+ return d<Math.min(80,Math.max(34,len*(KS.base==='lie'?.5:.24)));}   // near him counts, but never further than a finger or two: when he stands beside the camera his height on screen works out as thousands of pixels, and every touch anywhere was his
 function hitObj(x,y){setNDC(x,y);const hs=ray.intersectObjects(OBJ.list.filter(o=>o.alive).map(o=>o.hit),false);return hs.length?hs[0].object.userData.obj:null;}
 function hitGround(x,y){setNDC(x,y);const h=ray.intersectObject(ground,false);return h.length?h[0].point:null;}
 canvas.addEventListener('pointerdown',e=>{try{audioInit();unlockVoice();}catch(_){}try{canvas.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});controls.lastTouch=T;
@@ -68,9 +68,9 @@ canvas.addEventListener('pointerdown',e=>{try{audioInit();unlockVoice();}catch(_
  let onK=!armed&&!S.dead&&(KS.mode==='normal'||KS.mode==='fallen'||KS.mode==='air')&&!KS.riding&&hitKnight(e.clientX,e.clientY);
  if(onK&&KS.mode!=='air'){setNDC(e.clientX,e.clientY);if(!ray.intersectObject(K.hit,false).length&&hitObj(e.clientX,e.clientY))onK=false;}
  controls.azV=controls.elV=0;const pt0=performance.now();
- const onP=!onK&&!armed&&!S.dead?hitPerson(e.clientX,e.clientY):null;
+ const onP=!onK&&!armed&&!S.dead?hitPerson(e.clientX,e.clientY):null;const pS=!!onP&&hitSure();   // pS: the touch began on the person, not merely near
  const onO=!onK&&!onP&&!armed&&!S.dead?hitMovable(e.clientX,e.clientY):null;
- const d0=downInfo={x:e.clientX,y:e.clientY,t:T,pt:pt0,onK,onP,onO,moved:false,holding:false,swipe:false,id:e.pointerId,hist:[{t:pt0,x:e.clientX,y:e.clientY}]};
+ const d0=downInfo={x:e.clientX,y:e.clientY,t:T,pt:pt0,onK,onP,pS,onO,moved:false,holding:false,swipe:false,id:e.pointerId,hist:[{t:pt0,x:e.clientX,y:e.clientY}]};
  if(onK&&KS.mode==='air'){downInfo.holding=true;startHold();moveHold(e.clientX,e.clientY);}
  else if(onK){holdRing(e.clientX,e.clientY,true);d0.lp=setTimeout(()=>{holdRing(0,0,false);if(downInfo===d0&&!d0.holding&&!d0.swipe&&!d0.moved&&d0.onK&&!S.dead&&(KS.mode==='normal'||KS.mode==='fallen')){d0.holding=true;startHold();moveHold(d0.cx||d0.x,d0.cy||d0.y);$('#hint').style.opacity=0;}},250);}
  else if(onP){holdRing(e.clientX,e.clientY,true);d0.lp=setTimeout(()=>{holdRing(0,0,false);if(downInfo===d0&&!d0.holding&&!d0.swipe&&!d0.moved&&canLift(d0.onP)){d0.holding=true;d0.npc=d0.onP;startNpcHold(d0.onP);moveNpcHold(d0.cx||d0.x,d0.cy||d0.y);}},250);}
@@ -81,7 +81,7 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
  if(!downInfo||downInfo.id!==e.pointerId)return;
  downInfo.cx=e.clientX;downInfo.cy=e.clientY;
  const now=performance.now();downInfo.hist.push({t:now,x:e.clientX,y:e.clientY});while(downInfo.hist.length>2&&now-downInfo.hist[0].t>140)downInfo.hist.shift();
- const onSome=downInfo.onK||downInfo.onP;
+ const onSome=downInfo.onK||(downInfo.onP&&downInfo.pS);   // a drag that begins beside a person turns the camera at once; only one that begins on them can be a flick
  if(!downInfo.moved&&!downInfo.holding&&!downInfo.swipe&&Math.hypot(e.clientX-downInfo.x,e.clientY-downInfo.y)>(onSome?14:8)){clearTimeout(downInfo.lp);holdRing(0,0,false);
   if(onSome&&now-downInfo.pt<200)downInfo.swipe=true; // a quick swipe that starts on someone may be a flick
   else{downInfo.moved=true;downInfo.onK=false;downInfo.onP=null;downInfo.onO=null;}}

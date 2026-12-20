@@ -47,6 +47,7 @@ function simulateAway(h){if(h<.05){mem.awayHours=0;mem.awayResult=null;return;}t
  let food=h*2.2;const forage=Math.min(h*.9,40);let eaten=0;
  for(const w of mem.world||[]){if(food-eaten<=10)break;if(w.spec&&w.spec.edible&&!w.spec.drink){const sv=w.spec.servings||1;for(let i=0;i<sv&&food-eaten>10;i++){eaten+=w.spec.nutrition||28;R.ate++;w.spec.servings=(w.spec.servings||1)-1;}if((w.spec.servings||0)<=0)w._gone=true;}}
  mem.world=(mem.world||[]).filter(w=>!w._gone);
+ try{const C=campState();while(food-eaten>10){let g=0;if(C.meals>0){C.meals--;g=38;}else if(C.fish>=1){C.fish--;g=30;}else if(C.food>=1){C.food--;g=18;}else break;eaten+=g;R.ate++;R.camp=(R.camp||0)+1;}}catch(e){}   // then from his own camp's stores (meals, fish, food), as he eats there when you are with him: he does not starve beside a full larder
  n.hunger=clamp(n.hunger-food+forage+eaten,0,100);
  if(n.hunger<=0){const starveH=Math.max(0,h-(S.needs.hunger+forage+eaten)/2.2);S.health=clamp(S.health-starveH*1.4,0,100);godShift(-Math.min(14,2+starveH*.25),0);}
  else S.health=clamp(S.health+h*.5,0,100);
