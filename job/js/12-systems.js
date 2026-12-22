@@ -2560,7 +2560,7 @@ function apvSpeak(text,altVoice,obj,cont){const t2=speakable(text),t=apvT();if(!
  if(vill){if(!apvAmbOK(obj,true)){APV.skip++;return Promise.resolve(false);}if(!hy&&apvJobBusy())fn='add';}   // someone answering you while Job speaks waits for him to finish
  else if(cont)fn='add';                                                                        // the rest of a reply joins the reading that its first sentence began
  if(fn==='add'&&typeof t.add!=='function')fn='speak';
- const go=()=>{const voice=vill?apvVoice(obj):(typeof altVoice==='string'&&APVN.includes(altVoice)?altVoice:VOICE.name),opts={voice,language:'en',rate:vill?apvRate(obj):1};
+ const go=()=>{const voice=vill?apvVoice(obj):(typeof altVoice==='string'&&APVN.includes(altVoice)?altVoice:VOICE.name),opts={voice,language:'en',rate:vill?apvRate(obj):fvRate(t2)};
   APV.sent++;if(fn==='add')APV.adds++;apvCount(vill?'villager lines':'job lines');const wait=14000+t2.length*90+(fn==='add'?20000:0);
   let p;try{p=t[fn](apvLines(sayName(t2)),opts);}catch(e){p=Promise.reject(e);}p=Promise.resolve(p);
   if(!vill){APV.jobPend++;APV.jobBusy=Math.max(APV.jobBusy,now)+wait;const dn=()=>{APV.jobPend=Math.max(0,APV.jobPend-1);if(!APV.jobPend)APV.jobBusy=0;};p.then(dn,dn);}
