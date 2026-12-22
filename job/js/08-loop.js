@@ -46,7 +46,7 @@ addEventListener('resize',rz);addEventListener('orientationchange',rz);if(window
 if(window.visualViewport){const vv=window.visualViewport;const u=()=>{const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty('--kb',kb+'px');};vv.addEventListener('resize',u);vv.addEventListener('scroll',u);}
 resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
-function render(){if(DRM.on||CAVE.on){renderer.render(DRM.on?DRM.scene:CAVE.scene,camera);return;}PERF.frameN++;PERF.shadowEvery=coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
+function render(){if(DRM.on||CAVE.on){renderer.render(DRM.on?DRM.scene:CAVE.scene,camera);return;}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
 function skillWord(v){return v<20?'novice':v<40?'learning':v<60?'capable':v<80?'skilled':'master';}
