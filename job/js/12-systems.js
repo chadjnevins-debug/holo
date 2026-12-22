@@ -6378,7 +6378,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{SITE,bldWhy,bldNoRoom,bldSiteWid
    2. Speak to somebody and they greet you aloud at once. If the AI cannot answer, they say something fitting of their own instead of a stock line.
    3. "Hey Mara, how are you?" reaches Mara, without looking for her first (only somebody who lives here, only when the message opens that way).
    Nothing here is saved except mem.told (the last talks the god had with villagers), which Job's own memory reads. ================= */
-const MUR={t:20,n:0,pairs:0,last:[],who:new Map(),gap:[8,15],on:true};
+const MUR={t:20,n:0,pairs:0,last:[],who:new Map(),gap:[40,75],on:true};
 const murFirst=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>1&&/^(the|old|young|little|big|sir|lady|lord|dr\.?|doctor|mr\.?|mrs\.?|miss|captain|king|queen|father|mother|brother|sister|uncle|aunt)$/i.test(w[0])?w.slice(0,2).join(' '):w[0]||'someone';};
 const murFresh=(L)=>{const F=L.filter(x=>x&&!MUR.last.includes(x));return F.length?F:null;};
 const murNote=x=>{MUR.last.push(x);if(MUR.last.length>140)MUR.last.shift();return x;};
@@ -6428,7 +6428,7 @@ function murTick(){if(!MUR.on||RT<MUR.t)return;MUR.t=RT+1;if(!running||startOpen
  if(nx.length&&Math.random()<.6){const q=pick(nx),X=murPair(o,q);if(X){MUR.who.set(q.id,RT);MUR.n+=X.length;MUR.pairs++;murPlay(o,q,X);MUR.t=RT+gap+X.reduce((a,x)=>a+1.2+x.text.length*.07,0);return;}}
  const x=murLine(o);if(!x)return;MUR.n++;npcSay(o,x,null,true);MUR.t=RT+gap;}
 function murPlay(a,b,X){claimTalk(X.length*3);let t=0;const turn=(p,q)=>{const l=p.life;if(l&&!p.moving&&l.stage!=='go'&&!p.seated)p._yawT=Math.atan2(q.g.position.x-p.g.position.x,q.g.position.z-p.g.position.z);};
- for(const ln of X){const who=ln.who==='B'?b:a,to=who===a?b:a;setTimeout(()=>{try{if(!murFree(who)||playerChatting()||T<(KS.speakingUntil||0)||KS.mode!=='normal')return;turn(who,to);NBvoice=Math.min(NBvoice,RT);npcSay(who,ln.text,null,true);}catch(e){}},t);t+=900+ln.text.length*72;}}
+ for(const ln of X){const who=ln.who==='B'?b:a,to=who===a?b:a;setTimeout(()=>{try{if(!murFree(who)||playerChatting()||T<(KS.speakingUntil||0)||KS.mode!=='normal')return;turn(who,to);npcSay(who,ln.text,null,true);}catch(e){}},t);t+=1700+ln.text.length*92;}}
 {const _un65=updNB;updNB=function(){const r=_un65.apply(this,arguments);try{murTick();}catch(e){}return r;};}
 /* ---- a greeting the moment you start speaking to them ---- */
 function murGreet(o){const s=o.spec,l=o.life,fa=villagerFaith(o),old=(s.heard||[]).length>1;if(l&&l.act==='sleep'&&l.stage==='do')return pick(['Mm… what…? Who\'s there?','Hm? It\'s the middle of the night…','…Is this a dream?']);

@@ -419,7 +419,7 @@ function npcHear(o){try{const p=o.g.position,d=camera.position.distanceTo(p),t=c
 function npcSay(o,text,dur,force){if(!o||!o.alive||!text)return;
  if(!force){const vis=NB.filter(b=>RT<b.until&&b.o!==o).length;if(playerChatting()||vis>=2||(RT<TALK.until&&vis>=1)||(T<(KS.speakingUntil||0)&&camera.position.distanceTo(o.g.position)<14))return;}let b=NB.find(x=>x.o===o);if(!b){const el=document.createElement('div');el.className='nb';document.body.appendChild(el);b={el,o};NB.push(b);}
  b.el.innerHTML='<b>'+esc((o.spec.name||'').split(' ')[0])+'</b>'+esc(text);b.until=RT+(dur||Math.max(2.6,text.length/11));b.el.classList.add('show');o.speakUntil=T+Math.min(4,text.length/12);
- if(VOICE.on&&(WATCH.speed||1)===1&&npcHear(o)>0&&T>(KS.speakingUntil||0)&&RT>NBvoice&&(force||RT>NBgap)&&!document.hidden){NBvoice=RT+2.5;NBgap=RT+6.5;try{speakLine(text,true,o);}catch(e){}}}
+ if(VOICE.on&&(WATCH.speed||1)===1&&npcHear(o)>0&&T>(KS.speakingUntil||0)&&RT>NBvoice&&(force||RT>NBgap)&&!document.hidden){const d=Math.max(2.5,String(text).length/11.5+.9);NBvoice=RT+d;NBgap=RT+d+14;try{speakLine(text,true,o);}catch(e){}}}
 function updNB(){for(let i=NB.length-1;i>=0;i--){const b=NB[i];if(!b.o.alive){b.el.remove();NB.splice(i,1);continue;}if(RT>b.until){b.el.classList.remove('show');continue;}
  const v=b.o.g.position.clone();v.y+=(b.o.size?Math.min(b.o.size.y,2.2):1.8)+.25;const c=v.project(camera);if(c.z>1||Math.abs(c.x)>1.1||Math.abs(c.y)>1.1){b.el.style.visibility='hidden';continue;}b.el.style.visibility='';b.el.style.transform='translate('+clamp((c.x*.5+.5)*innerWidth,100,innerWidth-112)+'px,'+((-c.y*.5+.5)*innerHeight)+'px) translate(-50%,-100%)';}}
 const NPC_LINES={

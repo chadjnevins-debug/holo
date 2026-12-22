@@ -2,9 +2,9 @@
    What people say is heard, not read: no text boxes over the world any more. Whoever is speaking carries a small name tag with moving sound bars and stands in a soft ring of light;
    if they are off the screen, the tag waits at the edge and points to them. The words are there for whoever wants them: the 💬 button on the left opens a small box at the side
    with everything that is said (and what Job thinks, and what you said). It stays the way you leave it.
-   Never a lost word: when a line cannot be heard (voice switched off, still loading, or it failed) the side box shows just that line for a moment, by itself. */
+   The box opens only when it is asked for, never by itself. A line that cannot be heard (voice switched off, still loading) is marked by the name tag without its moving bars, and waits in the box. */
 const TK={open:false,box:null,list:null,btn:null,tag:null,ring:null,L:[],exp:[],peekT:0,who:null,whoT:-9,quiet:null,placeT:0,hue:new Map(),n:0};
-try{TK.open=localStorage.getItem('job.subs')==='1';}catch(e){}
+try{TK.open=localStorage.getItem('job.subs2')==='1';}catch(e){}
 (function(){const st=document.createElement('style');st.textContent=`
 #cap,.nb,#spkBadge,#godText{display:none!important}
 #tkBtn{position:fixed;left:calc(env(safe-area-inset-left,0px) + 6px);top:50%;transform:translateY(-50%);z-index:5;width:28px;height:28px;border-radius:50%;border:0;padding:0;font-size:13px;display:grid;place-items:center;opacity:.8;transition:opacity .3s}
@@ -38,7 +38,7 @@ function tkBuild(){if(TK.box)return;const b=TK.btn=document.createElement('butto
  x.addEventListener('click',()=>{if(x.classList.contains('peek'))tkOpen(true);});for(const ev of ['pointerdown','touchstart','wheel'])x.addEventListener(ev,e=>{e.stopPropagation();TK.openT=RT;},{passive:true});   // touching it keeps it bright
  tkSync();tkPlace();}
 function tkSync(){if(!TK.box)return;const peek=!TK.open&&RT<TK.peekT;TK.box.classList.toggle('show',TK.open||peek);if(TK.open)TK.box.classList.remove('peek');else if(peek)TK.box.classList.add('peek');TK.btn.classList.toggle('off',TK.open||peek);document.body.classList.toggle('tkOn',TK.open||peek);const t=$('#tSubs');if(t)t.classList.toggle('on',TK.open);}
-function tkOpen(v){TK.open=!!v;TK.peekT=0;TK.openT=RT;try{localStorage.setItem('job.subs',v?'1':'0');}catch(e){}tkBuild();if(v&&!TK.L.length&&!TK.list.children.length)TK.list.innerHTML='<div class="none">What people say will appear here.</div>';tkSync();tkPlace();if(v)TK.list.scrollTop=1e6;}
+function tkOpen(v){TK.open=!!v;TK.peekT=0;TK.openT=RT;try{localStorage.setItem('job.subs2',v?'1':'0');}catch(e){}tkBuild();if(v&&!TK.L.length&&!TK.list.children.length)TK.list.innerHTML='<div class="none">What people say will appear here.</div>';tkSync();tkPlace();if(v)TK.list.scrollTop=1e6;}
 // between the buttons at the top left and whatever stands lowest on the left (the text box, or the "Speaking to" bar)
 function tkPlace(){const x=TK.box;if(!x||!(TK.open||RT<TK.peekT))return;try{const r=e=>{if(!e)return null;const q=e.getBoundingClientRect();return q.width>4&&q.height>4&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1?q:null;};const me=x.getBoundingClientRect(),hit=q=>q&&q.left<me.right+4&&q.right>me.left-4;
   let bot=innerHeight-12,top=12;const H=innerHeight;for(const e of [$('#form'),TALKTO.o?TALKTO.chip:null,$('#watchBar')]){const q=r(e);if(hit(q)&&q.top>H*.45)bot=Math.min(bot,q.top-8);}
@@ -53,7 +53,7 @@ function tkAdd(who,text,k){text=String(text||'').replace(/\s+/g,' ').trim();if(!
 function tkEnd(){const s=TK.list;if(s&&s.scrollHeight-s.scrollTop-s.clientHeight<60)s.scrollTop=1e6;}
 /* ---- can this be heard? if not, its words are shown for a moment ---- */
 function tkCan(){try{if(!VOICE.on)return false;if(VOICE.tts||VOICE.mode==='device')return true;return JV.state==='ready'&&!!AU.ctx&&AU.ctx.state==='running';}catch(e){return false;}}
-function tkPeek(l,obj){if(!l||document.hidden)return;const d=Math.max(3.2,l.text.length/12+1.4);TK.quiet={who:obj||'job',until:RT+Math.min(d,7)};if(TK.open)return;if(l.el){for(const q of TK.L)if(q.el&&q!==l&&RT>=TK.peekT)q.el.classList.remove('new');l.el.classList.add('new');}TK.peekT=Math.max(TK.peekT,RT+d);tkSync();tkPlace();TK.list.scrollTop=1e6;}
+function tkPeek(l,obj){if(!l||document.hidden)return;const d=Math.max(3.2,l.text.length/12+1.4);TK.quiet={who:obj||'job',until:RT+Math.min(d,7)};}
 function tkExpect(obj,l){if(!l||(WATCH.speed||1)!==1)return;if(!tkCan()){tkPeek(l,obj);return;}if(TK.exp.some(e=>e.l===l))return;TK.exp.push({obj:obj||'job',l,t:RT});if(TK.exp.length>8)TK.exp.shift();}
 /* ---- everything that is said or thought passes through here ---- */
 function tkCap(who,c,th){c=String(c||'').replace(/^💭\s*/,'');if(!c)return;const l=tkAdd(who||heirName(),c,th?'think':'say');if(!th&&!who)tkExpect('job',l);}
