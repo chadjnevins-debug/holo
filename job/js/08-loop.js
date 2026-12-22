@@ -87,7 +87,7 @@ const BODY={skin:[],cloth:[],beard:null,stache:null,scars:[],armorBase:null,t:0}
 function buildBodyExtras(root,bones){
  root.traverse(m=>{if(!m.isMesh||!m.material)return;const n=m.material.name||'';if(/Hair|Eyes/.test(n))return;
   if(/Superhero|Regular/.test(n))BODY.skin.push({m:m.material,base:m.material.color.clone()});else BODY.cloth.push({m:m.material,base:m.material.color.clone()});});
- BODY.beard=(mem.hero&&mem.hero.fem)?null:buildBeard(root);BODY.stache=null;
+ BODY.beard=(mem.hero&&mem.hero.fem)||root.userData.look?null:buildBeard(root);BODY.stache=null;
  const sm=new THREE.MeshStandardMaterial({color:LC('#b86a5c'),roughness:.6});
  const spots={'left cheek':[.046,1.648,.072,.4],'brow':[-.03,1.728,.083,-.3],'chin':[.012,1.55,.08,.2],'jaw':[-.058,1.585,.05,1.1]};
  for(const k in spots){const [x,y,z,r]=spots[k];const s=new THREE.Mesh(new THREE.BoxGeometry(.003,.026,.003),sm);s.position.set(x,y,z);s.rotation.z=r;s.visible=false;s.userData.where=k;root.add(s);BODY.scars.push(s);}

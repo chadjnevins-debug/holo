@@ -157,8 +157,9 @@ function styleHuman(root,o){
 function buildJob(){
  const H=mem.hero||{};const fem=!!H.fem&&!!ASSETS.female;CH.fem=fem;const body=fem?ASSETS.female:ASSETS.body;const root=THREE.SkeletonUtils.clone(body.scene);
  const bones={};root.traverse(o=>{if(o.isBone)bones[o.name]=o;});CH.bones=bones;
- const cl0=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;bindTo(root,bones,cl0(fem&&/bun|up|short|tied|bob|pony/i.test(H.style||'')&&ASSETS.buns?ASSETS.buns:ASSETS.hair));bindTo(root,bones,cl0(fem&&ASSETS.fclothes?ASSETS.fclothes:ASSETS.clothes));oneSkel(root);
- styleHuman(root,{hair:H.hair||HAIR_COL,brow:H.hair?(fem?H.hair:new THREE.Color(H.hair).multiplyScalar(.8).getStyle()):BROW_COL,cut:fem?1.42:1.5,hairList:CH.hairMeshes,armSkin:H.skin||'#f0c3a0',skinTint:H.skin||undefined,eye:H.eye||undefined});
+ const nu=typeof lookBody==='function'&&(()=>{try{return lookBody(root,bones,{name:'Job',skin_tone:H.skin||'#f0c3a0',eye_color:H.eye||'#4a7aa8',hair_color:H.hair||HAIR_COL,hair_style:H.style||'long'},fem,{job:true,plain:!H.skin,browK:H.hair&&fem?1:.62});}catch(e){try{softErr('looks',e);}catch(_){}LOOK.on=false;return null;}})();
+ const cl0=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;if(nu){CH.hairMeshes.push(nu.hair);LKT.job=root.userData.look;}else{bindTo(root,bones,cl0(fem&&/bun|up|short|tied|bob|pony/i.test(H.style||'')&&ASSETS.buns?ASSETS.buns:ASSETS.hair));bindTo(root,bones,cl0(fem&&ASSETS.fclothes?ASSETS.fclothes:ASSETS.clothes));oneSkel(root);}
+ if(!nu)styleHuman(root,{hair:H.hair||HAIR_COL,brow:H.hair?(fem?H.hair:new THREE.Color(H.hair).multiplyScalar(.8).getStyle()):BROW_COL,cut:fem?1.42:1.5,hairList:CH.hairMeshes,armSkin:H.skin||'#f0c3a0',skinTint:H.skin||undefined,eye:H.eye||undefined});
  bones.Head.scale.setScalar(1.05);
  root.updateMatrixWorld(true);
  // rest data

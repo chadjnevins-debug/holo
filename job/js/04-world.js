@@ -170,9 +170,10 @@ function buildPersonModel(o,spec){
  const hs=spec.hair_style;const hair=hs==='bald'?null:/bun|up|short|tied|bob|pony/i.test(hs)?ASSETS.buns:ASSETS.hair;
  const clothes=fem?ASSETS.fclothes:ASSETS.clothes;
  const cl=g=>g?{scene:THREE.SkeletonUtils.clone(g.scene)}:null;
- bindTo(scn,bones,cl(hair));bindTo(scn,bones,cl(clothes));oneSkel(scn);
+ const nu=typeof lookBody==='function'&&(()=>{try{return lookBody(scn,bones,spec,fem);}catch(e){try{softErr('looks',e);}catch(_){}LOOK.on=false;return null;}})();
+ if(!nu){bindTo(scn,bones,cl(hair));bindTo(scn,bones,cl(clothes));oneSkel(scn);}
  const age=spec.age_stage||'adult';
- styleHuman(scn,{hair:spec.hair_color,brow:fem?spec.hair_color:new THREE.Color(spec.hair_color).multiplyScalar(.8).getStyle(),cut:fem?1.42:1.5,outfit:spec.outfit_color,skinTint:spec.skin_tone,armSkin:spec.skin_tone,eye:spec.eye_color});
+ if(!nu)styleHuman(scn,{hair:spec.hair_color,brow:fem?spec.hair_color:new THREE.Color(spec.hair_color).multiplyScalar(.8).getStyle(),cut:fem?1.42:1.5,outfit:spec.outfit_color,skinTint:spec.skin_tone,armSkin:spec.skin_tone,eye:spec.eye_color});
  // body shape: women get a slimmer waist, fuller hips and chest, longer legs; men vary from lean to broad
  const adult=age==='adult'||age==='teen';const bw=+spec.build||0;
  if(adult&&fem){if(bones.spine_01)bones.spine_01.scale.set(.9,1,.92);if(bones.pelvis)bones.pelvis.scale.set(1.07,1,1.04);if(bones.spine_03)bones.spine_03.scale.set(1.02,1,1.08);if(bones.neck_01)bones.neck_01.scale.set(.92,1,.92);if(bones.thigh_l){bones.thigh_l.scale.y=1.04;bones.thigh_r.scale.y=1.04;}if(age==='adult'&&!spec.elder){try{const c=.55+.45*((hashStr((spec.name||'her')+'fig')%1000)/1000);const px=1.07+.05*c,pz=1.04+.08*c,cz=1.08+.12*c;if(bones.pelvis)bones.pelvis.scale.set(px,1,pz);if(bones.spine_01)bones.spine_01.scale.set(.9*1.07/px,1,.92*1.04/pz);if(bones.spine_03)bones.spine_03.scale.set(1.02+.01*c,1,cz);if(bones.neck_01)bones.neck_01.scale.set(.92,1,.92*1.08/cz);for(const n of ['clavicle_l','clavicle_r'])if(bones[n])bones[n].scale.x=1-.07*c;for(const n of ['calf_l','calf_r'])if(bones[n])bones[n].scale.set(1.07/px,1,1.04/pz);}catch(e){}}}
@@ -213,7 +214,7 @@ function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length
  L.sort((a,b)=>a._cd-b._cd);let seen=0;
  for(let i=0;i<L.length;i++){const o=L[i];o._rk=i;
   // shadows: only the nearest few throw one, and nobody past 20 m; whoever already has one keeps it a little longer, so it does not flicker
-  const far=!(o._cd<400&&i<THRONG.cast+(o._far===false?3:0));if(o._far!==far){o._far=far;o.g.traverse(m=>{if(m.isMesh)m.castShadow=!far;});}
+  const far=!(o._cd<400&&i<THRONG.cast+(o._far===false?3:0));if(o._far!==far){o._far=far;o.g.traverse(m=>{if(m.isMesh)m.castShadow=!far&&!m.userData.nosh;});}
   let tr=0;while(tr<3&&seen>=B[tr]+(o._tr<=tr?4:0))tr++;o._tr=tr;if(o._vis!==false)seen++;}}
 // the bones only need walking through when the pose changed. A body that did nothing since is left alone; a built body's hidden bones are only walked when its pose is read
 function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4();o._fl=null;o._bk=0;
