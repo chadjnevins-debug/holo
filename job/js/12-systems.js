@@ -3346,7 +3346,7 @@ function vlJobs(){if(T<VLF.jobsT)return;VLF.jobsT=T+Rn(150,240);const A=people()
  const want=NR_ALL.filter((r,i)=>!cnt[r]&&A.length>=3+i).concat(lwWantRoles(cnt,A.length));const hasKids=people().some(isKid);const order=want.filter(r=>r!=='teacher'||hasKids);if(!order.length)return;const role=lwRolePick(order);
  // somebody whose own job is already well covered, and who suits the new one
  const spare=A.filter(o=>!NR[o.spec.role]&&(cnt[o.spec.role]||0)>=2&&o.life&&!o.__ev);if(!spare.length)return;
- const fit=o=>{let t={};try{t=vtr(o);}catch(e){}const k=t.kind||0,so=t.social||0,w=t.work||0,te=t.temper||0,ho=t.honest||0;return ({doctor:k*1.5+w,athlete:w+te-(isElder(o)?3:0)+(o.spec.age_stage==='teen'?.5:0),musician:so*1.2+(vlInstr(o)?1.5:0),actor:so*1.4-ho*.3,guard:ho+te*.6-(isElder(o)?2:0),teacher:k+w+(isElder(o)?.8:0),smith:w*1.5-(isElder(o)?1:0),merchant:so-k*.4,judge:ho*1.4+(isElder(o)?1.5:0)-te*.5,jailer:te*.6+ho*.6+w*.4-(isElder(o)?1.5:0),advocate:so+ho*.8+k*.3,clerk:w*.8+ho*.6+(isElder(o)?.5:0),crier:so*1.3+te*.3-(isElder(o)?.6:0)})[role]+vlRand(hashStr(o.spec.name||''),7)*.6;};
+ const fit=o=>{let t={};try{t=vtr(o);}catch(e){}const k=t.kind||0,so=t.social||0,w=t.work||0,te=t.temper||0,ho=t.honest||0;return ({doctor:k*1.5+w,athlete:w+te-(isElder(o)?3:0)+(o.spec.age_stage==='teen'?.5:0),musician:so*1.2+(vlInstr(o)?1.5:0),actor:so*1.4-ho*.3,guard:ho+te*.6-(isElder(o)?2:0),teacher:k+w+(isElder(o)?.8:0),smith:w*1.5-(isElder(o)?1:0),merchant:so-k*.4,judge:ho*1.4+(isElder(o)?1.5:0)-te*.5,jailer:te*.6+ho*.6+w*.4-(isElder(o)?1.5:0),advocate:so+ho*.8+k*.3,clerk:w*.8+ho*.6+(isElder(o)?.5:0),crier:so*1.3+te*.3-(isElder(o)?.6:0),innkeeper:so*1.3+k*.4,pastor:k*1.1+ho+(isElder(o)?.8:0),banker:ho*1.2+w*.5-te*.4,professor:k*.7+w*.6+(isElder(o)?1.1:0),projectionist:so*.6+w*.3,storekeeper:w*1.2+ho*.6-(isElder(o)?.8:0),worker:w*1.5-(isElder(o)?1.4:0),baker:w+k*.6}[role]||0)+vlRand(hashStr(o.spec.name||''),7)*.6;};
  spare.sort((a,b)=>fit(b)-fit(a));const o=spare[0];const was=o.spec.role;o.spec.role=role;try{if(o.life&&o.life.act==='work'){npcLeave(o);o.life.stage='idle';o.life.act=null;}}catch(e){}
  const nm=(o.spec.name||'Someone');drama(nm+', who was a '+was+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())toast(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
 // people made from now on can be born into the new occupations too
@@ -3616,6 +3616,7 @@ function bldKit(seed){const bk=new Map();let rs=(seed>>>0)||1;const rnd=()=>{rs=
   cone(r,h,x,y,z,col,o){put(new THREE.ConeGeometry(r,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
   sph(r,x,y,z,col,o){put(new THREE.SphereGeometry(r,(o&&o.seg)||8,6),col,x,y,z,o);},
   gable(w,h,d,x,y,z,col,o){put(bldGable(w,h,d),col,x,y,z,o);},
+  wedge(w,h,d,x,y,z,col,o){const a=w/2,b=d/2,P=[[-a,0,-b],[a,0,-b],[a,0,b],[-a,0,b],[a,h,-b],[a,h,b]],pos=[];for(const f of [[0,4,1],[3,2,5],[1,4,5],[1,5,2],[0,3,5],[0,5,4],[0,1,2],[0,2,3]])for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();put(g,col,x,y,z,o);},
   pyr(w,h,d,x,y,z,col,o){const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4);g.rotateY(Math.PI/4);g.scale(w,h,d);put(g,col,x,y+h/2,z,o);}};
  return k;}
 function bldMeshes(B,k){const g=new THREE.Group();const parts=[];const gm=bldMat('glass').clone();B.glass=gm;for(const b of k.bk.values()){if(!b.pos.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));geo.computeBoundingSphere();
@@ -3625,7 +3626,7 @@ function bldShow(B){for(const m of B.parts||[])m.visible=B.stage>=m.userData.s&&
 function bldDispose(B){if(!B.g)return;scene.remove(B.g);for(const m of B.parts||[]){m.geometry.dispose();if(m.material&&m.userData.own)m.material.dispose();}if(B.glass)B.glass.dispose();B.glass=null;B.g=null;B.parts=[];}
 /* see inside: the walls and roof of whatever the camera is looking at fade, the floor and furniture stay */
 function bldCut(){if(RT<BLD.cutT)return;BLD.cutT=RT+.12;if(!BLD.list.length)return;const cam=camera.position,tg=controls.target;const vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1;
- for(const B of BLD.list){if(B.stage<3||B.K.open||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
+ for(const B of BLD.list){if(B.stage<3||(B.K.open&&!B.K.roofed)||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
   const inWay=along>0&&along<L+r*.4&&lat<r*.8;const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2&&Math.hypot(bx,bz)<40;let want=(inWay||focused)&&!CAVE.on&&!DRM.on?.14:1;
   const cur=B.cutA==null?1:B.cutA;const nx=cur+(want-cur)*.45;const v=Math.abs(nx-want)<.03?want:nx;if(v===cur&&B.cutA!=null)continue;B.cutA=v;
   for(const m of B.parts){if((m.userData.cls!=='shell'&&m.userData.cls!=='glass')||m.userData.s<3)continue;if(!m.userData.own&&m.userData.cls!=='glass'){m.material=m.material.clone();m.userData.own=1;}const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=v>.6;}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=true;}}}}
@@ -6356,7 +6357,7 @@ function bldSiteWide(kind,hill,tents,nofore){const K=BK[kind];if(!K)return null;
     if(s>bs){bs=s;best={x:+x.toFixed(1),z:+z.toFixed(1),rot:+rot.toFixed(3)};if(sl>(K.slope||(K.open?.7:.55)))best.hill=+sl.toFixed(2);}break;}}}
  finally{BLD.hill=kh;BLD.tentOk=kt;BLD.skip=ks;}
  if(best&&tents)best.tents=1;if(best&&nofore)best.nofore=1;return best;}
-function bldSitePlan(kind){const K=BK[kind],tn=HOMES.size>0;if(!(K&&K.hill&&!K.open&&!K.noslab))return tn?[[0,0,0],[0,1,0]]:[[0,0,0]];
+function bldSitePlan(kind){const K=BK[kind],tn=HOMES.size>0;if(!(K&&K.hill&&(!K.open||K.roofed)&&!K.noslab))return tn?[[0,0,0],[0,1,0]]:[[0,0,0]];
  // a hillside near the village is better than level ground at the far end of the land (the score still prefers the gentler slope), and a
  // taller base is better than taking down somebody's home
  const plan=[[1.6,0,0],[2.3,0,0]];if(tn)plan.push([1.6,1,0],[2.3,1,0]);if(kind==='capitol')plan.push([1.6,0,1],[2.3,tn?1:0,1]);return plan;}   // a capitol without an open forecourt is better than none
