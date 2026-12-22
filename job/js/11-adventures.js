@@ -331,31 +331,44 @@ function showPerson(o){setFreecam(true);const t=controls.target;t.set(o.g.positi
  const p=o.g.position.clone();for(let i=0;i<14;i++)emit('spark',p.clone().add(new THREE.Vector3(Rn(-.4,.4),Rn(1.6,2.4),Rn(-.4,.4))),new THREE.Vector3(0,Rn(.4,1),0),1.2,.07,'#ffe39a',0,.95);}
 /* ---------- speaking to villagers ---------- */
 const TALKTO={o:null,chip:null,busy:false};
-function talkChip(){if(TALKTO.chip)return TALKTO.chip;const c=document.createElement('div');c.id='talkChip';c.innerHTML='<span></span><button aria-label="Stop speaking to them">✕</button>';document.body.appendChild(c);c.querySelector('button').onclick=e=>{e.stopPropagation();endTalk();};TALKTO.chip=c;return c;}
-function startTalk(o){if(!o||!o.alive)return;TALKTO.o=o;const c=talkChip();c.querySelector('span').textContent='💬 Speaking to '+(o.spec.name||'them');c.classList.add('show');const m=$('#msg');if(m){m.dataset.ph0=m.dataset.ph0||m.placeholder;m.placeholder='Say something to '+(o.spec.name||'them')+'…';}
+function talkChip(){if(TALKTO.chip)return TALKTO.chip;const c=document.createElement('div');c.id='talkChip';c.innerHTML='<span></span><button aria-label="Stop speaking to them">✕</button>';document.body.appendChild(c);c.querySelector('button').onclick=e=>{e.stopPropagation();endTalk();};const sp=c.querySelector('span');sp.style.cssText='max-width:68vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';TALKTO.chip=c;return c;}
+// the bar sits just above the text box wherever that is: a note under the box moves it up, and the bar's ✕ then lay over Send
+function chipPlace(){try{const c=TALKTO.chip;if(!c||!TALKTO.o)return;const f=$('#send').closest('form')||$('#send'),b=f.getBoundingClientRect();if(b.height>0){const v=Math.max(8,Math.round(innerHeight-b.top+8))+'px';if(c.style.bottom!==v)c.style.bottom=v;}}catch(e){}}
+setInterval(chipPlace,250);addEventListener('resize',chipPlace);
+function startTalk(o){if(!o||!o.alive)return;TALKTO.o=o;const c=talkChip();c.querySelector('span').textContent='💬 Speaking to '+(o.spec.name||'them');c.classList.add('show');chipPlace();const m=$('#msg');if(m){m.dataset.ph0=m.dataset.ph0||m.placeholder;m.placeholder='Say something to '+(o.spec.name||'them')+'…';}
  const l=o.life;if(l&&l.act!=='sleep'&&!o.held&&!o.air){l.wait=T+30;o._yawT=Math.atan2(camera.position.x-o.g.position.x,camera.position.z-o.g.position.z);}
  if(!mem.talkHint){mem.talkHint=1;toast('💬 Type below. Your voice reaches '+(o.spec.name||'them')+' instead of Job. Tap ✕ to stop.');}}
 function endTalk(){TALKTO.o=null;if(TALKTO.chip)TALKTO.chip.classList.remove('show');const m=$('#msg');if(m&&m.dataset.ph0)m.placeholder=m.dataset.ph0;}
 const VILLAGER_CANNED={believer:['You… you speak to me? I\'m not worthy.','I knew you were there. I always knew.','Whatever you ask, I\'ll try.','Thank you for watching over us.'],unsure:['Is that… the voice from the sky?','I don\'t know what you are. But I\'m listening.','Why me? Why talk to me?'],doubter:['So you\'re real. You have a lot to answer for.','I don\'t trust you. Say what you want.','Leave us alone. Please.']};
 function sendMsg(text){const o=TALKTO.o;if(!o||!o.alive||S.dead||DRM.on){if(o&&!o.alive)endTalk();return sendMsg0(text);}text=String(text||'').trim();if(!text)return;userAct();audioInit();villagerHear(o,text);}
-async function villagerHear(o,text){const s=o.spec,nm=s.name||'someone';mem.log.push({r:'you',text:'(to '+nm+') '+text.slice(0,500),t:NOW()});s.heard=(s.heard||[]).concat([{w:'god',t:text.slice(0,240)}]).slice(-10);
- const l=o.life;if(l&&l.act!=='sleep'&&!o.held&&!o.air){l.wait=T+40;if(l.stage==='go'){o.target=null;}o._yawT=Math.atan2(camera.position.x-o.g.position.x,camera.position.z-o.g.position.z);o.lifeAnim='talk';}
+async function villagerHear(o,text){const s=o.spec,nm=s.name||'someone',t0=NOW(),me=TALKTO.seq=(TALKTO.seq||0)+1;mem.log.push({r:'you',text:'(to '+nm+') '+text.slice(0,500),t:t0,q:t0});s.heard=(s.heard||[]).concat([{w:'god',t:text.slice(0,240),a:t0}]).slice(-14);try{TALK.chatT=RT;}catch(e){}
+ const l=o.life,look=()=>{if(l&&l.act!=='sleep'&&!o.held&&!o.air){l.wait=T+40;if(l.stage==='go'){o.target=null;}o._yawT=Math.atan2(camera.position.x-o.g.position.x,camera.position.z-o.g.position.z);o.lifeAnim='talk';}};look();
  if(l&&l.act==='sleep'&&l.stage==='do'){npcSay(o,'Mm… what…? Who\'s there?',3,true);}
- sfx('magic',.4);const fa=villagerFaith(o);let reply=null,dF=0;
- if(AI.fn&&!TALKTO.busy){TALKTO.busy=true;try{
-   const others=people().filter(q=>q!==o).slice(0,8).map(q=>q.spec.name+' ('+(q.spec.role||'villager')+', '+bondWord(bondOf(o,q))+')').join('; ');
-   const ev=(mem.events||[]).slice(-6).map(e=>'- '+e.text).join('\n');const hist=(s.heard||[]).slice(-8).map(h=>(h.w==='god'?'GOD: ':nm.toUpperCase()+': ')+h.t).join('\n');
-   const prompt=`You are ${nm}, a ${s.gender||''} villager, ${ageWord(o)}, (${s.role||'villager'}) in a small medieval settlement beside a knight named Job. A god lives in the sky above you; it can lift people, throw lightning, work miracles, kill. ${incVillagerFrame(o)} You are ${faithWord(fa)} (faith ${fa} on -100..100). Your relationship to Job: ${s.relationship||'neighbor'}. Your feelings about the others: ${others||'none yet'}. You are currently: ${(l&&l.label)||'around'}. Hunger ${Math.round(npcNeeds(o).food)}/100, tiredness ${Math.round(100-npcNeeds(o).rest)}/100.
-Recent events in the village:\n${ev||'- nothing much'}\nYour past exchanges with the god:\n${hist}
+ sfx('magic',.4);const fa=villagerFaith(o);let reply=null,dF=0,why='';const chip=on=>{try{const c=TALKTO.chip;if(c&&TALKTO.o===o)c.querySelector('span').textContent=on?'💬 '+nm+' is thinking…':'💬 Speaking to '+nm;}catch(e){}};
+ if(AI.fn){chip(true);
+  for(let i=0;i<150&&TALKTO.busy&&me===TALKTO.seq;i++)await new Promise(r=>setTimeout(r,200));   // still answering the line before: this one waits its turn instead of getting a stock answer
+  if(me!==TALKTO.seq){return;}                                                                  // and only the newest of several waiting lines is answered; they see all of them
+  TALKTO.busy=true;look();
+  const hist=(s.heard||[]).slice(-12).map(h=>(h.w==='god'?'GOD: ':nm.toUpperCase()+': ')+h.t).join('\n');
+  const prompt=`You are ${nm}, a ${s.gender||''} villager, ${ageWord(o)}, (${s.role||'villager'}) in a small medieval settlement beside a knight named ${heirName()}.${s.personality?' Your nature: '+s.personality+'.':''} A god lives in the sky above you; it can lift people, throw lightning, work miracles, kill. ${incVillagerFrame(o)} You are ${faithWord(fa)} (faith ${fa} on -100..100). Your relationship to ${heirName()}: ${s.relationship||'neighbor'}. It is ${routine().ph}, weather ${W.weather}. You are currently: ${(l&&l.label)||'around'}. Hunger ${Math.round(npcNeeds(o).food)}/100, tiredness ${Math.round(100-npcNeeds(o).rest)}/100.
+YOUR LIFE
+${villageKnow(o)}
+Your talk with the god so far:\n${hist}
 ${SET_MATURE?'Mature mode is on (adult player): you may swear and be blunt; keep any intimacy non-explicit.':'Keep it family friendly.'}
-Reply in character, spoken aloud, 1-3 short sentences, plain words like a real person (no stage directions, no asterisks). React to what the god said; you can be awed, scared, angry, funny, grateful, suspicious, ask for something. Never mention being an AI.
+Reply in character, spoken aloud, 1-3 short sentences, plain words like a real person (no stage directions, no asterisks). Answer what the god just said, from your own life: use names and things that really happened when they fit, and do not invent deaths, births or marriages. You can be awed, scared, angry, funny, grateful, suspicious, ask for something, or ask something back.${isKid(o)?' You are a child: talk like one, short, direct and curious.':''} Never mention being an AI.
 Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
-   const r=await withTO(AI.fn(prompt,aiNow({})),25000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}catch(e){}TALKTO.busy=false;}
- if(!reply)reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter']);
- reply=cutNice(clean(String(reply)),260);if(!o.alive)return;
- s.heard.push({w:'me',t:reply});s.faith=clamp(villagerFaith(o)+dF,-100,100);npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
+  for(let i=0;i<2&&!reply;i++){try{if(i)await new Promise(r=>setTimeout(r,1500));const r=await withTO(AI.fn(prompt,aiNow({cache:false})),25000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}
+   catch(e){why=String(e&&e.code||'');if(/rate_limited|session_expired|not_granted|capability/.test(why))break;}}
+  TALKTO.busy=false;chip(false);}
+ if(!o.alive)return;const real=!!reply;
+ if(!reply){let x=null;try{x=murLine(o);}catch(e){}reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter'])+(x&&(s.heard||[]).length>2?' '+x:'');   // no answer to be had: something of their own, and the reason is said once
+  if(/rate_limited|session_expired/.test(why)&&!(RT-(TALKTO.toldT||-1e9)<300)){TALKTO.toldT=RT;toast(why==='rate_limited'?'💬 Claude is busy or your usage limit is used up, so '+nm+' can only say a few words for now.':'💬 Your Claude sign-in has expired, so '+nm+' can only say a few words. Sign in again, then reload.');}}
+ reply=cutNice(clean(String(reply)),260);
+ s.heard.push({w:'me',t:reply,a:NOW()});s.faith=clamp(villagerFaith(o)+dF,-100,100);try{TALK.chatT=RT;}catch(e){}npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW(),q:t0});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
+ const told=real?awTell(o,text,reply,t0):null;
  if(jOpen)renderJ();saveSoon();
- if(!s.toldJob&&Math.random()<.5){s.toldJob=1;setTimeout(()=>{const near=Math.hypot(KS.pos.x-o.g.position.x,KS.pos.z-o.g.position.z)<14;if(near&&KS.mode==='normal'&&!KS.sleeping)say(pick(['Did… the sky just talk to '+nm+'?','Why does it talk to '+nm+' and not me?','Huh. '+nm+' too?']));addEvent('The god spoke to '+nm+' directly.');},5000);}}
+ if(told&&told.h&&!told.s&&RT-(TALKTO.jobT||-1e9)>240&&Math.random()<.5){TALKTO.jobT=RT;setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping&&!(TALKTO.busy)&&T>=(KS.speakingUntil||0)&&chatterOK0())say(pick(s.toldJob?['So you\'re talking to '+nm+' again.','You and '+nm+' have a lot to say to each other.']:['Did… the sky just talk to '+nm+'?','Why does it talk to '+nm+' and not me?','Huh. '+nm+' too?']));if(!s.toldJob){s.toldJob=1;addEvent('The god spoke to '+nm+' directly.');}},9000);}}
+function chatterOK0(){try{return !SPK.cur&&!SPK.pend&&!document.hidden&&!FATE.stop;}catch(e){return true;}}
 /* ---------- villagers pray to you ---------- */
 const VPRAY={cur:null,next:0,el:null};
 function vprayers(){return mem.vprayers=mem.vprayers||[];}

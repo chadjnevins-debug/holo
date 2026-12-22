@@ -20,7 +20,8 @@ function godShift(dt,da){const g=godInit();g.trust=clamp(g.trust+(dt||0),0,100);
 function godLine(){const t=godInit().trust;return t>=85?"He's devoted to you":t>=68?'He trusts you':t>=52?"He's warming up to you":t>=38?"He's unsure about you":t>=22?"He's wary of you":t>=10?"He's afraid of you":'He resents you';}
 function godWord(){const t=godInit().trust;return t>=85?'devoted to you':t>=68?'trusts you':t>=52?'warming up to you':t>=38?'unsure about you':t>=22?'wary of you':t>=10?'afraid of you':'resents you';}
 function stat(k){mem.stats[k]=(mem.stats[k]||0)+1;try{godLog(k);}catch(e){}if(GOD_FX[k])godShift(GOD_FX[k][0],GOD_FX[k][1]);try{if(VERSE[k])bookVerse(k,VERSE[k]);lifeGod(k);villagersReact(k);}catch(e){}saveSoon();return mem.stats[k];}
-function addEvent(t){mem.events.push({t:NOW(),text:t});if(mem.events.length>40)mem.events.splice(0,mem.events.length-40);saveSoon();}
+function addEvent(t){const E=mem.events;E.push({t:NOW(),text:t});   // village chatter may not push out what matters: only the last dozen such lines are kept
+ if(AW_TRIV.test(t)){let n=0;for(let i=E.length-1;i>=0;i--)if(AW_TRIV.test(E[i].text||'')&&++n>12){E.splice(i,1);break;}}if(E.length>54)E.splice(0,E.length-54);saveSoon();}
 function logLine(r,text){mem.log.push({r,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);saveSoon();if(jOpen)renderJ();}
 function addNote(f){f=String(f||'').trim().slice(0,160);if(!f)return;if(mem.notes.some(n=>n.text.toLowerCase()===f.toLowerCase()))return;mem.notes.push({text:f,t:NOW()});if(mem.notes.length>50)mem.notes.shift();saveSoon();if(jOpen)renderJ();}
 function addDiary(f){f=String(f||'').trim().slice(0,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>60)mem.diary.shift();saveSoon();if(jOpen)renderJ();}
@@ -30,7 +31,7 @@ const withTO=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]
 let memLoaded=false;
 async function initMemory(){
  try{const s=localStorage.getItem(LS);if(s)applyMem(JSON.parse(s));}catch(e){}
- const cl=await waitClaude(1500);
+ const cl=await waitClaude(1500);try{jvEarly(cl);}catch(e){}   // his voice starts loading here, before anything else
  if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=db;sharedRef=db.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0));if(use)applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.mem){try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
  SKEW=+mem.skew||0;if(!mem.born)mem.born=NOW();
  S.friendship=typeof mem.friendship==='number'?mem.friendship:8;S.health=mem.health==null?100:mem.health;S.dead=mem.dead||null;
@@ -103,8 +104,9 @@ function pdRank(text){const P=OBJ.list.filter(o=>o.person&&o.alive);const sc=new
  P.sort((a,b)=>sc.get(b)-sc.get(a));P.sc=sc;return P;}
 function pdPeople(R,lv){if(!R.length)return '';const cap=lv>2?24:lv>1?10:5,nS=lv>2?10:lv>1?6:0,nF=R.length<=cap?R.length:Math.min(cap,Math.max(lv>2?8:4,R.filter(o=>R.sc.get(o)>=60).length));
  const full=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.gender,ageWord(o),o.spec.personality,o.spec.role&&o.spec.role!=='baby'?'role: '+o.spec.role:'',o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id+(o.life&&o.life.label?' — right now: '+o.life.label:'');
+ const more=(o,i)=>full(o)+(lv>2&&i<12||lv>1&&i<4?awPerson(o):'');
  const brief=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.role&&o.spec.role!=='baby'?o.spec.role:ageWord(o),o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id;
- const out=R.slice(0,nF).map(full).concat(R.slice(nF,nF+nS).map(brief));const rest=R.slice(nF+nS);
+ const out=R.slice(0,nF).map(more).concat(R.slice(nF,nF+nS).map(brief));const rest=R.slice(nF+nS);
  if(rest.length)out.push(lv>2?'- And '+rest.length+' more live here. He knows every one of them by name: '+rest.map(o=>{const n=String(o.spec.name||'').trim(),f=n.split(' ')[0];return PD_TITLE.test(f.toLowerCase())?n:f;}).filter(Boolean).join(', ')+'.':'- And '+rest.length+' more people live here.');
  return out.join('\n');}
 function pdThings(R,lv){const O=OBJ.list.filter(o=>o.alive&&!o.person),n=lv>2?14:lv>1?10:5;
@@ -130,8 +132,7 @@ function buildPrompt(kind,p){
  const talk=kind==='chat'||kind==='greet'||kind==='muse'||kind==='event';
  const notes=mem.notes.slice(lv>2?-30:lv>1?-10:-6).map(x=>'- '+x.text).join('\n')||'- Nothing yet; still getting to know them.';
  const diary=mem.diary.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(lv>2?-6:lv>1?-4:-3).map(x=>'- ('+ago(NOW()-x.t)+') '+x.text).join('\n')||'- (empty)';
- const ev=mem.events.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(lv>2?-8:lv>1?-6:-4).map(x=>'- '+ago(NOW()-x.t)+': '+x.text).join('\n')||'- Nothing much.';
- const log=mem.log.slice(lv>2?-14:lv>1?-8:-6).map((x,i,a)=>i<a.length-6?Object.assign({},x,{text:cutNice(x.text,280)}):x).map(x=>(x.inc?x.inc+' (a newcomer, speaking to people face to face): ':x.r==='you'?'The voice: ':x.r==='knight'?'Job: ':'')+x.text).join('\n')||'(no conversation yet)';
+ const aware=awareText(lv,R),log=awLog(lv);   // what has happened, how things stand and who said what (see "memory 66")
  const ideas=(mem.ideas||[]).filter(i=>!i.done).map(i=>'- '+i.text).join('\n');
  const people=pdPeople(R,lv);
  const things=pdThings(R,lv);
@@ -156,6 +157,7 @@ THE GOD IS A VOICE FROM THE SKY
 ${talk?`HOW TO BE REAL IN CONVERSATION
 - Answer what the voice actually said, directly. Speak out loud in natural spoken English: usually 1 to 3 short sentences. Never narrate or describe his own actions in words; use the tools for actions and feelings.
 - Listen to what the visitor actually said and respond to that specifically. Ask them real questions back; be curious about their life, opinions, and what they want from him.
+- He lives here. He knows these people, and he knows what has happened in the village: it is written below, day by day, with who came, who was born and who died. When something weighs on him or on the village, it is on his mind and he brings it up himself. Asked about someone or something, he answers with what he knows, by name. If the voice speaks of something that is not in his notes, he says he hasn't heard of it, and does not invent it.
 - Remember and bring up specifics: things they told him, things that happened, promises, jokes, grudges. Don't repeat lines or ideas he's already said.
 - Have a point of view. If something's dumb, say so (kindly or not, depending on mood). If he doesn't know, say so. If he's tired, hungry or upset, it shows in how he talks.
 - Vary length and rhythm like a real person: sometimes a quick reaction, sometimes a real thought.
@@ -184,13 +186,12 @@ WHAT HE KNOWS ABOUT THE VISITOR
 ${notes}
 ${ideas?'SECRET STORY THREADS FROM THE GOD (never mention these directly; let them unfold gradually and believably through events, behavior and feelings):\n'+ideas+'\n':''}HIS RECENT DIARY
 ${diary}
-RECENT EVENTS (oldest first)
-${ev}
-RECENT CONVERSATION (oldest first)
+${aware}
+${awOld(lv)}RECENT CONVERSATION (oldest first)
 ${log}
 `;
  // his inner life gets whatever room the rest leaves, so the whole stays one size however many people live here
- s=s.replace('\u0001',()=>pdLines(soulPrompt(),lv,lv>2?clamp(26100-s.length,5200,8500):lv>1?3600:1400));
+ s=s.replace('\u0001',()=>pdLines(soulPrompt(),lv,lv>2?clamp(30200-s.length,5200,8500):lv>1?3600:1400));
  if(kind==='chat')s+=incJobFrame(p.text);
  else if(kind==='greet')s+=`\nThe god's presence has just returned (the player opened the game). Job feels it the way he always does: a hush, the light shifting, the feeling of being watched. Say what he'd say out loud to the sky right now given how long it's been, what's happened and how he feels about the god. One or two short sentences, or nothing but a look if he's angry.`;
  else if(kind==='thought')s+=`\nThe visitor is watching but not talking. Reply with ONE private thought he's having right now, in this exact format: an emoji, a space, then the thought. It's inner monologue, the way people actually think: first person, fragmentary and honest, not addressed to anyone, no asterisks or quotation marks (under 15 words). Specific to this moment, his life, memories, worries or the visitor. Not addressed to them. You may also call feel, act, use_object, build or write_diary if it fits what he'd naturally do next.`;

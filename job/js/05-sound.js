@@ -65,7 +65,7 @@ function pickWebVoice(){if(!window.speechSynthesis)return;const vs=speechSynthes
  const pref=['Evan','Nathan','Aaron','Arthur','Daniel','Alex','Tom','Reed','Oliver','Rishi','Gordon','Fred'];
  let best=null,bs=-1;for(const v of vs){let s=0;if(/premium|enhanced|neural|natural/i.test(v.name))s+=6;if(pref.some(p=>v.name.includes(p)))s+=3;if(/en-US/i.test(v.lang))s+=1;if(/female|samantha|victoria|karen|moira|tessa|fiona|zira/i.test(v.name))s-=4;if(s>bs){bs=s;best=v;}}VOICE.web=best;fillVoiceSel();}
 async function initVoice(cl){
- if(cl){try{VOICE.tts=await withTO(cl.use('tts'),apvWaitMs());}catch(e){VOICE.tts=null;}}
+ if(cl){try{VOICE.tts=await withTO(VOICE.ask||cl.use('tts'),apvWaitMs())||null;}catch(e){VOICE.tts=null;}}
  try{apvInit();}catch(e){}                                  // the app's voice is remembered, and the voice you chose for him is the one he gets (see "the Claude app's voice" in the last part)
  if(cl){try{VOICE.dict=await withTO(cl.use('dictation'),8000);}catch(e){VOICE.dict=null;}}
  if(!VOICE.tts&&window.speechSynthesis){pickWebVoice();speechSynthesis.onvoiceschanged=pickWebVoice;}
@@ -118,7 +118,7 @@ function sayName(t){return String(t).replace(/\bJob\b/g,'Jobe');}
 const JOB_VOICES=[['ryan','Ryan · warm American'],['alan','Alan · British']];let JOBV='ryan';try{JOBV=localStorage.getItem('job.jobVoice')||'ryan';if(!JOB_VOICES.some(v=>v[0]===JOBV))JOBV='ryan';}catch(e){}
 const FEM_VOICES=[['hfc','Hannah · soft American'],['jenny','Jenny · British']];let FEMV='hfc';try{FEMV=localStorage.getItem('job.femVoice')||'hfc';if(!FEM_VOICES.some(v=>v[0]===FEMV))FEMV='hfc';}catch(e){}
 const JV_WORKER=`
-let ort_=null,sess=null,meta=null,phonMod=null,phonData=null;
+let ort_=null,meta=null,phonMod=null,phonData=null;const CH={};   // CH: the voices this engine holds ('' is the one it was started with)
 const realFetch=self.fetch?self.fetch.bind(self):null;let ortWasm=null;
 self.fetch=(u,o)=>{const s=String(u);if(ortWasm&&s.endsWith('.wasm'))return Promise.resolve(new Response(ortWasm,{headers:{'Content-Type':'application/wasm'}}));return realFetch(u,o);};
 function f16(h){const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;if(e===0)return s*Math.pow(2,-14)*(f/1024);if(e===31)return f?NaN:s*Infinity;return s*Math.pow(2,e-15)*(1+f/1024);}
@@ -155,24 +155,38 @@ function lean(blob,m){const P=m.plan;if(!P||!P.length||(m.skelLen&1))return null
 let phon=null,phonN=0,phonOut=null,phonQ=Promise.resolve();
 function phonNew(){phonN=0;return createPiperPhonemize({print:d=>{if(phonOut)phonOut(d);},printErr:()=>{},
   instantiateWasm:(imports,cb)=>{WebAssembly.instantiate(phonMod,imports).then(i=>cb(i));return {};},getPreloadedPackage:()=>phonData.slice(0),noInitialRun:true});}
-async function phonOnce(text){if(!phon||phonN>=24)phon=phonNew();phonN++;let got=null;try{const m=await phon;phonOut=d=>{if(got===null)got=d;};
-  m.callMain(['-l',meta.espeak,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']);
+async function phonOnce(text,esp){if(!phon||phonN>=24)phon=phonNew();phonN++;let got=null;try{const m=await phon;phonOut=d=>{if(got===null)got=d;};
+  m.callMain(['-l',esp||meta.espeak,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']);
   for(let i=0;i<60&&got===null;i++)await new Promise(r=>setTimeout(r,50));if(got===null)throw new Error('no phonemes');return JSON.parse(got).phoneme_ids;}catch(e){phon=null;throw e;}finally{phonOut=null;}}
-function phonemize(text){const p=phonQ.then(()=>phonOnce(text).catch(()=>phonOnce(text)));phonQ=p.catch(()=>{});return p;}
-self.onmessage=async ev=>{const d=ev.data;
- if(d.type==='init'){try{meta=d.meta;ortWasm=d.ortWasm;phonData=d.phonData;phonMod=await WebAssembly.compile(d.phonWasm);drop(d.phonWasm);d.phonWasm=null;
-   ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths='https://local.invalid/';
-   const base={executionProviders:['wasm'],graphOptimizationLevel:'all'},slim=Object.assign({enableCpuMemArena:false,enableMemPattern:false},base),OP=Object.prototype;let how='',L=null,why='';
+function phonemize(text,esp){const p=phonQ.then(()=>phonOnce(text,esp).catch(()=>phonOnce(text,esp)));phonQ=p.catch(()=>{});return p;}
+/* puts one voice together inside the running engine */
+async function open_(d,meta){const base={executionProviders:['wasm'],graphOptimizationLevel:'all'},slim=Object.assign({enableCpuMemArena:false,enableMemPattern:false},base),OP=Object.prototype;let how='',L=null,why='',sess=null;
    if(d.mf){try{L=lean(d.voice,meta);if(L){const key=d.mf;
       Object.defineProperty(OP,'mountExternalData',{configurable:true,writable:true,value:function(p,b){(this[key]||(this[key]=new Map())).set(p,b);}});
       Object.defineProperty(OP,'unmountExternalData',{configurable:true,writable:true,value:function(){try{delete this[key];}catch(e){}}});
       sess=await ort.InferenceSession.create(L.model,Object.assign({externalData:[{path:'w',data:new Uint8Array(L.w.buffer)}]},slim));how='lean';}}catch(e){sess=null;why=' (lean: '+String(e&&e.message||e).slice(0,90)+')';}
      finally{delete OP.mountExternalData;delete OP.unmountExternalData;if(L){drop(L.w.buffer);drop(L.model.buffer);L=null;}}}
    if(!sess){const model=rebuild(d.voice,meta);try{sess=await ort.InferenceSession.create(model,slim);how='whole';}catch(e){sess=await ort.InferenceSession.create(model,base);how='plain';}drop(model.buffer);}
-   drop(d.voice);d.voice=null;drop(ortWasm);ortWasm=null;
-   const w=await phonemize('Hi.');await run(w,1,.5,.6);postMessage({type:'ready',how:how+why});}catch(e){postMessage({type:'error',msg:String(e&&e.message||e)});}return;}
- if(d.type==='speak'){try{const ids=await phonemize(d.text);const pcm=await run(ids,d.len||1,d.noise??meta.inference.noise_scale,d.noiseW??meta.inference.noise_w,d.sid);postMessage({type:'pcm',id:d.id,pcm},[pcm.buffer]);}catch(e){postMessage({type:'pcm',id:d.id,pcm:null,msg:String(e&&e.message||e)});}}};
-async function run(ids,len,noise,noiseW,sid){const T=ort.Tensor;const feeds={input:new T('int64',BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new T('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),scales:new T('float32',Float32Array.from([noise,len,noiseW]),[3])};
+   drop(d.voice);d.voice=null;const c={sess,meta};try{await run(c,await phonemize('Hi.',meta.espeak),1,.5,.6);}catch(e){try{await sess.release();}catch(_){}throw e;}return {c,how:how+why};}
+/* One thing at a time, and the voice the engine was started with (his) goes first: a villager's line never holds up an answer of his that is already waiting. */
+const Q=[];let busy=false;
+/* everything that does not need the voice yet: the reader of words, and the engine itself (woken by a model that does nothing) */
+let preErr=null;
+async function pre(d){ortWasm=d.ortWasm;phonData=d.phonData;phonMod=await WebAssembly.compile(d.phonWasm);drop(d.phonWasm);d.phonWasm=null;
+ ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths='https://local.invalid/';
+ if(d.type==='pre')try{const s=await ort.InferenceSession.create(new Uint8Array([8,7,18,0,58,55,10,16,10,1,97,18,1,98,34,8,73,100,101,110,116,105,116,121,18,1,116,90,15,10,1,97,18,10,10,8,8,1,18,4,10,2,8,1,98,15,10,1,98,18,10,10,8,8,1,18,4,10,2,8,1,66,4,10,0,16,13]),{executionProviders:['wasm'],enableCpuMemArena:false,enableMemPattern:false});await s.release();}catch(e){}}
+async function pump(){if(busy)return;busy=true;while(Q.length){let i=Q.findIndex(d=>d.type==='speak'&&!d.ch);if(i<0)i=0;const d=Q.splice(i,1)[0];try{await one(d);}catch(e){}}busy=false;}
+self.onmessage=ev=>{Q.push(ev.data);pump();};
+async function one(d){
+ if(d.type==='pre'){try{await pre(d);}catch(e){preErr=e;}return;}
+ if(d.type==='init'){try{if(preErr)throw preErr;meta=d.meta;if(d.phonWasm)await pre(d);
+   const o=await open_(d,meta);CH['']=o.c;drop(ortWasm);ortWasm=null;postMessage({type:'ready',how:o.how});}catch(e){postMessage({type:'error',msg:String(e&&e.message||e)});}return;}
+ if(d.type==='add'){let ok=false,msg='',how='';try{const o=await open_(d,d.meta);CH[d.ch]=o.c;ok=true;how=o.how;}catch(e){msg=String(e&&e.message||e);}
+   let sound=true;if(!ok){try{await run(CH[''],await phonemize('Hi.'),1,.5,.6);}catch(e){sound=false;}}   // if the second voice would not fit, make sure the first one still works
+   postMessage({type:'added',ch:d.ch,ok,msg,how,sound});return;}
+ if(d.type==='drop'){const c=CH[d.ch];if(c&&d.ch){delete CH[d.ch];try{await c.sess.release();}catch(e){}}return;}
+ if(d.type==='speak'){const ch=d.ch||'',c=CH[ch];try{if(!c)throw new Error('that voice is gone');const m=c.meta,ids=await phonemize(d.text,m.espeak);const pcm=await run(c,ids,d.len||1,d.noise??m.inference.noise_scale,d.noiseW??m.inference.noise_w,d.sid);postMessage({type:'pcm',ch,id:d.id,pcm},[pcm.buffer]);}catch(e){postMessage({type:'pcm',ch,id:d.id,pcm:null,msg:String(e&&e.message||e)});}}}
+async function run(c,ids,len,noise,noiseW,sid){const meta=c.meta,sess=c.sess,T=ort.Tensor;const feeds={input:new T('int64',BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new T('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),scales:new T('float32',Float32Array.from([noise,len,noiseW]),[3])};
  if(meta&&meta.num_speakers>1)feeds.sid=new T('int64',BigInt64Array.from([BigInt(sid||0)]),[1]);const r=await sess.run(feeds);const k=Object.keys(r)[0];return new Float32Array(r[k].data);}
 `;
 const JV_DB='job-voice',JV_KEY='ryan-v1',JV_T={stall:30000,warm:90000};   // how long a download may bring nothing, and an engine may take to start, before it counts as failed
@@ -185,7 +199,7 @@ function jvIdb(mode,val,key){key=key||JV_KEY;return new Promise(res=>{setTimeout
 const JV_B64=new Uint8Array(256).fill(255);{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';for(let i=0;i<64;i++)JV_B64[A.charCodeAt(i)]=i;}
 let jvPaths=p=>[p];   // where a voice file may be kept, in the order to try
 function jvGuard(p,ac){let tm;return Promise.race([p,new Promise((_,rej)=>{tm=setTimeout(()=>{rej(new Error('the download stopped arriving'));try{ac&&ac.abort();}catch(e){}},JV_T.stall);})]).finally(()=>clearTimeout(tm));}
-async function jvOpen(u){const ac=typeof AbortController==='function'?new AbortController():null;const r=await jvGuard(fetch(u,ac?{signal:ac.signal}:{}),ac);if(!r.ok)throw new Error('missing '+u);return [r,ac];}
+async function jvOpen(u,ahead){if(!ahead&&JV_AHEAD.has(u)){const q=JV_AHEAD.get(u);JV_AHEAD.delete(u);try{return await q;}catch(e){}}const ac=typeof AbortController==='function'?new AbortController():null;const r=await jvGuard(fetch(u,ac?{signal:ac.signal}:{}),ac);if(!r.ok)throw new Error('missing '+u);return [r,ac];}
 async function jvRead(p,fn){let err;for(const u of jvPaths(p)){try{return await fn(u);}catch(e){err=e;}}throw err;}
 function jvText(p){return jvRead(p,async u=>{const [r,ac]=await jvOpen(u);const t=await jvGuard(r.text(),ac);if(t.length<100||t.charCodeAt(0)===60)throw new Error('missing '+u);return t;});}
 // one file decoded into dest from off on (gives back how many bytes it wrote), or into a buffer of its own when there is no dest (gives back that)
@@ -216,31 +230,76 @@ function jvInit(w,msg,tl){return new Promise((res,rej)=>{const tm=setTimeout(()=
   try{w.postMessage(msg,tl||[]);}catch(e){clearTimeout(tm);rej(e);}}).finally(()=>{try{URL.revokeObjectURL(w.__u);}catch(e){}});}
 /* the shared parts every extra voice needs. They are not kept in the page's memory when the device kept them: they are read back when a voice is started
    (pieces first, then a voice stored whole by an older version, then the network). Gives back the parts and which of them may be handed over for good. */
-async function jvLibs(){const L=JV.libs;if(L.ortWasm)return [L,[]];const g=k=>jvIdb('get',null,JV_KEY+'#'+k);let o=await g('ortWasm'),p=o&&await g('phonWasm'),d=p&&await g('phonData');
- if(!d){const b=await jvIdb('get');if(b&&b.ortWasm&&b.phonWasm&&b.phonData){o=b.ortWasm;p=b.phonWasm;d=b.phonData;}else{const a=await Promise.all([jvBin('tts/ortwasm.json'),jvBin('tts/phonwasm.json'),jvBin('tts/phondata.json')]);o=a[0].buffer;p=a[1].buffer;d=a[2].buffer;}}
+async function jvLibs(){const L=await jvLibsMake();if(L.ortWasm)return [L,[]];const g=k=>jvIdb('get',null,JV_KEY+'#'+k);let o=await g('ortWasm'),p=o&&await g('phonWasm'),d=p&&await g('phonData');
+ if(!d){const b=await jvIdb('get');if(b&&b.ortWasm&&b.phonWasm&&b.phonData){o=b.ortWasm;p=b.phonWasm;d=b.phonData;}else{const a=await Promise.all([jvBin('tts/ortwasm.json'),jvBin('tts/phonwasm.json'),jvBin('tts/phondata.json')]);o=a[0].buffer;p=a[1].buffer;d=a[2].buffer;await jvKeep([['ortWasm',o],['phonWasm',p],['phonData',d]]);}}
  return [{phonJs:L.phonJs,ortJs:L.ortJs,mf:L.mf,ortWasm:o,phonWasm:p,phonData:d},[o,p,d]];}
-async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loading;JV.state='loading';JV.pct=0;JV.stage='open';JV.run=(JV.run||0)+1;
+// the engine's own code, for a voice that starts while Job's built-in voice is not in use (he speaks with the app's voice, or his failed to load)
+function jvKeep(L){return Promise.race([Promise.all(L.map(x=>jvIdb('put',x[1],JV_KEY+'#'+x[0]))),new Promise(r=>setTimeout(r,20000))]);}
+async function jvLibsMake(){if(JV.libs)return JV.libs;let o=await jvIdb('get',null,JV_KEY+'#ortJs'),p=o&&await jvIdb('get',null,JV_KEY+'#phonJs');
+ if(!p){[o,p]=await Promise.all([jvText('tts/ortjs.json').then(t=>JSON.parse(t)),jvText('tts/phonjs.json').then(t=>JSON.parse(t))]);jvKeep([['ortJs',o],['phonJs',p]]);}
+ if(JV.libs)return JV.libs;const ln=jvLean(o);return JV.libs={phonJs:p,ortJs:ln[0],mf:ln[1]};}
+/* ---- a second voice in the same engine ----
+   A voice of its own used to mean a whole engine of its own: the engine's code, the part that reads words, and the voice, all over again. A phone has little
+   room for that. When Job's engine is running, another voice now moves in with him and only brings its own sound. What the rest of the game holds looks
+   like an engine (postMessage, onmessage, terminate) but is a door into his. If it will not fit there, an engine of its own is tried once, as before. */
+function jvPcm(V){return ev=>{const d=ev.data;if(d.type==='pcm'){const p=V.pending.get(d.id);if(p){V.pending.delete(d.id);p(d.pcm);}}};}
+function jvDoor(host,ch){const w={host,ch,onmessage:null,gone:false,postMessage(m,tl){if(!w.gone)host.postMessage(Object.assign({},m,{ch}),tl||[]);},terminate(){if(w.gone)return;w.gone=true;if(host.__doors)host.__doors.delete(ch);try{host.postMessage({type:'drop',ch});}catch(e){}}};
+ (host.__doors||(host.__doors=new Map())).set(ch,w);return w;}
+function jvHear(w,own){return ev=>{const d=ev.data,c=d&&d.ch;if(c){const q=w.__doors&&w.__doors.get(c);if(q&&q.onmessage)q.onmessage(ev);return;}own(ev);};}
+// asks his engine to take a second voice in; ends as an error when it will not (his own voice stays as it was)
+function jvAdd(w,msg,tl){return new Promise((res,rej)=>{const tm=setTimeout(()=>rej(new Error('the voice took too long to start')),JV_T.warm);
+  w.onmessage=ev=>{const d=ev.data;if(d.type!=='added')return;clearTimeout(tm);if(d.ok)res(d.how||'');else{const e=new Error(d.msg||'it would not fit');e.hurt=d.sound===false;rej(e);}};try{w.postMessage(msg,tl);}catch(e){clearTimeout(tm);rej(e);}});}
+// his engine is gone: whoever lived in it is out too, and comes back with it
+function jvOut(host){try{for(const S2 of JV_SLOTS)if(S2.worker&&S2.worker.host===host){S2.worker.gone=true;S2.worker=null;S2.pending.forEach(p=>{try{p(null);}catch(e){}});S2.pending.clear();if(S2.state==='ready'){S2.state='idle';S2.key=null;}}}catch(e){}}
+const JV_SLOTS=[JVF,JVM];
+/* ---- his voice is there when you are ----
+   It used to wait until the world had been put back and the app had answered two other questions, then read its pieces one after another, and only then start
+   the engine. Now everything it needs is asked for the moment the page opens, side by side; the engine warms itself up while the voice is still arriving;
+   and only on a phone where the last visit was cut short does the last step, the heavy one, still wait until the world is back. ---- */
+const JV_LIB=['ortJs','phonJs','ortWasm','phonWasm','phonData'],JV_AHEAD=new Map();
+let jvWorldBack=()=>{};const jvCalm=new Promise(r=>{jvWorldBack=r;});setTimeout(()=>jvWorldBack(),45000);
+// the next piece is already asked for while this one is being taken in
+function jvAhead(p){try{const u=jvPaths(p)[0];if(!JV_AHEAD.has(u)){const q=jvOpen(u,1);q.catch(()=>{});JV_AHEAD.set(u,q);}}catch(e){}}
+const jvSlow=(q,ms)=>Promise.race([q,new Promise(r=>setTimeout(()=>r('slow'),ms||20000))]);
+async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loading;JV.state='loading';JV.pct=0;JV.stage='open';JV.run=(JV.run||0)+1;const run=JV.run;
+ const t0=performance.now(),tm=JV.tm={at:Math.round(t0)},mark=k=>{tm[k]=Math.round(performance.now()-t0);};
  JV.loading=(async()=>{let w=null;try{
-  let b=await jvIdb('get'),fresh=false;
-  if(!b||!b.voice||!b.meta){fresh=true;JV.stage='download';jvStatus('Downloading Job\'s voice… 0%');
-   const meta=JSON.parse(await jvText('tts/voice_meta.json'));let got=0;const all=meta.blobLen+12.3e6,prog=n=>{got+=n;JV.pct=Math.min(99,Math.round(got/all*100));jvStatus('Downloading Job\'s voice… '+JV.pct+'%');};
-   const [ortJs,phonJs,ortW,phW,phD]=await Promise.all([jvText('tts/ortjs.json').then(t=>JSON.parse(t)),jvText('tts/phonjs.json').then(t=>JSON.parse(t)),jvBin('tts/ortwasm.json',null,0,prog),jvBin('tts/phonwasm.json',null,0,prog),jvBin('tts/phondata.json',null,0,prog)]);
-   const voice=new Uint8Array(meta.blobLen);let off=0;
-   for(let i=0;i<meta.parts;i++)off+=await jvBin('tts/voice_'+i+'.json',voice,off,prog);
-   if(off!==meta.blobLen)throw new Error('the voice file arrived incomplete');
-   b={meta,ortJs,phonJs,ortWasm:ortW.buffer,phonWasm:phW.buffer,phonData:phD.buffer,voice:voice.buffer};
-   // it is put away on the device before the engine starts: the two no longer need the memory at the same moment, and what the engine gets can then be handed over instead of copied
-   JV.pct=99;JV.stage='keep';jvStatus('Keeping Job\'s voice on this device…');
-   JV.kept=await Promise.race([jvIdb('put',b),new Promise(r=>setTimeout(()=>r('slow'),20000))]);}
-  JV.stage='warm';jvStatus('Warming up Job\'s voice…');
-  setTimeout(()=>{try{jvLoadM();}catch(e){}},1500);
-  const keep=fresh&&JV.kept!==true,ln=jvLean(b.ortJs),L={phonJs:b.phonJs,ortJs:ln[0],mf:ln[1]};if(keep)Object.assign(L,{ortWasm:b.ortWasm,phonWasm:b.phonWasm,phonData:b.phonData});JV.libs=L;   // only a device that would not keep them leaves the shared parts in the page
-  w=jvWorker(L);JV.worker=w;JV.meta=b.meta;const msg={type:'init',meta:b.meta,mf:L.mf,ortWasm:b.ortWasm,phonWasm:b.phonWasm,phonData:b.phonData,voice:b.voice};
-  const tl=keep?(JV.kept==='slow'?[]:[b.voice]):[b.ortWasm,b.phonWasm,b.phonData,b.voice];b=null;
+  const P=JV_KEY+'#',G=k=>jvIdb('get',null,P+k);let got=0,all=52e6,down=false;
+  const prog=n=>{got+=n;JV.pct=Math.min(99,Math.round(got/all*100));if(JV.stage==='download')jvStatus('Downloading Job\'s voice… '+JV.pct+'%');},dl=()=>{if(!down){down=true;JV.stage='download';jvStatus('Downloading Job\'s voice… 0%');}};
+  const libsQ=Promise.all(JV_LIB.map(G)),voiceQ=Promise.all([G('meta'),G('voice')]);libsQ.catch(()=>{});voiceQ.catch(()=>{});
+  let [V,L5]=await Promise.all([voiceQ,libsQ]),keptL=true,keptV=true;mark('store');
+  let haveL=L5.every(Boolean),haveV=!!(V[0]&&V[1]);
+  if(!haveL||!haveV){const b=await jvIdb('get');if(b&&b.voice&&b.meta&&b.ortWasm&&b.phonData&&b.ortJs){V=[b.meta,b.voice];L5=JV_LIB.map(k=>b[k]);haveL=haveV=true;}}   // (kept whole, by an older version)
+  // the voice itself: from the device, or down the line piece by piece
+  const voiceP=haveV?Promise.resolve(V):(async()=>{dl();const meta=JSON.parse(await jvText('tts/voice_meta.json'));all=meta.blobLen+(haveL?0:12.3e6);const voice=new Uint8Array(meta.blobLen);let off=0;
+    for(let i=0;i<meta.parts;i++){if(i+1<meta.parts)jvAhead('tts/voice_'+(i+1)+'.json');off+=await jvBin('tts/voice_'+i+'.json',voice,off,prog);}
+    if(off!==meta.blobLen)throw new Error('the voice file arrived incomplete');mark('down');
+    // it is put away on the device before the engine takes it: the two then never need the memory at the same moment, and what the engine gets can be handed over instead of copied
+    keptV=await jvSlow(jvIdb('put',voice.buffer,P+'voice'));if(keptV===true)keptV=await jvSlow(jvIdb('put',meta,P+'meta'));return [meta,voice.buffer];})();
+  voiceP.catch(()=>{});V=null;
+  // the engine: the same, and it starts as soon as it is here
+  if(!haveL){dl();const [o,p,a,b,c]=await Promise.all([jvText('tts/ortjs.json').then(t=>JSON.parse(t)),jvText('tts/phonjs.json').then(t=>JSON.parse(t)),jvBin('tts/ortwasm.json',null,0,prog),jvBin('tts/phonwasm.json',null,0,prog),jvBin('tts/phondata.json',null,0,prog)]);
+   L5=[o,p,a.buffer,b.buffer,c.buffer];const r=await jvSlow(Promise.all(JV_LIB.map((k,i)=>jvIdb('put',L5[i],P+k))));keptL=r==='slow'?'slow':r.every(x=>x===true);mark('libs');}
+  const ln=jvLean(L5[0]),L={phonJs:L5[1],ortJs:ln[0],mf:ln[1]};if(keptL!==true)Object.assign(L,{ortWasm:L5[2],phonWasm:L5[3],phonData:L5[4]});JV.libs=L;   // only a device that would not keep them leaves the shared parts in the page
+  w=jvWorker(L);let dead='';w.onerror=e=>{dead=e.message||'worker failed';};
+  w.postMessage({type:'pre',ortWasm:L5[2],phonWasm:L5[3],phonData:L5[4]},keptL===true?[L5[2],L5[3],L5[4]]:[]);L5=null;
+  let v=await voiceP;if(JV.run!==run)throw new Error('started again');
+  JV.kept=keptL===true&&keptV===true?true:keptL==='slow'||keptV==='slow'?'slow':false;if(down){try{localStorage.setItem('job.voiceCached',JV.kept===true?'1':'0');}catch(e){}if(JV.kept!==true){try{softErr('voice cache','could not store the voice on this device');}catch(e){}}}
+  JV.pct=99;JV.stage='warm';jvStatus('Warming up Job\'s voice…');mark('voice');let shy=false;try{shy=MOBILE&&!!VMEM.unclean;}catch(e){}if(shy)await jvCalm;mark('calm');if(dead)throw new Error(dead);
+  JV.worker=w;JV.meta=v[0];const msg={type:'init',meta:v[0],mf:L.mf,voice:v[1]},tl=keptV==='slow'?[]:[v[1]];v=null;
   JV.how=await jvInit(w,msg,tl);
-  w.onmessage=ev=>{const d=ev.data;if(d.type==='pcm'){const p=JV.pending.get(d.id);if(p){JV.pending.delete(d.id);p(d.pcm);}}};
+  w.onmessage=jvHear(w,jvPcm(JV));mark('ready');
   JV.state='ready';JV.pct=100;JV.stage='';JV.late=0;const st=document.getElementById('vStat');if(st)st.textContent='Job\'s voice is ready ✓';try{fillVoiceSel();}catch(e){}
- }catch(e){JV.why=String(e&&e.message||e);JV.fail=(JV.fail||0)+1;JV.state='error';try{w&&w.terminate();}catch(_){}JV.worker=null;if(w&&jvBad(JV.why,JV_KEY))JV.threw=(JV.threw||0)+1;jvStatus('Voice failed to load: '+JV.why);}})();return JV.loading;}
+  if(JOBV!=='ryan')setTimeout(()=>{try{jvLoadM();}catch(e){}},0);
+ }catch(e){JV.why=String(e&&e.message||e);JV.fail=(JV.fail||0)+1;JV.state='error';JV_AHEAD.clear();try{w&&w.terminate();}catch(_){}JV.worker=null;if(w&&jvBad(JV.why,JV_KEY))JV.threw=(JV.threw||0)+1;
+  if(/magic word|CompileError|does(n't| not) (parse|validate)/i.test(JV.why))try{jvIdb('put',0,JV_KEY+'#ortWasm');jvIdb('put',0,JV_KEY+'#meta');}catch(_){}
+  jvStatus('Voice failed to load: '+JV.why);}})();return JV.loading;}
+/* asked at the very start of a visit: does the app have a voice of its own here, and which one did he speak with last time? His built-in voice starts
+   loading at once when it is the one you chose or the one he had, and otherwise as soon as the app has said that it has none. */
+function jvEarly(cl){let last='',pick='';try{last=localStorage.getItem('job.voiceEngine')||'';pick=localStorage.getItem('job.voicePick')||'';}catch(e){}
+ const go=()=>{try{if(JV.state==='idle'&&VOICE.mode!=='device'&&VOICE.on)jvLoad();}catch(e){}};
+ if(cl&&!VOICE.ask){try{VOICE.ask=Promise.resolve(cl.use('tts')).catch(()=>null);}catch(e){VOICE.ask=Promise.resolve(null);}}
+ if(pick==='builtin'||(last==='builtin'&&!/^claude:/.test(pick)))go();else if(!cl)go();else VOICE.ask.then(t=>{if(!t)go();});}
 {const gs=$('#gfxSel');gs.value=GFX;gs.addEventListener('change',()=>{try{localStorage.setItem('job.gfx',gs.value);}catch(e){}toast('🖥️ Switching graphics…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),700);});{const ss=$('#styleSel');if(ss){ss.value=STYLE;ss.addEventListener('change',()=>setStyle(ss.value));}}{const ti=$('#tIcons');ti.classList.toggle('on',SET_ICONS);ti.addEventListener('click',()=>{SET_ICONS=!SET_ICONS;ti.classList.toggle('on',SET_ICONS);try{localStorage.setItem('job.icons',SET_ICONS?'1':'0');}catch(e){}});}{const tc=$('#tCool');if(tc){tc.classList.toggle('on',COOL.on);tc.addEventListener('click',()=>{COOL.on=!COOL.on;tc.classList.toggle('on',COOL.on);try{localStorage.setItem('job.cool',COOL.on?'1':'0');}catch(e){}toast(COOL.on?'❄️ Keeping cool: an even 30 frames a second':(MOBILE?'Smooth: up to 60 frames a second when the phone keeps up':'Full frame rate'));});}}const tf=$('#tFps');tf.classList.toggle('on',FPSM.on);tf.addEventListener('click',()=>{FPSM.on=!FPSM.on;tf.classList.toggle('on',FPSM.on);try{localStorage.setItem('job.fps',FPSM.on?'1':'0');}catch(e){}if(!FPSM.on&&FPSM.el){FPSM.el.remove();FPSM.el=null;}});}
 {const ls=$('#landSel');ls.value=LAND;ls.addEventListener('change',()=>{try{localStorage.setItem('job.land',ls.value);}catch(e){}toast('🌍 Reshaping the land…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),900);});}
 {const sel=$('#jobSel');sel.innerHTML=JOB_VOICES.map(v=>`<option value="${v[0]}">${v[1]}</option>`).join('');sel.value=JOBV;
@@ -257,19 +316,30 @@ async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loadi
 window.__JV={get fstate(){return JVF.state},loadF:()=>jvLoadF(),fsynth:t=>jvSynth(t,1,.667,.8,JVF),get state(){return JV.state},get err(){return JV.err},synth:(...a)=>jvSynth(...a),load:()=>jvLoad()};
 function jvSynth(text,len,noise,noiseW,V,sid){V=V||JV;return new Promise(res=>{if(V.state!=="ready"){res(null);return;}const id=++V.seq;V.pending.set(id,pcm=>{V.late=0;res(pcm);});V.worker.postMessage({type:"speak",id,text:sayName(text),len,noise,noiseW,sid:sid||0});setTimeout(()=>{if(V.pending.has(id)){V.pending.delete(id);res(null);jvLate(V);}},20000);});}
 // an engine that has stopped answering is put away, so it can be started afresh instead of staying silent for the rest of the visit
-function jvLate(V){V.late=(V.late||0)+1;if(V.late<2||V.state!=='ready')return;V.late=0;try{V.worker.terminate();}catch(e){}V.worker=null;V.pending.forEach(p=>{try{p(null);}catch(e){}});V.pending.clear();
+function jvLate(V){V.late=(V.late||0)+1;if(V.late<2||V.state!=='ready')return;V.late=0;const w0=V.worker;try{V.worker.terminate();}catch(e){}V.worker=null;if(V===JV)jvOut(w0);V.pending.forEach(p=>{try{p(null);}catch(e){}});V.pending.clear();
  if(V===JV){JV.why='the voice stopped answering';JV.fail=(JV.fail||0)+1;JV.state='error';jvStatus('Job\'s voice stopped answering.');}else{V.state='idle';V.key=null;}}
 /* a real female voice (Piper "Lessac") for the women in Job's world; loaded only once a woman is around */
 // generic loader for an extra voice slot (women's voice, or an alternative voice for Job)
-async function jvLoadSlot(S2,key,pre,label){if(S2.state==='ready'&&S2.key!==key){try{S2.worker.terminate();}catch(e){}S2.state='idle';S2.worker=null;}if(S2.state==='loading'&&S2.key===key)return S2.loading;if(S2.state==='ready'||JV.state!=='ready'||!JV.libs)return;if(S2.state==='error'&&S2.key===key)return;S2.state='loading';S2.key=key;
+// may another voice start now? Beside Job's own when that is up; by itself when his built-in voice is not the one speaking
+JV.doors=0;function jvMayLoad(){return JV.state==='ready'||(!!VOICE.tts&&JV.state!=='loading');}
+async function jvLoadSlot(S2,key,pre,label){if(S2.state==='ready'&&S2.key!==key){try{S2.worker.terminate();}catch(e){}S2.state='idle';S2.worker=null;}if(S2.state==='loading'&&S2.key===key)return S2.loading;if(S2.state==='ready'||!jvMayLoad())return;if(S2.state==='error'&&S2.key===key)return;S2.state='loading';S2.key=key;
  S2.loading=(async()=>{let w=null;try{let b=await jvIdb('get',null,pre+'-'+key),kept=true;
   if(!b||!b.voice||!b.meta){const meta=JSON.parse(await jvText('tts/'+pre+'_'+key+'_meta.json'));const voice=new Uint8Array(meta.blobLen);let off=0;
    for(let i=0;i<meta.parts;i++)off+=await jvBin('tts/'+pre+'_'+key+'_'+i+'.json',voice,off);if(off!==meta.blobLen)throw new Error('the voice file arrived incomplete');
    b={meta,voice:voice.buffer};kept=await Promise.race([jvIdb('put',b,pre+'-'+key),new Promise(r=>setTimeout(()=>r('slow'),20000))]);}
-  if(S2.key!==key)return;const [L,tl]=await jvLibs();if(S2.key!==key)return;w=jvWorker(L);S2.worker=w;S2.meta=b.meta;
+  if(S2.key!==key)return;S2.meta=b.meta;S2.shared=0;
+  if(JV.state==='ready'&&JV.worker&&!JV.noShare)for(let i=0;i<60&&S2!==JVM&&(JV.pending.size||VOICE.speaking||RT<6||(AI.busy&&/greet|chat/.test(AI.kind||'')));i++)await new Promise(r=>setTimeout(r,300));   // it moves in while he has nothing to say: the engine does one thing at a time
+  if(S2.key!==key)return;
+  if(JV.state==='ready'&&JV.worker&&!JV.noShare){const host=JV.worker,L0=JV.libs||{};w=jvDoor(host,'v'+(++JV.doors));S2.worker=w;const v0=b.voice;
+   try{await jvAdd(w,{type:'add',meta:b.meta,mf:L0.mf,voice:v0},kept==='slow'?[]:[v0]);S2.shared=1;}
+   catch(e){const bad=jvBad(String(e&&e.message||e),pre+'-'+key);S2.shareErr=String(e&&e.message||e).slice(0,120);w.terminate();w=null;S2.worker=null;JV.noShare=1;
+    if(e&&e.hurt&&JV.worker===host){try{host.terminate();}catch(_){}JV.worker=null;JV.state='error';JV.hurt=1;JV.why='a second voice did not fit beside his';jvOut(host);setTimeout(()=>{try{if(JV.state==='error')jvLoad();}catch(_){}},400);throw e;}
+    if(bad)throw e;b=await jvIdb('get',null,pre+'-'+key);if(!b||!b.voice||!b.meta)throw e;}}
+  if(!S2.shared){const [L,tl]=await jvLibs();if(S2.key!==key)return;w=jvWorker(L);S2.worker=w;
   const msg={type:'init',meta:b.meta,mf:L.mf,ortWasm:L.ortWasm,phonWasm:L.phonWasm,phonData:L.phonData,voice:b.voice};if(kept!=='slow')tl.push(b.voice);b=null;   // (a voice still being written to the device cannot be handed over; it is copied instead)
-  await jvInit(w,msg,tl);
-  w.onmessage=ev=>{const d=ev.data;if(d.type==='pcm'){const p=S2.pending.get(d.id);if(p){S2.pending.delete(d.id);p(d.pcm);}}};S2.err='';S2.state='ready';
+  await jvInit(w,msg,tl);}
+  if(!S2.worker||w.gone)throw new Error('the engine it lived in was restarted');
+  w.onmessage=jvPcm(S2);S2.err='';S2.state='ready';
  }catch(e){S2.err=String(e&&e.message||e);S2.state='error';try{w&&w.terminate();}catch(_){}S2.worker=null;if(w)jvBad(S2.err,pre+'-'+key);console.warn(label,e);}})();return S2.loading;}
 function jvLoadF(){return jvLoadSlot(JVF,FEMV,'fv','female voice');}
 function jvLoadM(){if(JOBV==='ryan')return;return jvLoadSlot(JVM,JOBV,'mv','job voice');}

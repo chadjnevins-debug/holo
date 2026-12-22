@@ -2348,22 +2348,27 @@ const vWait=(ok,ms)=>new Promise(r=>{const t0=performance.now();(function c(){le
 speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new Promise(res=>{if(!VOICE.on||!text){res();return;}
  let fin=false;const done=()=>{if(fin)return;fin=true;VOICE.speaking=false;duck(false);res();};
  // only the very first line of a visit is worth holding back for the voice to finish loading
- const early=!VFIX.first&&RT<60,t0=performance.now();VFIX.first=1;
+ const early=!VFIX.first&&RT<60,t0=performance.now(),mine=altVoice?0:(VFIX.sq=(VFIX.sq||0)+1);VFIX.first=1;   // (and while it is loading, his newest line; an older one that is still waiting then stays text)
  (async()=>{
   const held=!VFIX.inited;if(held)await vWait(()=>VFIX.inited,early?9000:1500);
   if(held&&VOICE.tts&&!obj&&apvJobBusy()){fin=true;res();return;}   // a line of his that had to wait for the app's voice to answer stays as text if he is already being read aloud: it would cut into what he is saying now (71)
   if(VOICE.mode==='device'){webSpeak(text,altVoice,obj,done);return;}
   if(VFIX.dev){vDev(text,altVoice,obj,done);return;}
+  const vill=!!(altVoice&&obj&&obj.spec&&!obj.narrator);
+  if(vill&&voxOwn(obj)){await voxSay(text,obj);if(VOICE.tts&&APV.state!=='idle'){fin=true;res();}else done();return;}   // a villager, in a voice of their own (see "voices 51")
+  if(VOICE.tts&&!vill&&!cont){try{if(JV.cur.length){JV.turn=(JV.turn||0)+1;jvStop();}}catch(e){}}                        // Job starts to speak through the app: a villager still talking stops
   if(VOICE.tts){await apvSpeak(text,altVoice,obj,cont);if(VOICE.tts&&APV.state!=='idle'){fin=true;res();}else done();return;}   // the app's voice, by the app's rules (see below); while it is still reading, the sound is not marked as over
-  if(altVoice&&obj&&obj.spec&&!obj.narrator&&apvHy()){await apvSpeak(text,altVoice,obj,0);fin=true;res();return;}   // his own voice is chosen and the villagers speak with the app's (see "his own voice, and theirs from the app")
+  if(vill&&apvHy()){await apvSpeak(text,altVoice,obj,0);fin=true;res();return;}   // his own voice is chosen and the villagers speak with the app's (see "his own voice, and theirs from the app")
   // his built-in voice
   if(!APV.known){done();return;}                                // which voice is his is not known yet: nothing is fetched on a guess
   if(JV.state==='idle'){try{jvLoad();}catch(e){}}
   if(JV.state==='error'&&(VFIX.lf||0)<3&&performance.now()-(VFIX.failT||0)>5000){try{jvLoad();}catch(e){}}   // (it also tries again by itself; see vDone)
   if(JV.state==='error'&&(VFIX.lf||0)>=3){done();return;}     // it has given up for now: nothing to wait for
   const ready=()=>altVoice?JV.state==='ready':jobVoiceReady();
-  if(!ready())await vWait(ready,early?8000:1500);
-  if(!ready()||(!early&&performance.now()-t0>3500)){if(!altVoice&&!ready())vTell();done();return;}
+  const lim=early?12000:mine&&JV.state==='loading'&&(JV.stage!=='download'||JV.pct>70)?9000:1500;
+  if(!ready())await vWait(()=>ready()||(mine&&mine!==VFIX.sq),lim);if(mine&&mine!==VFIX.sq&&performance.now()-t0>1200&&!JV.cur.length){done();return;}
+  if(!ready()||(!early&&performance.now()-t0>lim+2000)){if(!altVoice&&!ready())vTell();done();return;}
+  if(vill&&apvJobBusy()&&!await apvAfterJob()){done();return;}                                  // Job is still talking: they let him finish
   try{await jvSpeak(text,altVoice?obj||{}:null);}catch(e){}
   done();})().catch(()=>done());});};
 /* ---- nothing about his voice happens silently ----
@@ -2582,11 +2587,13 @@ function apvRowsMake(){try{if(document.getElementById('apvSelF'))return true;con
   b.querySelector('select').addEventListener('change',e=>{APV.vill.male=apvOkPick(e.target.value)?e.target.value:'';save();apvRows();hear(false);});
   c.querySelector('select').addEventListener('change',e=>{APV.vill.mode=/^(talk|none)$/.test(e.target.value)?e.target.value:'all';save();apvRows();});
   return true;}catch(e){return true;}}
-function apvRows(){try{if(!apvRowsMake())return;const hy=apvHy(),on=!!VOICE.tts||hy,can=!VOICE.tts&&!!VOICE.tts0&&VOICE.mode!=='device'&&!VFIX.dev;
-  document.querySelectorAll('.apvRow').forEach(el=>{el.style.display=on?'':'none';});document.querySelectorAll('.apvRowH').forEach(el=>{el.style.display=can?'':'none';});
-  const hs=document.getElementById('apvSelH');if(hs)hs.value=APV.hyBad?'never':APV.hy;if(!on)return;
-  const f=document.getElementById('apvSelF'),m=document.getElementById('apvSelM'),s=document.getElementById('apvSelS'),n=document.getElementById('apvNote');
-  const set=(sel,pick,fem)=>{if(!sel)return;sel.value=apvOkPick(pick)?pick:'';if(sel.selectedIndex<0)sel.value='';sel.options[0].textContent='Chosen by the game: '+apvNames(apvList(fem));};set(f,APV.vill.fem,true);set(m,APV.vill.male,false);if(s)s.value=APV.vill.mode;
+// are the villagers' lines read by the app right now? (with Job on one of its voices: only when their own set may not or cannot load, or you asked for it)
+function apvVill(){try{return VOICE.tts?(APV.hy==='always'||VOX.mode!=='all'||!!VOX.crowdDown||!!voxHold()):apvHy();}catch(e){return false;}}
+function apvRows(){try{if(!apvRowsMake())return;const hy=apvHy(),on=apvVill(),can=!!VOICE.tts0&&VOICE.mode!=='device'&&!VFIX.dev;
+  document.querySelectorAll('.apvRow').forEach(el=>{el.style.display=on?'':'none';});if(VOICE.tts){const e=document.getElementById('apvSelS'),r=e&&e.closest('.row');if(r)r.style.display='';}document.querySelectorAll('.apvRowH').forEach(el=>{el.style.display=can?'':'none';});
+  const hs=document.getElementById('apvSelH');if(hs)hs.value=APV.hyBad?'never':APV.hy;const s=document.getElementById('apvSelS');if(s)s.value=APV.vill.mode;if(!on)return;
+  const f=document.getElementById('apvSelF'),m=document.getElementById('apvSelM'),n=document.getElementById('apvNote');
+  const set=(sel,pick,fem)=>{if(!sel)return;sel.value=apvOkPick(pick)?pick:'';if(sel.selectedIndex<0)sel.value='';sel.options[0].textContent='Chosen by the game: '+apvNames(apvList(fem));};set(f,APV.vill.fem,true);set(m,APV.vill.male,false);
   if(n){const same=apvSame(),nh=APV.have?APV.have.length:APVN.length;
    n.textContent=same?'Here the Claude app has only one voice, so through it the villagers sound like Job. Choose "Job\'s own voice (built in)" above and they will sound different from him. Everyone keeps a pace of their own.'
     :(hy?'Job keeps his own voice and the villagers speak with the Claude app\'s, which need no room on the phone, so no villager sounds like him. While one of them is read aloud, the app may show a speaker button of its own. ':'The Claude app has '+(nh>=4?'four voices in all':nh===3?'three voices here':'two voices here')+', and one of them is Job\'s. ')
@@ -4805,6 +4812,7 @@ Object.assign(VOX_BLOB,{'tts/mv_alan_meta.json':'0b5fe2f5c2648c30dfe9afa706a674b
  'tts/fv_jenny_meta.json':'9607fd997f7b3359bf7d1cd1a9899d38','tts/fv_jenny_0.json':'4c013ae762b3d2d2196da3b35e233434','tts/fv_jenny_1.json':'bfd8ca0eacfcf6b17003b2dfc4797e27','tts/fv_jenny_2.json':'14565dd24fa890926c57ef671b8b54f9'});
 const VOX_BLOB2={'tts/cv_crowd_meta.json':'d00bcf706c88dda3fb9cf8b82618af06','tts/cv_crowd_0.json':'8db9298c5c0d3272468460e500306f02','tts/cv_crowd_1.json':'1b21b57096680b3484b3ee890f44df93','tts/cv_crowd_2.json':'99a1509738828103bd23ae2979a23afd','tts/cv_crowd_3.json':'ff8fcfc20c942f1356492d7860b7e360'};
 {const _jp51=jvPaths;jvPaths=function(p){const id=VOX_BLOB[p];if(id)return ['/_blob/'+id,p];const id2=VOX_BLOB2[p];if(id2)return [p,'/_blob/'+id2];return _jp51(p);};}
+JV_SLOTS.push(VOX.X);   // (it can live in Job's engine like the others)
 VOX.load=(S2,k)=>{if(voxHold())return;if(VMEM.restT){if(performance.now()-VMEM.restT<VMEM.idle*2000)VMEM.idle=Math.min(VMEM.idle*2,1800);VMEM.restT=0;}return jvLoadSlot(S2,k,voxPre(k),'villager voice');};   // (a voice wanted again soon after it was put away is left in longer next time)
 function voxPre(k){return k==='crowd'?'cv':VOX.f.includes(k)?'fv':'mv';}
 /* whose voice is whose. Job's voice is Job's alone: no villager is ever given it, and none borrows it while their own loads.
@@ -4834,43 +4842,53 @@ async function voxKeptCheck(S2,k){try{if(S2.state==='error'&&S2.key===k&&!VOX.ba
 function voxCrowdLoad(){const S2=VOX.X;if(S2.key==='crowd'&&(S2.state==='ready'||S2.state==='loading'))return;if(S2.state==='loading')return;if(S2.key==='crowd'&&S2.state==='error'){if(performance.now()-(VOX.crowdErr||0)<60000)return;S2.state='idle';}
  VOX.use.set(S2,performance.now());try{const pr=VOX.load(S2,'crowd');if(pr&&pr.then)pr.then(()=>{if(S2.state==='error'&&S2.key==='crowd'){VOX.crowdErr=performance.now();VOX.crowdFails=(VOX.crowdFails||0)+1;if(VOX.crowdFails>=2)VOX.crowdDown=true;if(!VOX.bad.includes('crowd'))VOX.bad.push('crowd');}else if(S2.state==='ready'){const i=VOX.bad.indexOf('crowd');if(i>=0)VOX.bad.splice(i,1);}try{voxRows();}catch(e){}});}catch(e){}}
 /* start fetching it as soon as Job's own voice is up and there is someone to speak, so the first villager is not kept waiting */
-setInterval(()=>{try{if(VOX.mode==='all'&&!VOX.crowdDown&&JV.state==='ready'&&VOX.X.key!=='crowd'&&!VMEM.rests&&OBJ.list.some(o=>o.person&&o.alive))voxCrowdLoad();}catch(e){}},4000);
+setInterval(()=>{try{if(VOX.mode==='all'&&!VOX.crowdDown&&APV.known&&VOICE.on&&jvMayLoad()&&VOICE.mode!=='device'&&!VFIX.dev&&running&&VOX.X.key!=='crowd'&&!VMEM.rests&&OBJ.list.some(o=>o.person&&o.alive))voxCrowdLoad();}catch(e){}},4000);
 /* ---- room for his voice on a phone ----
-   Every loaded voice is a whole speech engine held in memory. A phone already carrying a big village has no room for the villagers' set beside Job's own
-   voice, and when the phone runs out the page is thrown away and nobody speaks at all. So Job's voice comes first. On a phone the villagers' voices load
-   by themselves only when the village is small and nothing points to a phone short of memory (the page died while open last time, the graphics were lost
-   not long ago, or Job's own voice had trouble loading). Until they load, villagers' words show without sound, as they always have while a voice loads.
-   A villager voice nobody has used for a while is put away again and comes back when someone speaks. Settings says what was decided, and why. ---- */
-const VMEM={big:40,idle:180,unclean:false,ctx:false,forced:false,rests:0,restT:0};
+   When a phone runs out of memory the page is thrown away and nobody speaks at all, so Job's voice comes first. The villagers' set shares his engine now
+   and takes far less room than it did. How many people live here says nothing about the phone (a big village was once enough to silence them all): the set
+   stays out only when something really points to a phone short of memory: the page died while open last time, the graphics were lost not long ago, or
+   Job's own voice is in trouble. And even then nobody goes silent: the app's voices stand in where it offers them, or else Job's engine bent well away
+   from his own sound (see voxBend). A villager voice nobody has used for a while is put away again and comes back when someone speaks. ---- */
+const VMEM={idle:420,unclean:false,ctx:false,forced:false,rests:0,restT:0};
 try{const k='job.alive';VMEM.unclean=sessionStorage.getItem(k)==='1';sessionStorage.setItem(k,document.hidden?'0':'1');   // still '1' when the page starts: last time it never got to say goodbye
  document.addEventListener('visibilitychange',()=>{try{sessionStorage.setItem(k,document.hidden?'0':'1');}catch(e){}});addEventListener('pagehide',()=>{try{sessionStorage.removeItem(k);}catch(e){}});addEventListener('pageshow',e=>{try{if(e.persisted)sessionStorage.setItem(k,document.hidden?'0':'1');}catch(_){}});}catch(e){}
 try{VMEM.ctx=Date.now()-(+localStorage.getItem('job.ctxLost')||0)<864e5;VMEM.forced=localStorage.getItem('job.voxForce')==='1'&&!VMEM.unclean;if(VMEM.unclean)localStorage.removeItem('job.voxForce');}catch(e){}
 function voxCount(){let n=0;for(const o of OBJ.list)if(o.person&&o.alive)n++;return n;}
-function voxHold(){try{if(APV.hy==='always'&&apvHyCan())return 'app';}catch(e){}if(!MOBILE||VMEM.forced)return '';return VMEM.unclean?'closed':VMEM.ctx?'graphics':JV.fail?'voice':voxCount()>VMEM.big?'big':'';}   // why the villagers' voices stay out of memory, or '' when they may load
-// nothing about the voices happens silently: the first time a villager's line goes without sound for this reason, the game says why and where to change it (once a visit, on the first few visits)
-function voxTell(h){try{if(VMEM.told||!VOICE.on||VOICE.tts||VOICE.mode==='device'||apvHy())return;VMEM.told=1;const n=+localStorage.getItem('job.voxTold')||0;if(n>=3)return;localStorage.setItem('job.voxTold',String(n+1));
-  toast('🔈 '+(h==='big'?'This village is large, so on this phone':'To leave room for Job\'s own voice on this phone,')+' the villagers\' words show without sound'+(h==='big'?', to leave room for Job\'s own voice':'')+'. Settings ⚙️ → Villager voices changes that.');}catch(e){}}
+function voxHold(){try{if(APV.hy==='always'&&(VOICE.tts||apvHyCan()))return 'app';}catch(e){}if(!MOBILE||VMEM.forced)return '';return VMEM.unclean?'closed':VMEM.ctx?'graphics':(JV.hurt||(JV.state==='error'&&!VOICE.tts))?'voice':'';}   // why the villagers' voices stay out of memory, or '' when they may load
+// nothing about the voices happens silently: the first time a stand-in speaks for this reason, the game says why and where to change it (once a visit, on the first few visits)
+function voxTell(h){try{if(VMEM.told||!VOICE.on||VOICE.tts||VOICE.mode==='device'||apvHy())return;VMEM.told=1;const n=+localStorage.getItem('job.voxTold2')||0;if(n>=2)return;localStorage.setItem('job.voxTold2',String(n+1));
+  toast('🔈 This phone was short of memory, so for now the villagers speak with simpler voices. Settings ⚙️ → Villager voices changes that.');}catch(e){}}
 {const _vw71=voxWant;voxWant=function(k,fem){try{if(k&&k!=='ryan'&&!voxFind(k)){const h=voxHold();if(h)voxTell(h);}}catch(e){}return _vw71.apply(this,arguments);};}
 setInterval(()=>{try{if(!MOBILE)return;const now=performance.now(),lim=voxHold()?0:VMEM.idle*1000;   // (held back: a voice that was loaded all the same goes as soon as it has finished its sentence)
   for(const S2 of JOBV==='ryan'?[JVF,VOX.X,JVM]:[JVF,VOX.X]){if(S2.state!=='ready'||S2.pending.size||now-(VOX.use.get(S2)||0)<lim)continue;
    try{S2.worker.terminate();}catch(e){}S2.worker=null;S2.state='idle';S2.key=null;VMEM.rests++;VMEM.restT=now;try{voxRows();}catch(e){}}}catch(e){}},5000);
 {const _vn66=voxNoteText;voxNoteText=function(){const h=voxHold();
-  if(h)return (h==='big'?'This village is large ('+voxCount()+' people), so on this phone':h==='closed'?'The phone closed the game last time, most likely for want of memory, so this visit':h==='graphics'?'This phone ran short of memory for the graphics not long ago, so for now':'Job\'s own voice had trouble loading, so for now')+' the villagers\' voices stay unloaded to leave room for Job\'s own. Their words show without sound. Tap here to load their voices anyway.';
+  if(h)return (h==='closed'?'The phone closed the game last time, most likely for want of memory, so this visit':h==='graphics'?'This phone ran short of memory for the graphics not long ago, so for now':'Job\'s own voice had trouble loading, so for now')+' the villagers speak with simpler voices that need no room. Tap here to load their own voices anyway.';
   let t=_vn66();if(MOBILE&&VMEM.rests&&VOX.X.state==='idle')t=t.replace('The set loads when the game starts.','The set was put away while nobody spoke; it comes back when a villager does.');return MOBILE&&VMEM.forced?t+' You asked for the villagers\' voices on this phone whatever its state. Tap here to let the game decide again.':t;};}
 document.addEventListener('click',e=>{try{if(!e.target||e.target.id!=='voxNote'||!MOBILE||voxHold()==='app')return;if(voxHold()){VMEM.forced=true;localStorage.setItem('job.voxForce','1');}else if(VMEM.forced){VMEM.forced=false;localStorage.removeItem('job.voxForce');}else return;APV.hyT=-1e9;try{voiceRows();}catch(_){voxRows();}}catch(_){}});
-{const _vx68=voxRows;voxRows=function(){const r=_vx68.apply(this,arguments);try{if(apvHy()){for(const id of ['femSel','femStat','voxRow']){const e=document.getElementById(id),row=e&&(e.closest('.row')||e);if(row)row.style.display='none';}const nt=document.getElementById('voxNote');if(nt)nt.style.display='';}}catch(e){}try{apvRows();}catch(e){}return r;};}   // the app-voice rows are brought up to date with the note above them: when his own voice fails to load and the villagers turn to the app's voices, the note spoke of rows that were not shown yet
-{const _vn68=voxNoteText;voxNoteText=function(){try{if(apvHy()){const h=voxHold();if(h==='app')return 'The villagers speak with the Claude app\'s voices (the rows below), so their own set of voices is not loaded. Job\'s voice is his alone.';
-   return (h==='big'?'This village is large ('+voxCount()+' people), so on this phone':h==='closed'?'The phone closed the game last time, most likely for want of memory, so this visit':h==='graphics'?'This phone ran short of memory for the graphics not long ago, so for now':h==='voice'?'Job\'s own voice had trouble loading, so for now':'The set of villager voices would not load on this device, so')+' the villagers\' own voices stay unloaded'+(h?' to leave room for Job\'s':'')+'. Meanwhile they speak with the Claude app\'s voices (the rows below), which need no room.'+(h?' Tap here to load their own voices anyway.':'');}}catch(e){}return _vn68();};}
+{const _vx68=voxRows;voxRows=function(){const r=_vx68.apply(this,arguments);try{if(VOICE.tts?apvVill():apvHy()){for(const id of ['femSel','femStat','voxRow']){const e=document.getElementById(id),row=e&&(e.closest('.row')||e);if(row)row.style.display='none';}const nt=document.getElementById('voxNote');if(nt)nt.style.display='';}}catch(e){}try{apvRows();}catch(e){}return r;};}   // the app-voice rows are brought up to date with the note above them: when his own voice fails to load and the villagers turn to the app's voices, the note spoke of rows that were not shown yet
+{const _vn68=voxNoteText;voxNoteText=function(){try{if(VOICE.tts?apvVill():apvHy()){const h=voxHold();if(h==='app'||APV.hy==='always')return 'The villagers speak with the Claude app\'s voices (the rows below), so their own set of voices is not loaded.'+(VOICE.tts?'':' Job\'s voice is his alone.');
+   return (h==='closed'?'The phone closed the game last time, most likely for want of memory, so this visit':h==='graphics'?'This phone ran short of memory for the graphics not long ago, so for now':h==='voice'?'Job\'s own voice had trouble loading, so for now':'The set of villager voices would not load on this device, so')+' the villagers\' own voices stay unloaded'+(h?' to leave room for Job\'s':'')+'. Meanwhile they speak with the Claude app\'s voices (the rows below), which need no room.'+(h?' Tap here to load their own voices anyway.':'');}}catch(e){}return _vn68();};}
 // the bug report says everything about the voices: which engine, how far a load got and why it stopped, whether the device kept the files, what is loaded, and whether the page died last time
 {const _br66=bugReport;bugReport=function(){let s=_br66();try{const sl=S2=>S2.state+(S2.key?'/'+S2.key:'')+(S2.err?' ('+String(S2.err).slice(0,70)+')':'');let pv='none',kc='unknown';try{if(window.speechSynthesis)pv=speechSynthesis.getVoices().length+' voices';}catch(e){}try{const c=localStorage.getItem('job.voiceCached');kc=c==='1'?'yes':c==='0'?'NO':'unknown';}catch(e){}
   s+='\n— voice —\nengine '+(VOICE.tts?'claude':VFIX.dev?'phone (standing in)'+(VFIX.devDead?', silent':''):VOICE.mode==='device'?'phone (chosen)':'built-in '+JOBV)+' · spoken voices '+(VOICE.on?'on':'off')+' · audio '+(AU.ctx?AU.ctx.state:'none')+' · phone voice '+pv
-   +'\njob voice '+JV.state+' '+(JV.pct||0)+'%'+(JV.stage?' at '+JV.stage:'')+(JV.how?' · built '+JV.how:'')+' · loads '+(JV.run||0)+' · failed '+(JV.fail||0)+(JV.why?' · last error: '+String(JV.why).slice(0,160):'')+' · kept on device '+kc+(JV.kept==='slow'?' (slow to write)':'')+(JV.threw?' · threw out a broken copy '+JV.threw+'×':'')
-   +'\nvillager voices: '+VOX.mode+' · set '+sl(VOX.X)+' · women '+sl(JVF)+' · spare '+sl(JVM)+' · held back '+(voxHold()||'no')+(VMEM.forced?' (asked for anyway)':'')+' · put away '+VMEM.rests+' · lines '+VOX.said+' · people '+voxCount()
+   +'\njob voice '+JV.state+' '+(JV.pct||0)+'%'+(JV.tm?' · asked '+(JV.tm.at/1000).toFixed(1)+' s after opening, '+Object.keys(JV.tm).filter(k=>k!=='at').map(k=>k+' '+(JV.tm[k]/1000).toFixed(1)).join(', '):'')+(JV.stage?' at '+JV.stage:'')+(JV.how?' · built '+JV.how:'')+' · loads '+(JV.run||0)+' · failed '+(JV.fail||0)+(JV.why?' · last error: '+String(JV.why).slice(0,160):'')+' · kept on device '+kc+(JV.kept==='slow'?' (slow to write)':'')+(JV.threw?' · threw out a broken copy '+JV.threw+'×':'')
+   +'\nvillager voices: '+VOX.mode+' · set '+sl(VOX.X)+' · women '+sl(JVF)+' · spare '+sl(JVM)+' · held back '+(voxHold()||'no')+(VMEM.forced?' (asked for anyway)':'')+' · in Job\'s engine '+(VOX.X.shared?'yes':'no')+(VOX.X.shareErr?' (it would not fit: '+VOX.X.shareErr+')':'')+' · put away '+VMEM.rests+' · lines '+VOX.said+' own, '+(VOX.bent||0)+' stand-in · remarks '+(typeof MUR==='object'?MUR.n:0)+' · people '+voxCount()
    +'\nclaude app voice: '+apvReport()
    +'\nlast visit ended '+(VMEM.unclean?'UNCLEANLY (the page died while open)':'cleanly')+(VMEM.ctx?' · graphics lost in the last day':'')+'\nnotes: '+(VFIX.log.join(' | ')||'none');}catch(e){}return s;};}
 /* the voice for this line: theirs if it is loaded. If it is not, it starts loading and this once the words show without sound
-   (a woman may borrow another woman's voice that is ready). Never Job's. */
-function voxPick(obj,fem){const k=voxKey(obj)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':fem?FEMV:'bryce');let S2=voxFind(k);if(S2){VOX.use.set(S2,performance.now());VOX.said++;return S2;}voxWant(k,fem);
+   (a woman may borrow another woman's voice that is ready). When their voice cannot come at all, or you are speaking with them and it is still on its way,
+   Job's engine reads the line, bent well away from his own sound (voxBend). */
+function voxPick(obj,fem){const V=voxPick0(obj,fem);if(V!==true||JV.state!=='ready'||VOICE.tts)return V;let me=false;try{me=qolDirect(obj);}catch(e){}if(!me&&!voxHold()&&!VOX.bad.includes('crowd'))return true;VOX.bent=(VOX.bent||0)+1;return JV;}
+function voxBend(obj,st){const s=(obj&&obj.spec)||{},a=s.age_stage,kid=a==='baby'||a==='child',h=k=>(hashStr((s.name||'someone')+'|'+k)%1000)/1000,C=voxChar(obj);
+ const r=kid?1.44+h('bend')*.12:obj.fem?1.27+h('bend')*.1:h('bend')<.45?.8+h('bend')*.14:1.1+h('bend')*.08;   // [how much higher or lower than Job]: children, women, deep men, light men; nobody near his own pitch
+ return Object.assign({},st,{rate:r,len:clamp(r*C.l,.8,1.6),noise:C.n!=null?C.n:.667,gain:(st.gain||1)*C.g*(r<1?1.1:.95)});}
+/* may this villager speak in a voice of their own right now, whoever reads Job's lines? (asks for it if it is not there yet) */
+function voxOwn(obj){try{if(!VOICE.tts)return false;if(VOICE.mode==='device'||VFIX.dev||APV.hy==='always'||VOX.mode!=='all'||VOX.crowdDown||voxHold())return false;if(voxFind(voxKey(obj)||'crowd'))return true;voxWant(voxKey(obj)||'crowd',obj.fem);}catch(e){}return false;}
+// (with Job speaking through the app) a passing remark never talks over him; someone answering you waits until he has finished
+async function voxSay(text,obj){const me=(()=>{try{return qolDirect(obj);}catch(e){return false;}})();if(APV.vill.mode==='none'||(APV.vill.mode==='talk'&&!me))return false;
+ if(apvJobBusy()){if(!me)return false;if(!await apvAfterJob()||!obj.alive||!VOICE.on)return false;}try{return await jvSpeak(text,obj);}catch(e){return false;}}
+function voxPick0(obj,fem){const k=voxKey(obj)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':fem?FEMV:'bryce');let S2=voxFind(k);if(S2){VOX.use.set(S2,performance.now());VOX.said++;return S2;}voxWant(k,fem);
  if(k!=='crowd'&&(fem||VOX.f.includes(k))){S2=[JVF,VOX.X].find(x=>x.state==='ready'&&VOX.f.includes(x.key));if(S2){VOX.use.set(S2,performance.now());return S2;}}return true;}
 function voxStyle(obj,st,fem,V){try{const cal=V&&V!==true&&VOX_CAL[V===JV?'ryan':V.key];if(cal&&obj&&!obj.narrator)st=Object.assign({},st,{rate:(st.rate||1)*cal.r,len:(st.len||1)*cal.l});}catch(e){}try{if(obj&&!obj.narrator&&!fem){const a=obj.spec&&obj.spec.age_stage;if(a!=='baby'&&a!=='child'){const h=(hashStr(((obj.spec&&obj.spec.name)||'him')+'|pace')%1000)/1000;return Object.assign({},st,{rate:(st.rate||1)*(1+(h-.5)*.07)});}}}catch(e){}return st;}
 /* character voices: only for things that were made (not ordinary villagers), by what they are */
@@ -4897,7 +4915,9 @@ function voxEq(c,kind,dest){const key=kind+'|'+(dest.__vk||(dest.__vk='d'+(voxEq
  const ch=kind==='chest'?[bq('lowshelf',180,null,3),bq('highshelf',4500,null,-1.5)]:kind==='warm'?[bq('peaking',300,.8,2),bq('highshelf',5000,null,-2)]:kind==='bright'?[bq('highshelf',3500,null,3),bq('lowshelf',150,null,-1.5)]:kind==='soft'?[bq('lowpass',4200,.5)]:kind==='clear'?[bq('highpass',110,.7),bq('peaking',2500,1,2.5)]:kind==='old'?[bq('highpass',150,.7),bq('peaking',1300,1.2,2),bq('lowpass',5200,.6)]:null;
  if(!ch)return null;for(let i=0;i<ch.length-1;i++)ch[i].connect(ch[i+1]);ch[ch.length-1].connect(dest);VOX_EQ[key]=ch[0];return ch[0];}
 /* everything a villager's line goes through: their own voice's correction, their character, and (for made things) a character voice */
-function voxApply(obj,c,st,out,fem,V){try{if(!obj||obj.narrator)return {st,out};
+function voxApply(obj,c,st,out,fem,V){const r=voxApply0(obj,c,st,out,fem,V);try{if(obj&&obj.spec&&!obj.narrator&&!qolDirect(obj)){const g=npcHear(obj);if(g>0)r.st=Object.assign({},r.st,{gain:(r.st.gain||1)*g});}}catch(e){}return r;}   // (farther off is quieter)
+function voxApply0(obj,c,st,out,fem,V){try{if(!obj||obj.narrator)return {st,out};
+  if(V===JV&&obj.spec){st=voxBend(obj,st);const C=voxChar(obj),fx=voxFx(obj,c,st);if(fx)return {st:fx.st,out:fx.out};try{jvChain(c);}catch(e){}const e=JV.node&&voxEq(c,C.eq||(obj.fem?'clear':'warm'),JV.node);return {st,out:e||null};}
   if(V&&V!==true&&V.key==='crowd'){                                                            // a speaker of their own: nothing is bent to make them differ, the speaker already does
    const C=voxChar(obj),age=obj.spec&&obj.spec.age_stage,r0=age==='baby'?1.2:age==='child'?1.13:age==='teen'?1.02:1,r=r0*(1+(C.p-1)*.22);
    st={rate:r,len:(age==='baby'||age==='child'?1.04:1)*C.l*r,gain:(st.gain||1)*C.g,noise:clamp((C.n!=null?C.n:.667)*.63,.3,.5),nw:.45,sid:voxSid(obj)[0]};out=null;
@@ -4931,10 +4951,10 @@ function voxFx(obj,c,st){const k=voxFxKind(obj);if(!k)return null;return {kind:k
  if(!add()){setTimeout(add,1500);setTimeout(add,5000);}})();
 function voxNoteText(){const nm=k=>VOX.names[k]||k;try{
   if(VOX.mode==='all'&&VOX.crowdDown)return 'The set of villager voices would not load on this device, so the earlier voices are standing in for now. Job\'s voice is his alone.';
-  if(VOX.mode==='all'){const X=VOX.X,st=X.key==='crowd'?X.state:'idle';return 'Every villager speaks with a different voice from one set (about 53 MB, fetched once). Job\'s voice is his alone. '+(st==='ready'?'The set is loaded.':st==='loading'?'The set is loading; until it is, villagers\' words show without sound.':VOX.bad.includes('crowd')?'The set could not be fetched; it will be tried again.':'The set loads when the game starts.');}
+  if(VOX.mode==='all'){const X=VOX.X,st=X.key==='crowd'?X.state:'idle';return 'Every villager speaks with a different voice from one set (about 53 MB, fetched once), and none of them is Job\'s. '+(st==='ready'?'The set is loaded.':st==='loading'?'The set is loading; until it is there, only the people you speak with are heard.':VOX.bad.includes('crowd')?'The set could not be fetched; it will be tried again.':'The set loads when the game starts.');}
   let t=VOX.mode==='old'?'The few voices from before: four for the women, one for the men (about 43 MB each, fetched the first time each is heard).':'One voice for the men and one for the women.';t+=' Job\'s voice is his alone.';
   const have=[...new Set([...VOX.kept,...[JVM,JVF,VOX.X].filter(x=>x.state==='ready').map(x=>x.key)])].filter(k=>VOX.names[k]&&k!=='crowd');if(have.length)t+=' On this device so far: '+have.map(nm).join(', ')+'.';const bad=VOX.bad.filter(k=>k!=='crowd');if(bad.length)t+=' Could not fetch: '+bad.map(nm).join(', ')+'.';if(VOX.nokeep)t+=' This device is not keeping downloaded voices, so no new ones are fetched.';return t;}catch(e){return '';}}
-function voxRows(){try{const nt=document.getElementById('voxNote');if(nt)nt.textContent=voxNoteText();const f=document.getElementById('femSel'),fr=f&&f.closest('.row'),hid=!fr||fr.style.display==='none';for(const id of ['voxRow','voxNote']){const e=document.getElementById(id);if(e)e.style.display=hid?'none':'';}}catch(e){}}   // only where the built-in voices are the ones speaking
+function voxRows(){try{const nt=document.getElementById('voxNote');if(nt)nt.textContent=voxNoteText();const f=document.getElementById('femSel'),fr=f&&f.closest('.row'),hid=!fr||VOICE.mode==='device'||VFIX.dev;for(const id of ['voxRow','voxNote']){const e=document.getElementById(id);if(e)e.style.display=hid?'none':'';}}catch(e){}}   // only where the built-in voices are the ones speaking
 {const _vr51=voiceRows;voiceRows=function(){const r=_vr51.apply(this,arguments);voxRows();return r;};}
 setTimeout(voxRows,0);setTimeout(voxRows,2000);setTimeout(voxRows,6000);try{document.getElementById('setBtn').addEventListener('click',()=>setTimeout(voxRows,60));}catch(e){}
 try{Object.assign(window.__JV,{vox:VOX,voxKey,voxPick,voxFind,voxWant,voxFxKind,voxChain,voxFx,voxStyle,voxNoteText,voxChar,voxEq,voxApply,slots:()=>({m:[JVM.state,JVM.key],f:[JVF.state,JVF.key],x:[VOX.X.state,VOX.X.key]}),slotObjs:()=>[JVM,JVF,VOX.X],jvObj:()=>JV,loadX:k=>jvLoadSlot(VOX.X,k,voxPre(k),'test voice'),xsynth:t=>jvSynth(t,1,.667,.8,VOX.X),get xstate(){return VOX.X.state;},speak:(t,o)=>jvSpeak(t,o),voxSid,crowd:VOX_CROWD,crowdLoad:()=>voxCrowdLoad(),csynth:(t,sid)=>jvSynth(t,1,.4,.45,VOX.X,sid),jobv:()=>JOBV,femv:()=>FEMV});}catch(e){}
@@ -4981,7 +5001,7 @@ const SPK={cur:null,t0:0,max:0,pend:null,marks:[],who:null,tts:null,ttsUntil:0,e
 /* ---- one villager's voice at a time: a line that comes while another villager is still talking waits for them to finish ---- */
 function spkVillager(altVoice,obj){return !!(altVoice&&obj&&obj.spec&&!obj.narrator);}
 function spkBubble(o){return NB.find(b=>b.o===o)||null;}
-function spkFits(q){try{if(performance.now()>q.exp||!q.obj.alive||!VOICE.on||document.hidden)return false;if(T<(KS.speakingUntil||0))return false;if(camera.position.distanceTo(q.obj.g.position)>13)return false;const b=spkBubble(q.obj);if(b&&b.el.textContent&&!b.el.textContent.endsWith(q.text))return false;return true;}catch(e){return false;}}
+function spkFits(q){try{if(performance.now()>q.exp||!q.obj.alive||!VOICE.on||document.hidden)return false;if(T<(KS.speakingUntil||0))return false;if(!npcHear(q.obj)&&!qolDirect(q.obj))return false;const b=spkBubble(q.obj);if(b&&b.el.textContent&&!b.el.textContent.endsWith(q.text))return false;return true;}catch(e){return false;}}
 {const _sl53=speakLine;
  const run=function(text,altVoice,obj){SPK.cur=obj;SPK.t0=performance.now();SPK.max=14000+String(text).length*90;try{SPK.log.push(['start',obj.spec.name,Math.round(SPK.t0)]);if(SPK.log.length>60)SPK.log.shift();}catch(e){}
    if(apvT()||VOICE.mode==='device'){SPK.tts=obj;SPK.ttsUntil=performance.now()+SPK.max;}
@@ -6084,8 +6104,9 @@ function qolReal(o){try{return !!(QOL.you||qolDirect(o)||o.talking||o.held||o.ai
 function npcSayYou(o,text,dur,force){QOL.you=1;try{return npcSay(o,text,dur,force);}finally{QOL.you=0;}}                  // a line said to you while you walk among them      // you are speaking with them, or your hand is on them
 function qolFull(o){const b=qolBub(o);if(b){b.el.classList.remove('mini');b.full=null;}}
 /* Will this line be spoken aloud so that you hear it? The same test the game makes, plus: the villager's voice has to be loaded. */
-function qolVoiced(o){try{if(typeof window.__qolVoice==='boolean')return window.__qolVoice;if(!VOICE.on||(WATCH.speed||1)!==1||document.hidden)return false;if(camera.position.distanceTo(o.g.position)>=11||T<=(KS.speakingUntil||0)||RT<=NBvoice)return false;
-  if(apvT())return apvAmbOK(o,false);if(VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');return !!voxFind(k);}catch(e){return false;}}
+function qolVoiced(o){try{if(typeof window.__qolVoice==='boolean')return window.__qolVoice;if(!VOICE.on||(WATCH.speed||1)!==1||document.hidden)return false;if(!npcHear(o)||T<=(KS.speakingUntil||0)||RT<=NBvoice)return false;
+  if(VOICE.tts&&voxFind(voxKey(o)||'crowd')&&!apvVill())return APV.vill.mode==='all'&&!apvJobBusy();
+  if(apvT())return apvAmbOK(o,false);if(VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');return !!voxFind(k)||(JV.state==='ready'&&!!(voxHold()||VOX.bad.includes('crowd')));}catch(e){return false;}}
 function qolHide(o){const b=qolBub(o);if(b){b.until=0;b.el.classList.remove('show','mini');b.full=null;}}
 function qolBudget(){const now=RT;QOL.amb=QOL.amb.filter(t=>now-t<QOL.win);return QOL.amb.length<QOL.max;}
 function qolMiniOK(o){const cur=qolBub(o);if(cur&&RT<cur.until&&!cur.el.classList.contains('mini'))return false;if(RT<QOL.miniT)return false;return !NB.some(b=>b.o!==o&&RT<b.until&&b.el.classList.contains('mini'));}
@@ -6349,6 +6370,157 @@ const SITE_WHY={slope:'the open ground that is left is too steep',tent:'homes an
 function bldNoRoom(kind){const nm=BK[kind]?BK[kind].n.toLowerCase():'building';let top=null;try{const w=bldWhy(kind,5);let bn=0;for(const k in w.only)if(k!=='edge'&&w.only[k]>bn){bn=w.only[k];top=k;}if(!top)for(const k in w.first)if(k!=='edge'&&w.first[k]>bn){bn=w.first[k];top=k;}SITE.why=[kind,top,w.n,w.ok];}catch(e){}
  return 'They could not find room for a '+nm+(top&&SITE_WHY[top]?': '+SITE_WHY[top]+'.':' right now.');}
 setTimeout(()=>{try{Object.assign(window.__JOB,{SITE,bldWhy,bldNoRoom,bldSiteWide,bldSitePlan,bldFrontLevel:(k,x,z,r)=>{const f=bldFloorY(BK[k],x,z,r);return bldFrontLevel(BK[k],x,z,r,f.hi);},bldGy,bldSite64:k=>bldFindSite(k),bldFloorY64:(k,x,z,r)=>bldFloorY(BK[k],x,z,r),BLD64:BLD,HOMES64:()=>HOMES,SCEN64:()=>SCENCOL,WR64:()=>WR,LAND64:()=>LAND,OBJ64:()=>OBJ});}catch(e){}},0);
+
+/* ================= company 65: a village you can hear. People talk again as you look around, about their own lives, and they answer when you speak to them =================
+   1. Now and then somebody within earshot says something, or two neighbours have a few words. What they say comes from their own life (their work, their
+      family, what they long for, who they miss, what has just happened in the village, the weather), costs no thinking time of the AI, and is not repeated
+      for a long while. One voice at a time, never over Job, never while you are talking with someone, and quieter at night.
+   2. Speak to somebody and they greet you aloud at once. If the AI cannot answer, they say something fitting of their own instead of a stock line.
+   3. "Hey Mara, how are you?" reaches Mara, without looking for her first (only somebody who lives here, only when the message opens that way).
+   Nothing here is saved except mem.told (the last talks the god had with villagers), which Job's own memory reads. ================= */
+const MUR={t:20,n:0,pairs:0,last:[],who:new Map(),gap:[8,15],on:true};
+const murFirst=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>1&&/^(the|old|young|little|big|sir|lady|lord|dr\.?|doctor|mr\.?|mrs\.?|miss|captain|king|queen|father|mother|brother|sister|uncle|aunt)$/i.test(w[0])?w.slice(0,2).join(' '):w[0]||'someone';};
+const murFresh=(L)=>{const F=L.filter(x=>x&&!MUR.last.includes(x));return F.length?F:null;};
+const murNote=x=>{MUR.last.push(x);if(MUR.last.length>140)MUR.last.shift();return x;};
+function murKids(o){const n=o.spec.name;return people().filter(k=>k!==o&&famParents(k).includes(n));}
+function murFree(o){const l=o.life;return !!(l&&o.alive&&!o.held&&!o.air&&!(o.downT>0)&&!(o.dying>0)&&!o.talking&&!o.__ev&&!o.__story&&!o.carried&&o.g.visible!==false&&!isBaby(o)&&!(l.act==='sleep')&&!(T<(o.speakUntil||0)));}
+/* what somebody has on their mind: a handful of true things about them, each as they would say it */
+function murMind(o){const s=o.spec,nm=s.name||'',kid=isKid(o),l=o.life||{},L=[],add=(w,...x)=>{const F=murFresh(x);if(F)L.push([w,F]);};const ph=routine().ph,wx=W.weather,sea=(()=>{try{return SEAS.cur||seasonInfo().name;}catch(e){return '';}})(),fa=villagerFaith(o),hn=heirName(),jr=(()=>{try{return jrep(o);}catch(e){return 10;}})();
+ if(kid){add(4,...NPC_LINES.child,'I found a beetle. It\'s mine now.','When I\'m big I\'m going to live in the tallest house.','Race you to the pond!','Do you think the sky gets lonely?','I\'m not tired. I\'m NOT.','I can count to a hundred. Want to hear?','I saw a fish as big as my arm.','Why is it called a well if it isn\'t feeling anything?');
+  const ps=famParents(o).map(murFirst);if(ps.length)add(1.5,'Mum says I have to be back before dark.',ps[0]+' says I ask too many questions.','I\'m helping '+ps[ps.length-1]+' today. I\'m very useful.');if(wx==='snow')add(3,'Snow! Snow, snow, snow!','I\'m making a snow knight.');if(wx==='rain')add(2,'I jumped in ALL the puddles.');return L;}
+ // their trade
+ const r=String(s.role||'').toLowerCase(),R=[[/woodcut|lumber/,['That oak will burn all winter.','This axe wants an edge again.','Mind yourself. This one falls when it likes.','Two more loads and I\'m done.']],[/garden|farm/,['The beans are finally climbing.','Something\'s been at the cabbages.','Give it a week of sun. You\'ll see.','My knees know more about this soil than I do.']],[/fish/,['They\'re not biting. They never are when you\'re hungry.','You have to be quiet. No, quieter.','One that size got away. Honest.','Fish again tonight, then.']],[/cook|bak|innkeep|tavern/,['It needs salt. It always needs salt.','Supper\'s when I say it is.','Who took the good ladle?','Taste this. No, a proper taste.']],[/build|carpent|mason/,['Measure twice, swear once.','That wall is straight. The ground is crooked.','Hand me that. No, the other one.','It\'ll stand longer than we will.']],[/forag|herbal/,['The good berries are past the bend.','Don\'t eat that one. I mean it.','Basket\'s half full. Or half empty, ask me later.']],[/heal|nurse|midwife|doctor/,['Drink water. That\'s most of medicine.','Let me see that hand.','Rest is not laziness. I keep telling them.']],[/smith/,['Hot iron, short sleeves. You learn once.','That hinge will outlast the door.']],[/guard|soldier|jail|judge/,['Quiet today. I like quiet.','I\'ve got my eye on a few of them.','Somebody has to keep the peace round here.']],[/teach|priest|scholar|scribe/,['They listened today. Some of them.','I should write that down before I lose it.']],[/bard|sing|actor|music/,['I\'ve got a new one. It rhymes, mostly.','You\'ll come and hear it tonight?']],[/merchant|trader|shop/,['Fair price, that. Nearly.','Business is slow. Business is always slow.']]].find(x=>x[0].test(r));if(R)add(l.act==='work'?4:2,...R[1]);
+ // their people
+ const q=(()=>{try{return f57Partner(o);}catch(e){return null;}})();if(q){const p=murFirst(q.spec.name);add(2,p+' snores. Nobody warned me.','I should bring '+p+' something nice.',p+' was up before me again.','Have you seen '+p+'? I\'ve been looking all over.','I\'d be lost without '+p+'. Don\'t say I said so.');}
+ if(s.due)add(4,'It kicked just now. Give me your hand.','Not long now. I\'m ready. I think I\'m ready.');
+ const K=murKids(o);if(K.length){const k=murFirst(pick(K).spec.name);add(2,k+' is growing out of everything.','Has anyone seen '+k+'? It\'s too quiet.',k+' asked me where the sky ends. What do you say to that?','I was never as loud as '+k+'. Was I?');}
+ const gone=graves().filter(g=>g.name&&NOW()-(g.t||0)<9*864e5&&s.bonds&&(s.bonds[g.name]||0)>=25);if(gone.length){const g=murFirst(pick(gone).name);add(3,'I keep turning round to tell '+g+' something.','It\'s not the same without '+g+'.',g+' would have laughed at that.','I still set a place for '+g+'. Silly.');}
+ if(s.amb&&AMBK[s.amb.k])add(2.5,...AMBK[s.amb.k].say);
+ // how they are
+ const nd=npcNeeds(o);if(nd.food<30)add(3,'I could eat a horse. Don\'t tell the horse.','When did I last eat? Exactly.');if(nd.rest<28)add(2.5,'My feet are done. The rest of me follows.','I\'ll sleep standing up at this rate.');if(s.sickUntil&&NOW()<s.sickUntil)add(4,'It\'s only a cough. It\'s only a cough.','Keep back, I don\'t want you catching this.');
+ if(isElder(o))add(2,'In my day the pond was twice as deep.','These bones say rain.','I\'ve outlived three hats and two good dogs.','Sit a while. Nobody sits any more.');
+ // the hour, the weather, the time of year
+ if(ph==='morning')add(1.5,...NPC_LINES.morning,'Lovely light this morning.');if(ph==='evening')add(1.5,'That\'s enough for one day.','Look at that sky. Just look at it.','Fire\'s lit. Come and warm your hands.');if(ph==='night')add(2,'Can\'t sleep either?','Listen. You can hear the whole valley breathing.');
+ if(wx==='rain'||wx==='storm')add(3,'Right down the back of my neck. Perfect.','Good for the garden, they say. I\'m not a garden.','Hear that thunder? I felt it in my teeth.');if(wx==='snow')add(3,'My fingers have stopped talking to me.','It\'s pretty. I\'ll give it that.');if(sea==='winter')add(1.2,'More wood. There\'s never enough wood.','Spring will come. It always has.');if(sea==='autumn')add(1.2,'The leaves are giving up. I know how they feel.');if(sea==='spring')add(1.2,'Smell that? That\'s spring.');if(sea==='summer')add(1.2,'Too hot to argue. Ask me tomorrow.');
+ // the sky, and Job
+ add(1.4,...(fa>45?FAITH_LINES.believer:fa<-20?FAITH_LINES.heretic:['Did you feel it last night? The sky went quiet.','Do you think it\'s watching us right now?','I waved at the sky this morning. Just in case.']));
+ add(1.3,...(jr>25?[hn+' fixed my door and wouldn\'t take a thing for it.','If '+hn+' says it\'ll be fine, it\'ll be fine.']:jr<-10?['Has '+hn+' said sorry yet? No? Thought not.',hn+' could try listening for once.']:[hn+' was talking to the sky again.','What do you suppose it says to '+hn+'?']));
+ // the neighbours
+ const ps=people(),b=s.bonds||{};let up=null,dn=null;for(const x of ps){if(x===o)continue;const v=b[x.spec.name]||0;if(v>=30&&(!up||Math.random()<.4))up=x;if(v<=-25&&(!dn||Math.random()<.4))dn=x;}
+ if(up){const p=murFirst(up.spec.name);add(1.5,p+' owes me a drink. Or I owe '+p+' one.','I like '+p+'. '+p+' never pretends.');}if(dn){const p=murFirst(dn.spec.name);add(1.5,'If I see '+p+' first, I\'m going the other way.','Don\'t get me started on '+p+'.');}
+ // the news
+ const nw=murNews(o);if(nw)add(3,nw);return L;}
+/* one thing that really happened here in the last two days, as gossip */
+function murNews(o){try{const B=(mem.big||[]).filter(b=>NOW()-b.t<48*36e5&&!/^(🙏)/.test(b.i)&&b.x.length<130&&!b.x.includes(o.spec.name)&&!/\b(you|your|secret)\b/i.test(b.x));if(!B.length)return null;const x=String(pick(B.slice(-12)).x).replace(/\.$/,'');return pick(['Did you hear? ','You heard, didn\'t you? ','Everyone\'s talking about it. '])+x+'.';}catch(e){return null;}}
+function murPick(L){if(!L.length)return null;let n=0;for(const x of L)n+=x[0];let k=Math.random()*n;for(const x of L){k-=x[0];if(k<=0)return pick(x[1]);}return pick(L[L.length-1][1]);}
+function murLine(o){const x=murPick(murMind(o));return x?murNote(x):null;}
+/* a few words between two neighbours: one says what is on their mind, the other answers in the spirit of how the two get on */
+const MUR_ANS={ask:['Not since this morning.','Couldn\'t tell you.','Try the well. Everyone ends up at the well.','Why, what have they done?'],news:['No! When?','I heard. I still can\'t believe it.','That\'s not how I heard it.','Well. That explains the shouting.','Poor soul.'],warm:['Ha! You\'re not wrong.','Come here, you.','You always say that.','Same here, friend.','I know. I was there.','Well, I think you\'re doing fine.'],plain:['Ha. Right.','Mm. Maybe.','You think so?','Honestly? Same.','Tell me about it.','Huh. Never thought of it that way.','If you say so.'],cold:['Was I asking?','Save it for someone who cares.','Mm.','You would say that.'],kid:['Go and play, you.','Is that so? Show me.','Careful near the water!','Ha! All right, little one.'],back:['Anyway. Mind how you go.','See you at the fire, then.','Right. Back to it.','Come by later, if you like.','Don\'t work too hard.']};
+function murPair(a,b){const x=murLine(a);if(!x)return null;const bd=(bondOf(a,b)+bondOf(b,a))/2;const A=isKid(a)&&!isKid(b)?MUR_ANS.kid:/^(Did you hear|You heard|Everyone's)/.test(x)?MUR_ANS.news:/^(Have you seen|Has anyone seen)/.test(x)?MUR_ANS.ask:bd<-10?MUR_ANS.cold:bd>=30?MUR_ANS.warm:MUR_ANS.plain;
+ const out=[{who:'A',text:x},{who:'B',text:murNote(pick(murFresh(A)||A))}];if(bd>=-10&&Math.random()<.55){const y=murLine(b);if(y&&y!==x)out.push({who:'B',text:y});}if(Math.random()<.4)out.push({who:'A',text:murNote(pick(murFresh(MUR_ANS.back)||MUR_ANS.back))});return out;}
+/* who speaks next: somebody you can hear, nearest first, who has not just spoken */
+function murTick(){if(!MUR.on||RT<MUR.t)return;MUR.t=RT+1;if(!running||startOpen||S.dead||document.hidden||!VOICE.on||(WATCH.speed||1)!==1||KS.mode!=='normal'||KS.inCave||DRM.on||CAVE.on||(SPACE.alt||0)>5||INC.on||VLF.ev||SELFTEST.on)return;
+ if(!chatterOK()||SPK.cur||SPK.pend||RT<NBvoice||VOICE.speaking||TALKTO.o||menuOpen||document.querySelector('.sheetWrap.open'))return;
+ let C=[];for(const o of people()){if(!murFree(o)||RT-(MUR.who.get(o.id)||-1e9)<70)continue;const h=npcHear(o);if(h<=0||!qolInView(o))continue;if(!qolVoiced(o))continue;C.push([o,h*h*(o.lifeAnim==='talk'?1.3:1)]);}
+ if(!C.length){MUR.t=RT+3;return;}
+ let n=0;for(const x of C)n+=x[1];let k=Math.random()*n,o=C[0][0];for(const x of C){k-=x[1];if(k<=0){o=x[0];break;}}
+ const nx=C.map(x=>x[0]).filter(q=>q!==o&&Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)<4.2),night=routine().ph==='night',gap=Rn(MUR.gap[0],MUR.gap[1])*(night?2.2:1);MUR.who.set(o.id,RT);
+ if(nx.length&&Math.random()<.6){const q=pick(nx),X=murPair(o,q);if(X){MUR.who.set(q.id,RT);MUR.n+=X.length;MUR.pairs++;murPlay(o,q,X);MUR.t=RT+gap+X.reduce((a,x)=>a+1.2+x.text.length*.07,0);return;}}
+ const x=murLine(o);if(!x)return;MUR.n++;npcSay(o,x,null,true);MUR.t=RT+gap;}
+function murPlay(a,b,X){claimTalk(X.length*3);let t=0;const turn=(p,q)=>{const l=p.life;if(l&&!p.moving&&l.stage!=='go'&&!p.seated)p._yawT=Math.atan2(q.g.position.x-p.g.position.x,q.g.position.z-p.g.position.z);};
+ for(const ln of X){const who=ln.who==='B'?b:a,to=who===a?b:a;setTimeout(()=>{try{if(!murFree(who)||playerChatting()||T<(KS.speakingUntil||0)||KS.mode!=='normal')return;turn(who,to);NBvoice=Math.min(NBvoice,RT);npcSay(who,ln.text,null,true);}catch(e){}},t);t+=900+ln.text.length*72;}}
+{const _un65=updNB;updNB=function(){const r=_un65.apply(this,arguments);try{murTick();}catch(e){}return r;};}
+/* ---- a greeting the moment you start speaking to them ---- */
+function murGreet(o){const s=o.spec,l=o.life,fa=villagerFaith(o),old=(s.heard||[]).length>1;if(l&&l.act==='sleep'&&l.stage==='do')return pick(['Mm… what…? Who\'s there?','Hm? It\'s the middle of the night…','…Is this a dream?']);
+ if(INC.on&&INC.talk===o)return null;if(isBaby(o))return pick(['Ba!','Goo.']);if(isKid(o))return pick(old?['It\'s you! It\'s the sky!','Hi, sky!','I told everyone you\'d come back.']:['The sky said my name!','Are you the sky? Really?','Whoa. Hello up there!']);
+ if(fa>30)return pick(old?['I\'m here. I\'m listening.','You came back. I hoped you would.','Yes? What is it you need?']:['You… you\'re speaking to me?','I\'m here. I hear you.','Me? You want me?']);
+ if(fa<-25)return pick(old?['You again. Go on, then.','What do you want this time?']:['So it talks. What do you want?','I don\'t want any trouble with you.']);
+ return pick(old?['Oh! Hello again.','There you are. What is it?','Yes? I\'m listening.']:['Who… is that the sky?','Hello? Is somebody up there?','Is that for me?']);}
+{const _st65=startTalk;startTalk=function(o){const was=TALKTO.o,r=_st65.apply(this,arguments);try{if(o&&o.alive&&TALKTO.o===o&&(was!==o||RT-(o.__gr||-99)>45)){o.__gr=RT;try{audioInit();}catch(e){}voxOwn(o);if(!VOICE.tts)voxWant(voxKey(o)||'crowd',o.fem);const g=murGreet(o);if(g)setTimeout(()=>{if(TALKTO.o===o&&!TALKTO.busy&&!(o.speakUntil>T))npcSayYou(o,g,2.8,true);},250);}}catch(e){}return r;};}
+/* ---- "Hey Mara, …" goes to Mara ---- */
+function murCalled(text){const m=/^\s*(?:(?:hey|hi|hello|yo|oi|good (?:morning|evening|day|night))[ ,]+|@)([A-Za-z][\w'’-]*(?: [A-Z][\w'’-]*){0,2})\s*([,!.?:]|$)?/i.exec(String(text||''));if(!m)return null;const said=m[1].toLowerCase();if(/^(job|sir job|there|everyone|you|god|my|man|buddy|friend|all)\b/.test(said)||said.startsWith(heirName().toLowerCase().split(' ')[0]))return null;
+ const P=people().filter(o=>!isBaby(o)),full=P.filter(o=>{const n=String(o.spec.name||'').toLowerCase();return n&&(said===n||said.startsWith(n+' ')||n.startsWith(said+' '));}),C=full.length?full:P.filter(o=>pdKey(o)===said.split(' ')[0]);if(!C.length)return null;return C.sort((a,b)=>pdDist(a)-pdDist(b))[0];}
+{const _sm65=sendMsg;sendMsg=function(text){try{if(!TALKTO.o&&!INC.on&&!S.dead&&!DRM.on&&running){const o=murCalled(text);if(o){o.__gr=RT;startTalk(o);const m=$('#msg');toast('💬 '+murFirst(o.spec.name)+' hears you. Tap ✕ to go back to '+heirName()+'.');}}}catch(e){}return _sm65.apply(this,arguments);};}
+setTimeout(()=>{try{Object.assign(window.__JOB,{MUR,murMind,murLine,murPair,murTick,murCalled,murGreet,npcHear,villageKnow,awareText});}catch(e){}},0);
+
+/* ================= memory 66: Job knows what goes on around him =================
+   He was told only the last eight small things that happened. In a big village those are eight bits of gossip from the last few minutes, so a death that
+   morning, a wedding yesterday, a newcomer or a trial had already dropped out of his mind, and what villagers said to the god stood in the talk without a
+   name. Now he is told, each time he speaks: what has really happened here, day by day, taken from the same timeline the Story page shows; how the village
+   stands and who came, was born or died lately; who is close by and what they are doing; whom the god has been speaking to and what was said (unless it
+   was told in confidence); and what he and the god spoke of longer ago. After a talk, once it is quiet, its lasting points are written down for good.
+   Saved: mem.told (last 24 talks with villagers), mem.talks (last 16 talks with him, in a sentence or two), mem.dig (up to where that has been done). ================= */
+const AW_TRIV=/\b(gossiping about|loud argument|picking on|playing (?:the|a) |looked after|sworn rivals|made up after|bought a |were seen |ball match)\b/i;
+const AW_W={'🩸':3.4,'🪦':3.2,'⚰️':3.2,'🪢':3,'💍':3,'💒':3,'👶':2.8,'🗳️':2.8,'⭐':2.6,'🛡️':2,'⚖️':1.8,'🗞️':1.6,'🕊️':1.6,'🙏':.9,'🕯️':.9};
+// the timeline speaks to the player; to him the player is the god
+function awGod(x){return String(x||'').replace(/\bYou\b/g,'The god').replace(/\byour\b/g,'the god\'s').replace(/\byou\b/g,'the god');}
+function awDay(t){const d=x=>{const a=new Date(x);a.setHours(0,0,0,0);return a.getTime();},n=Math.round((d(NOW())-d(t))/864e5);return n<=0?'Today':n===1?'Yesterday':n<7?new Date(t).toLocaleDateString('en-US',{weekday:'long'})+' ('+n+' days ago)':n+' days ago';}
+function awBig(){return Array.isArray(mem.big)?mem.big:[];}
+// what has happened here, by day: everything weighty, the freshest first to be kept, and whatever touches the people on his mind
+function awDays(max,chars,R){const now=NOW(),hot=PD.hot,seen=new Set(),B=[];
+ for(const b of awBig()){const a=(now-b.t)/864e5;if(a>30||a<-.1)continue;const x=awGod(b.x).trim(),k=x.toLowerCase().slice(0,60);if(!x||seen.has(k))continue;seen.add(k);const lo=x.toLowerCase();
+  let w=(AW_W[b.i]||1.2)*(a<.6?2.2:a<1.6?1.7:a<4?1.15:a<9?.8:.5);if(hot.some(h=>lo.includes(h)))w*=1.45;if(/\bJob\b/.test(x)||x.includes(heirName()))w*=1.3;B.push([w,b.t,x]);}
+ B.sort((a,b)=>b[0]-a[0]);const keep=[];let n=0;for(const b of B){if(keep.length>=max)break;const x=cutNice(b[2],150);if(n+x.length>chars)continue;n+=x.length+3;keep.push([b[1],x]);}
+ keep.sort((a,b)=>a[0]-b[0]);const by=new Map();for(const [t,x] of keep){const d=awDay(t);if(!by.has(d))by.set(d,[]);by.get(d).push(x);}
+ return [...by].map(([d,L])=>'- '+d+': '+L.join(' / ')).join('\n');}
+const awNames=(L,n,f)=>L.slice(0,n).map(f||(o=>o.spec.name)).join(', ')+(L.length>n?' and '+(L.length-n)+' more':'');
+function awVillage(){const P=people().filter(o=>!o.spec.visitor);if(!P.length)return '';const now=NOW(),kids=P.filter(isKid),bab=P.filter(isBaby),big=P.filter(o=>!isKid(o)&&!isBaby(o)),w=big.filter(o=>o.fem||o.spec.gender==='female').length,out=[];let homes=0;try{homes=townStats().homes||0;}catch(e){}
+ const c=(n,a,b)=>n?n+' '+(n===1?a:b):'';out.push(P.length+' people live here now: '+[c(big.length-w,'man','men'),c(w,'woman','women'),c(kids.length,'child','children'),c(bab.length,'baby','babies')].filter(Boolean).join(', ')+(homes?', in '+homes+' homes':'')+'.');
+ const nw=P.filter(o=>!isBaby(o)&&o.created&&now-o.created<4*864e5&&now-o.created>0).sort((a,b)=>b.created-a.created);if(nw.length&&nw.length<P.length*.6)out.push('Newest here: '+awNames(nw,5,o=>o.spec.name+(o.spec.role?' ('+o.spec.role+')':'')+', '+ago(now-o.created))+'.');
+ const bn=bab.filter(o=>o.spec.born&&now-o.spec.born<10*864e5).sort((a,b)=>b.spec.born-a.spec.born);if(bn.length)out.push('Born lately: '+awNames(bn,4,o=>{const p=famParents(o);return o.spec.name+(p.length?' (to '+p.join(' and ')+')':'');})+'.');
+ const du=P.filter(o=>o.spec.due);if(du.length)out.push('Expecting a child: '+awNames(du,4)+'.');
+ const dd=graves().filter(g=>g.name&&now-(g.t||0)<12*864e5).sort((a,b)=>b.t-a.t);if(dd.length)out.push('Died lately, and he knew them: '+awNames(dd,8,g=>g.name+' ('+[g.how?cutNice(String(g.how),50):g.by?'killed by '+g.by:'',ago(now-g.t)].filter(Boolean).join(', ')+')')+'.');
+ const sk=P.filter(o=>o.spec.sickUntil&&now<o.spec.sickUntil);if(sk.length)out.push('Sick right now: '+awNames(sk,4)+'.');return out.map(x=>'- '+x).join('\n');}
+function awNear(){const N=people().filter(o=>o.life&&pdDist(o)<15).sort((a,b)=>pdDist(a)-pdDist(b));if(!N.length)return '- Nobody is close by.';return '- Close by right now: '+N.slice(0,7).map(o=>o.spec.name+(o.life.label?' ('+cutNice(o.life.label,60)+')':'')).join('; ')+(N.length>7?'; and '+(N.length-7)+' more':'')+'.';}
+// the small things of the last while, without the chatter drowning the rest
+function awNow(lv){const n=NOW(),E=mem.events.filter(x=>!(THROW_RX.test(x.text||'')&&n-x.t>36e5)),big=E.filter(x=>!AW_TRIV.test(x.text||'')),k=lv>2?8:lv>1?5:3,L=big.slice(-k).concat(E.filter(x=>AW_TRIV.test(x.text||'')).slice(lv>2?-3:-1)).sort((a,b)=>a.t-b.t);
+ return L.map(x=>'- '+ago(n-x.t)+': '+awGod(cutNice(x.text,170))).join('\n')||'- Nothing much.';}
+function awTold(n){const T=(mem.told||[]).filter(x=>!x.s).slice(-n);return T.map(x=>'- '+ago(NOW()-x.t)+', to '+x.n+': "'+cutNice(x.g,110)+'" '+x.n.split(' ')[0]+' answered: "'+cutNice(x.r,120)+'"'+(x.h?' (he was near enough to hear it)':' (word got round to him)')).join('\n');}
+// everything he is told about the world lately, in place of the old list of eight events
+function awareText(lv,R){try{const o=[];if(lv<2){const d=awDays(3,320,R);return 'WHAT HAS HAPPENED HERE LATELY\n'+(d?d+'\n':'')+'SMALLER THINGS LATELY\n'+awNow(lv);}
+  const v=awVillage();if(v)o.push('HOW THE VILLAGE STANDS\n'+(lv>2?v+'\n'+awNear():v.split('\n').slice(0,3).join('\n')));
+  const d=awDays(lv>2?22:9,lv>2?2300:900,R);if(d)o.push('WHAT HAS HAPPENED HERE (he lived through all of it; oldest first)\n'+d);
+  if(lv>2){const t=awTold(6);if(t)o.push('WHOM ELSE THE GOD HAS SPOKEN TO\n'+t);}
+  o.push('SMALLER THINGS LATELY (oldest first)\n'+awNow(lv));return o.join('\n');}catch(e){softErr('aware',e);return 'RECENT EVENTS (oldest first)\n'+(mem.events.slice(-8).map(x=>'- '+ago(NOW()-x.t)+': '+x.text).join('\n')||'- Nothing much.');}}
+/* the talk itself: who said what to whom */
+const awTo=/^\(to ([^)]{1,60})\) ?/;
+function awLine(x){if(x.inc)return x.inc+' (a newcomer, speaking to people face to face): '+x.text;if(x.r==='you'){const m=awTo.exec(x.text||'');return m?'The voice (speaking to '+m[1]+', not to Job): '+x.text.replace(awTo,''):'The voice: '+x.text;}
+ if(x.r==='npc')return (x.n||'Someone')+' (answering the voice): '+x.text;return (x.r==='knight'?'Job: ':'')+x.text;}
+function awSecret(t){return /\b(?:don'?t|do not|never) tell\b|\b(?:our|a|my|this is(?: a)?) secret\b|\bbetween (?:us|you and me)\b|\bin confidence\b|\bkeep (?:it|this) (?:quiet|to yourself)\b/i.test(String(t||''));}
+function awLog(lv){const S0=new Set((mem.told||[]).filter(x=>x.s).map(x=>x.t)),L=mem.log.filter(x=>!(x.q&&S0.has(x.q)));
+ return L.slice(lv>2?-16:lv>1?-8:-6).map((x,i,a)=>i<a.length-6?Object.assign({},x,{text:cutNice(x.text,280)}):x).map(awLine).join('\n')||'(no conversation yet)';}
+// what was said before that: the talks he remembers, and the god's own words from further back
+function awOld(lv){if(lv<2)return '';const T=(mem.talks||[]).slice(lv>2?-9:-3).map(x=>'- '+ago(NOW()-x.t)+': '+x.x),W=lv>2?mem.log.slice(0,-16).filter(x=>x.r==='you'&&!awTo.test(x.text||'')&&String(x.text).length>7).slice(-10).map(x=>'- '+ago(NOW()-x.t)+', the voice said: "'+cutNice(x.text,110)+'"'):[];
+ const L=T.concat(W);return L.length?'EARLIER TALKS WITH THE VOICE (he remembers these)\n'+L.join('\n')+'\n':'';}
+// a little more about somebody on his mind: their people, their wish, the last thing that happened to them
+function awPerson(o){try{const s=o.spec,nm=s.name,out=[];if(!nm)return '';if(s.partner&&!/wife|husband|spouse/i.test(s.relationship||''))out.push('with '+s.partner);const K=murKids(o);if(K.length)out.push('child'+(K.length>1?'ren':'')+': '+K.slice(0,4).map(k=>k.spec.name).join(', '));if(s.due)out.push('expecting');
+  if(s.amb&&AMBK[s.amb.k])out.push('wants '+ambWant(o));if(!isKid(o)&&!isBaby(o)){const j=jfeel(o);if(j>45)out.push('he is very fond of them');else if(j<-12)out.push('he can\'t stand them');}
+  let last=null;for(const b of awBig())if(b.x.includes(nm)&&NOW()-b.t<14*864e5)last=b;if(last)out.push('lately ('+ago(NOW()-last.t)+'): '+cutNice(awGod(last.x),110));return out.length?' ['+cutNice(out.join('; '),260)+']':'';}catch(e){return '';}}
+/* what a villager knows when the god speaks to them */
+function villageKnow(o){const s=o.spec,nm=s.name||'someone',L=[],now=NOW(),P=people(),q=f57Partner(o);try{
+ const h=s.home?(s.homeShared?'the home of '+s.homeShared:(s.homeLvl||0)>=3?'a proper house of your own':(s.homeLvl||0)>=1?'a hut you are still building up':'a tent'):'no home of your own yet';L.push('You live in '+h+(o.created?'. You have been here since '+ago(now-o.created).replace('just now','a moment ago'):'')+'.');
+ const par=famParents(o);if(par.length)L.push('Your parents: '+par.join(' and ')+'.');if(q)L.push('Your partner: '+q.spec.name+'.');else if(s.partner)L.push('Your partner was '+s.partner+'.');const K=murKids(o);if(K.length)L.push('Your children: '+K.slice(0,5).map(k=>k.spec.name+' ('+ageWord(k)+')').join(', ')+'.');if(s.due)L.push('You are expecting a baby.');
+ const b=s.bonds||{},B=P.filter(x=>x!==o&&b[x.spec.name]).sort((x,y)=>b[y.spec.name]-b[x.spec.name]),up=B.filter(x=>b[x.spec.name]>=25).slice(0,4),dn=B.filter(x=>b[x.spec.name]<=-20).slice(-3);if(up.length)L.push('Closest to you: '+up.map(x=>x.spec.name+' ('+(x.spec.role||'neighbor')+')').join(', ')+'.');if(dn.length)L.push('You can\'t stand '+dn.map(x=>x.spec.name).join(' or ')+'.');
+ const gone=graves().filter(g=>g.name&&(b[g.name]||0)>=25&&now-(g.t||0)<40*864e5).slice(-3);if(gone.length)L.push('You are mourning '+gone.map(g=>g.name+' (died '+ago(now-g.t)+(g.how?', '+cutNice(String(g.how),50):'')+')').join(', ')+'.');
+ if(s.amb&&AMBK[s.amb.k])L.push('What '+nm+' wants most: '+ambWant(o)+' ('+(ambProg(o)>.7?'nearly there':ambProg(o)>.35?'getting there':'a long way off')+').');let tr='';try{tr=vWord(o).join(', ');}catch(e){}if(tr)L.push('People would call you '+tr+'.');if(s.sickUntil&&now<s.sickUntil)L.push('You are sick.');
+ const mine=awBig().filter(x=>x.x.includes(nm)&&now-x.t<30*864e5).slice(-4);if(mine.length)L.push('What has happened to you: '+mine.map(x=>awGod(x.x)+' ('+ago(now-x.t)+')').join(' / '));
+ const nr=P.filter(x=>x!==o&&!isBaby(x)&&Math.hypot(x.g.position.x-o.g.position.x,x.g.position.z-o.g.position.z)<9).slice(0,4);if(nr.length)L.push('Beside you right now: '+nr.map(x=>x.spec.name+(x.life&&x.life.label?' ('+x.life.label+')':'')).join(', ')+'.');
+ const tl=(mem.told||[]).filter(x=>!x.s&&x.n!==nm&&now-x.t<3*864e5).slice(-2);if(tl.length)L.push('You have heard that the god also spoke to '+[...new Set(tl.map(x=>x.n))].join(' and ')+'.');}catch(e){}
+ const PH=PD.hot;let news='';try{PD.hot=[pdKey(o)].concat(q?[pdKey(q)]:[]).filter(Boolean);news=awDays(9,900,null);}catch(e){}PD.hot=PH;return L.map(x=>'- '+x).join('\n')+'\nWhat has happened in the village:\n'+(news||'- nothing much');}
+// kept for Job: whom the god spoke to, what was said, and whether he was near enough to hear it
+function awTell(o,said,reply,t){try{const T=mem.told=Array.isArray(mem.told)?mem.told:[],near=KS.mode==='normal'&&!KS.sleeping&&Math.hypot(KS.pos.x-o.g.position.x,KS.pos.z-o.g.position.z)<14;const x={t:t||NOW(),n:o.spec.name||'someone',g:String(said).slice(0,160),r:String(reply).slice(0,160)};if(near)x.h=1;if(awSecret(said))x.s=1;T.push(x);if(T.length>24)T.splice(0,T.length-24);return x;}catch(e){return null;}}
+/* ---- after a talk, once it is quiet: what is worth keeping of it, for good ---- */
+const DIG={busy:false,next:60,n:0};
+async function digTalk(){if(DIG.busy||RT<DIG.next||!running||startOpen||S.dead||!AI.fn||document.hidden||RT-TALK.chatT<45||playerChatting())return;const from=mem.dig||0,L=mem.log.filter(x=>x.t>from&&!x.inc),mine=L.filter(x=>x.r==='you'&&!awTo.test(x.text||''));
+ const old=L.length&&NOW()-L[L.length-1].t>30*6e4;if(!(mine.length>=6||(mine.length>=2&&(old||RT-TALK.chatT>240))))return;if(!aiRoom(0))return;DIG.busy=true;DIG.next=RT+300;const upto=L[L.length-1].t;
+ try{const txt=L.slice(-60).map(x=>awLine(Object.assign({},x,{text:cutNice(x.text,220)}))).join('\n');
+  const r=await AI.fn(`Below is a talk between Job, a young man in a small medieval village, and "the voice", the unseen god of his world (a real person, playing). Write down what Job would remember of it a month from now.
+WHAT HE ALREADY KNOWS ABOUT THE VOICE\n${mem.notes.slice(-30).map(x=>'- '+x.text).join('\n')||'- nothing yet'}
+THE TALK\n${txt}
+Return ONLY JSON: {"talk":"one or two short sentences: what they talked about, how it felt, anything promised or left open","facts":["0 to 4 short lasting facts the voice told Job about themself, their life, their likes, or something they promised; each a full sentence about 'the visitor'; nothing he already knows; nothing about what happened inside the village"]}`,{modelTier:'default',cache:false});
+  const j=parseJSON(r&&r.text);if(j&&typeof j.talk==='string'){const T=mem.talks=Array.isArray(mem.talks)?mem.talks:[];T.push({t:upto,x:cutNice(clean(j.talk),260)});if(T.length>16)T.splice(0,T.length-16);if(Array.isArray(j.facts))for(const f of j.facts.slice(0,4))if(typeof f==='string'&&f.trim().length>8)addNote(cutNice(f,158));mem.dig=upto;DIG.n++;DIG.fail=0;saveSoon();}
+  else if((DIG.fail=(DIG.fail||0)+1)>=2){mem.dig=upto;DIG.fail=0;}}catch(e){DIG.next=RT+600;}DIG.busy=false;}
+setInterval(()=>{try{digTalk();}catch(e){DIG.busy=false;}},9000);
 
 /* ================= getting used to the hand: the more gently you carry him, the less he minds ================= */
 function carryC(){mem.carryC=mem.carryC||{c:35,n:0,last:0};return mem.carryC;}
@@ -6634,9 +6806,9 @@ async function boot(){
  if(mem.weather)setWeather(mem.weather);
  try{initialState();}catch(e){console.warn(e);}
  try{await restoreWorld();}catch(e){console.warn('restore',e);}
+ jvWorldBack();try{initVoice(cl);}catch(e){console.warn(e);}
  if(cl){try{AI.fn=await withTO(cl.use('sample'),10000);}catch(e){AI.fn=null;}}aiqWrap();
  AI.state=AI.fn?'ok':'none';aiChecked=true;updNote();
- try{initVoice(cl);}catch(e){console.warn(e);}
  loaderBar.style.width='100%';
  frameStarted||frame();frameStarted=true;
  $('#loader').style.opacity=0;setTimeout(()=>$('#loader').remove(),1100);

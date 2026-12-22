@@ -407,16 +407,19 @@ function npcTick0(o,dt){npcInit(o);const l=o.life;if(o.spec.role==='baby'){o.lif
   return true;}
  return true;}
 /* ---------- little speech bubbles over other people ---------- */
-const NB=[];let NBvoice=0;
+const NB=[];let NBvoice=0,NBgap=0;   // NBgap: passing remarks leave a little quiet between them
 const TALK={until:0,chatT:-999};
 function playerChatting(){return RT-TALK.chatT<25||(AI.busy&&AI.kind==='chat')||!!KS.convo;}
 function chatterOK(){return !playerChatting()&&RT>=TALK.until&&!(CAP&&CAP.on)&&T>=(KS.speakingUntil||0)&&!FATE.stop&&!document.hidden;}
 function claimTalk(sec){TALK.until=Math.max(TALK.until,RT+sec);}
 function bgAIok(){return RT-TALK.chatT>60&&!(AI.busy&&AI.kind==='chat');}
+/* how well a villager can be heard from where you are looking: 1 close by, fainter farther off, 0 out of earshot. Someone near the middle of your view
+   counts as near however high you are looking from (only those within 11 steps of the eye itself used to be heard, which on a phone is hardly anyone). */
+function npcHear(o){try{const p=o.g.position,d=camera.position.distanceTo(p),t=controls.target,f=Math.hypot(p.x-t.x,p.z-t.z);if(d<30)return clamp(1.18-d/40,.42,1);return f<14&&d<60?clamp(.95-d/110,.36,.7):0;}catch(e){return 0;}}
 function npcSay(o,text,dur,force){if(!o||!o.alive||!text)return;
  if(!force){const vis=NB.filter(b=>RT<b.until&&b.o!==o).length;if(playerChatting()||vis>=2||(RT<TALK.until&&vis>=1)||(T<(KS.speakingUntil||0)&&camera.position.distanceTo(o.g.position)<14))return;}let b=NB.find(x=>x.o===o);if(!b){const el=document.createElement('div');el.className='nb';document.body.appendChild(el);b={el,o};NB.push(b);}
  b.el.innerHTML='<b>'+esc((o.spec.name||'').split(' ')[0])+'</b>'+esc(text);b.until=RT+(dur||Math.max(2.6,text.length/11));b.el.classList.add('show');o.speakUntil=T+Math.min(4,text.length/12);
- const d=camera.position.distanceTo(o.g.position);if(VOICE.on&&(WATCH.speed||1)===1&&d<11&&T>(KS.speakingUntil||0)&&RT>NBvoice&&!document.hidden){NBvoice=RT+2.5;try{speakLine(text,true,o);}catch(e){}}}
+ if(VOICE.on&&(WATCH.speed||1)===1&&npcHear(o)>0&&T>(KS.speakingUntil||0)&&RT>NBvoice&&(force||RT>NBgap)&&!document.hidden){NBvoice=RT+2.5;NBgap=RT+6.5;try{speakLine(text,true,o);}catch(e){}}}
 function updNB(){for(let i=NB.length-1;i>=0;i--){const b=NB[i];if(!b.o.alive){b.el.remove();NB.splice(i,1);continue;}if(RT>b.until){b.el.classList.remove('show');continue;}
  const v=b.o.g.position.clone();v.y+=(b.o.size?Math.min(b.o.size.y,2.2):1.8)+.25;const c=v.project(camera);if(c.z>1||Math.abs(c.x)>1.1||Math.abs(c.y)>1.1){b.el.style.visibility='hidden';continue;}b.el.style.visibility='';b.el.style.transform='translate('+clamp((c.x*.5+.5)*innerWidth,100,innerWidth-112)+'px,'+((-c.y*.5+.5)*innerHeight)+'px) translate(-50%,-100%)';}}
 const NPC_LINES={
@@ -427,7 +430,7 @@ const NPC_LINES={
  reply:['Ha. Right.','Mm. Maybe.','You think so?','Don\'t start.','Honestly? Same.','I\'ll believe it when I see it.','Shh. It might be listening.','Tell me about it.','That\'s what I said!','Huh. Never thought of it that way.']};
 const NPCAI={next:0,busy:false};
 async function npcConversation(a,b){if(!a.alive||!b.alive)return;if(!chatterOK())return;claimTalk(12);const lines=await npcLines(a,b);let t=0;for(const ln of lines){const who=ln.who==='B'?b:a;setTimeout(()=>{if(who.alive&&who.life&&who.life.act!=='sleep')npcSay(who,ln.text,3.2,true);},t);t+=Math.max(2600,ln.text.length*60);}}
-async function npcLines(a,b){const ev=(mem.events||[]).slice(-1)[0];const canned=()=>{const fa=villagerFaith(a);const o=fa>45&&Math.random()<.4?pick(FAITH_LINES.believer):fa<-20&&Math.random()<.5?pick(FAITH_LINES.heretic):Math.random()<.35&&ev?'Did you hear? '+ev.text.replace(/\.$/,'')+'.':pick(NPC_LINES.open);return [{who:'A',text:o},{who:'B',text:pick(NPC_LINES.reply)}];};
+async function npcLines(a,b){const ev=(mem.events||[]).slice(-1)[0];const canned=()=>{try{const X=murPair(a,b);if(X)return X;}catch(e){}const fa=villagerFaith(a);const o=fa>45&&Math.random()<.4?pick(FAITH_LINES.believer):fa<-20&&Math.random()<.5?pick(FAITH_LINES.heretic):Math.random()<.35&&ev?'Did you hear? '+ev.text.replace(/\.$/,'')+'.':pick(NPC_LINES.open);return [{who:'A',text:o},{who:'B',text:pick(NPC_LINES.reply)}];};
  if(!AI.fn||NPCAI.busy||RT<NPCAI.next||document.hidden||(WATCH.speed||1)>10||!bgAIok())return canned();NPCAI.busy=true;NPCAI.next=RT+150;
  const desc=o=>(o.spec.name||'someone')+' ('+[o.spec.gender,ageWord(o),o.spec.personality,o.spec.role,'faith: '+faithWord(villagerFaith(o)),o.spec.relationship?'to Job: '+o.spec.relationship:''].filter(Boolean).join(', ')+')';
  const prompt=`Two people who live in Job's meadow are chatting while ${a.life.label||'together'}. A is ${desc(a)}. B is ${desc(b)}. How they feel about each other: ${bondWord((bondOf(a,b)+bondOf(b,a))/2)}. It is ${routine().ph}. Job (a knight) is nearby; they know an unseen god speaks to him from the sky and shapes their world. Recent events: ${(mem.events||[]).slice(-4).map(e=>e.text).join(' / ')||'nothing much'}.
