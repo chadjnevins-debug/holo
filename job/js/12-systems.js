@@ -3557,7 +3557,7 @@ function bldNear(x,z){return BLD.grid.get(bldKey(Math.floor(x/10),Math.floor(z/1
 function bldAt(x,z,m){const a=bldNear(x,z);if(!a)return null;for(const B of a)if(bldInside(B,x,z,m))return B;return null;}
 /* the ground is level under a building once its foundation is in: people stand on the floor, not in it */
 {const _ha44=heightAt;BLD.h0=_ha44;heightAt=function(x,z){const h=_ha44(x,z);if(!BLD.list.length)return h;const a=BLD.grid.get((Math.floor(x/10)+512)*1024+(Math.floor(z/10)+512));if(!a)return h;
-  for(const B of a){if(B.stage<1)continue;const dx=x-B.x,dz=z-B.z,lx=dx*B.cos-dz*B.sin,lz=dx*B.sin+dz*B.cos;if(Math.abs(lx)<B.hw+.12&&Math.abs(lz)<B.hd+.12){let y=B.y;const P=B.K.plat;if(P&&B.stage>=3&&lx>P[0]&&lx<P[1]&&lz>P[2]&&lz<P[3])y+=P[4];return y>h?y:h;}}return h;};}
+  for(const B of a){if(B.stage<1||B.K.drape)continue;const dx=x-B.x,dz=z-B.z,lx=dx*B.cos-dz*B.sin,lz=dx*B.sin+dz*B.cos;if(Math.abs(lx)<B.hw+.12&&Math.abs(lz)<B.hd+.12){let y=B.y;const P=B.K.plat;if(P&&B.stage>=3&&lx>P[0]&&lx<P[1]&&lz>P[2]&&lz<P[3])y+=P[4];return y>h?y:h;}}return h;};}
 
 /* ---------- walls are solid, doors are open ---------- */
 function bldWalls(B){if(B.walls)return B.walls;const K=B.K,hw=B.hw,hd=B.hd,W=[];if(K.open){B.walls=W;return W;}
@@ -3615,6 +3615,7 @@ function bldKit(seed){const bk=new Map();let rs=(seed>>>0)||1;const rnd=()=>{rs=
   cyl(rt,rb,h,x,y,z,col,o){put(new THREE.CylinderGeometry(rt,rb,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
   cone(r,h,x,y,z,col,o){put(new THREE.ConeGeometry(r,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
   sph(r,x,y,z,col,o){put(new THREE.SphereGeometry(r,(o&&o.seg)||8,6),col,x,y,z,o);},
+  geo(g,col,x,y,z,o){put(g,col,x,y,z,o);},
   gable(w,h,d,x,y,z,col,o){put(bldGable(w,h,d),col,x,y,z,o);},
   wedge(w,h,d,x,y,z,col,o){const a=w/2,b=d/2,P=[[-a,0,-b],[a,0,-b],[a,0,b],[-a,0,b],[a,h,-b],[a,h,b]],pos=[];for(const f of [[0,4,1],[3,2,5],[1,4,5],[1,5,2],[0,3,5],[0,5,4],[0,1,2],[0,2,3]])for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();put(g,col,x,y,z,o);},
   pyr(w,h,d,x,y,z,col,o){const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4);g.rotateY(Math.PI/4);g.scale(w,h,d);put(g,col,x,y+h/2,z,o);}};
@@ -3626,7 +3627,7 @@ function bldShow(B){for(const m of B.parts||[])m.visible=B.stage>=m.userData.s&&
 function bldDispose(B){if(!B.g)return;scene.remove(B.g);for(const m of B.parts||[]){m.geometry.dispose();if(m.material&&m.userData.own)m.material.dispose();}if(B.glass)B.glass.dispose();B.glass=null;B.g=null;B.parts=[];}
 /* see inside: the walls and roof of whatever the camera is looking at fade, the floor and furniture stay */
 function bldCut(){if(RT<BLD.cutT)return;BLD.cutT=RT+.12;if(!BLD.list.length)return;const cam=camera.position,tg=controls.target;const vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1;
- for(const B of BLD.list){if(B.stage<3||(B.K.open&&!B.K.roofed)||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
+ for(const B of BLD.list){if(B.stage<3||(B.K.open&&!B.K.roofed)||B.K.fence||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
   const inWay=along>0&&along<L+r*.4&&lat<r*.8;const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2&&Math.hypot(bx,bz)<40;let want=(inWay||focused)&&!CAVE.on&&!DRM.on?.14:1;
   const cur=B.cutA==null?1:B.cutA;const nx=cur+(want-cur)*.45;const v=Math.abs(nx-want)<.03?want:nx;if(v===cur&&B.cutA!=null)continue;B.cutA=v;
   for(const m of B.parts){if((m.userData.cls!=='shell'&&m.userData.cls!=='glass')||m.userData.s<3)continue;if(!m.userData.own&&m.userData.cls!=='glass'){m.material=m.material.clone();m.userData.own=1;}const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=v>.6;}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=true;}}}}
@@ -3634,7 +3635,7 @@ function bldCut(){if(RT<BLD.cutT)return;BLD.cutT=RT+.12;if(!BLD.list.length)retu
 /* ---------- a building in the world ---------- */
 function bldFloorY(K,x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),hw=K.w/2,hd=K.d/2;let lo=1e9,hi=-1e9;for(const fx of [-1,-.5,0,.5,1])for(const fz of [-1,-.5,0,.5,1]){const lx=fx*hw,lz=fz*hd;const h=BLD.h0(x+lx*c+lz*s,z-lx*s+lz*c);if(h<lo)lo=h;if(h>hi)hi=h;}return {lo,hi};}
 function bldMake(rec){const K=BK[rec[1]];if(!K)return null;const B={id:rec[0],k:rec[1],K,x:rec[2],z:rec[3],rot:rec[4],rec,need:K.need,founder:rec[6]||'',crew:0};B.done=Math.max(0,+rec[5]||0);B.cos=Math.cos(B.rot);B.sin=Math.sin(B.rot);B.hw=K.w/2;B.hd=K.d/2;B.R=Math.hypot(B.hw,B.hd);
- const f=bldFloorY(K,B.x,B.z,B.rot);B.y=f.hi+.06;B.dip=Math.max(.4,f.hi-f.lo+.5);B.stage=bldStageOf(B);B.seed=hashStr(B.k+':'+B.id+':'+B.founder);
+ const f=bldFloorY(K,B.x,B.z,B.rot);B.y=f.hi+.06;B.dip=Math.max(.4,f.hi-f.lo+.5);if(K.drape){B.y=BLD.h0(B.x,B.z);B.dip=.4;}B.stage=bldStageOf(B);B.seed=hashStr(B.k+':'+B.id+':'+B.founder);
  const k=bldKit(B.seed);try{bldBase(k,B);K.make(k,B);}catch(e){softErr('bld make '+B.k,e);}
  B.g=bldMeshes(B,k);B.g.position.set(B.x,B.y,B.z);B.g.rotation.y=B.rot;B.g.userData.noGrass=true;scene.add(B.g);bldShow(B);
  BLD.list.push(B);BLD.byId.set(B.id,B);bldGridAdd(B);try{const Z=[];const n=Math.max(1,Math.round(K.w/3));for(let i=0;i<n;i++){const w=bldWorld(B,(i+.5)/n*K.w-B.hw,0);Z.push([new THREE.Vector3(w.x,0,w.z),B.hd+.9]);}clearGrass(Z);}catch(e){}
@@ -3645,15 +3646,15 @@ function bldBase(k,B){const K=B.K,hw=B.hw,hd=B.hd,dip=B.dip;const WOOD='#8a6a44'
  for(const [x,z] of [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]]){const g=bldGy(B,x,z);k.cyl(.035,.045,.75-g,x,g,z,'#b08a5a',{s:0,u:1,seg:5});}
  for(const [x1,z1,x2,z2] of [[-hw,-hd,hw,-hd],[hw,-hd,hw,hd],[hw,hd,-hw,hd],[-hw,hd,-hw,-hd]]){const L=Math.hypot(x2-x1,z2-z1);k.box(L,.018,.018,(x1+x2)/2,.6,(z1+z2)/2,'#e9dcc0',{s:0,u:1,ry:Math.atan2(-(z2-z1),x2-x1),flat:1});}
  // the sign out front stays up until the last day
- const sx=Math.min(hw-.4,(K.doorX||0)+1.3),sz=hd+.75;k.cyl(.04,.05,1.15,sx,0,sz,WOOD,{s:0,u:5,seg:5});k.box(.8,.46,.05,sx,.86,sz+.02,'#e6d3a8',{s:0,u:5});k.box(.6,.07,.02,sx,1.14,sz+.05,K.col||'#b5533c',{s:0,u:5});k.box(.5,.05,.02,sx,1.02,sz+.05,'#7a6a54',{s:0,u:5});k.box(.36,.05,.02,sx-.07,.93,sz+.05,'#7a6a54',{s:0,u:5});
+ const sx=Math.min(hw-.4,(K.doorX||0)+1.3),sz=hd+.75,sy=K.drape?bldGy(B,sx,sz):0;k.cyl(.04,.05,1.15,sx,sy,sz,WOOD,{s:0,u:5,seg:5});k.box(.8,.46,.05,sx,sy+.86,sz+.02,'#e6d3a8',{s:0,u:5});k.box(.6,.07,.02,sx,sy+1.14,sz+.05,K.col||'#b5533c',{s:0,u:5});k.box(.5,.05,.02,sx,sy+1.02,sz+.05,'#7a6a54',{s:0,u:5});k.box(.36,.05,.02,sx-.07,sy+.93,sz+.05,'#7a6a54',{s:0,u:5});
  // slab and its skirt down the slope
  if(!K.noslab){k.box(K.w+.36,dip+.02,K.d+.36,0,-dip-.02,0,STONE,{s:1});k.box(K.w+.1,.05,K.d+.1,0,-.04,0,K.floor||'#8f6f4c',{s:1,c:'in'});}
- else k.box(K.w+.2,dip+.02,K.d+.2,0,-dip-.05,0,K.ground||'#8a8f6a',{s:1,c:'in'});
+ else if(!K.drape)k.box(K.w+.2,dip+.02,K.d+.2,0,-dip-.05,0,K.ground||'#8a8f6a',{s:1,c:'in'});
  // timber, stone, a sawhorse, a ladder
  const px=-hw-.75,pz=hd-.9,g1=bldGy(B,px,pz);for(let i=0;i<5;i++)k.cyl(.07,.07,1.7,px+(i%3)*.16-.16,g1+Math.floor(i/3)*.13+.07,pz,WOOD,{s:0,u:5,rx:Math.PI/2,seg:6});
  {const g2=bldGy(B,hw+.75,hd-1.4);for(let i=0;i<6;i++)k.box(.3,.16,.2,hw+.6+(i%2)*.32,g2+Math.floor(i/2)*.16,hd-1.4+((i>>1)%2)*.06,STONE,{s:0,u:4});}
  {const g3=bldGy(B,hw+.75,-hd+1);k.box(.9,.06,.14,hw+.75,g3+.5,-hd+1,WOOD,{s:1,u:5});for(const dx of [-.35,.35])for(const dz of [-.18,.18])k.box(.05,.5,.05,hw+.75+dx,g3,-hd+1+dz,WOOD,{s:1,u:5,rz:dz>0?.0:.0});}
- if(!K.open){const g4=bldGy(B,-hw-.28,-hd*.3),lh=(K.h||2.5)+.5-g4,nr=6+Math.round(-g4/.5);for(const dx of [-.2,.2])k.box(.05,lh,.05,-hw-.28,g4,-hd*.3+dx,WOOD,{s:2,u:5,rz:-.14});for(let i=0;i<nr;i++)k.box(.05,.04,.42,-hw-.28+(i+1)*lh/(nr+1)*.14,g4+(i+1)*lh/(nr+1),-hd*.3,WOOD,{s:2,u:5});}}
+ if(!K.open&&!K.fence){const g4=bldGy(B,-hw-.28,-hd*.3),lh=(K.h||2.5)+.5-g4,nr=6+Math.round(-g4/.5);for(const dx of [-.2,.2])k.box(.05,lh,.05,-hw-.28,g4,-hd*.3+dx,WOOD,{s:2,u:5,rz:-.14});for(let i=0;i<nr;i++)k.box(.05,.04,.42,-hw-.28+(i+1)*lh/(nr+1)*.14,g4+(i+1)*lh/(nr+1),-hd*.3,WOOD,{s:2,u:5});}}
 
 /* ---------- choosing a place ---------- */
 function bldObbGap(A,x,z,rot,hw,hd,gap){const c=Math.cos(rot),s=Math.sin(rot);const B={x,z,cos:c,sin:s,hw,hd};const ax=[[A.cos,-A.sin],[A.sin,A.cos],[c,-s],[s,c]];const dx=x-A.x,dz=z-A.z;
@@ -3892,7 +3893,7 @@ function bldDecide(force){if(!running||S.dead&&!bldAdults().length)return null;c
  if(!best)return null;const B=bldStart(best,false);if(B)m.lk=best;else{BLD.noRoom[best]=RT+1800;m.last=now-(act.length?5*36e5:35*6e4)+2*6e4;}return B;}   // no room for that one: think of something else, and try it again later
 
 /* ---------- stages and the day it is finished ---------- */
-function bldStageUp(B,was){if(B.stage>=5){bldFinish(B);return;}if(B.__quiet||!here())return;const nm=bldName(B);try{toast('🏗️ '+nm.replace(/^./,c=>c.toUpperCase())+': '+['','the foundation is in.','the frame is going up.','the walls are going up.','they have started on the roof.'][B.stage]);}catch(e){}
+function bldStageUp(B,was){if(B.stage>=5){bldFinish(B);return;}if(B.__quiet||!here())return;const nm=bldName(B);try{toast('🏗️ '+nm.replace(/^./,c=>c.toUpperCase())+': '+(B.K.stg||['','the foundation is in.','the frame is going up.','the walls are going up.','they have started on the roof.'])[B.stage]);}catch(e){}
  try{sfxAt('thud',.5,new THREE.Vector3(B.x,B.y,B.z));for(let i=0;i<16;i++)emit('puff',new THREE.Vector3(B.x+Rn(-B.hw,B.hw),B.y+.2,B.z+Rn(-B.hd,B.hd)),new THREE.Vector3(Rn(-.6,.6),Rn(.5,1.2),Rn(-.6,.6)),.9,.08,'#d8c8a8',0,.92);}catch(e){}}
 function bldMoveIn(B){if(B.k!=='home'||bldResidents(B).length)return [];const c=bldCtx();let f=c.tents.find(o=>o.spec.name===B.founder)||null;if(!f){const cand=c.tents.slice().sort((a,b)=>(b.spec.partner?1:0)-(a.spec.partner?1:0));f=cand[0]||null;}if(!f)return [];
  const fam=[f];const p=f.spec.partner&&c.tents.find(q=>q!==f&&q.spec.name===f.spec.partner);if(p)fam.push(p);const names=fam.map(o=>o.spec.name);for(const k of c.kids)if(names.includes(k.spec.homeShared)&&fam.length<5)fam.push(k);
@@ -3991,7 +3992,7 @@ function bldIdle(o){const l=o.life;try{npcLeave(o);}catch(e){}if(o.seated)o.seat
    if(l.leg==='fetch'){l.leg='carry';try{propOn(vlHand(o),'logs',o);}catch(e){}o.moveAnim=va(o,'carry')?'carry':null;l.stage='go';vSetGo(o,l.spot.x,l.spot.z,'carrying timber to '+bldName(B));return;}
    if(l.leg==='carry'){l.leg=null;try{propOff(o);}catch(e){}o.moveAnim=null;try{sfxAt('thud',.35,p);}catch(e){}}
    if(Math.hypot(p.x-l.spot.x,p.z-l.spot.z)>2.2){l.n=(l.n||0)+1;if(l.n>2){bldIdle(o);return;}l.spot=bldWorkSpot(B);l.stage='go';vSetGo(o,l.spot.x,l.spot.z,'going to work on '+bldName(B));return;}
-   l.stage='do';o.target=null;o._yawT=Math.atan2(l.spot.fx-p.x,l.spot.fz-p.z);l.until=T+Rn(24,42);l.hT=T+Rn(.4,1.2);l.label=BLD_WORKLBL[Math.min(4,B.stage)]+' '+bldName(B);
+   l.stage='do';o.target=null;o._yawT=Math.atan2(l.spot.fx-p.x,l.spot.fz-p.z);l.until=T+Rn(24,42);l.hT=T+Rn(.4,1.2);l.label=(B.K.work||BLD_WORKLBL)[Math.min(4,B.stage)]+' '+bldName(B);
    if(B.stage<=1){o.lifeAnim=Math.random()<.5?'work':'interact';l.ham=0;}else{o.lifeAnim='idle';lpSet(o,'hammer');vlProp(o,'hammer');l.ham=1;}return;}
   if(!B||B.stage<5){bldIdle(o);return;}const s=l.spot;if(Math.hypot(p.x-s.x,p.z-s.z)>2.4&&l.why!=='play'){l.n=(l.n||0)+1;if(l.n>1){bldIdle(o);return;}l.stage='go';vSetGo(o,s.x,s.z,BGO[l.why].go);return;}
   bldUseDo(o,l,B);}catch(e){softErr('bld arrive',e);try{bldIdle(o);}catch(_){}}};}
@@ -6344,7 +6345,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{CIV,civPace,bldCap63:c=>bldCap(c
      with tents moved, before the village gives up. */
 const SITE={log:[],fail:null};
 /* how far the ground at a point outside the walls lies below the floor (never above it) */
-function bldGy(B,lx,lz){try{const w=bldWorld(B,lx,lz);return clamp(BLD.h0(w.x,w.z)-B.y,-(B.dip||.4),0);}catch(e){return 0;}}
+function bldGy(B,lx,lz){try{const w=bldWorld(B,lx,lz);if(B.K.drape)return BLD.h0(w.x,w.z)-B.y;return clamp(BLD.h0(w.x,w.z)-B.y,-(B.dip||.4),0);}catch(e){return 0;}}
 /* the ground along the front, just outside the door wall, is about level with the floor */
 function bldFrontLevel(K,x,z,rot,hi){const c=Math.cos(rot),s=Math.sin(rot),hw=K.w/2,lz=K.d/2+.9;for(const fx of [-1,-.5,0,.5,1]){const lx=fx*hw,d=hi+.06-BLD.h0(x+lx*c+lz*s,z-lx*s+lz*c);if(d>.45||d<-.45)return false;}return true;}
 function bldSiteWide(kind,hill,tents,nofore){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2,lim=WR-2.6-R,c=CAMP.pos,E=Math.PI/8;let best=null,bs=-1e9;const kh=BLD.hill,kt=BLD.tentOk,ks=BLD.skip;
