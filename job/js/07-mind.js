@@ -324,7 +324,7 @@ let resetArm=false;
 $('#resetBtn').addEventListener('click',()=>{slotWipeAsk(SLOT);});
 function newLife(){OBJ.list.slice().forEach(o=>removeObj(o,false));mem={visits:1,lastVisit:NOW(),born:NOW(),playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:mem.ideas||[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null};
  S.friendship=8;S.emo=null;S.dead=null;S.health=100;S.needs={energy:85,social:60,fun:65,comfort:80,hunger:85,thirst:90};clearQ();KS.base='stand';KS.mode='normal';saveNow();renderJ&&renderJ();toast('A new life begins');}
-const TG={tMusic:v=>{setMusic(v);},tSfx:v=>{AU.on=v;if(AU.fx)AU.fx.gain.value=v?.8:0;},tVoice:v=>{VOICE.on=v;},tSubs:v=>{SET_SUBS=v;},tMature:v=>{SET_MATURE=v;try{localStorage.setItem('job.mature',v?'1':'0');}catch(e){}}};
+const TG={tMusic:v=>{setMusic(v);},tSfx:v=>{AU.on=v;if(AU.fx)AU.fx.gain.value=v?.8:0;},tVoice:v=>{VOICE.on=v;},tMature:v=>{SET_MATURE=v;try{localStorage.setItem('job.mature',v?'1':'0');}catch(e){}}};
 for(const id in TG){$('#'+id).addEventListener('click',()=>{const b=$('#'+id);b.classList.toggle('on');TG[id](b.classList.contains('on'));try{localStorage.setItem('job.set.'+id,b.classList.contains('on')?'1':'0');}catch(e){}});try{const v=localStorage.getItem('job.set.'+id);if(v==='0'){$('#'+id).classList.remove('on');TG[id](false);}else if(v==='1'&&!$('#'+id).classList.contains('on')){$('#'+id).classList.add('on');TG[id](true);}}catch(e){}}
 $('#setBtn').addEventListener('click',()=>{audioInit();openSheet('settings');});$('#sClose').addEventListener('click',closeSheets);
 
