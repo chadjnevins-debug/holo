@@ -2267,6 +2267,7 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
   if(vill&&apvJobBusy()&&!await apvAfterJob()){done();return;}                                  // Job is still talking: they let him finish
   try{await jvSpeak(text,altVoice?obj||{}:null);}catch(e){}
   done();})().catch(()=>done());});};
+{const _sl=speakLine;speakLine=function(text,altVoice,obj){return altVoice&&obj&&obj.spec&&!obj.narrator&&text&&VOICE.on?tlkTry(_sl,text,altVoice,obj):_sl.apply(this,arguments);};}   // whoever you are speaking to is heard by one voice or another (see 27)
 /* ---- nothing about his voice happens silently ----
    A line that goes unspoken because the voice is not there yet says so, once for each load, and the end of a load is told when it matters:
    ready after a wait, or failed, with the reason in plain words and what happens next. A failed load is tried again twice by itself;
@@ -3493,22 +3494,34 @@ function bldWay(px,pz,tx,tz,o){if(!BLD.list.length)return null;let Bt=bldAt(tx,t
 /* the fire and its ring of seats are walked round, not through, by anyone just passing */
 function bldRoundCamp(px,pz,gx,gz){const c=CAMP.pos,R=2.9;if(Math.hypot(px-c.x,pz-c.z)<R+.15||Math.hypot(gx-c.x,gz-c.z)<R+.3)return null;const sx=gx-px,sz=gz-pz,L2=sx*sx+sz*sz;if(L2<.01)return null;const t=((c.x-px)*sx+(c.z-pz)*sz)/L2;if(t<=0||t>=1)return null;
  let ox=px+sx*t-c.x,oz=pz+sz*t-c.z,od=Math.hypot(ox,oz);if(od>=R)return null;if(od<.05){ox=-sz;oz=sx;od=Math.hypot(ox,oz)||1;}const k=(R+.85)/od;return {x:c.x+ox*k,z:c.z+oz*k};}
-{const _nw44=npcWalk;npcWalk=function(o,p,d,dist,dt){try{if(BLD.list.length&&o.target&&o.__nav&&o.__nav.wp&&bldAt(o.target.x,o.target.z,0))o._bt=T;if((BLD.list.length||YD.n)&&o.target&&!(o.__nav&&o.__nav.wp)){let w=bldWay(p.x,p.z,o.target.x,o.target.z,o);const r=bldRoundCamp(p.x,p.z,w?w.x:o.target.x,w?w.z:o.target.z);if(r)w=r;
+{const _nw44=npcWalk;npcWalk=function(o,p,d,dist,dt){try{if(BLD.list.length&&o.target&&o.__nav&&o.__nav.wp&&bldAt(o.target.x,o.target.z,0))o._bt=T;if((BLD.list.length||YD.n)&&o.target&&!(o.__nav&&o.__nav.wp)){let w=bldWay(p.x,p.z,o.target.x,o.target.z,o);const r=bldRoundCamp(p.x,p.z,w?w.x:o.target.x,w?w.z:o.target.z);if(r)w=r;w=bldKeep(o,p,w);
    if(w){const dx=w.x-p.x,dz=w.z-p.z,l=Math.hypot(dx,dz);if(l>.05){d.x=dx/l;d.z=dz/l;o._bt=T;o.__bw=T;try{steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),w);const n=Math.hypot(d.x,d.z)||1;d.x/=n;d.z/=n;}catch(e){}}}}}catch(e){}return _nw44(o,p,d,dist,dt);};}
+/* one mind about the way: whoever has set off for one corner goes there first, and does not turn back half way because the next look says the other one (that is what running from side to side was) */
+function bldKeep(o,p,w){const t=o.target,x=w?w.x:t.x,z=w?w.z:t.z,C=o.__cm;if(C&&T<C.t&&(C.tx-t.x)**2+(C.tz-t.z)**2<1){const cx=C.x-p.x,cz=C.z-p.z,l=Math.hypot(cx,cz),nx=x-p.x,nz=z-p.z,n=Math.hypot(nx,nz);if(l>.45&&n>.05&&(cx*nx+cz*nz)<.36*l*n)return {x:C.x,z:C.z};C.x=x;C.z=z;return w;}
+ if(C&&(C.tx-t.x)**2+(C.tz-t.z)**2<1){const cx=C.x-p.x,cz=C.z-p.z,nx=x-p.x,nz=z-p.z;if(cx*cx+cz*cz>.3&&cx*nx+cz*nz<0)o.__flip=T;}                   // after all that time it still says the opposite: these two will never agree, a real path is needed
+ if(!C)o.__cm={x,z,tx:t.x,tz:t.z,t:T+2.4};else{C.x=x;C.z=z;C.tx=t.x;C.tz=t.z;C.t=T+2.4;}return w;}
 /* Job walks round buildings too: his walk is pointed at the corner first, then put back */
 function bldJobWay(){const c=KS.cur;if(!c||c.t!=='walk'||KS.mode!=='normal'||KS.riding)return;if(c.__ox==null||(c.__wx!=null&&(c.x!==c.__wx||c.z!==c.__wz))){c.__ox=c.x;c.__oz=c.z;}const p=KS.pos;const w=bldWay(p.x,p.z,c.__ox,c.__oz,null);
  if(w&&Math.hypot(w.x-p.x,w.z-p.z)>.55){c.x=w.x;c.z=w.z;}else{c.x=c.__ox;c.z=c.__oz;}c.__wx=c.x;c.__wz=c.z;}
 
 /* ---------- putting one together out of plain shapes; every stage is one mesh ---------- */
 const BMAT={};
+/* a window is one piece. Its frame, glass and bars used to be four boxes a few millimetres in front of each other, with bars thinner than a pixel from across the village: they came and went as the camera moved,
+   and from further away the phone could not tell which was in front. Now every pixel works out how much of it is glass and how much is wood, which stays calm at any distance */
+function bldGlassSh(sh){sh.vertexShader='attribute vec4 win;attribute vec3 trm;varying vec4 vWin;varying vec3 vTrm;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWin=win;vTrm=trm;');
+ sh.fragmentShader='varying vec4 vWin;varying vec3 vTrm;float wGl=1.;\nfloat wSpan(float x,float a,float b,float f){return clamp((min(b,x+f*.5)-max(a,x-f*.5))/f,0.,1.);}\n'+sh.fragmentShader
+  .replace('#include <color_fragment>','#include <color_fragment>\n vec2 wF=max(fwidth(vWin.xy),vec2(1e-4));if(vWin.z>0.){float gx=wSpan(vWin.x,-vWin.z,vWin.z,wF.x)-wSpan(vWin.x,-.022,.022,wF.x),gy=wSpan(vWin.y,-vWin.w,vWin.w,wF.y)-wSpan(vWin.y,-.022,.022,wF.y);wGl=clamp(gx,0.,1.)*clamp(gy,0.,1.);}')
+  // wood and glass are mixed at the very end, as the eye sees them: a lit window is far brighter than white, and mixed any earlier it would swallow its own bars
+  .replace('#include <tonemapping_fragment>',' vec3 wTr=vTrm*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb*(1.-metalnessFactor),vec3(1e-3));\n#include <tonemapping_fragment>')
+  .replace('#include <encodings_fragment>','#include <encodings_fragment>\n if(wGl<1.){vec4 wG=gl_FragColor;gl_FragColor=vec4(wTr,wG.a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n gl_FragColor=mix(gl_FragColor,wG,wGl);}');}
 function bldMat(cls){if(BMAT[cls])return BMAT[cls];let m;if(cls==='glass')m=new THREE.MeshStandardMaterial({color:LC('#6c98b2'),emissive:LC('#ffb65a'),emissiveIntensity:0,roughness:.35,metalness:.1});
  else m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0,flatShading:true});m.userData.bld=cls;return BMAT[cls]=m;}
 const BGEO={m4:new THREE.Matrix4(),q:new THREE.Quaternion(),e:new THREE.Euler(),v:new THREE.Vector3(),s:new THREE.Vector3(1,1,1),c:new THREE.Color()};
 function bldGable(w,h,d){const a=w/2,b=d/2;const P=[[-a,0,-b],[a,0,-b],[a,0,b],[-a,0,b],[0,h,-b],[0,h,b]];const F=[[3,2,5],[1,0,4],[0,3,5],[0,5,4],[2,1,4],[2,4,5],[0,1,2],[0,2,3]];const pos=[];for(const f of F)for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
 function bldKit(seed){const bk=new Map();let rs=(seed>>>0)||1;const rnd=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};
- const put=(geo,col,x,y,z,o)=>{o=o||{};const g=geo.index?geo.toNonIndexed():geo;if(!g.attributes.normal)g.computeVertexNormals();BGEO.e.set(o.rx||0,o.ry||0,o.rz||0,'YXZ');BGEO.q.setFromEuler(BGEO.e);BGEO.v.set(x,y,z);BGEO.m4.compose(BGEO.v,BGEO.q,BGEO.s);g.applyMatrix4(BGEO.m4);
-   const cls=o.c||'shell',s=o.s==null?5:o.s,u=o.u==null?9:o.u,key=s+'|'+u+'|'+cls;let b=bk.get(key);if(!b)bk.set(key,b={s,u,cls,pos:[],nor:[],col:[]});const P=g.attributes.position.array,N=g.attributes.normal.array;const c=BGEO.c.set(col).convertSRGBToLinear();const k=(o.flat?1:.93+rnd()*.14)*.58;const r=c.r*k,gg=c.g*k,bb=c.b*k;
-   for(let i=0;i<P.length;i+=3){b.pos.push(P[i],P[i+1],P[i+2]);b.nor.push(N[i],N[i+1],N[i+2]);b.col.push(r,gg,bb);}g.dispose();if(g!==geo)geo.dispose();};
+ const put=(geo,col,x,y,z,o)=>{o=o||{};const g=geo.index?geo.toNonIndexed():geo;if(!g.attributes.normal)g.computeVertexNormals();BGEO.e.set(o.rx||0,o.ry||0,o.rz||0,'YXZ');BGEO.q.setFromEuler(BGEO.e);BGEO.v.set(x,y,z);BGEO.m4.compose(BGEO.v,BGEO.q,BGEO.s);const wn=[];if((o.c||'')==='glass'){const p0=g.attributes.position,n0=g.attributes.normal;for(let i=0;i<p0.count;i++){if(!o.win)wn.push(0,0,-1,-1);else if(Math.abs(n0.getZ(i))>.5)wn.push(p0.getX(i),p0.getY(i),o.win[0],o.win[1]);else wn.push(9,9,o.win[0],o.win[1]);}}g.applyMatrix4(BGEO.m4);
+   const cls=o.c||'shell',s=o.s==null?5:o.s,u=o.u==null?9:o.u,key=s+'|'+u+'|'+cls;let b=bk.get(key);if(!b)bk.set(key,b={s,u,cls,pos:[],nor:[],col:[],win:[]});const P=g.attributes.position.array,N=g.attributes.normal.array;const c=BGEO.c.set(col).convertSRGBToLinear();const k=(o.flat?1:.93+rnd()*.14)*.58;const r=c.r*k,gg=c.g*k,bb=c.b*k;
+   for(let i=0;i<P.length;i+=3){b.pos.push(P[i],P[i+1],P[i+2]);b.nor.push(N[i],N[i+1],N[i+2]);b.col.push(r,gg,bb);}for(const v of wn)b.win.push(v);g.dispose();if(g!==geo)geo.dispose();};
  const k={rnd,bk,
   box(w,h,d,x,y,z,col,o){put(new THREE.BoxGeometry(w,h,d),col,x,y+h/2,z,o);},
   cyl(rt,rb,h,x,y,z,col,o){put(new THREE.CylinderGeometry(rt,rb,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
@@ -3519,7 +3532,7 @@ function bldKit(seed){const bk=new Map();let rs=(seed>>>0)||1;const rnd=()=>{rs=
   wedge(w,h,d,x,y,z,col,o){const a=w/2,b=d/2,P=[[-a,0,-b],[a,0,-b],[a,0,b],[-a,0,b],[a,h,-b],[a,h,b]],pos=[];for(const f of [[0,4,1],[3,2,5],[1,4,5],[1,5,2],[0,3,5],[0,5,4],[0,1,2],[0,2,3]])for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();put(g,col,x,y,z,o);},
   pyr(w,h,d,x,y,z,col,o){const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4);g.rotateY(Math.PI/4);g.scale(w,h,d);put(g,col,x,y+h/2,z,o);}};
  return k;}
-function bldMeshes(B,k){const g=new THREE.Group();const parts=[];const gm=bldMat('glass').clone();B.glass=gm;for(const b of k.bk.values()){if(!b.pos.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));geo.computeBoundingSphere();
+function bldMeshes(B,k){const g=new THREE.Group();const parts=[];const gm=bldMat('glass').clone();gm.onBeforeCompile=bldGlassSh;gm.extensions={derivatives:true};B.glass=gm;for(const b of k.bk.values()){if(!b.pos.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute(b.cls==='glass'?'trm':'color',new THREE.Float32BufferAttribute(b.col,3));if(b.cls==='glass')geo.setAttribute('win',new THREE.Float32BufferAttribute(b.win,4));geo.computeBoundingSphere();
    const mat=b.cls==='glass'?gm:bldMat('wall');const m=new THREE.Mesh(geo,mat);m.castShadow=b.cls!=='glass';m.receiveShadow=true;m.userData.s=b.s;m.userData.u=b.u;m.userData.cls=b.cls;m.userData.bld=B;g.add(m);parts.push(m);}
  B.parts=parts;return g;}
 function bldShow(B){for(const m of B.parts||[])m.visible=B.stage>=m.userData.s&&B.stage<m.userData.u;B.cutA=null;try{renderer.shadowMap.needsUpdate=true;}catch(e){}}
@@ -3527,9 +3540,9 @@ function bldDispose(B){if(!B.g)return;scene.remove(B.g);for(const m of B.parts||
 /* see inside: the walls and roof of whatever the camera is looking at fade, the floor and furniture stay */
 function bldCut(){if(RT<BLD.cutT)return;BLD.cutT=RT+.12;if(!BLD.list.length)return;const cam=camera.position,tg=controls.target;const vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1;
  for(const B of BLD.list){if(B.stage<3||(B.K.open&&!B.K.roofed)||B.K.fence||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
-  const inWay=along>0&&along<L+r*.4&&lat<r*.8;const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2&&Math.hypot(bx,bz)<40;let want=(inWay||focused)&&!CAVE.on&&!DRM.on?.14:1;
+  const hy=B.__cw?1:0,inWay=along>0&&along<L+r*(.4+hy*.25)&&lat<r*(.8+hy*.2);const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2+hy*.8&&Math.hypot(bx,bz)<40+hy*3;let want=(inWay||focused)&&!CAVE.on&&!DRM.on?.14:1;B.__cw=want<1;
   const cur=B.cutA==null?1:B.cutA;const nx=cur+(want-cur)*.45;const v=Math.abs(nx-want)<.03?want:nx;if(v===cur&&B.cutA!=null)continue;B.cutA=v;
-  for(const m of B.parts){if((m.userData.cls!=='shell'&&m.userData.cls!=='glass')||m.userData.s<3)continue;if(!m.userData.own&&m.userData.cls!=='glass'){m.material=m.material.clone();m.userData.own=1;}const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=v>.6;}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=true;}}}}
+  for(const m of B.parts){if((m.userData.cls!=='shell'&&m.userData.cls!=='glass')||m.userData.s<3)continue;if(!m.userData.own&&m.userData.cls!=='glass'){m.material=m.material.clone();m.userData.own=1;}const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=v>.6&&m.userData.cls!=='glass';}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=m.userData.cls!=='glass';}}}}
 
 /* ---------- a building in the world ---------- */
 function bldFloorY(K,x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),hw=K.w/2,hd=K.d/2;let lo=1e9,hi=-1e9;for(const fx of [-1,-.5,0,.5,1])for(const fz of [-1,-.5,0,.5,1]){const lx=fx*hw,lz=fz*hd;const h=BLD.h0(x+lx*c+lz*s,z-lx*s+lz*c);if(h<lo)lo=h;if(h>hi)hi=h;}return {lo,hi};}
@@ -3543,17 +3556,17 @@ function bldDrop(B){bldDispose(B);bldGridDel(B);const i=BLD.list.indexOf(B);if(i
 /* the parts every site shares: stakes and string, a sign, the slab, piles of timber and stone, a scaffold */
 function bldBase(k,B){const K=B.K,hw=B.hw,hd=B.hd,dip=B.dip;const WOOD='#8a6a44',STONE='#9a958b';
  for(const [x,z] of [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]]){const g=bldGy(B,x,z);k.cyl(.035,.045,.75-g,x,g,z,'#b08a5a',{s:0,u:1,seg:5});}
- for(const [x1,z1,x2,z2] of [[-hw,-hd,hw,-hd],[hw,-hd,hw,hd],[hw,hd,-hw,hd],[-hw,hd,-hw,-hd]]){const L=Math.hypot(x2-x1,z2-z1);k.box(L,.018,.018,(x1+x2)/2,.6,(z1+z2)/2,'#e9dcc0',{s:0,u:1,ry:Math.atan2(-(z2-z1),x2-x1),flat:1});}
+ for(const [x1,z1,x2,z2] of [[-hw,-hd,hw,-hd],[hw,-hd,hw,hd],[hw,hd,-hw,hd],[-hw,hd,-hw,-hd]]){const L=Math.hypot(x2-x1,z2-z1);k.box(L,.035,.035,(x1+x2)/2,.59,(z1+z2)/2,'#e9dcc0',{s:0,u:1,ry:Math.atan2(-(z2-z1),x2-x1),flat:1});}
  // the sign out front stays up until the last day
  const sx=Math.min(hw-.4,(K.doorX||0)+1.3),sz=hd+.75,sy=K.drape?bldGy(B,sx,sz):0;k.cyl(.04,.05,1.15,sx,sy,sz,WOOD,{s:0,u:5,seg:5});k.box(.8,.46,.05,sx,sy+.86,sz+.02,'#e6d3a8',{s:0,u:5});k.box(.6,.07,.02,sx,sy+1.14,sz+.05,K.col||'#b5533c',{s:0,u:5});k.box(.5,.05,.02,sx,sy+1.02,sz+.05,'#7a6a54',{s:0,u:5});k.box(.36,.05,.02,sx-.07,sy+.93,sz+.05,'#7a6a54',{s:0,u:5});
  // slab and its skirt down the slope
- if(!K.noslab){k.box(K.w+.36,dip+.02,K.d+.36,0,-dip-.02,0,STONE,{s:1});k.box(K.w+.1,.05,K.d+.1,0,-.04,0,K.floor||'#8f6f4c',{s:1,c:'in'});}
+ if(!K.noslab){k.box(K.w+.36,dip+.02,K.d+.36,0,-dip-.02,0,STONE,{s:1});k.box(K.w-(K.open?0:.06),.05,K.d-(K.open?0:.06),0,-.03,0,K.floor||'#8f6f4c',{s:1,c:'in'});}
  else if(!K.drape)k.box(K.w+.2,dip+.02,K.d+.2,0,-dip-.05,0,K.ground||'#8a8f6a',{s:1,c:'in'});
  // timber, stone, a sawhorse, a ladder
- const px=-hw-.75,pz=hd-.9,g1=bldGy(B,px,pz);for(let i=0;i<5;i++)k.cyl(.07,.07,1.7,px+(i%3)*.16-.16,g1+Math.floor(i/3)*.13+.07,pz,WOOD,{s:0,u:5,rx:Math.PI/2,seg:6});
+ const px=-hw-.75,pz=hd-.9,g1=bldGy(B,px,pz);for(let i=0;i<5;i++)k.cyl(.09,.09,1.7,px+((i%3)+(i>2?.5:0))*.17-.16,g1+Math.floor(i/3)*.145-.76,pz,WOOD,{s:0,u:5,rx:Math.PI/2,seg:6});
  {const g2=bldGy(B,hw+.75,hd-1.4);for(let i=0;i<6;i++)k.box(.3,.16,.2,hw+.6+(i%2)*.32,g2+Math.floor(i/2)*.16,hd-1.4+((i>>1)%2)*.06,STONE,{s:0,u:4});}
- {const g3=bldGy(B,hw+.75,-hd+1);k.box(.9,.06,.14,hw+.75,g3+.5,-hd+1,WOOD,{s:1,u:5});for(const dx of [-.35,.35])for(const dz of [-.18,.18])k.box(.05,.5,.05,hw+.75+dx,g3,-hd+1+dz,WOOD,{s:1,u:5,rz:dz>0?.0:.0});}
- if(!K.open&&!K.fence){const g4=bldGy(B,-hw-.28,-hd*.3),lh=(K.h||2.5)+.5-g4,nr=6+Math.round(-g4/.5);for(const dx of [-.2,.2])k.box(.05,lh,.05,-hw-.28,g4,-hd*.3+dx,WOOD,{s:2,u:5,rz:-.14});for(let i=0;i<nr;i++)k.box(.05,.04,.42,-hw-.28+(i+1)*lh/(nr+1)*.14,g4+(i+1)*lh/(nr+1),-hd*.3,WOOD,{s:2,u:5});}}
+ {const g3=bldGy(B,hw+.75,-hd+1);k.box(.9,.06,.14,hw+.75,g3+.5,-hd+1,WOOD,{s:1,u:5});for(const dx of [-.35,.35])for(const dz of [-.18,.18])k.box(.08,.5,.08,hw+.75+dx,g3,-hd+1+dz*.8,WOOD,{s:1,u:5,flat:1});}
+ if(!K.open&&!K.fence){const g4=bldGy(B,-hw-.28,-hd*.3),lh=(K.h||2.5)+.5-g4,nr=6+Math.round(-g4/.5);for(const dx of [-.2,.2])k.box(.08,lh,.08,-hw-.3,g4,-hd*.3+dx*1.15,WOOD,{s:2,u:5,rz:-.14,flat:1});for(let i=0;i<nr;i++)k.box(.05,.06,.42,-hw-.28+(i+1)*lh/(nr+1)*.14,g4+(i+1)*lh/(nr+1),-hd*.3,WOOD,{s:2,u:5});}}
 
 /* ---------- choosing a place ---------- */
 function bldObbGap(A,x,z,rot,hw,hd,gap){const c=Math.cos(rot),s=Math.sin(rot);const B={x,z,cos:c,sin:s,hw,hd};const ax=[[A.cos,-A.sin],[A.sin,A.cos],[c,-s],[s,c]];const dx=x-A.x,dz=z-A.z;
@@ -3626,24 +3639,27 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{BLD,BK,bldMem,bldBegin,bldMake,b
 const BC={post:'#6b4a2e',stone:'#9a958b',dark:'#2c2a28',cream:'#efe6d6',wood:'#8a6a44',plank:'#a8875c',iron:'#3a3d42',hay:'#d9b950',white:'#f2efe8',red:'#b5403a',green:'#5f8f58',blue:'#4f6f9a',gold:'#d8a83a',cloth:'#e8dfcf'};
 function bPick(B,arr,salt){return arr[hashStr(B.seed+':'+(salt||''))%arr.length];}
 function bShell(k,B,wall,o){o=o||{};const K=B.K,hw=B.hw,hd=B.hd,h=K.h||2.5,t=.16,dx=K.doorX||0,dw=(K.doorW||1.5)/2,dh=K.doorH||2.02,P=o.trim||BC.post;
- for(const sx of [-1,1])for(const sz of [-1,1])k.box(.2,h,.2,sx*(hw-.09),0,sz*(hd-.09),P,{s:2});
- for(const sz of [-1,1])k.box(K.w,.16,.19,0,h-.16,sz*(hd-.09),P,{s:2});for(const sx of [-1,1])k.box(.19,.16,K.d,sx*(hw-.09),h-.16,0,P,{s:2});
+ for(const sx of [-1,1])for(const sz of [-1,1])k.box(.22,h,.22,sx*(hw-.08),0,sz*(hd-.08),P,{s:2,flat:1});
+ for(const sz of [-1,1])k.box(K.w-.37,.18,.22,0,h-.18,sz*(hd-.08),P,{s:2,flat:1});for(const sx of [-1,1])k.box(.22,.18,K.d-.37,sx*(hw-.08),h-.18,0,P,{s:2,flat:1});
  const nx=Math.max(1,Math.round(K.w/1.3));for(let i=1;i<nx;i++){const x=-hw+i*K.w/nx;k.box(.1,h-.16,.1,x,0,-(hd-.09),P,{s:2,u:3});if(K.nofront||Math.abs(x-dx)>dw+.1)k.box(.1,h-.16,.1,x,0,hd-.09,P,{s:2,u:3});}
  const nz=Math.max(1,Math.round(K.d/1.3));for(let i=1;i<nz;i++){const z=-hd+i*K.d/nz;for(const sx of [-1,1])k.box(.1,h-.16,.1,sx*(hw-.09),0,z,P,{s:2,u:3});}
- k.box(K.w-.22,h,t,0,0,-(hd-t/2),wall,{s:3});for(const sx of [-1,1])k.box(t,h,K.d-.22,sx*(hw-t/2),0,0,wall,{s:3});
- if(!K.nofront){const l0=-hw+.11,l1=dx-dw,r0=dx+dw,r1=hw-.11;if(l1-l0>.05)k.box(l1-l0,h,t,(l0+l1)/2,0,hd-t/2,wall,{s:3});if(r1-r0>.05)k.box(r1-r0,h,t,(r0+r1)/2,0,hd-t/2,wall,{s:3});k.box(dw*2,h-dh,t,dx,dh,hd-t/2,wall,{s:3});
-  for(const s of [-1,1])k.box(.1,dh,.2,dx+s*(dw+.02),0,hd-.09,P,{s:3});k.box(dw*2+.3,.12,.22,dx,dh,hd-.09,P,{s:3});
+ k.box(K.w-.22,h-.09,t,0,0,-(hd-t/2),wall,{s:3});for(const sx of [-1,1])k.box(t,h-.09,K.d-.22,sx*(hw-t/2),0,0,wall,{s:3});
+ if(!K.nofront){const l0=-hw+.11,l1=dx-dw,r0=dx+dw,r1=hw-.11;if(l1-l0>.05)k.box(l1-l0,h-.09,t,(l0+l1)/2,0,hd-t/2,wall,{s:3});if(r1-r0>.05)k.box(r1-r0,h-.09,t,(r0+r1)/2,0,hd-t/2,wall,{s:3});if(h-dh>.13)k.box(dw*2,h-dh-.12,t,dx,dh+.03,hd-t/2,wall,{s:3});
+  for(const s of [-1,1])k.box(.11,dh,.26,dx+s*(dw+.02),0,hd-.08,P,{s:3,flat:1});k.box(dw*2+.3,.12,.3,dx,dh,hd-.08,P,{s:3,flat:1});
   if(!o.noleaf)k.box(.06,dh-.06,dw*2-.14,dx-dw+.07,0,hd-dw-.06,o.door||'#7a4b32',{s:5});}
  // a stone step at the door
  if(!K.nofront)k.box(dw*2+.5,.07,.5,dx,-.06,hd+.3,BC.stone,{s:1});}
 function bWin(k,B,side,a,y,w,h,o){o=o||{};const hw=B.hw,hd=B.hd,T=o.trim||BC.cream;let x,z,ry;if(side==='f'){x=a;z=hd+.012;ry=0;}else if(side==='b'){x=a;z=-hd-.012;ry=0;}else if(side==='l'){x=-hw-.012;z=a;ry=Math.PI/2;}else{x=hw+.012;z=a;ry=Math.PI/2;}
- k.box(w+.16,h+.16,.05,x,y-.08,z,T,{s:3,ry});k.box(w,h,.07,x,y,z,'#9fc4d8',{s:4,ry,c:'glass'});k.box(.04,h,.08,x,y,z,T,{s:4,ry});k.box(w,.04,.08,x,y+h/2-.02,z,T,{s:4,ry});if(o.box)k.box(w+.1,.14,.2,x+(ry?0:0),y-.24,z+(side==='f'?.1:side==='b'?-.1:0),'#8a5a3c',{s:5,ry});}
-function bRafters(k,B,rise,over,alongZ){const K=B.K,h=K.h||2.5,P=BC.wood;if(alongZ){const hw=B.hw+over,len=Math.hypot(hw,rise),ang=Math.atan2(rise,hw);k.box(.12,.12,K.d,0,h+rise-.12,0,P,{s:2,u:4});const n=Math.max(2,Math.round(K.d/1.4));for(let i=0;i<=n;i++){const z=-B.hd+i*K.d/n;for(const s of [-1,1])k.box(len,.09,.09,s*hw/2,h+rise/2-.04,z,P,{s:2,u:4,rz:s*-ang});}}
- else{const hd=B.hd+over,len=Math.hypot(hd,rise),ang=Math.atan2(rise,hd);k.box(K.w,.12,.12,0,h+rise-.12,0,P,{s:2,u:4});const n=Math.max(2,Math.round(K.w/1.4));for(let i=0;i<=n;i++){const x=-B.hw+i*K.w/n;for(const s of [-1,1])k.box(.09,.09,len,x,h+rise/2-.04,s*hd/2,P,{s:2,u:4,rx:s*ang});}}}
+ k.box(w+.16,h+.16,.09,x,y-.08,z,T,{s:3,u:4,ry});k.box(w+.16,h+.16,.09,x,y-.08,z,T,{s:4,ry,c:'glass',win:[w/2,h/2]});if(o.box)k.box(w+.1,.14,.2,x+(ry?0:0),y-.24,z+(side==='f'?.1:side==='b'?-.1:0),'#8a5a3c',{s:5,ry});}
+function bRafters(k,B,rise,over,alongZ){const K=B.K,h=K.h||2.5,P=BC.wood;if(alongZ){const hw=B.hw+over,len=Math.hypot(hw,rise),ang=Math.atan2(rise,hw);k.box(.12,.12,K.d,0,h+rise-.12,0,P,{s:2,u:4});const n=Math.max(2,Math.round(K.d/1.4));for(let i=0;i<=n;i++){const z=-B.hd+i*K.d/n;const e=i===0?-1:i===n?1:0;for(const s of [-1,1])k.box(len,e?.13:.1,e?.24:.11,s*hw/2,h+rise/2-(e?.06:.045),z-e*.07,P,{s:2,u:4,rz:s*-ang,flat:1});}}
+ else{const hd=B.hd+over,len=Math.hypot(hd,rise),ang=Math.atan2(rise,hd);k.box(K.w,.12,.12,0,h+rise-.12,0,P,{s:2,u:4});const n=Math.max(2,Math.round(K.w/1.4));for(let i=0;i<=n;i++){const x=-B.hw+i*K.w/n;const e=i===0?-1:i===n?1:0;for(const s of [-1,1])k.box(e?.24:.11,e?.13:.1,len,x-e*.07,h+rise/2-(e?.06:.045),s*hd/2,P,{s:2,u:4,rx:s*ang,flat:1});}}}
 /* a pitched roof with its ridge along the width (gable ends left and right) or along the depth (gable ends front and back) */
+/* the wall under the end of a roof: its top runs with the rafters */
+function bldGableWall(a,eave,top,d){const b=d/2,Q=[[-a,-.05],[a,-.05],[a,eave],[0,top],[-a,eave]],pos=[],tri=(p,q,r)=>pos.push(...p,...q,...r),v=(i,z)=>[Q[i][0],Q[i][1],z];for(const [i,j,m] of [[0,1,2],[0,2,3],[0,3,4]]){tri(v(i,b),v(j,b),v(m,b));tri(v(i,-b),v(m,-b),v(j,-b));}
+ for(let i=0;i<5;i++){const j=(i+1)%5;tri(v(i,b),v(i,-b),v(j,-b));tri(v(i,b),v(j,-b),v(j,b));}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
 function bRoof(k,B,col,rise,o){o=o||{};const K=B.K,h=K.h||2.5,over=o.over==null?.35:o.over,t=.16;bRafters(k,B,rise,over,!!o.alongZ);
- if(o.alongZ){k.gable(K.w+over*2,rise+.06,K.d+over*2,0,h,0,col,{s:4});const r2=rise*K.w/(K.w+over*2);for(const s of [-1,1])k.gable(K.w-.2,r2,t,0,h,s*(B.hd-t/2),o.wall,{s:3});}
- else{k.gable(K.d+over*2,rise+.06,K.w+over*2,0,h,0,col,{s:4,ry:Math.PI/2});const r2=rise*K.d/(K.d+over*2);for(const s of [-1,1])k.gable(K.d-.2,r2,t,s*(B.hw-t/2),h,0,o.wall,{s:3,ry:Math.PI/2});}
+ if(o.alongZ){k.gable(K.w+over*2,rise+.06,K.d+over*2,0,h,0,col,{s:4});const a=K.w/2-.1,q=rise/(K.w/2+over);for(const s of [-1,1])k.geo(bldGableWall(a,rise-q*a-.03,rise-.03,t),o.wall,0,h,s*(B.hd-t/2),{s:3});}
+ else{k.gable(K.d+over*2,rise+.06,K.w+over*2,0,h,0,col,{s:4,ry:Math.PI/2});const a=K.d/2-.1,q=rise/(K.d/2+over);for(const s of [-1,1])k.geo(bldGableWall(a,rise-q*a-.03,rise-.03,t),o.wall,s*(B.hw-t/2),h,0,{s:3,ry:Math.PI/2});}
  k.box(o.alongZ?.14:K.w+over*2+.06,.1,o.alongZ?K.d+over*2+.06:.14,0,h+rise,0,o.ridge||BC.dark,{s:4});}
 function bChimney(k,x,z,y0,hh,col){k.box(.5,hh,.5,x,y0,z,col||BC.stone,{s:4});k.box(.62,.1,.62,x,y0+hh,z,BC.dark,{s:4});}
 function bSign(k,B,col,o){o=o||{};const K=B.K,dx=K.doorX||0,dh=K.doorH||2.02,y=dh+.2;k.box(o.w||1.5,.46,.07,dx,y,B.hd+.06,BC.cream,{s:5});k.box((o.w||1.5)-.16,.3,.03,dx,y+.08,B.hd+.1,col,{s:5});}
@@ -3939,7 +3955,7 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 {const _hs44=homeSpot;homeSpot=function(o){let h=_hs44(o);try{for(let t=0;t<14&&bldAt(h.x,h.z,2.6);t++){const a=Math.atan2(h.x,h.z)+Rn(-.7,.7),r=Math.min(WR-3,Math.hypot(h.x,h.z)+Rn(-4,5));h={x:+(Math.sin(a)*r).toFixed(2),z:+(Math.cos(a)*r).toFixed(2)};}}catch(e){}return h;};}
 
 /* ---------- every frame, and once a second ---------- */
-function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;
+function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
  for(const o of OBJ.list){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
   if(o.__sy&&(o.held||o.air||o.carried||!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
@@ -3952,7 +3968,8 @@ function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();cons
   if(l&&l.act==='sleep'&&l.stage==='do'&&l.label==='asleep at home'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.__ev&&(l.bn||0)<3&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)>1.6){l.bn=(l.bn||0)+1;l.stage='go';o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;npcGo(o,o.spec.home.x,o.spec.home.z);l.until=T+50;}
   // asleep at home in a real bed
   if(l&&l.stage==='do'&&o.lifeAnim==='lie'&&!o.__sy&&l.act!=='bgo'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)<1.6){const B=BLD.byId.get(+o.spec.homeShared.slice(1));if(B&&B.stage>=5&&bldAt(o.g.position.x,o.g.position.z,0)===B){o.g.position.x=o.spec.home.x;o.g.position.z=o.spec.home.z;o.target=null;o.__sy=isKid(o)?.3:.4;o.g.rotation.y=B.rot;o._yawT=null;}}}
- for(const B of BLD.list){if(!B.glass)continue;let want=0;if(night>.45&&B.stage>=5){if(B.k==='home'){const r=bldResidents(B);want=r.some(o=>bldAt(o.g.position.x,o.g.position.z,0)===B)?(ph==='night'&&r.every(o=>o.life&&o.life.act==='sleep')?.25:.95):.0;}else want=ph==='night'?.3:.9;}const cur=B.glass.emissiveIntensity;if(Math.abs(cur-want)>.01)B.glass.emissiveIntensity=cur+(want-cur)*.35;}
+ for(const B of BLD.list){if(!B.glass)continue;let want=0;                                                                                          // (the light itself follows in bldFrame)
+  if(night>.45&&B.stage>=5){if(B.k==='home'){const r=bldResidents(B);want=r.some(o=>bldAt(o.g.position.x,o.g.position.z,0)===B)?(ph==='night'&&r.every(o=>o.life&&o.life.act==='sleep')?.25:.95):.0;}else want=ph==='night'?.3:.9;}if(want>=(B.gw||0))B.gT=RT+25;else if(RT<(B.gT||0)&&night>.45)want=B.gw;B.gw=want;}
  if(RT>BLD.decT){BLD.decT=RT+5;try{bldDecide(false);}catch(e){softErr('bld decide',e);}for(const B of bldDone('home'))if(!bldResidents(B).length&&RT>(B.__mv||0)){B.__mv=RT+30;try{const fam=bldMoveIn(B);if(fam.length&&here())drama(fam.filter(o=>!isKid(o)).map(o=>o.spec.name).join(' and ')+' moved into the empty home.',true,'🏠');}catch(e){}}}
  if(RT>(BLD.saveT||0)){BLD.saveT=RT+150;if(bldActive().length)saveSoon();}}
 function bldInit(){if(BLD.ready)return;BLD.ready=true;const m=bldMem();const now=NOW();const gap=m.t?now-m.t:0;for(const rec of m.L.slice()){try{if(!BK[rec[1]]){continue;}bldMake(rec);}catch(e){softErr('bld init',e);}}
@@ -4810,7 +4827,7 @@ document.addEventListener('click',e=>{try{if(!e.target||e.target.id!=='voxNote'|
 /* the voice for this line: theirs if it is loaded. If it is not, it starts loading and this once the words show without sound
    (a woman may borrow another woman's voice that is ready). When their voice cannot come at all, or you are speaking with them and it is still on its way,
    Job's engine reads the line, bent well away from his own sound (voxBend). */
-function voxPick(obj,fem){const V=voxPick0(obj,fem);if(V!==true||JV.state!=='ready'||VOICE.tts)return V;let me=false;try{me=qolDirect(obj);}catch(e){}if(!me&&!voxHold()&&!VOX.bad.includes('crowd'))return true;VOX.bent=(VOX.bent||0)+1;return JV;}
+function voxPick(obj,fem){const V=voxPick0(obj,fem);if(V!==true||JV.state!=='ready'||(VOICE.tts&&!TLK.force))return V;let me=false;try{me=qolDirect(obj);}catch(e){}if(!me&&!voxHold()&&!VOX.bad.includes('crowd'))return true;VOX.bent=(VOX.bent||0)+1;return JV;}
 function voxBend(obj,st){const s=(obj&&obj.spec)||{},a=s.age_stage,kid=a==='baby'||a==='child',h=k=>(hashStr((s.name||'someone')+'|'+k)%1000)/1000,C=voxChar(obj);
  const r=kid?1.44+h('bend')*.12:obj.fem?1.27+h('bend')*.1:h('bend')<.45?.8+h('bend')*.14:1.1+h('bend')*.08;   // [how much higher or lower than Job]: children, women, deep men, light men; nobody near his own pitch
  return Object.assign({},st,{rate:r,len:clamp(r*C.l,.8,1.6),noise:C.n!=null?C.n:.667,gain:(st.gain||1)*C.g*(r<1?1.1:.95)});}
@@ -6034,7 +6051,7 @@ function qolBig(icon,text){const t=String(text||''),i=String(icon||'');return QO
 .q62e{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid rgba(127,127,127,.12)}.q62e .i{flex:none;width:22px;text-align:center}.q62e .x{flex:1;font:600 14px/1.35 Nunito,system-ui}.q62e .t{flex:none;font:700 11px Nunito,system-ui;opacity:.5}`;document.head.appendChild(st);}
 function qolBub(o){return NB.find(x=>x.o===o);}
 function qolInView(o){try{const p=o.g.position;if(camera.position.distanceTo(p)>30)return false;const c=(QOL.v||(QOL.v=new THREE.Vector3())).set(p.x,p.y+1.6,p.z).project(camera);return c.z<1&&Math.abs(c.x)<1.05&&Math.abs(c.y)<1.05;}catch(e){return true;}}
-function qolDirect(o){try{return o===TALKTO.o||(INC.on&&INC.talk===o);}catch(e){return false;}}                      // you are speaking with this person
+function qolDirect(o){try{return !!o&&(o===TALKTO.o||o===TLK.due)||(INC.on&&INC.talk===o);}catch(e){return false;}}                      // you are speaking with this person
 function qolReal(o){try{return !!(QOL.you||qolDirect(o)||o.talking||o.held||o.air||(INC.on&&INC.o===o)||(o===QOL.touch&&RT-QOL.touchT<12));}catch(e){return false;}}   // said to you, or by someone you are speaking with, holding, or have just tapped
 {const _om62=openObjMenu;openObjMenu=function(o){try{if(o&&o.person){QOL.touch=o;QOL.touchT=RT;}}catch(e){}return _om62.apply(this,arguments);};}
 function npcSayYou(o,text,dur,force){QOL.you=1;try{return npcSay(o,text,dur,force);}finally{QOL.you=0;}}                  // a line said to you while you walk among them      // you are speaking with them, or your hand is on them
@@ -6372,7 +6389,7 @@ function murGreet(o){const s=o.spec,l=o.life,fa=villagerFaith(o),old=(s.heard||[
  if(fa>30)return pick(old?['I\'m here. I\'m listening.','You came back. I hoped you would.','Yes? What is it you need?']:['You… you\'re speaking to me?','I\'m here. I hear you.','Me? You want me?']);
  if(fa<-25)return pick(old?['You again. Go on, then.','What do you want this time?']:['So it talks. What do you want?','I don\'t want any trouble with you.']);
  return pick(old?['Oh! Hello again.','There you are. What is it?','Yes? I\'m listening.']:['Who… is that the sky?','Hello? Is somebody up there?','Is that for me?']);}
-{const _st65=startTalk;startTalk=function(o){const was=TALKTO.o,r=_st65.apply(this,arguments);try{if(o&&o.alive&&TALKTO.o===o&&(was!==o||RT-(o.__gr||-99)>45)){o.__gr=RT;try{audioInit();}catch(e){}voxOwn(o);if(!VOICE.tts)voxWant(voxKey(o)||'crowd',o.fem);const g=murGreet(o);if(g)setTimeout(()=>{if(TALKTO.o===o&&!TALKTO.busy&&!(o.speakUntil>T))npcSayYou(o,g,2.8,true);},250);}}catch(e){}return r;};}
+{const _st65=startTalk;startTalk=function(o){const was=TALKTO.o,r=_st65.apply(this,arguments);try{if(o&&o.alive&&TALKTO.o===o&&(was!==o||RT-(o.__gr||-99)>12)){o.__gr=RT;try{audioInit();}catch(e){}voxOwn(o);if(!VOICE.tts)voxWant(voxKey(o)||'crowd',o.fem);const g=murGreet(o);if(g)setTimeout(()=>{if(TALKTO.o===o&&!TALKTO.busy&&!TLK.due)npcSayYou(o,g,2.8,true);},250);}}catch(e){}return r;};}
 /* ---- "Hey Mara, …" goes to Mara ---- */
 function murCalled(text){const m=/^\s*(?:(?:hey|hi|hello|yo|oi|good (?:morning|evening|day|night))[ ,]+|@)([A-Za-z][\w'’-]*(?: [A-Z][\w'’-]*){0,2})\s*([,!.?:]|$)?/i.exec(String(text||''));if(!m)return null;const said=m[1].toLowerCase();if(/^(job|sir job|there|everyone|you|god|my|man|buddy|friend|all)\b/.test(said)||said.startsWith(heirName().toLowerCase().split(' ')[0]))return null;
  const P=people().filter(o=>!isBaby(o)),full=P.filter(o=>{const n=String(o.spec.name||'').toLowerCase();return n&&(said===n||said.startsWith(n+' ')||n.startsWith(said+' '));}),C=full.length?full:P.filter(o=>pdKey(o)===said.split(' ')[0]);if(!C.length)return null;return C.sort((a,b)=>pdDist(a)-pdDist(b))[0];}

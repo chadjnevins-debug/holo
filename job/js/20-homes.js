@@ -140,6 +140,7 @@ function ydBeast(p,o,rad){if(o.hostile||!o.__bs||o.__bs.r<.2)return;ydFence(p,o,
 const PTH={c:.4,h:30,n:61,st:null,g:null,f:null,t:0,cnt:0,none:0,ms:0};
 function pthShut(x,z,m,S,G,self){if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.2))||plcWet(x,z,.15))return true;for(const c of colNear(solidObstacles(),x,z)){if(c.o&&c.o===self)continue;const d2=(c.x-x)**2+(c.z-z)**2,k=c.r+m;if(d2>=k*k)continue;if((c.x-G.x)**2+(c.z-G.z)**2<k*k||(c.x-S.x)**2+(c.z-S.z)**2<(c.r-.05)**2)continue;return true;}
  const a=bldNear(x,z);if(a)for(const B of a){if(B.stage<3||B.K.open)continue;const [lx,lz]=bldLocal(B,x,z);if(Math.abs(lx)>B.hw+.4||Math.abs(lz)>B.hd+.4)continue;for(const w of bldWalls(B)){const ex=w[2]-w[0],ez=w[3]-w[1];let t=((lx-w[0])*ex+(lz-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((lx-w[0]-ex*t)**2+(lz-w[1]-ez*t)**2<.085)return true;}}
+ for(const B of STG.bld){if(Math.abs(x-B.x)>6||Math.abs(z-B.z)>6||!stgIsStage(B))continue;const w=stgBack(B),ex=w[2]-w[0],ez=w[3]-w[1];let t=((x-w[0])*ex+(z-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((x-w[0]-ex*t)**2+(z-w[1]-ez*t)**2<.105)return true;}
  for(const Y of ydNear(x,z)){if(!Y.f)continue;const r=Math.hypot(x-Y.x,z-Y.z);if(Math.abs(r-Y.r)<.29){const [lx,lz]=ydLoc(Y,x,z);if(Math.abs(Math.atan2(lx,lz))>YD.gp-.06)return true;}}return false;}
 function gridPath(o,sx,sz,tx,tz,rad){const t0=performance.now(),C=PTH.c,H=PTH.h,N=PTH.n,NN=N*N,m=Math.max(.24,Math.min(.8,rad||.24))+.03;if(!PTH.st){PTH.st=new Uint8Array(NN);PTH.g=new Float32Array(NN);PTH.f=new Float32Array(NN);PTH.p=new Int16Array(NN);PTH.q=[];}
  const st=PTH.st,g=PTH.g,f=PTH.f,P=PTH.p,Q=PTH.q,S={x:sx,z:sz},G={x:tx,z:tz};st.fill(0);Q.length=0;const X=i=>sx+(i%N-H)*C,Z=i=>sz+((i/N|0)-H)*C,gi=Math.round((tx-sx)/C),gj=Math.round((tz-sz)/C),inW=Math.abs(gi)<H&&Math.abs(gj)<H,goal=inW?(gj+H)*N+gi+H:-1,s0=H*N+H;
@@ -156,6 +157,28 @@ function gridPath(o,sx,sz,tx,tz,rad){const t0=performance.now(),C=PTH.c,H=PTH.h,
 /* a way for whoever is stuck; false when there is none or somebody else is being helped just now */
 function pthFor(o,tx,tz){if(RT<PTH.t)return 0;PTH.t=RT+.1;const p=o.g.position,L=gridPath(o,p.x,p.z,tx,tz,o.person?.24:(o.radius||.3)*.7);if(!L||!L.length)return -1;if(o.person){o.__path={L,i:0,x:tx,z:tz,t:T+6+L.length*4,b:T};if(o.__nav)o.__nav.wp=null;}else{let v=null;for(let i=L.length-1;i>=0;i--)v={x:L[i].x,z:L[i].z,t:T+30,nx:v};o.__via=v;}return 1;}
 {const _nw=npcWalk;npcWalk=function(o,p,d,dist,dt){const P=o.__path;if(P&&!(o.__wait>T)){const t=o.target;if(!t||(t.x-P.x)**2+(t.z-P.z)**2>.6||T>P.t||o.held||o.air)o.__path=null;else{while(P.i<P.L.length&&(P.L[P.i].x-p.x)**2+(P.L[P.i].z-p.z)**2<.1)P.i++;if(P.i>=P.L.length)o.__path=null;else{const w=P.L[P.i],l=Math.hypot(w.x-p.x,w.z-p.z)||1;d.x=(w.x-p.x)/l;d.z=(w.z-p.z)/l;o._bt=T;const Y=ydAt(p.x,p.z);if(Y&&Math.hypot(p.x-Y.x,p.z-Y.z)<1.5&&homeRec(o)===Y.rec){o.__vy=Y;o.__vyT=T+1;}return npcWalk0(o,p,d,Math.max(l,Math.min(dist,1.2)),dt);}}}return _nw.apply(this,arguments);};}
+/* ---------- nobody runs on the spot ----------
+   The way round houses and the way round fenced yards are two rules, and at some corners each sent people back to where the other had just sent them from: legs running, turning left and right,
+   getting nowhere, for as long as it took. The checks for being stuck never noticed, because at every moment they were moving. Now each walk is measured over a good second: how far the legs went
+   against how far the person got. Whoever is not getting anywhere stands still, looks, and takes a real path; where there is none, they give it up instead of marching on. */
+const WLK={path:0,none:0,gave:0,put:0,wait:0,ms:0,n:0};
+function wlkGive(o,p,t,near){WLK.gave++;o.__path=null;o.__wd=null;o._v=0;const l=o.life,busy=o.__pair||o.__story||o.__ev||o.talking;
+ if(!near&&!homeSeen(p.x,p.z)&&!homeSeen(t.x,t.z)&&!bldAt(t.x,t.z,.25)&&!plcWet(t.x,t.z,.2)){p.x=t.x;p.z=t.z;o.__px=null;o.__yv=null;o.__gT=-9;WLK.put++;near=true;}      // nobody is looking: they have found their way
+ o.target=null;o.moving=false;o._tg=null;if(near||busy||!l)return;if(l.stage==='go'){l.stage='idle';l.act=null;l.wait=T+Rn(3,8);}}
+{const _nw=npcWalk;npcWalk=function(o,p,d,dist,dt){const t=o.target,v=_nw.apply(this,arguments);if(!t||o.target!==t||o.held||o.air||o.__sea||o.hostile){o.__wd=null;return v;}
+ let W=o.__wd;const Z=o.__wz&&(o.__wz.x-t.x)**2+(o.__wz.z-t.z)**2<1.5&&T<o.__wz.t?o.__wz:null;                                                                        // a place that took a real path a moment ago
+ if(!W||T-W.l>.6)W=o.__wd={tx:t.x,tz:t.z,x:p.x,z:p.z,t:T,l:T,w:0,want:Z&&dist>1.4?1:0,none:0,bad:0,ch:0,T0:T,X0:p.x,Z0:p.z,w0:0};
+ else if((W.tx-t.x)**2+(W.tz-t.z)**2>1.5){W.tx=t.x;W.tz=t.z;W.ch++;W.none=0;}                                                                                                // (where they are going moves too: somebody they follow, or a mind that changes every moment)
+ W.l=T;if(o.__wait>T&&!W.want){W.x=p.x;W.z=p.z;W.t=T;W.w=0;return v;}W.w+=v*dt;W.w0+=v*dt;
+ if(W.want){const t0=performance.now(),r=pthFor(o,t.x,t.z);if(r){WLK.ms+=performance.now()-t0;WLK.n++;W.want=0;W.x=p.x;W.z=p.z;W.t=T;W.w=0;if(r>0){WLK.path++;o.__wz={x:t.x,z:t.z,t:T+30};}else{WLK.none++;if(++W.none>1||dist<2.2)wlkGive(o,p,t,dist<2.2);else W.t=T+.8;}}
+  else if(W.stop){WLK.wait++;o.__wait=T+.12;o._v=0;return 0;}return v;}
+ if(Z&&!o.__path&&dist>1.6&&T-W.t>.3){W.want=1;W.stop=0;return v;}                                                                                                     // the next stretch of a long way
+ if(o.__flip===T&&!o.__path&&dist>1.3){W.want=1;W.stop=1;return v;}
+ if(T-W.T0>3.4){const far=Math.hypot(p.x-W.X0,p.z-W.Z0);if(W.w0>3&&far<W.w0*.25&&!o.__path&&dist>1.3&&!W.want){W.want=1;W.stop=1;}W.T0=T;W.X0=p.x;W.Z0=p.z;W.w0=0;if(W.want)return v;}
+ if(T-W.t<.95)return v;const net=Math.hypot(p.x-W.x,p.z-W.z);
+ if(W.w>.6&&net<W.w*.42){W.bad++;if(W.ch>2){W.ch=0;W.x=p.x;W.z=p.z;W.t=T+1;W.w=0;o.__wait=T+Rn(.8,1.8);o._v=0;WLK.hold=(WLK.hold||0)+1;return 0;}if(dist<1.3||W.bad>4){wlkGive(o,p,t,dist<2.2);return 0;}o.__path=null;if(o.__nav)o.__nav.wp=null;W.want=1;W.stop=1;}else if(W.bad&&net>W.w*.8)W.bad-=.25;
+ W.ch=0;W.x=p.x;W.z=p.z;W.t=T;W.w=0;return v;};}
+setTimeout(()=>{try{Object.assign(window.__JOB,{WLK,PTH});}catch(e){}},0);
 /* and the same for Job, before he gives up */
 {const _bj=bldJobWay;bldJobWay=function(){const c=KS.cur;if(c&&c.t==='walk'&&KS.mode==='normal'&&!KS.riding&&typeof c.x==='number'){let P=c.__path;if(P&&(c.__wx!==c.x||c.__wz!==c.z))P=c.__path=null;
    if(!P&&c.bestT!=null&&c.el-c.bestT>.9&&!c.__pt&&RT>=PTH.t){c.__pt=(c.__pt||0)+1;const gx=c.__ox!=null?c.__ox:c.x,gz=c.__oz!=null?c.__oz:c.z,L=gridPath(null,KS.pos.x,KS.pos.z,gx,gz,.26);PTH.t=RT+.1;if(L&&L.length){P=c.__path={L,i:0};c.__ox=gx;c.__oz=gz;c.bestD=null;}}

@@ -46,7 +46,9 @@ addEventListener('resize',rz);addEventListener('orientationchange',rz);if(window
 if(window.visualViewport){const vv=window.visualViewport;const u=()=>{const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty('--kb',kb+'px');};vv.addEventListener('resize',u);vv.addEventListener('scroll',u);}
 resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
-function render(){if(DRM.on){renderer.render(DRM.scene,camera);return;}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
+/* how close to the lens things may come: with a hair's breadth for a camera that stands twenty metres back, two surfaces a finger apart could not be told apart across the village, and flickered */
+function camNear(){let n=.05;if(!INC.on&&!FREECAM.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>9?.4:d>5?.2:d>3?.1:.05;}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
+function render(){if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
 function skillWord(v){return v<20?'novice':v<40?'learning':v<60?'capable':v<80?'skilled':'master';}

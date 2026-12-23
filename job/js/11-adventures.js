@@ -334,7 +334,7 @@ Your talk with the god so far:\n${hist}
 ${SET_MATURE?'Mature mode is on (adult player): you may swear and be blunt; keep any intimacy non-explicit.':'Keep it family friendly.'}
 Reply in character, spoken aloud, 1-3 short sentences, plain words like a real person (no stage directions, no asterisks). Answer what the god just said, from your own life: use names and things that really happened when they fit, and do not invent deaths, births or marriages. You can be awed, scared, angry, funny, grateful, suspicious, ask for something, or ask something back.${isKid(o)?' You are a child: talk like one, short, direct and curious.':''} Never mention being an AI.
 Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
-  for(let i=0;i<2&&!reply;i++){try{if(i)await new Promise(r=>setTimeout(r,1500));const r=await withTO(AI.fn(prompt,aiNow({cache:false})),25000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}
+  for(let i=0;i<2&&!reply;i++){try{if(i)await new Promise(r=>setTimeout(r,1500));const r=await withTO(AI.fn(prompt,aiNow({cache:false,modelTier:'default',effort:'low'})),i?12000:20000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}
    catch(e){why=String(e&&e.code||'');if(/rate_limited|session_expired|not_granted|capability/.test(why))break;}}
   TALKTO.busy=false;chip(false);}
  if(!o.alive)return;const real=!!reply;
