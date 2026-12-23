@@ -70,32 +70,44 @@ const PONDC={x:5.6,z:-2.2,r:2.6};const MTNS=[];const LAKEC={x:0,z:0,r:Math.min(1
 function lakeInit(){if(LAKEC.ok)return;LAKEC.ok=true;const aSet=Math.atan2(SET.x,SET.z);const d=WR*.68;let best=null,bs=-1e9;
  for(let a=0;a<TAU;a+=.15){const x=Math.sin(a)*d,z=Math.cos(a)*d;const camp=Math.hypot(x+1.3,z-3.7),pond=Math.hypot(x-5.6,z+2.2),oak=Math.hypot(x+.6*(WR+2),z+.8*(WR+2));const sc=Math.min(camp,pond)+Math.abs(wrapA(a-aSet))*4-(oak<LAKEC.r+6?40:0);if(sc>bs){bs=sc;best=[x,z];}}
  LAKEC.x=best[0];LAKEC.z=best[1];LAKEC.h=heightRaw(LAKEC.x,LAKEC.z);}
-function mtnInit(){if(MTNS.length)return;const aSet=Math.atan2(SET.x,SET.z);const base=WR+40;for(let i=0;i<7;i++){let a=i/7*TAU+.35;if(Math.abs(wrapA(a-aSet))<.55)a+=.8;const d=Math.min(165,base+(i%2)*32+(i%3)*14);MTNS.push({x:Math.sin(a)*d,z:Math.cos(a)*d,R:30+(i%3)*9,H:36+((i*5)%3)*14+(i%2)*9,a});}}
-function heightAt(x,z){mtnInit();lakeInit();let h=heightRaw(x,z);const dp=Math.hypot(x-PONDC.x,z-PONDC.z),RP=PONDC.r+1.2;if(dp<RP){const t=1-dp/RP;h-=.7*Math.min(1,t*1.6)*(.6+.4*t);}
+/* past the edge of the village (R0) the land no longer climbs like a bowl and has no cones on it. On three sides it rolls on as soft hills with woods; toward the sunset it
+   falls away to the sea. MTNS are the few high hills one can be carried to: they stand well back, too low and too far off for the
+   camera to run into. The real mountains are part of the sky (17-land.js) and can never be reached. Inside R0 every height is exactly as it always was. */
+const R0=WR+6,COAST={y:null,a:Math.atan2(SET.x,SET.z)};
+function coastInit(){if(COAST.y!=null)return;let m=1e9;for(let a=-.95;a<=.95;a+=.06)for(let r=WR*.8;r<=WR+9;r+=2)m=Math.min(m,heightBase(Math.sin(COAST.a+a)*r,Math.cos(COAST.a+a)*r));COAST.y=m-1.1;}
+function coastK(x,z,o){return smooth(1.42,.86,Math.abs(wrapA(Math.atan2(x,z)-COAST.a))+(vn(x*.021+40,z*.021)-.5)*.5-Math.min(.3,o*.0011));}   // 1 where the sea is, 0 on the land's side
+function mtnInit(){if(MTNS.length)return;const back=COAST.a+Math.PI,add=(a,d,R,H)=>MTNS.push({x:Math.sin(a)*d,z:Math.cos(a)*d,R,H,a});
+ [[-1.12,98,42,11],[-.34,120,50,15],[.3,96,40,11],[1.1,114,46,13]].forEach(q=>add(back+q[0],WR+q[1],q[2],q[3]));}
+function heightAt(x,z){if(COAST.y==null){mtnInit();coastInit();lakeInit();}let h=heightRaw(x,z);const dp=Math.hypot(x-PONDC.x,z-PONDC.z),RP=PONDC.r+1.2;if(dp<RP){const t=1-dp/RP;h-=.7*Math.min(1,t*1.6)*(.6+.4*t);}
  const dl=Math.hypot(x-LAKEC.x,z-LAKEC.z),RL=LAKEC.r+1.4;if(dl<LAKEC.r+5){h=lerp(h,LAKEC.h,smooth(LAKEC.r+5,LAKEC.r+.5,dl));if(dl<RL){const t=1-dl/RL;h-=3.4*Math.min(1,t*1.5)*(.55+.45*t);}}
- for(const m of MTNS){const d=Math.hypot(x-m.x,z-m.z);if(d<m.R){const t=1-d/m.R;h+=m.H*Math.pow(t,1.55)*(.82+.36*vn(x*.11+m.a,z*.11));}}return h;}
-function heightRaw(x,z){
-  const r=Math.hypot(x,z);
+ if(x*x+z*z>R0*R0)for(const m of MTNS){const d=Math.hypot(x-m.x,z-m.z);if(d<m.R){const t=1-d/m.R;h+=m.H*t*t*(3-2*t)*(.88+.24*vn(x*.09+m.a,z*.09));}}return h;}
+function heightRaw(x,z){const h=heightBase(x,z),r=Math.hypot(x,z);if(r<=R0||COAST.y==null)return h;const o=r-R0,c=coastK(x,z,o);
+  return lerp(h+smooth(4,64,o)*(vn(x*.017+5,z*.017)*8+vn(x*.047,z*.047+2)*3.4-3.4)-smooth(50,240,o)*9,COAST.y-8,c*smooth(5,44,o));}
+function heightBase(x,z){
+  let r=Math.hypot(x,z),k=1;if(r>R0){const e=R0+15*(1-Math.exp((R0-r)/15));k=e/r;r=e;}
   let h=(vn(x*.07+3,z*.07)-.5)*2.4+(vn(x*.22,z*.22+7)-.5)*.45;
   h*=smooth(5,17,r);
   h+=Math.max(0,r-28)*.2*(.55+.45*vn(x*.04,z*.04));
-  const along=x*SET.x+z*SET.z;
+  const along=(x*SET.x+z*SET.z)*k;
   if(along>18)h-=(along-18)*.42*smooth(18,60,along);
   return h;
 }
 const gY=(x,z)=>heightAt(x,z);
 
 /* ================= sky ================= */
-const SU={uTop:{value:new THREE.Color()},uHorizon:{value:new THREE.Color()},uCloudBase:{value:new THREE.Color()},uCloudLit:{value:new THREE.Color()},uSunColor:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},uMoonDir:{value:new THREE.Vector3(-.28,.42,-1).normalize()},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uCover:{value:.5},uFlash:{value:0},uRain:{value:0},uSnow:{value:0}};
+const SU={uTop:{value:new THREE.Color()},uHorizon:{value:new THREE.Color()},uCloudBase:{value:new THREE.Color()},uCloudLit:{value:new THREE.Color()},uSunColor:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},uMoonDir:{value:new THREE.Vector3(-.28,.42,-1).normalize()},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uCover:{value:.5},uFlash:{value:0},uRain:{value:0},uSnow:{value:0},uFogC:{value:scene.fog.color},uLs:{value:new Float32Array(4)},uSpace:{value:0}};
 const skyMat=new THREE.ShaderMaterial({uniforms:SU,side:THREE.BackSide,depthWrite:false,fog:false,
 vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
-fragmentShader:`uniform vec3 uTop,uHorizon,uCloudBase,uCloudLit,uSunColor,uSunDir,uMoonDir;uniform float uTime,uNight,uDusk,uCover,uFlash,uRain,uSnow;varying vec3 vDir;
-float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+fragmentShader:`uniform vec3 uTop,uHorizon,uCloudBase,uCloudLit,uSunColor,uSunDir,uMoonDir;uniform float uTime,uNight,uDusk,uCover,uFlash,uRain,uSnow,uSpace;uniform vec3 uFogC;uniform vec4 uLs;varying vec3 vDir;
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+float fbm3(vec2 p){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v+.06;}
 void main(){
  vec3 d=normalize(vDir);float h=d.y;float hh=max(h,0.);
+ float ws=max(dot(d,uSunDir),0.);ws*=ws;vec3 und=mix(mix(uFogC,uLs.rgb,uLs.a*ws*ws),uHorizon*.6,uSpace)+vec3(.8,.85,1.)*uFlash;   // the haze on the horizon: the very colour the far land melts into
+ if(h<-.03){gl_FragColor=vec4(und,1.);return;}
  vec3 col=mix(uHorizon,uTop,pow(smoothstep(0.,.65,hh),.55));
  vec2 sh=normalize(uSunDir.xz+vec2(1e-4));vec2 dh=normalize(d.xz+vec2(1e-4));
  float az=dot(sh,dh)*.5+.5;
@@ -110,21 +122,22 @@ void main(){
  float cres=disc*(1.-disc2);
  float moonVis=max(uNight,uDusk*.35)*(1.-uRain*.9);
  vec2 cp=d.xz/(hh+.14)*1.1+vec2(uTime*.006,uTime*.0025);
- float n=fbm(cp*1.25);
- float c=smoothstep(1.-uCover-.12,1.-uCover+.28,n)*smoothstep(0.,.09,h);
+ cp*=.62;float n=fbm(cp);
+ float c=smoothstep(1.-uCover-.1,1.-uCover+.16,n)*smoothstep(.015,.1,h);
+ float puff=c>.003?clamp((n-fbm3(cp+sh*.2))*2.6+.55,0.,1.):0.;      // the side of each heap that faces the sun is bright, the other in shade
  float sd=max(dot(d,uSunDir),0.);
  float lit=pow(dot(d,uSunDir)*.5+.5,2.6);
  lit=clamp(lit+(1.-hh)*.38*uDusk,0.,1.);
  float edge=1.-smoothstep(.0,.6,c);
- vec3 cc=mix(uCloudBase,uCloudLit,clamp(lit*(.4+.6*edge),0.,1.));
+ vec3 cc=mix(uCloudBase,uCloudLit,clamp(lit*(.3+.35*edge)+puff*.62,0.,1.));
  col+=vec3(.82,.88,1.)*st*starVis*1.7*(1.-c);
  col+=vec3(.95,.96,1.)*cres*2.4*moonVis*(1.-c*.8);
  col+=vec3(.45,.55,.9)*pow(max(md,0.),700.)*.5*moonVis;
  col=mix(col,cc,c*.92);
  float above=smoothstep(-.04,.02,uSunDir.y);
  col+=uSunColor*(pow(sd,6.)*.18*uDusk+pow(sd,60.)*.3+pow(sd,1100.)*6.)*above*(1.-c*.7)*(1.-uRain*.85);
- col=mix(col,uHorizon*mix(.55,1.,uSnow),smoothstep(0.,-.12,h)); // under the horizon: dark over a green land, light as the horizon over a snowy one
- col+=vec3(.8,.85,1.)*uFlash;
+ col+=vec3(.8,.85,1.)*uFlash;col=mix(und,col,smoothstep(-.02,.085,h));
+ col+=vec3(.03,.062,.125)*uNight*exp(-hh*5.5)*smoothstep(-.004,.016,h)*(1.-uSpace)*(1.-uRain*.8);   // the last light along the edge of the night: hills, sails and the line of the sea stand out against it
  gl_FragColor=vec4(col,1.);
 }`});
 const skyGeo=new THREE.SphereGeometry(400,48,24);
@@ -160,20 +173,31 @@ const boltLight=new THREE.PointLight(0xcfe0ff,0,30,2);scene.add(boltLight);
 const campLight=new THREE.PointLight(0xff8a3a,0,8,1.6);scene.add(campLight);   // the campfire's light exists from the first frame (dark until the fire is built), so the number of lights never changes during play
 
 /* ================= ground ================= */
-const groundGeo=new THREE.PlaneGeometry(440,440,MOBILE?190:240,MOBILE?190:240);groundGeo.rotateX(-Math.PI/2);
+const EDGE={half:440,r0:235,r1:425,u:{value:new THREE.Vector4(235,425,0,255)}};      // the far land melts into the haze between r0 and r1. z: how far up in space we look from, w: the size of the globe below
+const groundGeo=(()=>{const st=440/(MOBILE?190:240),n0=Math.ceil((WR+18)/st),L=[0];let v=0,w=st;for(let i=1;v<EDGE.half;i++){if(i>n0)w*=1.13;v+=w;L.push(Math.min(v,EDGE.half));}
+ const ax=L.slice(1).reverse().map(q=>-q).concat(L),n=ax.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1);g.rotateX(-Math.PI/2);
+ const p=g.attributes.position,uv=g.attributes.uv;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i;p.setXYZ(k,ax[i],0,ax[j]);uv.setXY(k,ax[i]/440+.5,.5-ax[j]/440);}
+ const ix=g.index.array,keep=[];for(let i=0;i<ix.length;i+=3){let far=true;for(let c=0;c<3;c++)if(Math.hypot(p.getX(ix[i+c]),p.getZ(ix[i+c]))<EDGE.r1+6)far=false;if(!far)keep.push(ix[i],ix[i+1],ix[i+2]);}g.setIndex(keep);return g;})();   // the same grid lines as ever inside, so every floor and foot stays where it was
+function woodsK(x,z){return smooth(.5,.64,vn(x*.026+11,z*.026+4)*.68+vn(x*.083,z*.083+8)*.32);}      // where the far woods stand
 {const p=groundGeo.attributes.position;const col=[];const a=LC('#3d7524'),b=LC('#5a9a30'),far=LC('#2e5a22'),dry=LC('#8a9c3c');const tmp=new THREE.Color();
-const rock=LC('#6f6a62'),snow=LC('#f2f5fa'),sand=LC('#8f8366'),mud=LC('#4a4436');for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const hy=heightAt(x,z);p.setY(i,hy);const r=Math.hypot(x,z);tmp.copy(a).lerp(b,vn(x*.3,z*.3)).lerp(dry,vn(x*.08+9,z*.08)*.35).lerp(far,smooth(14,60,r));const raw=heightRaw(x,z),mt=hy-raw;if(mt>2)tmp.lerp(rock,smooth(2,12,mt)*.9);if(mt>20)tmp.lerp(snow,smooth(20+vn(x*.2,z*.2)*6,30,mt));const dp=Math.hypot(x-PONDC.x,z-PONDC.z);if(dp<PONDC.r+1.4)tmp.lerp(dp<PONDC.r-.3?mud:sand,smooth(PONDC.r+1.4,PONDC.r-.2,dp)*.85);const dl=Math.hypot(x-LAKEC.x,z-LAKEC.z);if(dl<LAKEC.r+2.2)tmp.lerp(dl<LAKEC.r-.4?mud:sand,smooth(LAKEC.r+2.2,LAKEC.r-.2,dl)*.9);col.push(tmp.r,tmp.g,tmp.b);}
+const rock=LC('#75706a'),sand=LC('#8f8366'),mud=LC('#4a4436'),beach=LC('#c9b483'),gold=LC('#a9a544'),lush=LC('#4c8a2e'),wood=LC('#24491f'),heath=LC('#7d6a8e');
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const hy=heightAt(x,z);p.setY(i,hy);const r=Math.hypot(x,z);tmp.copy(a).lerp(b,vn(x*.3,z*.3)).lerp(dry,vn(x*.08+9,z*.08)*.35).lerp(far,smooth(14,60,r));
+ const o=r-R0;if(o>-8){const k=smooth(-8,26,o),m1=vn(x*.021+31,z*.021+6),m2=vn(x*.05+3,z*.05+17);
+  tmp.lerp(lush,k*.75).lerp(gold,k*smooth(.5,.78,m1*.65+m2*.35)*.7).lerp(wood,smooth(0,30,o)*woodsK(x,z)*.78);
+  for(let j=0;j<MTNS.length;j++){const m=MTNS[j],d=Math.hypot(x-m.x,z-m.z);if(d<m.R)tmp.lerp(heath,smooth(.25,.85,1-d/m.R)*(.35+.5*m2));}
+  tmp.lerp(beach,smooth(COAST.y+2.3,COAST.y+.7,hy)*.92).lerp(sand,smooth(COAST.y,COAST.y-3,hy)*.7);}
+ const dp=Math.hypot(x-PONDC.x,z-PONDC.z);if(dp<PONDC.r+1.4)tmp.lerp(dp<PONDC.r-.3?mud:sand,smooth(PONDC.r+1.4,PONDC.r-.2,dp)*.85);const dl=Math.hypot(x-LAKEC.x,z-LAKEC.z);if(dl<LAKEC.r+2.2)tmp.lerp(dl<LAKEC.r-.4?mud:sand,smooth(LAKEC.r+2.2,LAKEC.r-.2,dl)*.9);col.push(tmp.r,tmp.g,tmp.b);}
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));groundGeo.computeVertexNormals();}
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const im=x.createImageData(128,128);for(let i=0;i<128*128;i++){const v=222+Math.random()*33;im.data[i*4]=v;im.data[i*4+1]=v;im.data[i*4+2]=v;im.data[i*4+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(140,140);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():1);return t;})()}));
 ground.receiveShadow=true;scene.add(ground);
 
-/* mountains */
-{const segs=200,rows=[[150,-14,0],[168,1,1],[188,.8,.85],[215,.55,.6]];const pos=[],idx=[];const aSet=Math.atan2(SET.x,SET.z);
-const ridge=a=>{const da=Math.abs(wrapA(a-aSet));return (26+60*vn(a*3.2,1)+26*vn(a*9,5)+8*vn(a*23,3))*(.4+.6*smooth(.05,.7,da));};
-for(let i=0;i<=segs;i++){const a=i/segs*TAU;const rg=ridge(a);for(const [r,hy,f] of rows){const y=hy<0?hy:rg*hy*f+(f===0?0:-6);pos.push(Math.sin(a)*r,y,Math.cos(a)*r);}}
-const rc=rows.length;for(let i=0;i<segs;i++)for(let j=0;j<rc-1;j++){const a=i*rc+j,b=(i+1)*rc+j;idx.push(a,b,a+1,b,b+1,a+1);}
-const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:LC('#6f8aa6'),roughness:1,flatShading:true,side:THREE.DoubleSide}));scene.add(m);}
+ground.material.onBeforeCompile=sh=>{sh.uniforms.uEdge=EDGE.u;sh.vertexShader='uniform vec4 uEdge;varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ vEdge=length(position.xz);if(uEdge.z>0.){float q=min(vEdge,uEdge.w*.98);transformed.y-=uEdge.z*(uEdge.w-sqrt(uEdge.w*uEdge.w-q*q));}`);
+ sh.fragmentShader='uniform vec4 uEdge;varying float vEdge;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
+#ifdef USE_FOG
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,${LT.on?'mix(fogColor,uLs.rgb,uLs.a*ltS*ltS*ltS*ltS)':'fogColor'},smoothstep(uEdge.x,uEdge.y,vEdge)*(1.-uEdge.z));
+#endif
+ if(uEdge.z>.02&&vEdge>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;`);};ground.material.customProgramCacheKey=()=>'ground17';
 
 /* ================= wind shader injection ================= */
 const WIND={uTime:{value:0},uWind:{value:1},uJob:{value:new THREE.Vector3(0,0,0)},uCam:{value:new THREE.Vector3(0,9,9)},uSnowG:{value:0}};   // uSnowG: how deep the meadow lies under snow (0..1): blades stand shorter and stiffer

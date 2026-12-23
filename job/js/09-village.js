@@ -349,7 +349,7 @@ function buildEvidence(sec){const old=EVG.get(sec.t);if(old){scene.remove(old);E
 function tapEvidence(x,y){if(!EVID.size)return false;setNDC(x,y);const hs=ray.intersectObjects([...EVID],true);if(!hs.length)return false;let o=hs[0].object;while(o&&!o.userData.ev)o=o.parent;if(!o)return false;const ev=o.userData.ev;
  if(ev.kind==='pursuit'){const p=activePursuit();if(!p)return true;const d=pursuitDef(p);showCard('🔨 Something he\'s making',p.found?d.text[0].toUpperCase()+d.text.slice(1):'You don\'t know what it is yet.',p.found?'About '+Math.round(p.progress*100)+'% done. '+d.steps[p.step]:'A pile of wood and a cover thrown over it. He hasn\'t told you about this.');if(!p.found&&Math.random()<.5)reactAI('The god just found the pile of materials for his secret project ('+d.text+') and is looking at it. He did not want it seen yet.',.8,true);return true;}
  if(ev.kind==='rules'){showCard('🕯️ His rules','THE RULES',ev.rs.map((r,i)=>(i+1)+'. '+r.rule).join('  '));return true;}
- if(ev.kind==='cave'){showCard('🕳️ A cave','Something glows deep inside the mountain.','Hold Job, carry him over here and set him down at the mouth of the cave to send him in.');return true;}
+
  if(ev.kind==='clue'){const c=PAST.find(p=>p.k===ev.k);if(c){showCard('🏰 '+c.title,c.title,c.text);findClue(ev.k,false);}return true;}
  if(ev.kind==='grave'){const gv=ev.gv;showCard('🪦 A grave','Here lies '+gv.name+(gv.spec&&gv.spec.fam?' '+gv.spec.fam:'')+'.',(gv.by==='the god'?'Struck down by the god, ':'Died ')+ago(NOW()-gv.t)+'. '+fnCardText(gv));try{fnCard(gv);}catch(e){}return true;}
  const sec=ev.sec;const d=SECRET_DEFS.find(z=>z.k===sec.k);showCard('🔍 You found something',d.found.replace(/:\s*$/,''),d.found.endsWith(': ')?(sec.k==='stone'?'"'+sec.words+'"':sec.detail):'');

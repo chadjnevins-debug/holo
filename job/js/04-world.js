@@ -510,9 +510,10 @@ async function loadScenery(){
  // forest ring
  const kinds=['nature_CommonTree_1','nature_CommonTree_2','nature_CommonTree_3','nature_CommonTree_4','nature_CommonTree_5','nature_Pine_1','nature_Pine_2','nature_Pine_3','nature_Pine_4','nature_Pine_5'];
  const models=await Promise.all(kinds.map(get));
- const aSet=Math.atan2(SET.x,SET.z);let n=0;
- for(let i=0;i<300&&n<56;i++){const a=Math.random()*TAU;if(Math.abs(wrapA(a-aSet))<.55)continue;const r=Rn(WR+10,WR+33);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)<POND.r+3)continue;
-  const k=Math.floor(Math.random()*models.length);const isPine=k>=5;place(models[k],x,z,isPine?Rn(7,11):Rn(6,9.5),Math.random()*TAU,false,AUTUMN&&!isPine&&Math.random()<.7);n++;}
+ let n=0;
+ for(let i=0;i<900&&n<56;i++){const a=Math.random()*TAU,r=Rn(WR+10,WR+34);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)<POND.r+3)continue;if(gY(x,z)<COAST.y+3||(woodsK(x,z)<.35&&Math.random()<(i<600?.94:.5)))continue;   // in small woods, not one by one; never on the beach
+ 
+  const k=Math.floor(Math.random()*models.length);const isPine=k>=5;const tr=place(models[k],x,z,isPine?Rn(7,11):Rn(6,9.5),Math.random()*TAU,false,AUTUMN&&!isPine&&Math.random()<.7);if(tr)tr.traverse(m=>{if(m.isMesh&&!Array.isArray(m.material))clearMat(m.material);});n++;}
  // hide the old low-poly forest close in (keep it far away as filler)
  scene.traverse(o=>{if(o.isInstancedMesh&&o.geometry&&(o.geometry.type==='ConeGeometry'||o.geometry.type==='IcosahedronGeometry')&&o.parent===scene){o.visible=false;}});
  // bushes, rocks, ferns, mushrooms, flower clumps
@@ -652,7 +653,7 @@ function updWorld(dt){
  const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);SU.uSunColor.value.lerp(SP.sun,s*.75);
  sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.65,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
  const f=KS.pos;sun.position.set(f.x+lightDir.x*25,gY(f.x,f.z)+Math.max(lightDir.y,.12)*25,f.z+lightDir.z*25);sun.target.position.set(f.x,gY(f.x,f.z),f.z);
- mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0055+W.rain*.01+W.snow*.0065+W.fog*.05;
+ mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0034+W.rain*.0121+W.snow*.0086+W.fog*.052;
  renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.25*W.day+.38*W.night+.1*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one
  glowMat.emissiveIntensity=mixN('glow')*1.7;ffMat.opacity=mixN('glow')*(1-W.rain)*(1-W.snow)*(1-cv)*.95;
  if(bloom){bloom.strength=.32+W.night*.42;bloom.threshold=.88-W.night*.2;}

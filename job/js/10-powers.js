@@ -243,10 +243,10 @@ function jobWater(dt){const p=KS.pos;const d=LAKE.frozen?0:waterDepthAt(p.x,p.z)
  const ySurf=surf-lerp(1.3,.16,KS.swP),yDive=Math.max(bot+.35,surf-2.4);const y=lerp(ySurf,yDive,dv);
  KS.swPitch=lerp(.18+KS.swP*1.15,1.45,dv);return y;}
 function jobDive(){if(!KS.swimming||KS.diveT)return false;KS.diveT=T;if(chatterOK())say(pick(SWIM_LINES.dive));stat('dives');return true;}
-/* ---------- mountains: carry him to a far peak ---------- */
+/* ---------- the high hills: carry him to a far top ---------- */
 function mountainAt(x,z){for(const m of MTNS){if(Math.hypot(x-m.x,z-m.z)<m.R*.85)return m;}return null;}
-function onSummitCheck(){if(KS.inCave||CAVE.on){KS.onMtn=null;return;}const m=mountainAt(KS.pos.x,KS.pos.z);if(m&&!KS.onMtn){KS.onMtn=m;KS.nextAuto=T+70;stat('summits');addEvent('The god set him down on top of a far mountain. He can see the whole land from up there.');addNews('🏔️','The god put Job on top of a mountain.');
-  setTimeout(()=>{if(!reactAI('The god just carried him far away and set him down high on a snowy mountain at the edge of the world. Cold wind, the whole meadow tiny below. React.',.2,true))say(pick(['How do I get DOWN from here?!','The meadow… it\'s so small from up here.','It\'s freezing. Why is it so cold?']));},1200);
+function onSummitCheck(){if(KS.inCave||CAVE.on){KS.onMtn=null;return;}const m=mountainAt(KS.pos.x,KS.pos.z);if(m&&!KS.onMtn){KS.onMtn=m;KS.nextAuto=T+70;stat('summits');addEvent('The god set him down on top of a high hill far out. He can see the whole land from up there, and the sea.');addNews('⛰️','The god put Job on top of a far hill.');
+  setTimeout(()=>{if(!reactAI('The god just carried him far away and set him down on top of a high, windy hill at the edge of the land. Cold wind, the whole meadow tiny below, the sea shining far off. React.',.2,true))say(pick(['How do I get DOWN from here?!','The meadow… it\'s so small from up here.','It\'s freezing. Why is it so cold?']));},1200);
   setTimeout(()=>{if(KS.onMtn&&KS.mode==='normal'&&!KS.queue.length)Q(A.base('sit'));},6000);}
  else if(!m&&KS.onMtn)KS.onMtn=null;}
 

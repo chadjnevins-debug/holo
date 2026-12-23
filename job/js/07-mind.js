@@ -32,7 +32,7 @@ let memLoaded=false;
 async function initMemory(){
  try{const s=localStorage.getItem(LS);if(s)applyMem(JSON.parse(s));}catch(e){}
  const cl=await waitClaude(1500);try{jvEarly(cl);}catch(e){}   // his voice starts loading here, before anything else
- if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=db;sharedRef=db.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0));if(use)applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.mem){try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
+ if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=tryDb(db);sharedRef=DBH.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0));if(use)applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.mem){try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
  SKEW=+mem.skew||0;if(!mem.born)mem.born=NOW();
  S.friendship=typeof mem.friendship==='number'?mem.friendship:8;S.health=mem.health==null?100:mem.health;S.dead=mem.dead||null;
  if(mem.needs)for(const k in S.needs)if(typeof mem.needs[k]==='number')S.needs[k]=mem.needs[k];
@@ -68,7 +68,7 @@ function timeWord(){return W.night>.6?'night':W.dusk>.5?(W.morning?'dawn':'sunse
 function clockStr(){const d=new Date(NOW());if(presetIdx){const h=Math.floor(W.hr)%24,m=Math.floor((W.hr%1)*60);return ((h+11)%12+1)+':'+String(m).padStart(2,'0')+(h<12?' am':' pm');}return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' on '+d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});}
 function season(){return AUTUMN?'autumn (the great old tree is gold and amber)':WINTER?'winter':month<=4?'spring':'summer';}
 function jobAge(){const days=(NOW()-(mem.born||NOW()))/864e5;let base=22;try{base=soul().ageBase||22;}catch(e){}return base+Math.floor(days/7);}
-function activity(){if(S.dead)return 'dead';if(KS.mode==='held')return 'being held up in the air by the visitor';if(KS.inCave)return 'deep inside a dark crystal cave under the mountain';if(DRM.on)return 'asleep and dreaming';if(KS.swimming)return KS.diveT?'diving under the pond, holding his breath':'swimming in the pond';if(KS.onMtn&&KS.mode==='normal')return 'stranded high on a snowy mountain far from the meadow';if(KS.mode==='air')return KS.zeroG?'floating weightless in outer space, far above the world, among stars, planets and strange creatures':'flying through the air';if(KS.mode==='fallen')return 'sprawled on the ground after a fall';
+function activity(){if(S.dead)return 'dead';if(KS.mode==='held')return 'being held up in the air by the visitor';if(DRM.on)return 'asleep and dreaming';if(KS.swimming)return KS.diveT?'diving under the pond, holding his breath':'swimming in the pond';if(KS.onMtn&&KS.mode==='normal')return 'stranded on top of a high windy hill far from the meadow';if(KS.mode==='air')return KS.zeroG?'floating weightless in outer space, far above the world, among stars, planets and strange creatures':'flying through the air';if(KS.mode==='fallen')return 'sprawled on the ground after a fall';
  if(KS.riding)return 'riding the '+(KS.riding.spec.name||'mount');if(KS.fight)return 'fighting the '+(KS.fight.o.spec.name||'enemy');if(KS.convo)return 'talking with '+(KS.convo.spec.name||'someone');
  if(KS.sleeping)return 'asleep';const at=KS.loc==='oak'?' by the old oak':' in the meadow';
  if(KS.gesture&&KS.gesture.v==='practice')return 'practicing sword forms'+at;if(KS.walking)return 'walking around';
@@ -401,7 +401,7 @@ function updJob(dt){try{collideJob();}catch(e){}
  CH.mixer.update(dt);
  for(const k of OVB){const b=CH.bones[k];if(b)(CH.ovc[k]||(CH.ovc[k]=new THREE.Quaternion())).copy(b.quaternion);}
  if((KS.mode==='normal'||KS.mode==='fallen')&&!KS.riding){KS.yaw+=wrapA(KS.yawT-KS.yaw)*Math.min(1,dt*(KS.walking?6:3));KS.tx*=Math.exp(-dt*6);KS.tz*=Math.exp(-dt*6);const dz=T<(KS.dizzyUntil||0)?Math.sin(T*2.4)*.05:0;
-  {let wy=null;try{wy=KS.inCave?CAVE.floorY:jobWater(dt);}catch(e){}K.anchor.position.set(KS.pos.x,wy!=null?wy:gY(KS.pos.x,KS.pos.z),KS.pos.z);K.swing.rotation.set(KS.tx+(KS.swimming?(KS.swPitch||0):0),0,KS.tz+dz);K.root.position.y=0;}}
+  {let wy=null;try{wy=jobWater(dt);}catch(e){}K.anchor.position.set(KS.pos.x,wy!=null?wy:gY(KS.pos.x,KS.pos.z),KS.pos.z);K.swing.rotation.set(KS.tx+(KS.swimming?(KS.swPitch||0):0),0,KS.tz+dz);K.root.position.y=0;}}
  if(KS.riding)K.root.position.y=0;
  else if(KS.base==='sit'&&KS.seatH&&KS.mode==='normal')K.root.position.y=KS.seatH-BENCH.h;
  K.root.rotation.y=KS.yaw;
