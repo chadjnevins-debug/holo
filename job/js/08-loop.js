@@ -321,7 +321,8 @@ function jobWork(kind){const C=campState(),L=lifeInit();const H=CH.bones.hand_r;
 const ROLES=['woodcutter','gardener','fisher','cook','builder','forager'];
 const ROLE_LABEL={woodcutter:'chopping firewood',gardener:'tending the garden',fisher:'fishing at the pond',cook:'cooking at the fire',builder:'working on a building',forager:'gathering food'};
 function people(){return OBJ.list.filter(o=>o.alive&&o.person&&!o.hostile&&!(o.dying>0));}
-function npcInit(o){const s=o.spec;if(!s.role){const age=s.age_stage||'adult';s.role=age==='baby'?'baby':age==='child'?'child':ROLES[hashStr((s.name||'')+o.id)%ROLES.length];}
+function npcInit(o){const s=o.spec;if(s.role&&!s.nw&&!s.bonds&&s.age_stage!=='baby'&&o.created&&NOW()-o.created<12e4)rtnFresh(o);   /* made just now with a trade already: it keeps the trade, and knows nobody yet */
+ if(!s.role){rtnFresh(o);const age=s.age_stage||'adult';s.role=age==='baby'?'baby':age==='child'?'child':rtnFresh(o)?'villager':ROLES[hashStr((s.name||'')+o.id)%ROLES.length];}
  if(!s.home||s.homeV!==2||Math.hypot(s.home.x,s.home.z)>WR-1.5){if(!o.life)o.life={act:null,until:0,stage:'idle',label:''};assignHome(o);}
  if(!o.life)o.life={act:null,until:0,stage:'idle',label:''};if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
 function npcLeave(o){const l=o.life;if(!l)return;if(l.seat&&l.seat.by===o)l.seat.by=null;l.seat=null;propOff(o);o.lifeAnim=null;o.lifeOnce=false;if(o.sitY){o.g.position.y-=0;o.sitY=0;}}

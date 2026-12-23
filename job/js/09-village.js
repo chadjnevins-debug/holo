@@ -238,7 +238,8 @@ function updPaths(dt){if(!PATHS.mesh)pathsInit();PATHS.t-=dt;if(PATHS.t>0)return
  if(PATHS.pend.length&&RT>(PATHS.gT||0)){PATHS.gT=RT+2.5;const z=PATHS.pend.splice(0,40);try{clearGrass(z);}catch(e){}}
  if(PATHS.dirty&&RT>PATHS.saveT){PATHS.saveT=RT+30;PATHS.dirty=false;try{const arr=[...PATHS.m.entries()].filter(([k,e])=>e.v>4).sort((a,b)=>b[1].v-a[1].v).slice(0,1800).map(([k,e])=>[k,Math.round(e.v)]);localStorage.setItem(SK('job.paths'),JSON.stringify({wr:WR,c:arr}));}catch(e){}}}
 /* ---------- friendships and feuds between villagers ---------- */
-function bondOf(a,b){const s=a.spec;if(!s.bonds)s.bonds={};const k=b.spec.name||('#'+b.id);if(s.bonds[k]==null){const h=hashStr([a.spec.name,b.spec.name].sort().join('|'));s.bonds[k]=Math.round(((h%1000)/1000)*75-28);}return s.bonds[k];}
+function bondOf(a,b){const s=a.spec;if(!s.bonds)s.bonds={};const k=b.spec.name||('#'+b.id);if(s.bonds[k]==null&&(s.nw||b.spec.nw))s.bonds[k]=0;   /* somebody new: nobody's friend and nobody's enemy yet */
+ if(s.bonds[k]==null){const h=hashStr([a.spec.name,b.spec.name].sort().join('|'));s.bonds[k]=Math.round(((h%1000)/1000)*75-28);}return s.bonds[k];}
 function bondAdd(a,b,d){const k=b.spec.name||('#'+b.id),k2=a.spec.name||('#'+a.id);bondOf(a,b);bondOf(b,a);a.spec.bonds[k]=clamp(a.spec.bonds[k]+d,-100,100);b.spec.bonds[k2]=clamp(b.spec.bonds[k2]+d,-100,100);}
 function bondWord(v){return v>=60?'close friends':v>=30?'friends':v>=8?'friendly':v>-10?'acquaintances':v>-35?'they rub each other the wrong way':'they can\'t stand each other';}
 function pickFriend(o,cands){if(!cands.length)return null;const w=cands.map(q=>Math.max(.15,1+bondOf(o,q)/25));let t=w.reduce((a,b)=>a+b,0),r=Math.random()*t;for(let i=0;i<cands.length;i++){r-=w[i];if(r<=0)return cands[i];}return cands[0];}

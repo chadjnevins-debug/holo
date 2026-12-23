@@ -1,25 +1,26 @@
 /* ================= company 74: whole lives =================
    People grow old and die of it, now and then somebody falls ill in earnest, and very rarely work goes wrong. In a village of twenty that is
-   about one death a week; a big one is let off lightly (never more than about five in two weeks). Nothing comes out of nowhere: the old fail
+   about one death a week, in one of a hundred and seventy five or six; nearly all of them are old. As many grow old and are born as go. Nothing comes out of nowhere: the old fail
    for a day or two first, a bad fever takes a day or more, and both can be turned round by a doctor, a hospital, or by you.
    mem.lv={n: when the next hard day is due}; spec.ill={k:'old'|'ill'|'acc', at: when it is decided, how, care}. ================= */
 const LV={t:0,quiet:0,tr:new Map()};
 function lvMem(){let m=mem.lv;if(!m||typeof m!=='object')m=mem.lv={n:NOW()+Rn(1.3,2.8)*864e5};if(!isFinite(m.n))m.n=NOW()+2*864e5;return m;}
 /* real time between deaths, for so many people */
-function lvGap(n){return 7*864e5/(clamp(n,6,50)/20);}
+function lvGap(n){n=clamp(n,6,175);return 7*864e5/(n<=50?n/20:2.5+(n-50)*.033);}
+function lvNear(o){return kinRx.test(o.spec.relationship||'')||/lover|fianc|best friend/i.test(o.spec.relationship||'');}
 function lvCan(o){const s=o.spec;return !!(o.alive&&o.person&&!o.hostile&&!s.visitor&&!s.incarnate&&!s.storyTag&&!s.ill&&!isKid(o)&&!isBaby(o)&&s.age_stage!=='teen'&&!(o.dying>0));}
 function lvHasLittleOne(o){const n=o.spec.name;return people().some(k=>isBaby(k)&&String(k.spec.relationship||'').includes(n));}
 function lvW(o){const s=o.spec,rel=String(s.relationship||'');if(s.due||lvHasLittleOne(o))return 0;let w=1;if(/^(wife|husband|partner|lover|fianc)/i.test(rel))w*=.15;else if(/^(son|daughter)$/i.test(rel))w*=.05;else if(/^(mother|father|sister|brother|best friend)$/i.test(rel))w*=.4;if(s.widow&&NOW()-s.widow.t<14*864e5)w*=.1;if((s.spared||0)>NOW())w*=.05;if(s.role==='doctor')w*=.4;return w;}
 function lvWho(L,f){let t=0;const W1=L.map(o=>{const w=Math.max(0,lvW(o)*(f?f(o):1));t+=w;return w;});if(!(t>0))return null;let r=Math.random()*t;for(let i=0;i<L.length;i++){r-=W1[i];if(r<=0&&W1[i]>0)return L[i];}return null;}
 const LV_ACC={woodcutter:['a falling tree'],fisher:['a slip on the wet rocks'],builder:['a falling beam'],worker:['an accident at the factory'],guard:['an accident on watch'],smith:['a bad burn'],gardener:['a snake bite','a kick from a cow'],forager:['a snake bite','the wrong mushroom'],cook:['the wrong mushroom']};
 /* somebody's hard day begins */
-function lvBegin(now,force){const P=people().filter(lvCan);if(P.length<5&&!force)return null;const old=P.filter(o=>ageOf(o)>=62),r=Math.random(),k=force&&force.k||(old.length&&r<.52?'old':r<.84?'ill':'acc');
- const o=force&&force.o||(k==='old'?lvWho(old,o=>Math.pow(Math.max(1,ageOf(o)-58)/8,1.6)):k==='ill'?lvWho(P,o=>(ageOf(o)>50?1.6:1)*(npcNeeds(o).food<35?1.8:1)):lvWho(P,o=>LV_ACC[o.spec.role]?2.5:.6));if(!o)return null;
+function lvBegin(now,force){const P=people().filter(lvCan);if(P.length<5&&!force)return null;const old=P.filter(o=>ageOf(o)>=62),r=Math.random(),k=force&&force.k||(old.length&&r<.8?'old':r<.93?'ill':'acc');if(!force&&!old.length&&Math.random()<.5)return null;
+ const o=force&&force.o||(k==='old'?lvWho(old,o=>Math.pow(Math.max(1,ageOf(o)-58)/8,2.2)):k==='ill'?lvWho(P,o=>(ageOf(o)>=70?9:ageOf(o)>=60?6:ageOf(o)>50?2:1)*(npcNeeds(o).food<35?1.8:1)):lvWho(P,o=>LV_ACC[o.spec.role]?2.5:.6));if(!o)return null;
  const s=o.spec,nm=s.name||'Someone',H=36e5;let text;
  if(k==='old'){s.ill={k,at:now+Rn(16,44)*H,how:'old age',care:0};text=nm+' is '+ageOf(o)+' and very tired. '+pick(['The family have started taking turns.','People lower their voices when they walk past the door.','It will not be long, they say.']);}
  else if(k==='ill'){s.ill={k,at:now+Rn(18,40)*H,how:pick(['a fever','a sickness of the lungs','a bad fever']),care:0};text=nm+' has come down with '+s.ill.how+', and it is not a small one.'+(people().some(q=>q.spec.role==='doctor')?'':' There is no doctor to send for.');}
  else{let how=pick(LV_ACC[s.role]||['a snake bite','a slip on the wet rocks','a chicken bone in the wrong place']);if(/cow/.test(how)&&!(typeof zooHerd==='function'&&zooHerd().some(a=>a.k==='cow')))how='a snake bite';s.ill={k,at:now+22e3,how,care:0};text='';}
- if(k!=='acc'){s.sickUntil=s.ill.at+6*H;s.ill.su=s.sickUntil;const l=o.life;if(l&&!o.held&&!o.air&&!o.__ev&&!o.__pair&&!o.carried&&!/^(sleep|nap|jail|arrest)$/.test(l.act||'')){try{npcLeave(o);}catch(e){}if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.with=null;l.wait=T+.5;o.target=null;o.moveAnim=null;}}if(text)try{drama(text,true,k==='old'?'🕯️':'🤒');}catch(e){}LV.log=(LV.log||[]);LV.log.push([k,nm]);saveSoon();return o;}
+ if(k!=='acc'){s.sickUntil=s.ill.at+6*H;s.ill.su=s.sickUntil;const l=o.life;if(l&&!o.held&&!o.air&&!o.__ev&&!o.__pair&&!o.carried&&!/^(sleep|nap|jail|arrest)$/.test(l.act||'')){try{npcLeave(o);}catch(e){}if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.with=null;l.wait=T+.5;o.target=null;o.moveAnim=null;}}if(text)try{drama(text,P.length<60||lvNear(o),k==='old'?'🕯️':'🤒');}catch(e){}LV.log=(LV.log||[]);LV.log.push([k,nm]);saveSoon();return o;}
 /* ---------- the moment itself ---------- */
 {const _b=blood;blood=function(){if(LV.quiet)return;return _b.apply(this,arguments);};}
 {const _r=removeObj;removeObj=function(o,fx){if(o&&o.__stay){o.__stay=0;setTimeout(()=>{try{removeObj(o,false);}catch(e){}},9000);return;}return _r.call(this,o,fx);};}
@@ -27,9 +28,26 @@ function lvText(o,I,away){const nm=o.spec.name||'Someone',y=ageOf(o);return I.k=
 function lvPass(o,I,away){const s=o.spec,nm=s.name||'Someone',t=lvText(o,I,away),rel=String(s.relationship||''),how=I.how,p=o.g.position;delete s.ill;s.sickUntil=0;s.woundedUntil=0;
  if(away){const gv={x:+p.x.toFixed(2),z:+p.z.toFixed(2),name:nm,t:Math.min(NOW(),I.at||NOW()),how,rel,age:s.age_stage||'',years:ageOf(o),by:'',spec:(()=>{try{const q=JSON.parse(JSON.stringify(s));delete q.life;return q;}catch(e){return null;}})()};graves().push(gv);try{graveBuild(gv);}catch(e){}removeObj(o,false);}
  else{LV.quiet=1;try{if(o.life&&o.life.act!=='sleep'){try{npcUnsettle(o);}catch(e){}o.__stay=1;}damageObj(o,1e9,how);}finally{LV.quiet=0;}}
- try{qolAdd(NOW(),'🪦',t);drama(t,true,'🕯️');}catch(e){}if(/^(wife|husband|partner|lover|fianc)/i.test(rel)){try{lifeEvent({type:'loss',with_id:null,detail:t});addMajor(t);}catch(e){}}else if(/^(mother|father|son|daughter|sister|brother|best friend)$/i.test(rel))try{addMajor(t);}catch(e){}saveSoon();return t;}
+ try{qolAdd(NOW(),'🪦',t);drama(t,true,'🕯️');}catch(e){}if(/^(wife|husband|partner|lover|fianc)/i.test(rel)){try{lifeEvent({type:'loss',with_id:null,detail:t});addMajor(t);}catch(e){}}else if(/^(mother|father|son|daughter|sister|brother|best friend)$/i.test(rel))try{addMajor(t);}catch(e){}lvYard();saveSoon();return t;}
 function lvPull(o,why){const s=o.spec,I=s.ill,nm=s.name||'Someone';if(!I)return '';delete s.ill;s.sickUntil=0;s.spared=NOW()+(I.k==='old'?30:60)*864e5;if(I.k==='acc')s.woundedUntil=NOW()+26*36e5;s.pull={t:NOW(),how:I.how,why:why||''};const t=I.k==='old'?nm+' was up again this morning, and asked what everyone was staring at.':nm+' pulled through'+(why==='doctor'?', thanks to the doctor.':why==='god'?', overnight, against all the odds.':' after all.');try{drama(t,true,'🌤️');}catch(e){}lvMem().n=Math.min(lvMem().n,NOW()+lvGap(people().length)*.45);saveSoon();return t;}
 function lvOdds(I){const doc=people().some(q=>q.spec.role==='doctor'&&!nrSick(q)&&!lwIn(q)),hos=!!bldOne('hosp');return I.k==='old'?.93:I.k==='ill'?clamp(.88-(hos?.12:0)-(doc?.06:0)-Math.min(6,I.care||0)*.07,.3,.9):clamp(.78-(doc?.18:0)-(hos?.12:0),.4,.9);}
+/* ---------- the village keeps its size: as people go, others grow old, more children are born and now and then somebody new comes ---------- */
+const LV_YR=10*36e5;   // somebody whose hair is turning: a year goes by in ten hours
+function lvKeep(){const M=lvMem(),now=NOW(),P=people().filter(o=>!o.spec.visitor),n=P.length;if(!n)return;
+ const d=clamp((now-(M.ht||now))/864e5,0,30);M.ht=now;M.hi=Math.round(Math.max(n,Math.min(M.hi||n,FAM57.cap)-d*.04)*100)/100;
+ const b=n<25?1:clamp(1+(M.hi-n)/M.hi*30,1,3.5);FAM57.rate=.006*b;FAM57.cool=20*864e5/b;
+ if(n>=60&&n<M.hi*.97&&now-(M.nc||0)>1.1*864e5&&running&&here()&&!S.dead&&routine().ph!=='night'){M.nc=now;townNewcomer().catch(()=>{});}
+ if(n<60)return;let old=0,G=0;const C=[];
+ for(const o of P){const s=o.spec;if(s.gy){if(!lvCan(o)){if(!s.ill)delete s.gy;}else{const y=Math.floor((now-s.gy)/LV_YR);if(y>0){ageOf(o);if(s.born)s.born-=y*AGE_YEAR;else s.ageY0+=y;s.gy+=y*LV_YR;s.ageSeen=ageOf(o);}const a=ageOf(o);if(a>=62)s.elder=true;if(a>=67+hashStr((s.name||'')+'old')%15)delete s.gy;else if(a<62)G++;}}
+  if(!lvCan(o))continue;const a=ageOf(o);if(a>=62)old++;else if(!s.gy&&a>=38&&s.age_stage!=='teen'&&!lvNear(o)&&lvW(o)>=.4)C.push([o,a]);}
+ C.sort((x,y)=>y[1]-x[1]);for(let want=Math.round(n*.1)-old-G;want>0&&G<8&&C.length;want--){C.shift()[0].spec.gy=now;G++;}}
+/* children born here grow up with real time: a baby for a week, a child for two more, then not quite grown for three. It shows the next time the village is opened, wherever in the save they are kept */
+function lvGrowUp(s){if(!s||s.category!=='person'||!s.born||s.visitor)return false;const d=(NOW()-s.born)/864e5,A=['baby','child','teen','adult'],i=d<7?0:d<21?1:d<45?2:3,was=Math.max(0,A.indexOf(s.age_stage||'adult'));if(i<was)return false;const role=s.role==='baby'&&i>0||s.role==='child'&&i>1;if(i===was&&!role)return false;
+ s.age_stage=A[i];if(i>0){if(s.movement==='none')delete s.movement;s.relationship=String(s.relationship||'').replace(/'s baby$/,"'s child");if(/^tiny and loud$/.test(s.personality||''))s.personality=pick(['curious about everything','quiet and watchful','never sits still','asks a hundred questions a day','gentle, and stubborn about it','funny without meaning to be']);if(role)s.role=i===1?'child':'villager';}return true;}
+{const _ws=worldSpawnList;worldSpawnList=async function(L){try{for(const w of L||[])if(w&&w.spec)lvGrowUp(w.spec);}catch(e){softErr('growing up',e);}return _ws.apply(this,arguments);};}
+/* the cemetery has room for so many: the oldest stones make way, unless it is somebody Job was close to. The names stay in the book */
+function lvYard(){try{const c=g=>g.loved||kinRx.test(g.rel||'')||/lover|friend|fianc/i.test(g.rel||''),A=graves(),L=A.filter(g=>g&&g.c&&!c(g)).sort((a,b)=>(a.t||0)-(b.t||0));let n=A.filter(g=>g&&g.c).length;
+  while(n>22&&L.length>4){const g=L.shift(),m=cemMesh(g);if(m){scene.remove(m);EVID.delete(m);}delete g.c;delete g.s;delete g.spec;g.x=g.z=null;n--;}}catch(e){softErr('graveyard',e);}}
 /* ---------- while the world runs ---------- */
 function lvTick(){if(!running||RT<LV.t||RT<25)return;LV.t=RT+3;if(!WORLDOK.ready||WORLDOK.loading)return;const now=NOW(),M=lvMem();
  for(const o of people()){const s=o.spec,I=s.ill;if(!I)continue;
@@ -39,14 +57,15 @@ function lvTick(){if(!running||RT<LV.t||RT<25)return;LV.t=RT+3;if(!WORLDOK.ready
   if(I.k==='acc'&&!I.on){lvHurt(o,I);continue;}
   if(now<I.at)continue;const sl=o.life&&o.life.act==='sleep';if(I.k==='old'&&!sl&&now<I.at+10*36e5&&npcHear(o)>0&&routine().ph!=='night')continue;   // the old go in their sleep, or when nobody is watching
   if(Math.random()<lvOdds(I))lvPass(o,I);else lvPull(o,I.k==='old'?'':'doctor');}
- if(now>=M.n){const n=people().length;M.n=now+lvGap(n)*Rn(.65,1.35);if(n>=4&&!people().some(o=>o.spec.ill))lvBegin(now);else if(n>=4)M.n=now+864e5*.6;}}
+ if(now>=M.n){const n=people().length;M.n=now+lvGap(n)*Rn(.65,1.35);if(n>=4&&people().filter(o=>o.spec.ill).length<(n>=120?4:n>=60?2:1))lvBegin(now);else if(n>=4)M.n=now+864e5*(n>=60?.25:.6);}
+ if(RT>(LV.kT||0)){LV.kT=RT+45;lvKeep();}}
 /* an accident: down they go, and whoever is near comes running */
 function lvHurt(o,I){I.on=1;I.at=NOW()+Rn(15,24)*1e3;const p=o.g.position,nm=o.spec.name||'someone';try{npcUnsettle(o);}catch(e){}o.curA=null;try{playObj(o,'lie',true);}catch(e){}o.downT=T+34;o.upT=0;o.g.rotation.order='XYZ';if(npcHear(o)>0){sfxAt('thud',.4,p);for(let i=0;i<8;i++)emit('puff',new THREE.Vector3(p.x+Rn(-.4,.4),p.y+.2,p.z+Rn(-.4,.4)),new THREE.Vector3(Rn(-.8,.8),Rn(.3,.9),Rn(-.8,.8)),.8,.1,'#cbbba0',0,.92);}
  const L=people().filter(q=>q!==o&&!isKid(q)&&evFree(q)).map(q=>[q,Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)]).filter(q=>q[1]<34).sort((a,b)=>(b[0].spec.role==='doctor')*50-b[1]-((a[0].spec.role==='doctor')*50-a[1])).slice(0,3);L.forEach(([q],i)=>{npcLeave(q);const l=q.life;l.act='help';l.stage='go';l.with=o;l.until=T+60;const a=i*2.1+.6;vSetGo(q,p.x+Math.sin(a)*1.1,p.z+Math.cos(a)*1.1,'running to help '+nm,true);q.run=true;if(!i)evSay(q,pick([nm+'! Can you hear me?','Somebody help! It\'s '+nm+'!','Don\'t move. Don\'t try to move.']),2.8);});
  try{addEvent(nm+' was badly hurt: '+I.how+'. People came running.');}catch(e){}}
 /* ---------- while nobody was watching ---------- */
-function lvAway(h){const out=[],M=lvMem(),now=NOW();let k=0;for(const o of people().slice()){const I=o.spec.ill;if(!I||now<I.at)continue;if(Math.random()<lvOdds(I)&&k<3){out.push(['🕯️',lvPass(o,I,true)]);k++;}else out.push(['🌤️',lvPull(o,I.k==='old'?'':'doctor')]);}
- let g=0;while(M.n<now-20*36e5&&g++<6){const at=M.n;M.n=at+lvGap(people().length)*Rn(.65,1.35);if(k>=3)continue;const o=lvBegin(at);if(!o)continue;const I=o.spec.ill;if(I.k==='acc'||I.at<now){if(Math.random()<lvOdds(I)){out.push(['🕯️',lvPass(o,Object.assign({},I,{at:Math.min(I.at,now)}),true)]);k++;}else lvPull(o,'doctor');}}
+function lvAway(h){const out=[],M=lvMem(),now=NOW();let k=0;const most=clamp(Math.ceil(h/24*1.1),3,9);lvKeep();for(const o of people().slice()){const I=o.spec.ill;if(!I||now<I.at)continue;if(Math.random()<lvOdds(I)&&k<most){out.push(['🕯️',lvPass(o,I,true)]);k++;}else out.push(['🌤️',lvPull(o,I.k==='old'?'':'doctor')]);}
+ let g=0;while(M.n<now-20*36e5&&g++<(people().length>=60?14:6)){const at=M.n;M.n=at+lvGap(people().length)*Rn(.65,1.35);if(k>=most)continue;const o=lvBegin(at);if(!o)continue;const I=o.spec.ill;if(I.k==='acc'||I.at<now){if(Math.random()<lvOdds(I)){out.push(['🕯️',lvPass(o,Object.assign({},I,{at:Math.min(I.at,now)}),true)]);k++;}else lvPull(o,'doctor');}}
  if(M.n<now)M.n=now+Rn(3,16)*36e5;return out;}
 {const _va=villageAway;villageAway=async function(h){const r=await _va.apply(this,arguments);try{if(h>=1&&!S.dead){const L=lvAway(h);for(const x of L){r.push(x);addEvent('While you were away: '+x[1]);}}}catch(e){softErr('lives away',e);}return r;};}
 /* ---------- the ones left behind ---------- */
@@ -71,4 +90,4 @@ function lvFacts(){const L=[],now=NOW();for(const o of people()){const s=o.spec,
 {const _ii=inspectInfo;inspectInfo=function(x,y){const r=_ii(x,y);try{const o=hitObj(x,y);if(r&&r.l&&o&&o.person&&o.alive&&!o.spec.incarnate){const I=o.spec.ill,i=r.l.findIndex(t=>/Sick with a fever/.test(t));if(I&&I.k!=='acc'){const t=I.k==='old'?'🕯️ Very old now, and failing.':'🤒 Dangerously ill: '+I.how+'.';if(i>=0)r.l[i]=t;else r.l.push(t);}if(o.spec.widow&&!o.spec.partner)r.l.push('Lost '+o.spec.widow.n+' '+ago(NOW()-o.spec.widow.t)+'.');const d=lvDayText(o);if(d&&!I&&r.l.length<8)r.l.push(d);}}catch(e){}return r;};}
 {const _bp=buildPrompt;buildPrompt=function(kind,p){let s=_bp(kind,p);try{if(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event'||kind==='thought'){const L=people().filter(o=>o.spec.ill&&o.spec.ill.k!=='acc').slice(0,3).map(o=>o.spec.name+(o.spec.relationship&&o.spec.relationship!=='stranger'&&o.spec.relationship!=='newcomer'&&o.spec.relationship.length<16?' (his '+o.spec.relationship+')':'')+(o.spec.ill.k==='old'?' is '+ageOf(o)+' and failing; it will not be long':' is dangerously ill with '+o.spec.ill.how));if(L.length)s+=' Everyone is worried: '+L.join('; ')+'.';}}catch(e){}return s;};}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{lvTick();if(RT>(LV.wT||40)){LV.wT=RT+60;lvWidows();}}catch(e){softErr('lives',e);}return r;};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{LV,lvMem,lvBegin,lvPass,lvPull,lvAway,lvTick,lvGap,lvCan,lvDayText,lvHab,lvWidows,lvFacts,lvOdds});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{LV,lvKeep,lvYard,lvGrowUp,lvMem,lvBegin,lvPass,lvPull,lvAway,lvTick,lvGap,lvCan,lvDayText,lvHab,lvWidows,lvFacts,lvOdds});}catch(e){}},0);

@@ -168,7 +168,7 @@ function freeRelease(){if(performance.now()-(FREECAM.pv.y||0)>90){FREECAM.pv.set
 function freeTick(dt){if(!freeActive())return false;const v=FREECAM.pv;if(!downInfo&&(Math.abs(v.x)+Math.abs(v.z))>.05){const t=controls.target;t.x+=v.x*dt;t.z+=v.z*dt;freeClamp();const k=Math.pow(.04,dt);v.x*=k;v.z*=k;}
  const t=controls.target;t.y+=(gY(t.x,t.z)+1-t.y)*Math.min(1,dt*3);return true;}
 /* two fingers: twist to turn, slide up/down together to tilt */
-function freeTwo(a,b){const ang=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;if(FREECAM.ang!=null){controls.az-=wrapA(ang-FREECAM.ang);controls.el=clamp(controls.el+(my-FREECAM.midY)*.004,.06,1.45);}FREECAM.ang=ang;FREECAM.midY=my;}
+function freeTwo(a,b){const ang=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2,mx=(a.x+b.x)/2;if(FREECAM.ang!=null){controls.az-=wrapA(ang-FREECAM.ang)+(mx-FREECAM.midX)*3.2/Math.max(420,innerWidth);controls.el=clamp(controls.el+(my-FREECAM.midY)*.004,.06,1.45);}FREECAM.ang=ang;FREECAM.midY=my;FREECAM.midX=mx;}   // two fingers: slide sideways or twist to turn, up and down to tilt, pinch to come closer
 
 /* ================= while you were away: a recap on the start screen, kept forever in the journal ================= */
 function recapBuild(){const h=+mem.awayHours||0;if(!(h>=.33)||S.dead){mem.curRecap=0;return;}
@@ -221,7 +221,7 @@ function townBanner(L){let b=document.getElementById('lvBanner');if(!b){b=docume
  b.innerHTML=`<div class="lvI">${L.i}</div><div class="lvT">Your camp is now a ${esc(L.n)}</div><div class="lvS">${esc(L.msg)}</div><button class="lvB">Open the village book</button>`;b.classList.add('show');
  b.querySelector('.lvB').onclick=e=>{e.stopPropagation();b.classList.remove('show');openVillage('grow');};b.onclick=()=>b.classList.remove('show');setTimeout(()=>b.classList.remove('show'),11000);}
 /* newcomers drift in while the village still needs people */
-async function townNewcomer(why){if(S.dead)return null;const fem=Math.random()<.5;const nm=freeName(fem?NEWCOMERS.f:NEWCOMERS.m)||freeName(fem?NAMES39.f:NAMES39.m)||pick(fem?NEWCOMERS.f:NEWCOMERS.m);
+async function townNewcomer(why){if(S.dead)return null;let bal=.5;try{const A=people().filter(o=>!isKid(o)&&!isBaby(o)&&!o.spec.visitor),f=A.filter(o=>o.spec.gender==='female').length,m=A.filter(o=>o.spec.gender==='male').length;if(f+m>9)bal=clamp(.5+(m-f)/(m+f)*.5,.22,.78);}catch(e){}const fem=Math.random()<bal;const nm=freeName(fem?NEWCOMERS.f:NEWCOMERS.m)||freeName(fem?NAMES39.f:NAMES39.m)||pick(fem?NEWCOMERS.f:NEWCOMERS.m);
  const [x,z]=edgePoint?edgePoint():[WR*.8,0];try{await spawnObject({category:'person',name:nm,gender:fem?'female':'male',age_stage:'adult'},new THREE.Vector3(x,0,z),{silent:true,landed:true});}catch(e){return null;}
  const o=OBJ.list.find(q=>q.person&&q.spec.name===nm&&q.alive);if(!o)return null;addNews('🧳',nm+' arrived from beyond the hills'+(why?'. '+why:'.'));addEvent(nm+' arrived and asked to stay.');
  if(o.life){o.forcePlan='social';}setTimeout(()=>{if(o.alive)npcSay(o,pick(['Hello? Is there room for one more?','I heard there was a place here.','Travelled a long way. Mind if I stay?']),3,true);},2500);saveSoon();return o;}

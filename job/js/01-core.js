@@ -116,9 +116,9 @@ void main(){
  float st=step(.985,hs)*smoothstep(.3,.0,length(cf))*(.55+.45*sin(uTime*1.7+hs*60.));
  float starVis=uNight*smoothstep(.02,.3,h)*(1.-uRain);
  float md=dot(d,uMoonDir);
- float disc=smoothstep(.99935,.99946,md);
- vec3 mo=normalize(uMoonDir+vec3(-.024,.017,.01));
- float disc2=smoothstep(.9992,.99945,dot(d,mo));
+ float disc=smoothstep(.99842,.9986,md);
+ vec3 mo=normalize(uMoonDir+vec3(-.036,.022,-.012));
+ float disc2=smoothstep(.9984,.99866,dot(d,mo));
  float cres=disc*(1.-disc2);
  float moonVis=max(uNight,uDusk*.35)*(1.-uRain*.9);
  vec2 cp=d.xz/(hh+.14)*1.1+vec2(uTime*.006,uTime*.0025);
@@ -131,12 +131,15 @@ void main(){
  float edge=1.-smoothstep(.0,.6,c);
  vec3 cc=mix(uCloudBase,uCloudLit,clamp(lit*(.3+.35*edge)+puff*.62,0.,1.));
  col+=vec3(.82,.88,1.)*st*starVis*1.7*(1.-c);
- col+=vec3(.95,.96,1.)*cres*2.4*moonVis*(1.-c*.8);
  col+=vec3(.45,.55,.9)*pow(max(md,0.),700.)*.5*moonVis;
  col=mix(col,cc,c*.92);
  float above=smoothstep(-.04,.02,uSunDir.y);
- col+=uSunColor*(pow(sd,6.)*.18*uDusk+pow(sd,60.)*.3+pow(sd,1100.)*6.)*above*(1.-c*.7)*(1.-uRain*.85);
+ col+=uSunColor*(pow(sd,6.)*.18*uDusk+pow(sd,60.)*.3+pow(sd,420.)*.55)*above*(1.-c*.7)*(1.-uRain*.85);
  col+=vec3(.8,.85,1.)*uFlash;col=mix(und,col,smoothstep(-.02,.085,h));
+ float hz=max(smoothstep(-.004,.003,h),uSpace);                                      // the edge of the sea: they sink behind it
+ float sk=smoothstep(.99842,.9986,sd)*hz*(1.-c*.5)*(1.-uRain*.75);
+ col=mix(col,mix(mix(vec3(1.,.7,.2),vec3(1.,.9,.56),smoothstep(.9986,1.,sd)),mix(vec3(1.,.56,.2),vec3(1.,.84,.48),smoothstep(.9986,1.,sd)),uDusk)*(1.25-.15*uDusk),sk);
+ col=mix(col,vec3(1.,.95,.78)*1.12,cres*hz*moonVis*(1.-c*.65));
  col+=vec3(.03,.062,.125)*uNight*exp(-hh*5.5)*smoothstep(-.004,.016,h)*(1.-uSpace)*(1.-uRain*.8);   // the last light along the edge of the night: hills, sails and the line of the sea stand out against it
  gl_FragColor=vec4(col,1.);
 }`});

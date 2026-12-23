@@ -2,9 +2,10 @@
 function graves(){return mem.graves=mem.graves||[];}
 const WOUND_LINES=['AAH— what did I DO?!','Please— please stop!','Why?! Why me?!','It burns… it burns…','I\'m sorry! Whatever it was, I\'m sorry!'];
 const GRIEF_LINES=n=>['No… no, not '+n+'.',n+' didn\'t deserve that.','What kind of god does that?','We should bury '+n+' properly.','I can\'t stop shaking.'];
-function graveBuild(gv){const g=new THREE.Group();g.position.set(gv.x,gY(gv.x,gv.z),gv.z);g.rotation.y=Math.atan2(-gv.x,-gv.z);const dirt=new THREE.MeshStandardMaterial({color:LC('#5a4330'),roughness:1}),wood=new THREE.MeshStandardMaterial({color:LC('#6d5136'),roughness:.9});
- const m=new THREE.Mesh(new THREE.BoxGeometry(.7,.18,1.5),dirt);m.position.y=.06;m.receiveShadow=true;g.add(m);const v=new THREE.Mesh(new THREE.BoxGeometry(.08,.9,.08),wood);v.position.set(0,.45,-.8);v.castShadow=true;g.add(v);const h=new THREE.Mesh(new THREE.BoxGeometry(.5,.08,.08),wood);h.position.set(0,.68,-.8);g.add(h);
- const fl=new THREE.Mesh(new THREE.SphereGeometry(.05,6,4),new THREE.MeshStandardMaterial({color:LC('#f2f0ff')}));fl.position.set(.12,.17,.1);g.add(fl);
+const GRV={geo:null,mat:null};
+function graveGeo(){if(GRV.geo)return GRV.geo;const m=new THREE.BoxGeometry(.7,.18,1.5),v=new THREE.BoxGeometry(.08,.9,.08),h=new THREE.BoxGeometry(.5,.08,.08),f=new THREE.SphereGeometry(.05,6,4),w=LC('#6d5136');m.translate(0,.06,0);v.translate(0,.45,-.8);h.translate(0,.68,-.8);f.translate(.12,.17,.1);
+ GRV.mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94});return GRV.geo=mergeGeos([{g:m,c:LC('#5a4330')},{g:v,c:w},{g:h,c:w},{g:f,c:LC('#f2f0ff')}]);}
+function graveBuild(gv){if(gv.x==null)return;const g=new THREE.Group();g.position.set(gv.x,gY(gv.x,gv.z),gv.z);g.rotation.y=Math.atan2(-gv.x,-gv.z);const m=new THREE.Mesh(graveGeo(),GRV.mat);m.castShadow=m.receiveShadow=true;g.add(m);
  g.userData.ev={kind:'grave',gv};scene.add(g);EVID.add(g);try{clearGrass([[new THREE.Vector3(gv.x,0,gv.z),1.1]]);}catch(e){}}
 function gravesInit(){for(const gv of graves())graveBuild(gv);}
 let wrathTarget=null;

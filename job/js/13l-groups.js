@@ -50,7 +50,7 @@ const GPK={
  door:{i:'🫖',en:[],names:['The Open Door','The Soup Table','The Second Helping'],b:'Nobody here goes hungry or sleeps alone if they can help it.',at:'fire',rite:'talk',ph:['midday','evening'],pol:{grow:.6,law:-.3},who:o=>gpU(gpT(o).kind)*.8+gpU(gpT(o).social)*.25,do:['There is always one more bowl. If there is not, there is half of mine.','Who has not been seen today? Go and knock.','Sit. You do not have to say why.','I know what they did. They are still hungry.'],start:'cook a pot for whoever turns up'},
  new:{i:'🏗️',en:['oak'],names:['The Builders-Up','Tomorrow\'s People','The Tall Roofs'],b:'A bigger village is a better one, and it should have a clock.',at:'hall',rite:'talk',ph:['afternoon','midday'],pol:{grow:.7,work:.3},who:o=>gpU(gpT(o).work)*.5+(/builder|merchant|smith|teacher/.test(o.spec.role||'')?.35:0)+(isElder(o)?-.4:.1),do:['Picture it. A roof as high as the oak.','Mud is a choice.','First a road. Then somewhere for it to go.','Who is against windows? Name one person.'],start:'draw streets in the dirt with sticks'}};
 const GP_PROB={re:n=>n<9?0:Math.min(5,1+Math.floor(n/24)),fa:n=>n<10?0:Math.min(5,1+Math.floor(n/24))};
-const gpJoiner=(o,re)=>clsH(o,re?'jr':'jf')>.36;   // some people never join anything
+const gpJoiner=(o,re)=>!(o.spec.nw&&NOW()-o.spec.nw<3*864e5)&&clsH(o,re?'jr':'jf')>.36;   // some people never join anything
 function gpGet(id){return id?gpMem().L.find(g=>g.id===id)||null:null;}
 function gpOf(o,re){const s=o&&o.spec;return s?gpGet(re?s.gr:s.gf):null;}
 function gpIsRe(g){const K=GPK[g.k];return !!(K&&K.re);}
