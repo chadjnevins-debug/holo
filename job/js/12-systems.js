@@ -4250,7 +4250,7 @@ async function svPeek(){if(!sharedRef){SV.peek='none';return null;}SV.peekT=NOW(
  if(!snap.exists){SV.peek='none';SV.cloud={wx:null,mx:null,born:null,t:0};if(!SV.wrote)HX.cloud={};return null;}
  let m=null;try{const d=snap.data();m=d&&d.mem;}catch(e){}
  if(!m||typeof m!=='object'){SV.peek='none';SV.cloud={wx:null,mx:null,born:null,t:0};if(!SV.wrote)HX.cloud={};return null;}
- SV.cloud={wx:svPtr(m.worldX),mx:svPtr(m.worldM),born:m.born||null,t:m.lastVisit||0};SV.peek='ok';if(!SV.wrote)HX.cloud=hxPtrs(m);
+ SV.cloud={wx:svPtr(m.worldX),mx:svPtr(m.worldM),born:m.born||null,t:m.lastVisit||0};SV.peek='ok';if(!SV.wrote)SV.had=(m.worldM&&m.worldM.n||0)+pplIn(m.world);if(!SV.wrote)HX.cloud=hxPtrs(m);
  if(SV.stop==='stale')return m;
  if(!SV.wrote&&(m.lastVisit||0)>(prevVisit||0)+90e3){svNote('stale',m.lastVisit,prevVisit);svStale(false);}
  else{try{sessionStorage.removeItem('job.staleReload');}catch(e){}}
@@ -4365,6 +4365,9 @@ document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&WX.cur
   try{await mxLoad(cm);}catch(e){softErr('mxload',e);if(mem.worldM&&mem.worldM.parts>0){MX.fail=true;MX.failWant=mem.worldM;}}
   try{saveSoon();}catch(e){}};}
 const svSet=(ref,doc)=>Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]);
+/* before the first save of a visit: a village that is suddenly half empty is not written over the full one that the cloud holds */
+function svSame(){try{if(SV.fresh||S.dead||MX.fail||WX.fail||!(SV.had>=12))return true;const n=WORLDOK.ready&&!WORLDOK.loading?pplIn(worldLive()):pplIn(mem.world)+(mem.worldM&&mem.worldM.n||0);if(n>=SV.had*.5)return true;
+ svNote('half empty',n,SV.had);SV.half=(SV.half||0)+1;if(SV.half<4){SV.again=false;svRetry(9000);return false;}svStale(true);return false;}catch(e){return true;}}
 function svShrink(n){SAVE_LIM=Math.max(120000,SAVE_LIM-Math.max(0,n-SV.HARD)-12000);svNote('lim',SAVE_LIM);}
 function svRetry(ms){clearTimeout(SV.timer);SV.timer=setTimeout(()=>{try{saveNow();}catch(e){}},ms);}
 /* ---- how often the game saves ----
@@ -4388,6 +4391,7 @@ saveNow=function(){if(!memLoaded||window.__noSave)return;
  if(!SV.needT)SV.needT=NOW();
  if(SV.peek!=='ok'&&SV.peek!=='none'){SV.again=true;return;}   // not until we know what the cloud holds
  if(SV.hold||SV.busy){SV.again=true;return;}
+ if(!SV.wrote&&!svSame())return;
  if(NOW()<SV.nextTry){svRetry(SV.nextTry-NOW()+50);return;}
  const summary={updated:Date.now(),skew:SKEW,prayer:(()=>{try{const p=openPrayer();return p?{text:p.text,kind:p.kind,t:p.t}:null;}catch(e){return null;}})(),name:'Job',needs:body.needs,health:body.health,dead:body.dead,emotion:emotion().name,friendship:body.friendship,lastVisit:(body.lastVisit||0)-SKEW,born:body.born,people:svPeople(body.people),notified:mem.notified||{},recent:(body.events||[]).slice(-5),world:(body.world||[]).map(w=>({name:w.spec.name,category:w.spec.category,edible:!!w.spec.edible,servings:w.spec.servings||1}))};
  const hp=hxPlan(body),sb=bytesOf(JSON.stringify(summary))+24;let lean=hxLean(body,hp,true);

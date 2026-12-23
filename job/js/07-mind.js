@@ -6,7 +6,7 @@ let CAMFOV=0;
 let DBH=null;
 let mem={visits:0,lastVisit:0,born:0,playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null,away:null};
 let memRef=null,worldRef=null,sharedRef=null,saveTimer=null,saveChain=Promise.resolve(),prevVisit=0;
-function snapshot(){mem.friendship=Math.round(S.friendship*10)/10;mem.needs={};for(const k in S.needs)mem.needs[k]=Math.round(S.needs[k]);mem.health=Math.round(S.health);mem.emo=S.emo;mem.char=Math.round(S.char*100)/100;mem.armor=ARMOR.on;mem.dead=S.dead||null;mem.lastVisit=NOW();mem.skew=SKEW;
+function snapshot(){mem.friendship=Math.round(S.friendship*10)/10;mem.needs={};for(const k in S.needs)mem.needs[k]=Math.round(S.needs[k]);mem.health=Math.round(S.health);mem.emo=S.emo;mem.char=Math.round(S.char*100)/100;mem.armor=ARMOR.on;mem.dead=S.dead||null;mem.lastVisit=NOW();mem.skew=SKEW;mem.sess=MEMSESS;if(sharedRef&&SV.peek==='ok')mem.base=SV.cloud.t||0;
  mem.world=worldForSave();
  return JSON.parse(JSON.stringify(mem));}
 function saveNow(){if(!memLoaded||window.__noSave)return;let body;try{body=snapshot();}catch(e){console.warn('save',e);return;}if(!body||typeof body!=='object')return;try{localStorage.setItem(LS,JSON.stringify(body));}catch(e){}
@@ -29,10 +29,18 @@ function applyMem(d){if(!d||typeof d!=='object')return;for(const k in d){if(d[k]
 function waitClaude(ms){return new Promise(res=>{const t0=NOW();(function chk(){if(window.claude&&typeof window.claude.use==='function')return res(window.claude);if(NOW()-t0>ms)return res(null);setTimeout(chk,120);})();});}
 const withTO=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
 let memLoaded=false;
-async function initMemory(){
+/* Two copies of a life can meet when the game opens: the one in the cloud and the one on this device. The device's copy may only win when it grew out of that very cloud copy
+   (base: the cloud save it was built on; sess: the visit that wrote it). A life that was played without the cloud, or begun because the cloud could not be reached, never does. */
+const MEMSESS=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const CLK='job.cl'+(SLOT===1?'':'.s'+SLOT);   // this device has seen a cloud save of this life
+function memMine(c){return (mem.lastVisit||0)>(c.lastVisit||0)&&((mem.base||0)>=(c.lastVisit||0)||!!(mem.sess&&mem.sess===c.sess));}
+function memTake(c){if(mem.born&&mem.born!==c.born){const D={visits:0,lastVisit:0,born:0,playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null,away:null};
+  for(const k in mem)if(!(k in c)){if(k in D)mem[k]=D[k];else delete mem[k];}}
+ applyMem(JSON.parse(JSON.stringify(c)));}
+async function initMemory(){let far='';
  try{const s=localStorage.getItem(LS);if(s)applyMem(JSON.parse(s));}catch(e){}
  const cl=await waitClaude(1500);try{jvEarly(cl);}catch(e){}   // his voice starts loading here, before anything else
- if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=tryDb(db);sharedRef=DBH.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&(d.mem.lastVisit||0)>=(mem.lastVisit||0));if(use)applyMem(JSON.parse(JSON.stringify(d.mem)));if(d&&d.mem){try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}}catch(e){sharedRef=null;}}
+ if(cl){try{const db=await withTO(cl.use('db'),10000);if(db){DBH=tryDb(db);sharedRef=DBH.doc(SLOT===1?'game/main':'game/slot'+SLOT);const snap=await withTO(sharedRef.get(),10000);if(snap&&snap.exists){const d=snap.data();const use=!!(d&&d.mem&&!memMine(d.mem));if(use)memTake(d.mem);if(d&&d.mem){try{localStorage.setItem(CLK,'1');}catch(e){}try{await memExtra(d.mem,use);}catch(e){console.warn('memory files',e);}}if(d&&d.summary&&d.summary.notified)mem.notified=d.summary.notified;}}else far='none';}catch(e){sharedRef=null;far='err '+String(e&&(e.code||e.message)||e).slice(0,80);console.warn('cloud save',e);}}else far='app';
  SKEW=+mem.skew||0;if(!mem.born)mem.born=NOW();
  S.friendship=typeof mem.friendship==='number'?mem.friendship:8;S.health=mem.health==null?100:mem.health;S.dead=mem.dead||null;
  if(mem.needs)for(const k in S.needs)if(typeof mem.needs[k]==='number')S.needs[k]=mem.needs[k];
@@ -41,6 +49,7 @@ async function initMemory(){
  if(prevVisit&&!S.dead)simulateAway((now-prevVisit)/36e5);
  if(!prevVisit||now-prevVisit>30*60*1000)mem.visits=(mem.visits||0)+1;
  mem.notified={};memLoaded=true;
+ if(!sharedRef){try{svNote('no cloud',far);if(localStorage.getItem(CLK))svStale(true);}catch(e){}}   // there is a village in the cloud and it could not be reached: nothing of this visit is kept, and it is tried once more
  return cl;
 }
 function simulateAway(h){if(h<.05){mem.awayHours=0;mem.awayResult=null;return;}try{lifeAway(h);}catch(e){}try{colonyTick(h,true);}catch(e){}const n=S.needs;const R={ate:0,drank:false,slept:false};
@@ -329,7 +338,7 @@ function renderJ(){const b=$('#jbody');let h='';
  const st=mem.stats;$('#jstats').textContent=`Visit ${mem.visits||1} · ${st.created||0} creations · ${st.flowers||0} flowers`;}
 let resetArm=false;
 $('#resetBtn').addEventListener('click',()=>{slotWipeAsk(SLOT);});
-function newLife(){OBJ.list.slice().forEach(o=>removeObj(o,false));mem={visits:1,lastVisit:NOW(),born:NOW(),playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:mem.ideas||[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null};
+function newLife(){SV.fresh=true;OBJ.list.slice().forEach(o=>removeObj(o,false));mem={visits:1,lastVisit:NOW(),born:NOW(),playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:mem.ideas||[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null};
  S.friendship=8;S.emo=null;S.dead=null;S.health=100;S.needs={energy:85,social:60,fun:65,comfort:80,hunger:85,thirst:90};clearQ();KS.base='stand';KS.mode='normal';saveNow();renderJ&&renderJ();toast('A new life begins');}
 const TG={tMusic:v=>{setMusic(v);},tSfx:v=>{AU.on=v;if(AU.fx)AU.fx.gain.value=v?.8:0;},tVoice:v=>{VOICE.on=v;},tMature:v=>{SET_MATURE=v;try{localStorage.setItem('job.mature',v?'1':'0');}catch(e){}}};
 for(const id in TG){$('#'+id).addEventListener('click',()=>{const b=$('#'+id);b.classList.toggle('on');TG[id](b.classList.contains('on'));try{localStorage.setItem('job.set.'+id,b.classList.contains('on')?'1':'0');}catch(e){}});try{const v=localStorage.getItem('job.set.'+id);if(v==='0'){$('#'+id).classList.remove('on');TG[id](false);}else if(v==='1'&&!$('#'+id).classList.contains('on')){$('#'+id).classList.add('on');TG[id](true);}}catch(e){}}

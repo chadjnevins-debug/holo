@@ -2,13 +2,13 @@
    Chosen on the first page. From then on everything the game writes about this life (its save, the villagers' files, the safety copies, snapshots) goes into a drawer in
    memory instead of the real place, and is read back from there, so the rest of the game notices nothing. Closing or reloading the game empties the drawer. */
 function tryS(){return tryS.s||(tryS.s={on:false,docs:new Map(),ls:new Map(),n:0,t0:0});}
-function tryRef(r,path){const y=tryS();return new Proxy(r,{get(t,k){
-  if(y.on){if(k==='get')return ()=>y.docs.has(path)?Promise.resolve((d=>({exists:!!d,id:path,data:()=>d?JSON.parse(JSON.stringify(d)):undefined}))(y.docs.get(path))):t.get();
-   if(k==='set')return (d,o)=>{y.n++;const was=o&&o.merge&&y.docs.get(path)||{};y.docs.set(path,Object.assign(was,JSON.parse(JSON.stringify(d))));return Promise.resolve();};
-   if(k==='update')return async d=>{y.n++;let was=y.docs.get(path);if(!was){const s=await t.get();was=s&&s.exists?JSON.parse(JSON.stringify(s.data())):{};}y.docs.set(path,Object.assign(was,JSON.parse(JSON.stringify(d))));};
-   if(k==='delete')return ()=>{y.n++;y.docs.set(path,null);return Promise.resolve();};}
-  const v=t[k];return typeof v==='function'?v.bind(t):v;}});}
-function tryDb(db){return new Proxy(db,{get(t,k){if(k==='doc')return p=>tryRef(t.doc(p),p);const v=t[k];return typeof v==='function'?v.bind(t):v;}});}
+/* the connection to the saved lives is locked by the app that owns it: it can be called, never dressed up. So these are small objects of our own that call it. */
+function tryRef(r,path){const y=tryS(),cp=d=>JSON.parse(JSON.stringify(d));return {path,
+  get(){if(y.on&&y.docs.has(path)){const d=y.docs.get(path);return Promise.resolve({exists:!!d,id:path,data:()=>d?cp(d):undefined});}return r.get();},
+  set(d,o){if(!y.on)return o===undefined?r.set(d):r.set(d,o);y.n++;const was=o&&o.merge&&y.docs.get(path)||{};y.docs.set(path,Object.assign(was,cp(d)));return Promise.resolve();},
+  async update(d){if(!y.on)return r.update(d);y.n++;let was=y.docs.get(path);if(!was){const s=await r.get();was=s&&s.exists?cp(s.data()):{};}y.docs.set(path,Object.assign(was,cp(d)));},
+  delete(){if(!y.on)return r.delete();y.n++;y.docs.set(path,null);return Promise.resolve();}};}
+function tryDb(db){return {doc:p=>tryRef(db.doc(p),p)};}
 /* what the phone itself keeps about this life; settings (voice, graphics, buttons) are still remembered as usual */
 function tryMine(k){return typeof k==='string'&&(/^job\.v2/.test(k)||/^job\.(snaps|chimg|paths)/.test(k));}
 {const P=Storage.prototype,g=P.getItem,s=P.setItem,r=P.removeItem,y=tryS();const local=o=>{try{return o===localStorage;}catch(e){return false;}};
