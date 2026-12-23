@@ -4,18 +4,20 @@
    level with the finger the whole way. "Time of day" among the powers stays as it was. When the time is not the real one, a "Live time" button in the
    row under his name hands the sky back to the real clock. Nothing of this is saved.
    PRESETS gains one entry, 'pick'; SKD.h is the hour that was picked and SKD.at when, and from there the clock runs on as it always does.
-   Two directions are kept apart: where the sun is SEEN (SU.uSunDir, SU.uMoonDir: over the ocean) and where the light FALLS from (sunDirFor, skMoon). ================= */
-const SKD={ix:PRESETS.length,h:12,at:0,drag:null,to:null,pill:null,sh:0,th:null,ease:false,dir:new THREE.Vector3(),a:new THREE.Vector3(),b:new THREE.Vector3(),moon0:SU.uMoonDir.value.clone()};
+   Two directions are kept apart: where the sun is SEEN (SU.uSunDir, SU.uMoonDir: over the ocean) and where the light FALLS from (sunDirFor, skMoonL). ================= */
+const SKD={ix:PRESETS.length,h:12,at:0,drag:null,to:null,pill:null,sh:0,th:null,ease:false,dir:new THREE.Vector3(),a:new THREE.Vector3(),b:new THREE.Vector3()};
 const SKV={M:.125,U:.08,D:.085,sun:0,moon:.125};                                     // how high it stands at noon, how deep it goes, how far to pull below the water, and where over the ocean (radians)
 PRESETS.push('pick');PLABEL.push('Your time');PICON.push('🌗');
 function skHour(){return presetIdx===SKD.ix?(((SKD.h+(NOW()-SKD.at)/36e5)%24)+24)%24:sunState().hr;}
 /* where in the day or the night an hour is: {d: day?, f: 0..1 from horizon to horizon} */
 function skPart(h){const di=dayInfo(new Date(NOW()));if(h>=di.rise&&h<=di.set)return {d:true,f:(h-di.rise)/di.len};return {d:false,f:(h>di.set?h-di.set:h+24-di.set)/(24-di.len)};}
 {const _ss=sunState;sunState=function(){if(presetIdx!==SKD.ix)return _ss();const hr=skHour(),p=skPart(hr);return {t:(p.d?0:Math.PI)+p.f*Math.PI,hr,morning:hr<12.4};};}
-/* the light: as high as it ever was at every hour, but it now comes in from the ocean's side of the sky */
-function skTh(t){const f=t/Math.PI;return f<=1?1.15*(1-f):1.15*(f-1);}
+/* the light: as high as it ever was at every hour, and from where it always came: over your shoulder in the morning, from the side at noon, from the sea at sunset. (For a while it
+   came from the ocean all day, where the sun is seen; then everyone stood with their back to it and looked flat.) Never quite from behind them, so faces and walls keep a light and a dark side. */
+function skTh(t){const f=t/Math.PI;return f<=1?clamp(Math.atan2(.72*Math.sin(t),-Math.cos(t)),.08,2.15):.08+2.07*(f-1);}
 {const _sd=sunDirFor;sunDirFor=function(t){const y=_sd(t).y,k=Math.sqrt(Math.max(0,1-y*y)),a=SKD.ease&&SKD.th!=null?SKD.th:skTh(((t%(2*Math.PI))+2*Math.PI)%(2*Math.PI));return SET.clone().multiplyScalar(Math.cos(a)*k).addScaledVector(SOUTH,Math.sin(a)*k).addScaledVector(UP,y);};}
-function skMoon(f,out){const b=SKD.moon0,a=(clamp(f,0,1)-.5)*1.25,c=Math.cos(a),s=Math.sin(a);out.set(b.x*c-b.z*s,0,b.x*s+b.z*c).normalize();const y=.012+(b.y-.012)*Math.pow(Math.max(0,Math.sin(clamp(f,0,1)*Math.PI)),.4),k=Math.sqrt(1-y*y);return out.set(out.x*k,y,out.z*k);}
+/* moonlight falls from the left and high enough to give things a shape, whatever the moon itself is doing over the water */
+function skMoonL(f,out){f=clamp(f,0,1);const a=-1.75+.85*f,y=.4+.12*Math.sin(f*Math.PI),k=Math.sqrt(1-y*y);return out.copy(SET).multiplyScalar(Math.cos(a)*k).addScaledVector(SOUTH,Math.sin(a)*k).addScaledVector(UP,y);}
 /* what is seen: how high over the water the sun and the moon stand at a given part of the day */
 function skSunE(p){if(p.d)return SKV.M*(1-Math.pow(Math.abs(2*p.f-1),2.6));const n=24-dayInfo(new Date(NOW())).len,h=Math.min(p.f,1-p.f)*n;return -.12*Math.min(1,h/.8);}
 function skMoonE(p){return p.d?-.12:-SKV.U+(SKV.M*.94+SKV.U)*(1-Math.pow(Math.abs(2*p.f-1),6));}
@@ -50,7 +52,7 @@ function skPill(){try{const bar=CAM17.bar;if(!bar)return;let p=SKD.pill;if(!p){i
 
 {const _uw=updWorld;updWorld=function(dt){let p=null;try{if(SKD.to!=null){const h=skHour();let g=((SKD.to-h)%24+24)%24;if(g>12)g-=24;if(Math.abs(g)<.02||presetIdx!==SKD.ix)SKD.to=null;else skSet(h+g*Math.min(1,dt*3.2));}
    const s=sunState(),w=skTh(s.t);p=skPart(presetIdx===0||presetIdx===SKD.ix?skHour():s.hr);if(SKD.th==null||!isFinite(SKD.th))SKD.th=w;SKD.th+=(w-SKD.th)*Math.min(1,dt*2.5);
-   const n=s.t>Math.PI?s.t/Math.PI-1:-1;p={d:n<0,f:n<0?s.t/Math.PI:n};skMoon(p.d?(p.f<.5?1:0):p.f,SU.uMoonDir.value);SKD.ease=true;}catch(e){}
+   const n=s.t>Math.PI?s.t/Math.PI-1:-1;p={d:n<0,f:n<0?s.t/Math.PI:n};skMoonL(p.d?(p.f<.5?1:0):p.f,SU.uMoonDir.value);SKD.ease=true;}catch(e){}
   let r;try{r=_uw.apply(this,arguments);}finally{SKD.ease=false;}
   try{if(p){skAim(SKV.sun,skSunE(p),SU.uSunDir.value);skAim(SKV.moon,skMoonE(p),SU.uMoonDir.value);}
    if((SKD.drag||SKD.to!=null)&&RT-SKD.sh>.12){SKD.sh=RT;renderer.shadowMap.needsUpdate=true;}if(RT-(SKD.pT||0)>.5){SKD.pT=RT;if(presetIdx!==0||SKD.pill)skPill();}}catch(e){softErr('sun',e);}return r;};}

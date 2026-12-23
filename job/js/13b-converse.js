@@ -5,9 +5,10 @@
    2. The talk. Now and then two people with a reason to talk are brought together: one walks over, they face each other, and every line answers the one before.
       The subject is something that happened or that matters to one of them: a death, a birth, an unsolved theft, what the god told somebody, a quarrel, a sick child.
       Each subject gets a weight; if nothing weighs enough, it stays quiet. What was talked about is remembered, so it is not talked to death.
-   3. Near you. Only people you are looking at or standing by hold these talks; the camera never moves by itself.
+   3. Near you. Only people within earshot of where you are looking, or of Job, hold these talks; the camera never moves by itself (a tag at the edge of the screen points to a speaker who is out of view).
+   4. At any hour. Job stops what he is doing when somebody comes up to him, and goes on with it afterwards. At night couples talk quietly before they sleep, and somebody who cannot sleep gets up.
    Saved: mem.cv = {k: what has been talked about, l: the last talks}. ================= */
-const CONV={on:null,plan:null,ready:[],next:20,aiT:0,busy:false,pass:0,amb:0,canned:0,q:[],qT:0,endT:-99,who:new Map(),used:[],log:[],n:0,lines:0,drop:0,lvl:1,tickT:0,lastTry:0};
+const CONV={on:null,plan:null,ready:[],next:20,aiT:0,busy:false,pass:0,amb:0,canned:0,q:[],qT:0,endT:-99,who:new Map(),used:[],log:[],n:0,lines:0,drop:0,lvl:1,tickT:0,lastTry:0,wk:0,wkT:0};
 try{const c=JSON.parse(localStorage.getItem('job.conv')||'{}');if(c.l===0||c.l===2)CONV.lvl=c.l;}catch(e){}
 function cvSet(){try{localStorage.setItem('job.conv',JSON.stringify({l:CONV.lvl}));}catch(e){}}
 function cvActive(){try{return running&&!startOpen&&!SELFTEST.on&&!window.__noConv;}catch(e){return false;}}
@@ -35,7 +36,7 @@ const CV_URG=/\b(WOLVES|THIEF|HELP|FIRE|MURDER|MY HOME|MY HOUSE)\b|\b(help|thief
  const mt=murTick;murTick=function(){if(cvActive())return;return mt();};}
 /* a scene: a few lines in one place, near enough to hear, then quiet again */
 const CVS={t:-99,n:0,x:0,z:0};
-function cvSceneOK(o){const p=o.g.position,c=CVS;if(!npcHear(o)||Math.min(Math.hypot(p.x-controls.target.x,p.z-controls.target.z),Math.hypot(p.x-KS.pos.x,p.z-KS.pos.z))>17)return false;if(RT-c.t<10&&c.n<6&&Math.hypot(p.x-c.x,p.z-c.z)<9)return true;return RT-c.t>(CONV.lvl===2?22:CONV.lvl===0?120:45)&&RT-(CONV.endT||-99)>8;}
+function cvSceneOK(o){const p=o.g.position,c=CVS;if(!npcHear(o)||Math.min(Math.hypot(p.x-controls.target.x,p.z-controls.target.z),Math.hypot(p.x-KS.pos.x,p.z-KS.pos.z))>20)return false;if(RT-c.t<10&&c.n<6&&Math.hypot(p.x-c.x,p.z-c.z)<9)return true;return RT-c.t>(CONV.lvl===2?22:CONV.lvl===0?120:30)&&RT-(CONV.endT||-99)>7;}
 function cvScene(o,text,dur){const p=o.g.position,c=CVS,same=RT-c.t<10&&Math.hypot(p.x-c.x,p.z-c.z)<9;c.n=same?c.n+1:1;c.t=RT;c.x=p.x;c.z=p.z;CONV.pass++;try{npcSay(o,text,dur,true);}finally{CONV.pass--;}CONV.qT=RT+.3;CONV.log.push([Math.round(RT),'scene',c.n]);if(CONV.log.length>200)CONV.log.splice(0,80);}
 function cvQTick(){if(!CONV.q.length||RT<CONV.qT)return;CONV.q=CONV.q.filter(x=>RT<x.exp&&x.o.alive);const x=CONV.q[0];if(!x||cvVoice())return;CONV.q.shift();cvScene(x.o,x.text,x.dur);}
 /* Job's own passing remarks wait too, while others are in the middle of something */
@@ -67,35 +68,51 @@ function cvOwn(o){const s=o.spec,F=[],now=NOW(),nm=s.name,add=(k,w,x,d)=>F.push(
  if(s.amb&&AMBK[s.amb.k]){const pr=ambProg(o),w=ambWant(o);if(w)add('want',40+(pr>.7?16:0),'What '+nm+' wants most: '+w+' ('+(pr>.7?'nearly there':pr>.35?'getting there':'a long way off')+').',{w1:w,near:pr>.7});}
  const jr=jrep(o);if(jr<-18)add('job',50,nm+' has lost patience with '+heirName()+' and holds something against '+HE('him','her')+'.',{bad:1});else if(jr>45)add('job',34,nm+' thinks the world of '+heirName()+'.',{bad:0});
  return F;}
-function cvFree(p){if(cvJ(p))return KS.mode==='normal'&&!KS.sleeping&&!KS.cur&&!KS.queue.length&&!KS.riding&&!KS.swimming&&!KS.convo&&KS.base!=='lie'&&!KS.inCave;
- const l=p.life;return murFree(p)&&!p.spec.visitor&&!p.hostile&&!p.vpose&&!/^(steal|crime|arrest|jail|birth|birthwait|event|argue|flee|romance|storytime|cpl)$/.test(l.act||'')&&!lwIn(p);}
+/* Job can be stopped for a word in the middle of most things: not when he carries something, fights, sails, is on his way to bed or in the thick of a story */
+function cvJobFree(){if(KS.mode!=='normal'||KS.sleeping||KS.riding||KS.swimming||KS.convo||KS.base==='lie'||KS.inCave||KS.carry||KS.bundle||KS.practice||KS.fight||KS.thinking||S.dead)return false;if(!KS.cur&&!KS.queue.length)return true;
+ if(KS.queue.some(a=>a.t==='base'&&a.v==='lie')||KS.cur&&KS.cur.t==='base'&&KS.cur.v==='lie')return false;try{if(ROM.busy||eveWaiting()||BCH.trip||BCH.boats.some(b=>b.job)||(WLD.E&&!WLD.E.opt.mini))return false;}catch(e){}return true;}
+/* while somebody is talking with him he does not walk off; what he was doing goes on afterwards */
+{const _pq=processQueue;processQueue=function(){const c=CONV.on||CONV.plan;if(c&&!c.hold&&(c.b==='job'||c.a==='job')&&KS.mode==='normal'&&!KS.riding&&!KS.sleeping&&(c===CONV.on||c.met||cvDist(c.a,c.b)<6)){if(!KS.cur&&KS.queue.length)return;if(KS.cur&&KS.cur.t==='walk'){KS.walking=false;KS.run=false;KS.spdCur=0;return;}}return _pq.apply(this,arguments);};}
+const cvAbed=p=>!!(p.life&&p.life.act==='sleep'&&p.life.stage==='do'&&p.alive&&!p.held&&!p.air&&!p.__ev&&!p.__story&&!p.carried&&!p.talking&&!(p.dying>0)&&!isBaby(p)&&p.g.visible!==false);
+function cvFree(p){if(cvJ(p))return cvJobFree();
+ const l=p.life;return (murFree(p)||CONV.wk&&cvAbed(p))&&!p.spec.visitor&&!p.hostile&&!p.vpose&&!/^(steal|crime|arrest|jail|birth|birthwait|event|argue|flee|romance|storytime|cpl)$/.test(l.act||'')&&!lwIn(p);}
 /* how much would this pair have to say about this? */
 function cvScore(f,a,b){if(cvJ(a)||(f.teller&&f.teller!==a.spec.name)||(f.own&&f.own!==a.spec.name))return -1;const m=cvMem(),an=a.spec.name,bn=cvName(b);if((f.x1&&f.x1===cvFirst(b))||(f.p&&f.p===cvFirst(b)&&f.k==='wed'))return -1;
  if(f.k==='law'&&(f.v===bn&&f.by===an))return -1;if(f.k==='job'&&cvJ(b)&&!f.bad)return -1;
  let w=f.w;const near=n=>{if(n===an)return 26;const x=a.spec.bonds&&a.spec.bonds[n]||0;return f57Partner(a)&&f57Partner(a).spec.name===n||famParents(a).includes(n)?28:x>=40?16:x<=-25?12:0;};
  let st=0;for(const n of f.names)st=Math.max(st,near(n));w+=st;if(!f.own&&!f.teller&&f.names.includes(bn))w-=30;
  const bd=cvJ(b)?jrep(a):(bondOf(a,b)+bondOf(b,a))/2;w+=clamp(bd,-20,60)*.18;if(!cvJ(b)&&f57Partner(a)===b)w+=8;if(f.k==='god'||f.k==='told')w+=cvJ(b)?14:0;
+ for(const x of m.l.slice(-4))if(String(x.k||'').split('|')[0]===f.k)w-=13;
  const seen=m.k[f.key]||0;if(seen){const h=(NOW()-seen)/36e5;w-=h<2?70:h<12?34:14;}if(m.l.some(x=>x.k===f.key&&(x.a===an||x.b===an)))w-=60;
  return w;}
 /* the best talk there is to be had near where you are looking (or for one given pair) */
-function cvPick(pa,pb,extra){const c=controls.target,ps=pa?[pa]:people().filter(o=>!isKid(o)&&cvFree(o)),near=p=>Math.min(Math.hypot(cvP(p).x-c.x,cvP(p).z-c.z),Math.hypot(cvP(p).x-KS.pos.x,cvP(p).z-KS.pos.z));
- const all=(extra||[]).concat(cvFacts());let best=null;
- for(const a of ps){const da=near(a);if(!pa&&da>16)continue;if(!pa&&(!npcHear(a)||!qolInView(a)))continue;const mine=all.concat(cvOwn(a));const rest=RT-(CONV.who.get(a.id)||-999)<200?26:0;
-  const Q=pb?[pb]:people().filter(q=>q!==a&&!isKid(q)&&cvFree(q)&&cvDist(a,q)<15).concat(cvFree('job')&&cvDist(a,'job')<13?['job']:[]);
-  for(const b of Q){const d=cvDist(a,b),rb=cvJ(b)?(RT-(CONV.who.get('job')||-999)<150?22:0):RT-(CONV.who.get(b.id)||-999)<200?20:0;let v=0;try{v=voxKey(a)!==(cvJ(b)?'ryan':voxKey(b))?6:0;}catch(e){}
-   for(const f of mine){const w=cvScore(f,a,b);if(w<0)continue;const s=w-d*1.9-da*.6-rest-rb+v+Rn(0,11);if(!best||s>best.s)best={a,b,f,s,w};}}}
+function cvPick(pa,pb,extra,ex){const c=controls.target,near=p=>Math.min(Math.hypot(cvP(p).x-c.x,cvP(p).z-c.z),Math.hypot(cvP(p).x-KS.pos.x,cvP(p).z-KS.pos.z));
+ const some=(L,n,f)=>L.length<=n?L:L.map(o=>[f(o)+Rn(0,5),o]).sort((x,y)=>x[0]-y[0]).slice(0,n).map(x=>x[1]),ok=o=>!isKid(o)&&!(ex&&ex.p.includes(o))&&cvFree(o);
+ const ps=pa?[pa]:some(people().filter(o=>near(o)<=24&&npcHear(o)>.35&&ok(o)),7,near);if(!ps.length)return null;const all=(extra||[]).concat(cvFacts()).filter(f=>!ex||f.key!==ex.k);let best=null;
+ for(const a of ps){const da=near(a);const va=pa||qolInView(a);const mine=all.concat(cvOwn(a));const rest=RT-(CONV.who.get(a.id)||-999)<200?26:0;
+  const Q=pb?[pb]:some(people().filter(q=>q!==a&&cvDist(a,q)<15&&ok(q)),7,q=>cvDist(a,q)-(f57Partner(a)===q?9:0)).concat(cvFree('job')&&cvDist(a,'job')<17?['job']:[]);
+  for(const b of Q){const d=cvDist(a,b),rb=cvJ(b)?(RT-(CONV.who.get('job')||-999)<150?22:0):RT-(CONV.who.get(b.id)||-999)<200?20:0;let v=0;try{v=voxKey(a)!==(cvJ(b)?'ryan':voxKey(b))?6:0;}catch(e){}if(!va&&!(cvJ(b)||qolInView(b)))v-=8;
+   for(const f of mine){const w=cvScore(f,a,b);if(w<0)continue;const s=w-d*1.5-da*.6-rest-rb+v+Rn(0,11);if(!best||s>best.s)best={a,b,f,s,w};}}}
  return best;}
 
 /* ---------- 2. the talk ---------- */
 function cvReady(){return cvActive()&&!S.dead&&!document.hidden&&(VOICE.on||TK.open)&&(WATCH.speed||1)===1&&KS.mode==='normal'&&!KS.inCave&&!DRM.on&&!CAVE.on&&(SPACE.alt||0)<5&&!INC.on&&!TALKTO.o&&!KS.convo&&!FATE.stop&&!menuOpen&&!playerChatting()&&!document.querySelector('.sheetWrap.open,#guide.open')&&document.activeElement!==$('#msg');}
-function cvGap(){const n=routine().ph==='night'?1.7:1;return n*(CONV.lvl===2?Rn(18,34):CONV.lvl===0?Rn(150,240):Rn(42,74));}
+function cvGap(){const n=routine().ph==='night'?1.2:1;return n*(CONV.lvl===2?Rn(18,34):CONV.lvl===0?Rn(150,240):Rn(34,60));}
 function cvSeek(){if(CONV.plan||CONV.on||RT<CONV.next||RT<CONV.lastTry||!cvReady()||VLF.ev||cvVoice()||CONV.q.length||(CAP&&CAP.on))return;CONV.lastTry=RT+4;
  CONV.ready=CONV.ready.filter(r=>RT-r.t<420&&(cvJ(r.a)||r.a.alive)&&(cvJ(r.b)||r.b.alive));
- const r=CONV.ready.find(r=>cvFree(r.a)&&cvFree(r.b)&&cvDist(r.a,r.b)<16&&Math.hypot(cvP(r.a).x-controls.target.x,cvP(r.a).z-controls.target.z)<16);
+ const r=CONV.ready.find(r=>cvFree(r.a)&&cvFree(r.b)&&cvDist(r.a,r.b)<16&&npcHear(cvJ(r.a)?r.b:r.a)>.35&&Math.min(Math.hypot(cvP(r.a).x-controls.target.x,cvP(r.a).z-controls.target.z),cvDist(r.a,'job'))<24);
  if(r){CONV.ready.splice(CONV.ready.indexOf(r),1);cvPlan(r.a,r.b,r.f,r);return;}
- const p=cvPick();if(!p||p.s<(CONV.lvl===2?34:CONV.lvl===0?66:44)){CONV.next=RT+12;return;}cvPlan(p.a,p.b,p.f,null);}
+ const quiet=clamp((RT-Math.max(CONV.endT,0)-60)/9,0,CONV.lvl===0?6:18),p=cvPick();if(p&&p.s>=(CONV.lvl===2?34:CONV.lvl===0?66:44)-quiet){cvPlan(p.a,p.b,p.f,null);return;}CONV.next=RT+(p?8:5);cvLate(quiet);}   // the longer it has been quiet, the smaller the matter that will do
+/* the middle of the night: two who lie side by side talk low before they sleep, or somebody who cannot sleep gets up and goes to someone they trust */
+function cvLate(q){if(routine().ph!=='night'||RT<CONV.wkT||q<=0||T-lastUser>420)return;CONV.wkT=RT+20;const c=controls.target,now=NOW(),near=p=>Math.min(Math.hypot(cvP(p).x-c.x,cvP(p).z-c.z),cvDist(p,'job'));
+ const P=people().filter(o=>cvAbed(o)&&!isKid(o)&&!o.spec.visitor&&near(o)<22&&npcHear(o)>.35&&!(now-(o.__wk||0)<4*36e5));if(!P.length)return;let best=null;CONV.wk=1;
+ try{const facts=cvFacts();for(const a of P){const mine=facts.concat(cvOwn(a)),pr=f57Partner(a),L=[];if(pr&&cvAbed(pr)&&cvDist(a,pr)<2.8)L.push([pr,1]);if(cvJobFree()&&cvDist(a,'job')<18)L.push(['job',0]);
+   for(const b of people())if(b!==a&&b!==pr&&!isKid(b)&&cvFree(b)&&cvDist(a,b)<11&&(bondOf(a,b)+bondOf(b,a))/2>=15)L.push([b,0]);
+   for(const [b,bed] of L)for(const f of mine){const w=cvScore(f,a,b);if(w<30)continue;const s=w+(bed?18:cvJ(b)?28:0)-cvDist(a,b)*1.2-near(a)*.5-(RT-(CONV.who.get(cvJ(b)?'job':b.id)||-999)<240?24:0)+Rn(0,16);if(!best||s>best.s)best={a,b,f,s,bed};}}}finally{CONV.wk=0;}
+ if(!best||best.s<30)return;const {a,b,f,bed}=best;for(const o of [a,b])if(!cvJ(o)&&cvAbed(o)){o.__wk=now;if(!bed)cvWakeUp(o);}cvPlan(a,b,f,null,bed);}
+function cvWakeUp(o){const l=o.life;npcLeave(o);l.act='social';l.with=null;l.stage='do';l.label='can\'t sleep';l.until=T+30;o.target=null;if(o.clips&&o.clips.LayToIdle){o.lifeAnim='getup';o.lifeOnce=true;}else o.lifeAnim='idle';}
 /* two people who meet by themselves talk only if there is something to say and the floor is free */
-function cvOffer(a,b,f){if(CONV.plan||CONV.on||!cvReady()||VLF.ev||cvVoice()||RT<CONV.next-(f?40:14))return false;if(isKid(a)||(!cvJ(b)&&isKid(b)))return false;if(!npcHear(a)||!qolInView(a))return false;const p=cvPick(a,b,f?[f]:null);if(!p||p.w<40)return false;cvPlan(a,b,p.f,null);return true;}
+function cvOffer(a,b,f){if(CONV.plan||CONV.on||!cvReady()||VLF.ev||cvVoice()||RT<CONV.next-(f?40:14))return false;if(isKid(a)||(!cvJ(b)&&isKid(b)))return false;if(!npcHear(a)||!qolInView(a)&&cvDist(a,'job')>18)return false;const p=cvPick(a,b,f?[f]:null);if(!p||p.w<40)return false;cvPlan(a,b,p.f,null);return true;}
 npcConversation=async function(a,b){try{const p=CONV.plan;if(p&&p.a===a&&p.b===b){p.met=true;return;}if(a&&b&&a.alive&&b.alive)cvOffer(a,b);}catch(e){softErr('talk plan',e);}};
 vLines=async function(kind,a,b,x){return {kind,x};};
 vTalk=function(a,b,v){try{if(!v||!v.kind)return;const an=a.spec.name,bn=b.spec.name;if(v.kind==='gossip'){const F=cvFacts().filter(f=>f.names.includes(v.x)||(v.x&&f.x.includes(v.x))).sort((p,q)=>q.w-p.w)[0];if(F)cvOffer(a,b,F);return;}
@@ -108,29 +125,30 @@ jobDebate=async function(o){try{const fa=villagerFaith(o);cvOffer(o,'job',{k:'fa
   callAI('converse',{o}).then(lines=>{if(lines&&lines.length){playLines(lines,o);return;}o.talking=false;KS.convo=null;KS.lookAt=null;if(isBaby(o)||o.hostile||isKid(o))return;const p=cvPick(o,'job');if(p&&p.w>=25&&!CONV.on){const L=cvCompose(p.a,p.b,p.f);if(L)cvStart({a:o,b:'job',f:p.f,lines:L});}});};}
 
 function cvClear(){const p=CONV.plan;CONV.plan=null;if(p&&p.go)cvRelease(p.a);}
-function cvPlan(a,b,f,r){const p=CONV.plan={a,b,f,t:RT,lines:r?r.lines:null,gist:r?r.gist:'',feel:r?r.feel:0,met:false,go:false};CONV.log.push([Math.round(RT),'plan',f.k,Math.round(f.w)]);
+function cvPlan(a,b,f,r,bed){const p=CONV.plan={a,b,f,bed:!!bed,t:RT,lines:r?r.lines:null,gist:r?r.gist:'',feel:r?r.feel:0,met:false,go:false};CONV.log.push([Math.round(RT),'plan',f.k,Math.round(f.w)]);
  for(const q of [a,b])if(!cvJ(q))try{voxOwn(q);if(!VOICE.tts)voxWant(voxKey(q)||'crowd',q.fem);}catch(e){}
  if(!p.lines)cvWrite(p);
- const d=cvDist(a,b);if(d>1.55){const l=a.life,B=cvP(b),A=cvP(a),n=Math.hypot(A.x-B.x,A.z-B.z)||1;npcLeave(a);if(a.seated)a.seated=false;l.act='social';l.with=cvJ(b)?null:b;l.stage='go';l.label='going over to '+cvName(b);l.until=T+30;p.go=true;npcGo(a,B.x+(A.x-B.x)/n*1.15,B.z+(A.z-B.z)/n*1.15);}else p.met=true;}
+ const d=cvDist(a,b);if(bed)p.met=true;else if(d>1.55){const l=a.life,B=cvP(b),A=cvP(a),n=Math.hypot(A.x-B.x,A.z-B.z)||1;npcLeave(a);if(a.seated)a.seated=false;l.act='social';l.with=cvJ(b)?null:b;l.stage='go';l.label='going over to '+cvName(b);l.until=T+30;p.go=true;npcGo(a,B.x+(A.x-B.x)/n*1.15,B.z+(A.z-B.z)/n*1.15);if(d>6)a.run=true;}else p.met=true;}
 /* they have been brought together and the words are there: begin. Otherwise wait a little, or let it be */
-function cvPlanTick(){const p=CONV.plan;if(!p)return;if(!cvReady()||!cvFreeNow(p.a)||!cvFreeNow(p.b)){CONV.log.push([Math.round(RT),'off',cvReady()?1:0]);cvClear();CONV.next=RT+10;return;}
- if(!cvJ(p.b)){const l=p.b.life;if(l&&l.stage==='do')l.until=Math.max(l.until||0,T+3);else if(l&&l.stage==='go'&&cvDist(p.a,p.b)<7){p.b.target=null;l.stage='do';l.act='social';l.label='waiting for '+cvName(p.a);l.until=T+8;p.b.lifeAnim='idle';}}
- if(!p.met){const d=cvDist(p.a,p.b);if(d<1.5||(d<2.4&&!p.a.moving))p.met=true;}if(p.met&&p.a.life){p.a.life.until=Math.max(p.a.life.until||0,T+3);}
- const age=RT-p.t;if(!p.met){if(age>26){CONV.log.push([Math.round(RT),'apart',+cvDist(p.a,p.b).toFixed(1)]);cvClear();CONV.next=RT+8;}else if(p.go&&!p.a.target&&!p.a.moving){const B=cvP(p.b),A=cvP(p.a),n=Math.hypot(A.x-B.x,A.z-B.z)||1;p.a.life.stage='go';npcGo(p.a,B.x+(A.x-B.x)/n*1.15,B.z+(A.z-B.z)/n*1.15);}return;}
- if(!p.lines&&(!p.wr||age>16)){p.lines=cvCompose(p.a,p.b,p.f);if(!p.lines){cvClear();CONV.next=RT+15;return;}}
+function cvPlanTick(){const p=CONV.plan;if(!p)return;if(!cvReady()||(p.bed?!cvAbed(p.a)||!cvAbed(p.b):!cvFreeNow(p.a)||!cvFreeNow(p.b))){CONV.log.push([Math.round(RT),'off',cvReady()?1:0]);cvClear();CONV.next=RT+10;return;}
+ if(!cvJ(p.b)&&!p.bed){const l=p.b.life;if(l&&l.stage==='do')l.until=Math.max(l.until||0,T+3);else if(l&&l.stage==='go'&&cvDist(p.a,p.b)<16){p.b.target=null;l.stage='do';l.act='social';p.b.moving=false;l.label='waiting for '+cvName(p.a);l.until=T+8;p.b.lifeAnim='idle';}}
+ if(!p.met){const d=cvDist(p.a,p.b);if(d<1.5||(d<2.4&&!p.a.moving))p.met=true;}if(p.met&&p.a.life&&!p.bed){p.a.life.until=Math.max(p.a.life.until||0,T+3);}
+ const age=RT-p.t;if(!p.met&&age>15&&cvDist(p.a,p.b)<4.5){p.met=true;p.a.target=null;}if(!p.met){if(p.a.run&&cvDist(p.a,p.b)<4)p.a.run=false;if(age>26){CONV.log.push([Math.round(RT),'apart',+cvDist(p.a,p.b).toFixed(1)]);cvClear();CONV.next=RT+8;}else if(p.go&&!p.a.target&&!p.a.moving){const B=cvP(p.b),A=cvP(p.a),n=Math.hypot(A.x-B.x,A.z-B.z)||1;p.a.life.stage='go';npcGo(p.a,B.x+(A.x-B.x)/n*1.15,B.z+(A.z-B.z)/n*1.15);}return;}
+ if(!p.lines&&(!p.wr||age>16)){p.lines=cvCompose(p.a,p.b,p.f);if(!p.lines){const o=cvOther(p.a,p.b,p.f.key);if(o){p.f=o.f;p.lines=o.lines;}}if(!p.lines){cvClear();CONV.next=RT+15;return;}}
  if(p.lines&&!cvVoice()&&!(CAP&&CAP.on)){CONV.plan=null;cvStart(p);}}
+function cvOther(a,b,not){const L=cvFacts().concat(cvOwn(a)).filter(f=>f.key!==not).map(f=>[cvScore(f,a,b),f]).filter(x=>x[0]>=24).sort((p,q)=>q[0]-p[0]).slice(0,10);for(const [,f] of L){const lines=cvCompose(a,b,f);if(lines)return {f,lines};}return null;}
 function cvFreeNow(p){if(cvJ(p))return KS.mode==='normal'&&!KS.sleeping&&!KS.convo;return !!(p.alive&&p.life&&!p.held&&!p.air&&!(p.downT>0)&&!(p.dying>0)&&!p.__ev&&!p.carried&&!p.talking&&!(p.life.act==='sleep'&&p.life.stage==='do')&&!lwIn(p));}
 function cvRelease(p){if(cvJ(p)||!p||!p.alive||!p.life)return;const l=p.life;if(l.act==='social'){p.target=null;l.stage='do';l.until=T+Rn(.4,2);if(p.lifeAnim==='talk')p.lifeAnim='idle';}}
 function cvStart(p){const c=CONV.on=Object.assign(p,{i:-1,st:'lead',t0:RT,at:RT+.35,said:0});CONV.log.push([Math.round(RT),'talk',p.f.k,p.lines.length]);CONV.n++;for(const q of [p.a,p.b])CONV.who.set(cvJ(q)?'job':q.id,RT);
- if(!p.hold)for(const q of [p.a,p.b])cvHold(q,q===p.a?p.b:p.a);claimTalk(4);}
+ if(!p.hold&&!p.bed)for(const q of [p.a,p.b])cvHold(q,q===p.a?p.b:p.a);claimTalk(4);}
 function cvHold(q,to){const x=cvP(to).x-cvP(q).x,z=cvP(to).z-cvP(q).z,y=Math.atan2(x,z);if(cvJ(q)){KS.yawT=y;KS.lookAt=new THREE.Vector3(cvP(to).x,gY(cvP(to).x,cvP(to).z)+1.55,cvP(to).z);return;}const l=q.life;if(!l)return;q._yawT=y;if(q.seated)return;if(!/^(social|visit|stroll|gossip|argue|romance)$/.test(l.act||'')){npcLeave(q);l.act='social';q.lifeAnim='idle';}q.target=null;l.stage='do';l.label='talking with '+cvName(to);l.until=T+6;}
 function cvLine(c){const ln=c.lines[++c.i];if(!ln){cvEnd(c);return;}const who=ln.who==='b'?c.b:c.a,to=who===c.a?c.b:c.a;c.sp=who;c.st='say';c.t0=RT;c.heard=false;c.lastV=0;const n0=TK.n;
- for(const q of [c.a,c.b]){cvHold(q,q===c.a?c.b:c.a);if(!cvJ(q)&&!q.seated)q.lifeAnim=q===who?(ln.no&&q.clips&&q.clips.Idle_No_Loop?'no':'talk'):'idle';}
+ if(!c.bed)for(const q of [c.a,c.b]){cvHold(q,q===c.a?c.b:c.a);if(!cvJ(q)&&!q.seated)q.lifeAnim=q===who?(ln.no&&q.clips&&q.clips.Idle_No_Loop?'no':'talk'):'idle';}
  CONV.pass++;try{if(cvJ(who)){say(ln.text,{noVary:true});try{logLine('knight','(to '+cvName(to)+') '+ln.text);}catch(e){}}else{NBvoice=Math.min(NBvoice,RT-.01);npcSay(who,ln.text,null,true);if(TK.n===n0)tkAdd(cvName(who),ln.text,'say');}}catch(e){softErr('talk line',e);}finally{CONV.pass--;}
  c.said++;CONV.lines++;c.read=RT+Math.max(1.8,ln.text.length/13+.9);c.max=RT+ln.text.length*.12+(VOICE.tts?14:9);}
-function cvTick(){const c=CONV.on;if(!c)return;claimTalk(2.5);if(!cvFreeNow(c.a)&&!(c.hold&&c.a.alive)){cvStop('gone');return;}if(!cvFreeNow(c.b)&&!c.hold){cvStop('gone');return;}
+function cvTick(){const c=CONV.on;if(!c)return;claimTalk(2.5);if(c.bed?!cvAbed(c.a)||!cvAbed(c.b):!cvFreeNow(c.a)&&!(c.hold&&c.a.alive)||!cvFreeNow(c.b)&&!c.hold){cvStop('gone');return;}
  if(document.hidden||KS.mode!=='normal'||TALKTO.o||INC.on||DRM.on||(WATCH.speed||1)!==1||RT-TALK.chatT<3){cvStop('you');return;}
- for(const q of [c.a,c.b])if(!cvJ(q)&&q.life)q.life.until=Math.max(q.life.until||0,T+3);
+ if(!c.bed)for(const q of [c.a,c.b])if(!cvJ(q)&&q.life)q.life.until=Math.max(q.life.until||0,T+3);
  const w=tkWho();if(c.st==='say'){const v=w===c.sp||SPK.cur===c.sp||(SPK.pend&&SPK.pend.obj===c.sp)||(cvJ(c.sp)&&T<(KS.speakingUntil||0));if(v){c.heard=true;c.lastV=RT;}
   const done=RT>c.max||(c.heard?RT-c.lastV>.38:RT>c.read+(VOICE.on&&qolCanHear(c.sp)?2.2:0));if(done){c.st='gap';c.at=RT+Rn(.12,.5);}return;}
  if(w&&w!==c.a&&w!==c.b){c.wait=(c.wait||0)||RT;if(RT-c.wait>12)cvStop('others');return;}c.wait=0;
@@ -139,7 +157,7 @@ function qolCanHear(p){try{return cvJ(p)||npcHear(p)>0;}catch(e){return true;}}
 function cvEnd(c){CONV.on=null;CONV.endT=RT;cvAfter(c);CONV.log.push([Math.round(RT),'end',c.f.k,c.said,Math.round(RT-CONV.who.get(cvJ(c.a)?'job':c.a.id))]);CONV.next=RT+cvGap();
  if(!c.rom)try{const m=cvMem(),K=m.k;K[c.f.key]=NOW();const ks=Object.keys(K);if(ks.length>70)for(const k of ks.sort((x,y)=>K[x]-K[y]).slice(0,ks.length-70))delete K[k];const g=cutNice(c.gist||c.f.x,150);m.l.push({t:NOW(),a:cvName(c.a),b:cvName(c.b),k:c.f.key,g});if(m.l.length>26)m.l.splice(0,m.l.length-26);
   if(!cvJ(c.b)){bondAdd(c.a,c.b,clamp(Math.round((c.feel||0)*3),-8,8)+(c.f.k==='argue'?-5:1));if(cvDist(c.a,'job')<9&&!KS.sleeping)addEvent(heirName()+' overheard '+c.a.spec.name+' and '+c.b.spec.name+' talking: '+cutNice(g,110));}else addEvent(heirName()+' and '+c.a.spec.name+' talked: '+cutNice(g,110));saveSoon();}catch(e){softErr('talk memory',e);}}
-function cvAfter(c){if(!c.hold)for(const q of [c.a,c.b])cvRelease(q);if(cvJ(c.b)&&!KS.convo)KS.lookAt=null;if(c.after)setTimeout(c.after,300);}
+function cvAfter(c){if(!c.hold&&!c.bed)for(const q of [c.a,c.b])cvRelease(q);if(cvJ(c.b)&&!KS.convo)KS.lookAt=null;if(c.after)setTimeout(c.after,300);}
 function cvStop(why){const c=CONV.on;if(!c)return;CONV.on=null;CONV.endT=RT;cvAfter(c);CONV.log.push([Math.round(RT),'stop',why,c.said]);CONV.next=RT+(why==='gone'?25:35);}
 {const _un=updNB;updNB=function(){const r=_un.apply(this,arguments);try{cvQTick();if(CONV.on)cvTick();else if(CONV.plan)cvPlanTick();else if(RT>CONV.tickT||RT<CONV.tickT-2){CONV.tickT=RT+.5;if(CONV.jobQ){const j=CONV.jobQ;if(RT>j.exp)CONV.jobQ=null;else if(!cvVoice()){CONV.jobQ=null;say(j.t,j.opts);}}cvSeek();}}catch(e){if(!CONV.bad){CONV.bad=1;softErr('talks',e);}CONV.on=null;CONV.plan=null;}return r;};}
 
@@ -148,9 +166,10 @@ function cvWho(o){if(cvJ(o))return heirName()+', the young knight the god speaks
  return cutNice([s.name+' ('+[s.gender,ageWord(o),s.role].filter(Boolean).join(', ')+')',s.personality&&'nature: '+cutNice(s.personality,60),tr&&'known as '+tr,faithWord(villagerFaith(o))+' about the god',q&&'partner of '+q.spec.name,K.length&&'parent of '+K.slice(0,3).map(k=>k.spec.name).join(', '),s.amb&&AMBK[s.amb.k]&&'wants '+ambWant(o),s.sickUntil&&NOW()<s.sickUntil&&'sick',nd.food<30&&'hungry',nd.rest<25&&'worn out'].filter(Boolean).join('; '),330);}
 function cvRel(a,b){if(cvJ(b)){const r=jrep(a);return a.spec.name+(a.spec.relationship&&a.spec.relationship!=='neighbor'?' is '+heirName()+'\'s '+a.spec.relationship+' and':'')+(r>35?' likes and trusts him':r<-15?' resents him':' is on fair terms with him');}
  const q=f57Partner(a);if(q===b)return 'they are a couple';if(famParents(a).includes(b.spec.name))return b.spec.name+' is '+a.spec.name+'\'s parent';if(famParents(b).includes(a.spec.name))return a.spec.name+' is '+b.spec.name+'\'s parent';return bondWord((bondOf(a,b)+bondOf(b,a))/2);}
+const p_bed=(a,b)=>{const p=CONV.plan;return p&&p.bed&&p.a===a&&p.b===b?' (they lie side by side in the dark and talk low, half asleep: shorter lines, softer)':'';};
 function cvBrief(i,a,b,f){const A=cvName(a),B=cvName(b),m=cvMem().l.filter(x=>(x.a===A&&x.b===B)||(x.a===B&&x.b===A)).slice(-1)[0];const more=cvFacts().filter(x=>x.key!==f.key&&x.names.some(n=>n===A||n===B||f.names.includes(n))).sort((x,y)=>y.w-x.w).slice(0,3).map(x=>x.x);
  let hid='';if(f.by===B)hid='\nHidden from A: B did it, and steers the talk away or lies.';else if(f.by===A)hid='\nHidden from B: A did it, and is finding out how much people know.';
- return `TALK ${i}\nA = ${cvWho(a)}\nB = ${cvWho(b)}\nBetween them: ${cvRel(a,b)}.${m?' Last time they talked ('+ago(NOW()-m.t)+'): '+m.g:''}\nThe matter: ${f.x}${f.t&&NOW()-f.t>6e5?' ('+ago(NOW()-f.t)+')':''}${hid}${more.length?'\nAlso true: '+more.join(' / '):''}`;}
+ return `TALK ${i}${p_bed(a,b)}\nA = ${cvWho(a)}\nB = ${cvWho(b)}\nBetween them: ${cvRel(a,b)}.${m?' Last time they talked ('+ago(NOW()-m.t)+'): '+m.g:''}\nThe matter: ${f.x}${f.t&&NOW()-f.t>6e5?' ('+ago(NOW()-f.t)+')':''}${hid}${more.length?'\nAlso true: '+more.join(' / '):''}`;}
 function cvParse(t,A,B){if(!t||!Array.isArray(t.lines))return null;const L=[];for(const l of t.lines.slice(0,7)){let w=Array.isArray(l)?l[0]:l&&l.who,x=Array.isArray(l)?l[1]:l&&(l.text||l.line);if(!x)continue;w=String(w||'').trim();const who=/^b$/i.test(w)||w===cvName(B)||w===cvFirst(B)?'b':'a';x=clean(String(x)).replace(/\*[^*]*\*/g,'').replace(/^["“]|["”]$/g,'').trim();if(x)L.push({who,text:cutNice(x,170),no:/^(no\b|never|don't)/i.test(x)});}
  return L.length>=2&&new Set(L.map(l=>l.who)).size===2?{lines:L,gist:cutNice(clean(String(t.gist||'')),150),feel:clamp(+t.feel||0,-2,2)}:null;}
 async function cvWrite(p){if(!AI.fn||CONV.busy||RT<CONV.aiT||!aiOwed()||aiQuiet())return;p.wr=true;CONV.busy=true;let two=null;try{two=cvPick2(p);}catch(e){}
@@ -170,7 +189,7 @@ Return ONLY JSON: {"talks":[{"lines":[["A","..."],["B","..."]],"gist":"one plain
  catch(e){CONV.aiT=RT+(e&&e.code==='rate_limited'?600:60);}
  finally{CONV.busy=false;p.wr=false;}}
 /* a second talk written in the same go, for the next time: other people, another matter */
-function cvPick2(p){let best=null;for(let i=0;i<4;i++){const q=cvPick();if(!q||q.a===p.a||q.b===p.a||q.a===p.b||(q.b===p.b&&!cvJ(q.b))||q.f.key===p.f.key)continue;if(!best||q.s>best.s)best=q;}
+function cvPick2(p){let best=cvPick(null,null,null,{p:[p.a,p.b],k:p.f.key});
  if(!best){const ps=people().filter(o=>o!==p.a&&o!==p.b&&!isKid(o)&&cvFree(o));for(const a of ps.sort(()=>Math.random()-.5).slice(0,6)){const b=ps.filter(q=>q!==a&&cvDist(a,q)<14)[0];if(!b)continue;const q=cvPick(a,b);if(q&&q.f.key!==p.f.key&&(!best||q.s>best.s))best=q;}}
  return best&&best.s>=40?best:null;}
 /* Without the AI: whole exchanges, each fitting one kind of matter, filled with the names and facts. {x} the one it is about, {s} the suspect, {v} the victim, {j} Job. "+" / "-" : the listener is kind or hard, devout or not */
@@ -209,8 +228,8 @@ const CV_TXT={
  love:[['Come here a moment. No, nearer.','What is it? What\'s wrong?','Nothing. I just hadn\'t looked at you all day.','You\'re a fool. Don\'t stop.']]};
 function cvCompose(a,b,f){let k=f.k==='law'&&f.v===cvName(a)?'law_me':f.k==='argue'?'argue_'+(f.why||'old'):f.k==='job'&&cvJ(b)?'jobJ':f.k;if((f.k==='faith')&&!cvJ(b))return null;let V=(CV_TXT[k]||(f.k==='bully'||f.k==='kind'?[]:CV_TXT.news)).slice();
  const dead=f.names.find(n=>graves().some(g=>g.name===n)),x=f.x1||(dead&&/death|murder/.test(f.k)?murFirst(dead):f.names.filter(n=>n!==cvName(a)&&n!==cvName(b)).map(murFirst)[0]),m={x,x1:f.x1,s:f.s&&f.s!==cvName(a)&&f.s!==cvName(b)?murFirst(f.s):null,v:f.v&&f.v!==cvName(a)&&f.v!==cvName(b)?murFirst(f.v):null,crime:f.crime,g:f.g&&f.g.length<=70?f.g:null,r:f.r&&f.r.length<=70?f.r:null,j:heirName(),fact:f.x,w1:f.w1?cvCap(f.w1):null,p:f.p};
- V=V.filter(L=>!CONV.used.includes(L[0])&&L.every(t=>(t.match(/\{(\w+)\}/g)||[]).every(q=>m[q.slice(1,-1)])));if(cvJ(b))V=V.filter(L=>/^(jobJ|faith|told|birth|death|verdict|law|law_me|love|want|due|sick|child|grief|hungry|nohome|news|wed|theft|caught)$/.test(k)&&!L.some((t,i)=>i%2&&/\{j\}/.test(t)));
- if(!V.length)return null;const L=pick(V);CONV.used.push(L[0]);if(CONV.used.length>30)CONV.used.shift();return L.map((t,i)=>{t=t.replace(/\{(\w+)\}/g,(q,n)=>m[n]);return {who:i%2?'b':'a',text:t,no:/^(no\b|don't)/i.test(t)};});}
+ const used=cvMem().u=Array.isArray(cvMem().u)?cvMem().u:[];V=V.filter(L=>!used.includes(L[0].slice(0,24))&&L.every(t=>(t.match(/\{(\w+)\}/g)||[]).every(q=>m[q.slice(1,-1)])));if(cvJ(b))V=V.filter(L=>/^(jobJ|faith|told|birth|death|verdict|law|law_me|love|want|due|sick|child|grief|hungry|nohome|news|wed|theft|caught)$/.test(k)&&!L.some((t,i)=>i%2&&/\{j\}/.test(t)));
+ if(!V.length)return null;const L=pick(V);used.push(L[0].slice(0,24));if(used.length>30)used.splice(0,used.length-30);return L.map((t,i)=>{t=t.replace(/\{(\w+)\}/g,(q,n)=>m[n]);return {who:i%2?'b':'a',text:t,no:/^(no\b|don't)/i.test(t)};});}
 /* they remember it: when you speak to them, and between themselves */
 {const _vk=villageKnow;villageKnow=function(o){let r=_vk.apply(this,arguments);try{const n=o.spec.name,L=cvMem().l.filter(x=>x.a===n||x.b===n).slice(-2);if(L.length)r='- Lately you talked: '+L.map(x=>'with '+(x.a===n?x.b:x.a)+' ('+ago(NOW()-x.t)+'): '+x.g).join(' / ')+'\n'+r;}catch(e){}return r;};}
 

@@ -3,7 +3,7 @@
    had shadows, and near and far had the same light. Now: a stronger, warmer and lower sun against a cooler, weaker sky; shadows wherever you look (finer close up, wider from high up);
    the shadows of clouds drifting over the land; a thin bright edge on people and houses turned away from you; a little more contrast. It is all a few sums per pixel in the light
    the game already works out: no extra pass over the screen, no extra light. window.__noLight=1 before the start brings the old light back. */
-const LT={on:!window.__noLight,v:new Float32Array(4),s:new Float32Array(4),ext:8,cx:0,cz:0,blob:null,m:new THREE.Matrix4(),r:new THREE.Vector3(),u:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3(),n:0};
+const LT={on:!window.__noLight,v:new Float32Array(4),s:new Float32Array(4),ext:8,cx:0,cz:0,blob:null,m:new THREE.Matrix4(),r:new THREE.Vector3(),u:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3(),h:new THREE.Vector3(),n:0};
 // v: x clock of the clouds, y how dark their shadows are, z bright edge, w how much of the sky's fill is held back.  s: warm haze toward the sun (screen colour, strength)
 if(LT.on){(()=>{const C=THREE.ShaderChunk,L=THREE.ShaderLib,rep=(k,a,b)=>{if(!C[k].includes(a)){softErr('light',new Error('piece '+k));return;}C[k]=C[k].replace(a,b);};
  for(const k of ['physical','standard','phong','lambert'])if(L[k]){L[k].uniforms.uLt={value:LT.v};L[k].uniforms.uLs={value:LT.s};}   // (one shared array: every material reads the same numbers)
@@ -52,7 +52,7 @@ function ltShadow(){const cam=sun.shadow.camera,t=controls.target,jp=KS.pos,dist
  // the middle: what you look at (a little toward the eye, where shadows fill more of the screen)
  let x=t.x,z=t.z;if(Math.hypot(jp.x-x,jp.z-z)<e*.45&&e<=13){x=jp.x;z=jp.z;}else{const dx=camera.position.x-x,dz=camera.position.z-z,d=Math.hypot(dx,dz)||1,k=Math.min(d,e*.3)/d;x+=dx*k;z+=dz*k;}
  const texel=2*e/(sun.shadow.mapSize.x||2048);sun.shadow.normalBias=.016+texel*1.35;sun.shadow.bias=-.0003-texel*.004;
- const D=LT.d.copy(sun.position).sub(sun.target.position).normalize(),y=gY(x,z);
+ const D=LT.d.copy(sun.position).sub(sun.target.position).normalize(),y=gY(x,z);if(D.dot(LT.h)<.99999)LT.h.copy(D);else D.copy(LT.h);   // the light turns in quarter-degree steps: with a sun that crept a hair further on every frame, the edge of every shadow in view trembled all the time
  // moved only in whole steps of the shadow picture, so edges do not crawl when you pan
  LT.r.set(D.z,0,-D.x).normalize();LT.u.crossVectors(D,LT.r);LT.c.set(x,y,z);const a=LT.c.dot(LT.r),b=LT.c.dot(LT.u),st=texel*4;LT.c.addScaledVector(LT.r,Math.round(a/st)*st-a).addScaledVector(LT.u,Math.round(b/st)*st-b);
  sun.target.position.copy(LT.c);sun.position.copy(LT.c).addScaledVector(D,25+e*1.1);sun.target.updateMatrixWorld();}

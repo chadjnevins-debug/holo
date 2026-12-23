@@ -652,7 +652,7 @@ function updWorld(dt){
  W.flash=Math.max(0,W.flash-dt*4.5);SU.uFlash.value=W.flash>.01?W.flash*(.6+.4*Math.sin(T*90)):0;
  mixC('hs',hemi.color).lerp(SP.hs,Math.max(s,cv*.5));mixC('hg',hemi.groundColor).lerp(SP.hg,cv);hemi.intensity=mixN('hI')*(1-gray*.2)*lerp(1,.9,Math.max(s,cv*.5))*styleHemi()+W.flash*.8;   // light bounced up off snow is pale blue, not meadow green
  const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);SU.uSunColor.value.lerp(SP.sun,s*.75);
- sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.65,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
+ sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.65,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):W.night>.5?.04+.96*smooth(.5,.8,W.night):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
  const f=KS.pos;sun.position.set(f.x+lightDir.x*25,gY(f.x,f.z)+Math.max(lightDir.y,.12)*25,f.z+lightDir.z*25);sun.target.position.set(f.x,gY(f.x,f.z),f.z);
  mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0034+W.rain*.0121+W.snow*.0086+W.fog*.052;
  renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.25*W.day+.38*W.night+.1*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one

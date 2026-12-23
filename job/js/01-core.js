@@ -204,26 +204,33 @@ ground.material.onBeforeCompile=sh=>{sh.uniforms.uEdge=EDGE.u;sh.vertexShader='u
 
 /* ================= wind shader injection ================= */
 const WIND={uTime:{value:0},uWind:{value:1},uJob:{value:new THREE.Vector3(0,0,0)},uCam:{value:new THREE.Vector3(0,9,9)},uSnowG:{value:0}};   // uSnowG: how deep the meadow lies under snow (0..1): blades stand shorter and stiffer
-function addWind(mat,strength,whole){
+/* soft: 'grass' or 'flower'. Three things used to make the meadow glitter: a blade is a flat strip lit as if it lay on the ground, so its back came out nearly black and every blade that turned
+   in the wind (or as you walked round it) blinked from light to dark; far blades are thinner than a dot on the screen; and beside each other they are very light and very dark. Now both faces
+   take the same light, the shade is painted on (dark at the root, light at the tip, some blades darker for good), and far away blades grow a little wider and closer in colour. */
+const MEADOW=new THREE.Color();
+function addWind(mat,strength,whole,soft){
   mat.onBeforeCompile=sh=>{
+    if(soft){sh.uniforms.uMead={value:MEADOW};sh.fragmentShader='varying vec2 vGr;\n'+sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);\n#if NUM_DIR_LIGHTS > 0\n normal=normalize(normal+directionalLights[0].direction*.13);\n#endif\n geometryNormal=normal;')
+      .replace('#include <color_fragment>','#include <color_fragment>\n'+(soft==='grass'?' diffuseColor.rgb*=mix(.16+.86*vGr.x,.6+.36*vGr.x,vGr.y);':''));}
     sh.uniforms.uTime=WIND.uTime;sh.uniforms.uWind=WIND.uWind;sh.uniforms.uJob=WIND.uJob;sh.uniforms.uCam=WIND.uCam;sh.uniforms.uSnowG=WIND.uSnowG;
-    sh.vertexShader='uniform float uTime;uniform float uWind;uniform vec3 uJob;uniform vec3 uCam;uniform float uSnowG;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    sh.vertexShader=(soft?'uniform vec3 uMead;varying vec2 vGr;':'')+'uniform float uTime;uniform float uWind;uniform vec3 uJob;uniform vec3 uCam;uniform float uSnowG;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
  vec3 ip=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);
 #else
  vec3 ip=vec3(0.);
 #endif
 ${whole?'':' transformed.y*=1.-uSnowG*.62;\n'} float bend=${whole?'1.0':'(1.-uSnowG*.55)*max(position.y,0.0)*position.y*4.0'}*${strength.toFixed(3)}*uWind;
- float w=sin(uTime*1.4+ip.x*.35+ip.z*.22)+.45*sin(uTime*2.9+ip.x*1.3+ip.z*.7);
+ float w=sin(uTime*1.3+ip.x*.35+ip.z*.22)+.34*sin(uTime*2.2+ip.x*1.3+ip.z*.7);   // slow enough that a thin tip never moves its own width from one frame to the next (that strobes)
  transformed.x+=w*bend;transformed.z+=w*bend*.45;
-#ifdef USE_INSTANCING
+${soft?` vGr=vec2(clamp(position.y/.46,0.,1.),smoothstep(${soft==='grass'?'6.,24.':'12.,34.'},length(ip-uCam)));vColor.xyz=mix(vColor.xyz,uMead${soft==='grass'?'':'*1.9'},vGr.y*${soft==='grass'?'.62':'.5'}*(1.-uSnowG));
+`:''}${soft==='grass'?' transformed.x*=1.+vGr.y;transformed.y*=1.-.2*vGr.y;\n':''}#ifdef USE_INSTANCING
  { vec2 dj=ip.xz-uJob.xz; float lj=length(dj); float pj=smoothstep(.35,1.15,lj);
    float camH=max(uCam.y-ip.y,0.); float lc=length(ip.xz-uCam.xz); float pc=smoothstep(.9+camH*.15,2.6+camH*.25,lc);
    float k=min(pj,pc); transformed.y*=mix(.12,1.,k);
    vec2 push=lj>.001?dj/lj:vec2(0.); transformed.xz+=push*(1.-pj)*max(position.y,0.)*1.2; }
 #endif`);
   };
-  mat.customProgramCacheKey=()=>'wind'+strength+(whole?'w':'b');   // each kind of sway is its own program: never shared by accident
+  mat.customProgramCacheKey=()=>'wind'+strength+(whole?'w':'b')+(soft||'');   // each kind of sway is its own program: never shared by accident
 }
 
 /* ================= vegetation ================= */
@@ -241,13 +248,13 @@ const VEG=[];function vegAdd(o,kind){o.userData.veg=kind;o.userData.n0=o.count;V
 
 /* grass */
 {const gg=new THREE.PlaneGeometry(.04,.46,1,MOBILE?3:4);gg.translate(0,.23,0);const p=gg.attributes.position;
-for(let i=0;i<p.count;i++){const y=p.getY(i),t=y/.46;p.setX(i,p.getX(i)*(1-t*.92));p.setZ(i,t*t*.07);}
+for(let i=0;i<p.count;i++){const y=p.getY(i),t=y/.46;p.setX(i,p.getX(i)*(1-t*.8));p.setZ(i,t*t*.07);}
 const nrm=gg.attributes.normal;for(let i=0;i<nrm.count;i++)nrm.setXYZ(i,0,1,0);
-const mat=new THREE.MeshStandardMaterial({roughness:.85,side:THREE.DoubleSide});addWind(mat,.09,false);
+const mat=new THREE.MeshStandardMaterial({roughness:.85,side:THREE.DoubleSide});addWind(mat,.055,false,'grass');
 const N=Math.round((MOBILE?14000:17000)*(GFX==='smooth'?.55:GFX==='sharp'?1.15:1));const im=new THREE.InstancedMesh(gg,mat,N);const c=new THREE.Color();
-const cols=[LC('#4f8a28'),LC('#66a432'),LC('#7cae3a'),LC('#9aae48'),LC('#428020')];let k=0;
+const cols=[LC('#4f8a28'),LC('#66a432'),LC('#7cae3a'),LC('#9aae48'),LC('#428020')];let k=0;MEADOW.setRGB(0,0,0);for(const q of cols)MEADOW.add(q);MEADOW.multiplyScalar(.44/cols.length);
 for(let i=0;i<N;i++){const [x,z]=i<10000?diskPoint(0,8.5):diskPoint(8.5,Math.min(WR+6,40));if(nearOak(x,z,.45)){i--;continue;}
-dummy.position.set(x,gY(x,z),z);dummy.rotation.set(0,rnd()*TAU,0);const s=R(.6,1.55);dummy.scale.set(1,s,1);c.copy(cols[Math.floor(rnd()*cols.length)]);
+dummy.position.set(x,gY(x,z),z);dummy.rotation.set(0,rnd()*TAU,0);const s=R(.6,1.55);dummy.scale.set(1,s,1);c.copy(cols[Math.floor(rnd()*cols.length)]);const sh=Math.sin(i*127.1+3.7)*43758.5453%1;c.multiplyScalar(Math.abs(sh)<.58?.08+Math.abs(sh)*.36:1);   // some blades stand in the shade of others
 if(pondVeg(x,z,.38))continue;   // nothing grows in the pond or through its rim (the dice are rolled all the same, so every other blade stands where it always did)
 dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
 im.count=k;im.receiveShadow=true;scene.add(im);vegAdd(im,'grass');}
@@ -265,19 +272,19 @@ function placeFlowers(geo,mat,N,palette,area,hmin,hmax,scaleR){
     dummy.position.set(x,gY(x,z)+R(hmin,hmax),z);dummy.rotation.set(R(-.45,.45),rnd()*TAU,R(-.45,.45));const s=R(scaleR[0],scaleR[1]);dummy.scale.set(s,s,s);c.copy(palette[Math.floor(rnd()*palette.length)]);
     if(pondVeg(x,z,.38))continue;dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
   im.count=k;scene.add(im);vegAdd(im,'flower');return im;}
-const fMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});addWind(fMat,.035,true);
+const fMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});addWind(fMat,.035,true,'flower');
 const palReg=[LC('#ff8fc2'),LC('#f7a6c9'),LC('#f4efe8'),LC('#f4efe8'),LC('#7aa3ff'),LC('#b9a0ff'),LC('#e8322a'),LC('#ff6b9a')];
 const fg5=flowerGeo(5,.05),fg8=flowerGeo(8,.04);
 placeFlowers(fg5,fMat,2300,palReg,()=>diskPoint(0,10),.1,.5,[.7,1.35]);
 placeFlowers(fg8,fMat,1500,palReg,()=>diskPoint(10,19),.1,.45,[.8,1.5]);
-const glowMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:LC('#3d8dff'),emissiveIntensity:0});addWind(glowMat,.035,true);
+const glowMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:LC('#3d8dff'),emissiveIntensity:0});addWind(glowMat,.035,true,'flower');
 placeFlowers(fg5,glowMat,1500,[LC('#7ab8ff'),LC('#a8d4ff'),LC('#ffffff'),LC('#5d7dff'),LC('#9bc0ff')],()=>diskPoint(0,13),.08,.42,[.55,1.1]);
 /* lavender */
 function mergeGeos(list){const pos=[],nor=[],col=[],idx=[];let off=0;for(const {g,c} of list){const p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(c.r,c.g,c.b);}if(g.index){for(let i=0;i<g.index.count;i++)idx.push(g.index.getX(i)+off);}else{for(let i=0;i<p.count;i++)idx.push(i+off);}off+=p.count;}
 const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));o.setAttribute('color',new THREE.Float32BufferAttribute(col,3));o.setIndex(idx);return o;}
 {const spike=new THREE.CylinderGeometry(.011,.022,.17,MOBILE?5:6,MOBILE?2:3);spike.translate(0,.42,0);const stem=new THREE.CylinderGeometry(.003,.004,.36,3);stem.translate(0,.18,0);
 const lg=mergeGeos([{g:spike,c:LC('#7d5bd6')},{g:stem,c:LC('#4d6b2e')}]);
-const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});addWind(mat,.06,false);
+const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});addWind(mat,.04,false);
 const centers=[];for(let i=0;i<16;i++)centers.push(diskPoint(1.5,12));
 const im=new THREE.InstancedMesh(lg,mat,800);const c=new THREE.Color();let k=0;
 for(let i=0;i<800;i++){const ce=centers[i%16];const x=ce[0]+R(-1.2,1.2),z=ce[1]+R(-1.2,1.2);dummy.position.set(x,gY(x,z),z);dummy.rotation.set(R(-.2,.2),rnd()*TAU,R(-.2,.2));const s=R(.75,1.35);dummy.scale.set(s,s,s);const v=R(.75,1.05);c.setRGB(v,v,v);if(pondVeg(x,z,.38))continue;dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
