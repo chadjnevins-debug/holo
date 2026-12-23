@@ -474,6 +474,7 @@ function bugReport(){const st=(()=>{try{return townStats();}catch(e){return {};}
  const lines=['THE BOOK OF JOB — bug report',new Date().toString(),navigator.userAgent,'screen '+innerWidth+'x'+innerHeight+' dpr '+(devicePixelRatio||1)+' gfx '+(localStorage.getItem('job.gfx')||'auto')+' fps '+(window.__fpsE?Math.round(window.__fpsE):'?'),
   'AI '+(AI.fn?'on':'off')+' · voice '+(VOICE.tts?'claude':VOICE.mode||'web')+' · cloud '+(sharedRef?'yes':'no')+' · visits '+(mem.visits||0)+' · played '+Math.round((mem.playSec||0)/60)+' min',
   'Job: mode '+KS.mode+' base '+KS.base+' sleeping '+!!KS.sleeping+' pos '+KS.pos.x.toFixed(1)+','+KS.pos.z.toFixed(1)+' health '+Math.round(S.health)+' dead '+!!S.dead+' cur '+(KS.cur&&KS.cur.name||'-')+' queue '+KS.queue.length,
+  'app hand-over: '+(()=>{try{return JSON.stringify(window.__HAND||null);}catch(e){return '?';}})(),
   'place: space '+Math.round(SPACE.alt||0)+' cave '+!!CAVE.on+' dream '+!!DRM.on+' swim '+!!KS.swim+' free-look '+!!(FREECAM&&FREECAM.on)+' weather '+W.weather+' phase '+routine().ph,
   'village: lv '+(mem.town?mem.town.lv:0)+' '+JSON.stringify(st)+' camp '+JSON.stringify({wood:C.wood,food:C.food,fish:C.fish,meals:C.meals}),
   'people: '+people().map(o=>(o.spec.name||'?')+'['+(o.life&&o.life.act||'-')+'/'+(o.life&&o.life.stage||'-')+']').join(', '),
