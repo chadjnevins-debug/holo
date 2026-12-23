@@ -137,7 +137,7 @@ void main(){
  col+=uSunColor*(pow(sd,6.)*.18*uDusk+pow(sd,60.)*.3+pow(sd,420.)*.55)*above*(1.-c*.7)*(1.-uRain*.85);
  col+=vec3(.8,.85,1.)*uFlash;col=mix(und,col,smoothstep(-.02,.085,h));
  float hz=max(smoothstep(-.004,.003,h),uSpace);                                      // the edge of the sea: they sink behind it
- float sk=smoothstep(.99842,.9986,sd)*hz*(1.-c*.5)*(1.-uRain*.75);
+ float sk=smoothstep(.99842,.9986,sd)*hz*(1.-c*.5)*(1.-uRain*.93);
  col=mix(col,mix(mix(vec3(1.,.7,.2),vec3(1.,.9,.56),smoothstep(.9986,1.,sd)),mix(vec3(1.,.56,.2),vec3(1.,.84,.48),smoothstep(.9986,1.,sd)),uDusk)*(1.25-.15*uDusk),sk);
  col=mix(col,vec3(1.,.95,.78)*1.12,cres*hz*moonVis*(1.-c*.65));
  col+=vec3(.03,.062,.125)*uNight*exp(-hh*5.5)*smoothstep(-.004,.016,h)*(1.-uSpace)*(1.-uRain*.8);   // the last light along the edge of the night: hills, sails and the line of the sea stand out against it
