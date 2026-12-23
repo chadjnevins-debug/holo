@@ -60,7 +60,7 @@ function fmtH(h){h=((h%24)+24)%24;const H=Math.floor(h),M=Math.round((h-H)*60/5)
 function routine(){const d=new Date(NOW());const di=dayInfo(d);const hr=W.hr!=null?W.hr:d.getHours()+d.getMinutes()/60;
  const wake=clamp(di.rise+.25,5,7.6),bed=clamp(di.set+3.3,20.5,23.4);
  const ph=(hr<wake||hr>=bed)?'night':hr<wake+2?'morning':hr<11.5?'work':hr<13.5?'midday':hr<di.set-1?'afternoon':'evening';return {hr,wake,bed,ph,key:d.toDateString()};}
-function skillUp(k,amt){const s=lifeInit().skills;const b=s[k]||0;s[k]=clamp(b+(amt||1)*(1.35-b/100),0,100);if(Math.floor(s[k]/20)>Math.floor(b/20)){toast('📈 Job got better at '+SKILL_NAMES[k]+' ('+skillWord(s[k])+')');addEvent('Job got better at '+SKILL_NAMES[k]+'.');}saveSoon();}
+function skillUp(k,amt){const s=lifeInit().skills;const b=s[k]||0;s[k]=clamp(b+(amt||1)*(1.35-b/100),0,100);if(Math.floor(s[k]/20)>Math.floor(b/20)){note('📈 Job got better at '+SKILL_NAMES[k]+' ('+skillWord(s[k])+')');addEvent('Job got better at '+SKILL_NAMES[k]+'.');}saveSoon();}
 function bodyAdd(k,v){const b=lifeInit().body;b[k]=clamp((b[k]||0)+v,k==='fit'||k==='mass'?-1:0,k==='sick'?100:1);}
 function addScar(cause){const b=lifeInit().body;if(b.scars.length>=6)return;const where=pick(['left cheek','brow','chin','right forearm','jaw','left hand'].filter(w=>!b.scars.some(s=>s.where===w)))||'shoulder';b.scars.push({t:NOW(),where,cause});addEvent('Job got a scar on his '+where+' ('+cause+').');applyBody(true);}
 function addMajor(text){try{if(RT>(window.__snapT||0)&&running){window.__snapT=RT+60;setTimeout(()=>takeSnap(text),500);}}catch(e){}const L=lifeInit();L.major.push({t:NOW(),text:String(text).slice(0,160)});if(L.major.length>40)L.major.shift();bookVerse(null,text);}
@@ -138,16 +138,16 @@ const VISITOR_KINDS=[['trader',.4,'a traveling trader: a weathered merchant with
 async function spawnVisitor(){if(!AI.fn)return;let r=Math.random(),k=VISITOR_KINDS[0];for(const v of VISITOR_KINDS){r-=v[1];if(r<=0){k=v;break;}}
  const a=Math.random()*TAU,at=new THREE.Vector3(Math.cos(a)*13,0,Math.sin(a)*13);const o=await createThing(k[2],'world',at);if(!o||!o.alive)return;
  o.spec.visitor={kind:k[0],arrived:NOW(),leave:NOW()+Rn(3,8)*36e5};o.spec.relationship=o.spec.relationship||'stranger';
- addEvent('A stranger arrived: '+(o.spec.name||'someone')+(k[0]==='thief'?'':', a '+k[0])+'.');toast('🧳 A stranger has come to the meadow');
+ addEvent('A stranger arrived: '+(o.spec.name||'someone')+(k[0]==='thief'?'':', a '+k[0])+'.');note('🧳 A stranger has come to the meadow');
  reactAI(`A stranger just walked into the meadow: ${o.spec.name||'someone'} (${k[0]==='thief'?'seems like a lost traveler':k[0]}). Job has never met them.`,1500,true);saveSoon();}
 function visitorLeaves(o){const v=o.spec.visitor;if(!v||!o.alive)return;const nm=o.spec.name||'the stranger';
  if(v.kind==='thief'){const loot=OBJ.list.filter(x=>x.alive&&!x.person&&!x.creature&&x!==o&&(x.spec.edible||x.spec.holdable||/treasure|gold|coin|chest|sword|jewel|ring/i.test(x.spec.name||'')));const it=loot.length?pick(loot):null;
-  if(it){removeObj(it,false);toast('🦹 '+nm+' slipped away with the '+(it.spec.name||'goods')+'!');addEvent(nm+' turned out to be a thief and stole the '+(it.spec.name||'goods')+'.');addGrudge(nm,'stole his '+(it.spec.name||'things'),2.5);setEmotion('betrayed',2,180);}
-  else{toast('👋 '+nm+' left in a hurry.');addEvent(nm+' left suddenly. Something felt off about them.');}
+  if(it){removeObj(it,false);note('🦹 '+nm+' slipped away with the '+(it.spec.name||'goods')+'!');addEvent(nm+' turned out to be a thief and stole the '+(it.spec.name||'goods')+'.');addGrudge(nm,'stole his '+(it.spec.name||'things'),2.5);setEmotion('betrayed',2,180);}
+  else{note('👋 '+nm+' left in a hurry.');addEvent(nm+' left suddenly. Something felt off about them.');}
   removeObj(o,true);return;}
- if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){delete o.spec.visitor;o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');toast('🏡 '+nm+' decided to stay!');reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
- if(v.kind==='trader'){toast('👋 '+nm+' moved on, and left some goods behind.');addEvent(nm+' the trader moved on and left goods behind.');const p=o.g.position.clone();removeObj(o,true);createThing('a small wooden crate of trade goods: bread, cheese and apples, edible with several servings','world',p);return;}
- toast('👋 '+nm+' moved on.');addEvent(nm+' moved on.');removeObj(o,true);}
+ if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){delete o.spec.visitor;o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');note('🏡 '+nm+' decided to stay!');reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
+ if(v.kind==='trader'){note('👋 '+nm+' moved on, and left some goods behind.');addEvent(nm+' the trader moved on and left goods behind.');const p=o.g.position.clone();removeObj(o,true);createThing('a small wooden crate of trade goods: bread, cheese and apples, edible with several servings','world',p);return;}
+ note('👋 '+nm+' moved on.');addEvent(nm+' moved on.');removeObj(o,true);}
 /* --- anniversaries --- */
 function anniversaries(){const L=lifeInit();const out=[];for(const m of L.major){const d=Math.floor((NOW()-m.t)/864e5);const lbl={7:'one week',30:'one month',100:'a hundred days',365:'one year',730:'two years'}[d];if(!lbl)continue;out.push({key:m.t+':'+d,lbl,text:m.text});}return out;}
 /* --- main tick --- */
@@ -167,7 +167,7 @@ function lifeTick(dt0){if(!running||startOpen||!memLoaded)return;const L=lifeIni
  if(n.comfort<15&&W.night>.5&&!fire)bodyAdd('sick',m*.004);
  if(b.sick>35){n.energy=Math.max(0,n.energy-m*.03);if(Math.random()<m*.02&&KS.mode==='normal'&&!KS.sleeping)think('🤧',pick(['*cough* ugh.','My head is pounding.','Can\'t stop shivering.']));}
  if(b.sick>75)S.health=Math.max(0,S.health-m*.012);
- if(prevSick<=35&&b.sick>35){toast('🤒 Job caught a cold');addEvent('Job caught a cold from being cold and wet.');setEmotion('hurt',1,240);}
+ if(prevSick<=35&&b.sick>35){note('🤒 Job caught a cold');addEvent('Job caught a cold from being cold and wet.');setEmotion('hurt',1,240);}
  if(prevSick>=15&&b.sick<15&&prevSick<60)addEvent('Job is over his cold.');
  // drought
  if(W.rain>.3)L.lastRain=NOW();const dry=(NOW()-L.lastRain)/864e5;const pf=clamp(1-(dry-3)*.07,.5,1);if(POND.m){POND.m.scale.setScalar(pf);POND.rEff=POND.r*pf;}
@@ -176,7 +176,7 @@ function lifeTick(dt0){if(!running||startOpen||!memLoaded)return;const L=lifeIni
  if(W.rain>.55)for(const o of fires())if(!o.spec.doused&&Math.random()<m*.05)douse(o);
  try{if(!CAMPFIRE)buildCamp();campHours(m/60);}catch(e){console.warn(e);}
  // storms
- if(W.storm&&Math.random()<m*.02){const bl=OBJ.list.filter(o=>o.alive&&!o.person&&!o.creature&&!o.spec.edible&&(o.size?o.size.y>.8:true));if(bl.length){const o=pick(bl);damageObj(o,1,'storm');toast('🌩️ The storm battered the '+(o.spec.name||'building'));addEvent('The storm damaged the '+(o.spec.name||'building')+'.');}}
+ if(W.storm&&Math.random()<m*.02){const bl=OBJ.list.filter(o=>o.alive&&!o.person&&!o.creature&&!o.spec.edible&&(o.size?o.size.y>.8:true));if(bl.length){const o=pick(bl);damageObj(o,1,'storm');note('🌩️ The storm battered the '+(o.spec.name||'building'));addEvent('The storm damaged the '+(o.spec.name||'building')+'.');}}
  // sleep transitions and dreams
  if(KS.sleeping&&!lifeWasSleeping){L.dreamAt=T+Rn(25,70);L.dreamDone=false;}
  if(KS.sleeping&&!L.dreamDone&&T>(L.dreamAt||0)){L.dreamDone=true;dream();}

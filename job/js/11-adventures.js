@@ -235,7 +235,7 @@ function townCheck(){if(S.dead||!running||DRM.on||CAVE.on)return;if(townMet())to
 function townLevelUp(){const t=town();t.lv++;t.since=NOW();const L=TOWN_LV[t.lv];saveSoon();
  try{townBuild(L.gift,true);}catch(e){console.warn('town build',e);}
  addNews(L.i,'The camp has grown into a '+L.n.toLowerCase()+'. '+L.msg);addEvent('The settlement grew into a '+L.n.toLowerCase()+'. '+L.msg);try{addMajor('The camp became a '+L.n.toLowerCase()+'.');}catch(e){}
- try{scoreSting('fanfare');}catch(e){}townBanner(L);
+ try{scoreSting('fanfare');}catch(e){}note(L.i+' The camp is now a '+L.n.toLowerCase()+'.');
  const c=CAMP.pos;for(let i=0;i<70;i++)emit('spark',new THREE.Vector3(c.x+Rn(-3,3),gY(c.x,c.z)+Rn(2,5),c.z+Rn(-3,3)),new THREE.Vector3(Rn(-3,3),Rn(1,5),Rn(-3,3)),Rn(1,2.2),Rn(.06,.12),pick(['#ffd27a','#ff8fb0','#8fd3ff','#b7ff8f','#ffffff']),0,.96);
  for(const o of people()){if(!o.life||o.held||o.air||o.life.act==='sleep')continue;npcLeave(o);if(o.seated)o.seated=false;o.forcePlan='dance';o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(.5,3);}
  setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping)say(pick(['Look at this place. It\'s really becoming something.','A '+L.n.toLowerCase()+'. Huh. When did that happen?','We built this. All of us.']));},2500);
@@ -345,7 +345,7 @@ async function villagerHear(o,text){const s=o.spec,nm=s.name||'someone',t0=NOW()
  const l=o.life,look=()=>{if(l&&l.act!=='sleep'&&!o.held&&!o.air){l.wait=T+40;if(l.stage==='go'){o.target=null;}o._yawT=Math.atan2(camera.position.x-o.g.position.x,camera.position.z-o.g.position.z);o.lifeAnim='talk';}};look();
  if(l&&l.act==='sleep'&&l.stage==='do'){npcSay(o,'Mm… what…? Who\'s there?',3,true);}
  sfx('magic',.4);const fa=villagerFaith(o);let reply=null,dF=0,why='';const chip=on=>{try{const c=TALKTO.chip;if(c&&TALKTO.o===o)c.querySelector('span').textContent=on?'💬 '+nm+' is thinking…':'💬 Speaking to '+nm;}catch(e){}};
- if(AI.fn){chip(true);
+ if(AI.fn){chip(true);aiYieldNow();
   for(let i=0;i<150&&TALKTO.busy&&me===TALKTO.seq;i++)await new Promise(r=>setTimeout(r,200));   // still answering the line before: this one waits its turn instead of getting a stock answer
   if(me!==TALKTO.seq){return;}                                                                  // and only the newest of several waiting lines is answered; they see all of them
   TALKTO.busy=true;look();
@@ -372,7 +372,7 @@ function chatterOK0(){try{return !SPK.cur&&!SPK.pend&&!document.hidden&&!FATE.st
 /* ---------- villagers pray to you ---------- */
 const VPRAY={cur:null,next:0,el:null};
 function vprayers(){return mem.vprayers=mem.vprayers||[];}
-function vprayPick(){const ps=people().filter(o=>o.life&&o.spec.role!=='baby'&&!o.spec.visitor&&o.life.act!=='sleep'&&!o.held&&!o.air&&!(o.downT>0));if(!ps.length)return null;const C=campState();const dead=graves().filter(g=>NOW()-(g.t||0)<3*864e5);
+function vprayPick(){const ps=people().filter(o=>o.life&&o.spec.role!=='baby'&&!o.spec.visitor&&o.life.act!=='sleep'&&!o.held&&!o.air&&!(o.downT>0)&&(!WISH.near||wishNear(o)));if(!ps.length)return null;const C=campState();const dead=graves().filter(g=>NOW()-(g.t||0)<3*864e5);
  const opts=[];for(const o of ps){const n=npcNeeds(o),s=o.spec,nm=s.name;
   if(DIS&&DIS.on)opts.push([o,'save',`Please, make it stop. Save us.`,5]);
   if((C.food||0)+(C.fish||0)<8)opts.push([o,'food',`There isn't enough food. Please. The stores are almost empty.`,4]);
@@ -380,33 +380,26 @@ function vprayPick(){const ps=people().filter(o=>o.life&&o.spec.role!=='baby'&&!
   const loved=dead.find(g=>s.bonds&&(s.bonds[g.name]||0)>=25);if(loved)opts.push([o,'grief',`Watch over ${loved.name}. Wherever they are now.`,3,loved.name]);
   if(n.social<30)opts.push([o,'lonely',`I'm so alone here. Send me someone. A friend. Anyone.`,2]);
   if(seasonInfo().name==='summer'&&W.weather==='clear'&&Math.random()<.5)opts.push([o,'rain',`The garden is dry. Please, send rain.`,1.5]);
-  if(s.role&&ROLE_NAME[s.role]&&s.role!=='child')opts.push([o,'work',`Bless my work. Let it go well today.`,1]);
   if(villagerFaith(o)>40)opts.push([o,'thanks',`Thank you. For all of it. I just wanted you to know.`,.8]);}
  if(!opts.length)return null;let tot=opts.reduce((a,b)=>a+b[3],0),r=Math.random()*tot;for(const x of opts){r-=x[3];if(r<=0)return x;}return opts[0];}
-function vprayTick(){if(VPRAY.cur){if(RT>VPRAY.cur.exp)vprayAnswer('ignore');return;}if(!running||S.dead||!here()||DRM.on||CAVE.on||(SPACE.alt||0)>6||startOpen||playerChatting())return;
- if(!VPRAY.next){VPRAY.next=RT+Rn(150,260);return;}if(RT<VPRAY.next)return;VPRAY.next=RT+Rn(360,600);const x=vprayPick();if(!x)return;const [o,kind,text,,extra]=x;
- const p={id:Date.now(),t:NOW(),who:o.spec.name,oid:o.id,kind,text,extra,status:'open',exp:RT+100};VPRAY.cur=p;vprayers().push(p);if(vprayers().length>40)mem.vprayers=vprayers().slice(-40);
- const l=o.life;npcLeave(o);if(o.seated)o.seated=false;l.stage='do';l.act='worship';l.label='praying to you';l.until=T+60;o.target=null;o.lifeAnim='crouch';o.lifeOnce=false;npcSay(o,'🙏',3,true);try{scoreSting('prayer');}catch(e){}
- const el=VPRAY.el||(VPRAY.el=document.createElement('div'));el.id='vpray';if(!el.parentNode)document.body.appendChild(el);
- const grant={food:'Fill the stores',heal:'Heal them',grief:'Give them peace',lonely:'Send a friend',rain:'Send rain',work:'Bless their work',save:'Save them',thanks:'Bless them'}[kind];
- el.innerHTML=`<div class="vpH">🙏 ${esc(o.spec.name)} is praying to you</div><div class="vpT">“${esc(text)}”</div><div class="vpB"><button data-vp="grant">✨ ${grant}</button><button data-vp="refuse">✋ Refuse</button><button data-vp="ignore">Later</button></div>`;
- el.classList.add('show');el.onclick=e=>{const b=e.target.closest('[data-vp]');if(b){e.stopPropagation();vprayAnswer(b.dataset.vp);}};}
-function vprayAnswer(how){const p=VPRAY.cur;if(!p)return;VPRAY.cur=null;if(VPRAY.el)VPRAY.el.classList.remove('show');const o=OBJ.list.find(q=>q.id===p.oid&&q.alive);p.status=how==='grant'?'granted':how==='refuse'?'refused':'unanswered';saveSoon();if(!o)return;
+/* nothing opens on the screen for a prayer: 16-quiet.js (wishes) has the person kneel and say it aloud, and watches for what you do about it */
+function vprayTick(){try{wishTick();}catch(e){softErr('wish',e);}}
+function vprayAnswer(how,deed){const p=VPRAY.cur;if(!p)return;VPRAY.cur=null;const o=OBJ.list.find(q=>q.id===p.oid&&q.alive);p.status=how==='grant'?'granted':how==='refuse'?'refused':'unanswered';saveSoon();if(!o)return;
  const s=o.spec,C=campState();if(o.life&&o.life.act==='worship'&&o.life.label==='praying to you'){o.life.until=T+2;}
  if(how==='grant'){s.faith=clamp(villagerFaith(o)+14,-100,100);for(const q of people())if(q!==o)q.spec.faith=clamp(villagerFaith(q)+3,-100,100);try{godShift(2,0);}catch(e){}
   const at=o.g.position.clone();for(let i=0;i<30;i++)emit('spark',at.clone().add(new THREE.Vector3(Rn(-.6,.6),Rn(.2,2.4),Rn(-.6,.6))),new THREE.Vector3(Rn(-.4,.4),Rn(.5,1.5),Rn(-.4,.4)),Rn(.8,1.6),.08,'#ffe39a',0,.95);
-  if(p.kind==='food'){C.food=(C.food||0)+10;C.fish=(C.fish||0)+2;try{for(let i=0;i<4;i++)setTimeout(()=>dropApple(CAMP.pos.x+Rn(-2,2),CAMP.pos.z+Rn(-2,2)),i*250);}catch(e){}}
+  if(deed);else if(p.kind==='food'){C.food=(C.food||0)+10;C.fish=(C.fish||0)+2;try{for(let i=0;i<4;i++)setTimeout(()=>dropApple(CAMP.pos.x+Rn(-2,2),CAMP.pos.z+Rn(-2,2)),i*250);}catch(e){}}
   else if(p.kind==='heal'){s.sickUntil=0;s.woundedUntil=0;o.hp=o.maxHp||o.hp;}
   else if(p.kind==='lonely'){const cand=people().filter(q=>q!==o&&q.spec.role!=='baby');if(cand.length){const f=cand.sort((a,b)=>bondOf(o,b)-bondOf(o,a))[0];bondAdd(o,f,30);npcNeeds(o).social=80;o.forcePlan='stroll';setTimeout(()=>{if(f.alive)npcSay(f,pick(['Hey… want to take a walk?','You look like you could use some company.']),3,true);},2500);}else townNewcomer('They said a voice in a dream told them to come.');}
   else if(p.kind==='rain'){try{setWeather('rain');}catch(e){}C.garden&&(C.garden.watered=NOW());}
   else if(p.kind==='work'){if(s.role==='woodcutter')C.wood=Math.min(30,C.wood+6);else if(s.role==='forager'||s.role==='gardener'||s.role==='cook')C.food+=6;else if(s.role==='fisher')C.fish+=3;}
   else if(p.kind==='save'){try{stopDisaster();}catch(e){}}
   else if(p.kind==='grief'){npcNeeds(o).social=Math.max(npcNeeds(o).social,60);}
-  try{scoreSting('miracle');}catch(e){}setTimeout(()=>{if(o.alive)npcSay(o,pick(['It… it heard me. Thank you.','Thank you. Thank you.','I knew it. I knew you were there.']),3,true);},900);
-  addEvent('The god answered '+s.name+'\'s prayer ('+p.kind+').');addNews('🙏',s.name+' prayed, and the god answered.');}
+  try{scoreSting('miracle');}catch(e){}wishSay(o,pick(['It… it heard me. Thank you.','Thank you. Thank you.','I knew it. I knew you were there.']));
+  addEvent('The god answered '+s.name+'\'s prayer ('+p.kind+').');addNews('🙏',s.name+' prayed'+({food:' for food',heal:' to be well',grief:' for someone who is gone',lonely:' for company',rain:' for rain',save:' to be saved'}[p.kind]||'')+', and the god answered.');}
  else if(how==='refuse'){s.faith=clamp(villagerFaith(o)-12,-100,100);setTimeout(()=>{if(o.alive)npcSay(o,pick(['So that\'s how it is.','I shouldn\'t have asked.','Then what are you FOR?']),3,true);},700);addEvent('The god refused '+s.name+'\'s prayer.');}
- else{s.faith=clamp(villagerFaith(o)-3,-100,100);setTimeout(()=>{if(o.alive&&Math.random()<.6)npcSay(o,pick(['…Nothing. Of course.','Maybe it\'s busy.','Hello? …No?']),3,true);},500);}}
-function vprayHTML(){const L=vprayers().slice().reverse().slice(0,20);if(!L.length)return '';return '<div class="smSec">From the villagers</div>'+L.map(p=>`<div class="mindS"><div class="dim" style="font-size:11px">${ago(NOW()-p.t)} · ${esc(p.who)} · <b>${esc(p.status)}</b></div><div class="smTxt">“${esc(p.text)}”</div></div>`).join('');}
+ else s.faith=clamp(villagerFaith(o)-1,-100,100);}
+function vprayHTML(){const L=vprayers().slice().reverse().slice(0,20);if(!L.length)return '';return '<div class="smSec">From the villagers</div>'+L.map(p=>`<div class="mindS"><div class="dim" style="font-size:11px">${ago(NOW()-p.t)} · ${esc(p.who)} · <b>${esc(p.status)}</b></div><div class="smTxt">“${esc(p.text)}”</div>${p.status==='open'?'<div class="dim" style="font-size:12px">'+esc(wishHow(p.kind))+'</div>':''}</div>`).join('');}
 /* ---------- the score: an adaptive, generative soundtrack ---------- */
 const MOODS={
  day:{bpm:84,root:55,sc:[0,2,4,5,7,9,11],prog:[[0,4,7],[5,9,12],[9,12,16],[7,11,14]],pad:.022,harp:.05,flute:.04,bass:.045,bells:0,drum:0,choir:0,dens:.55,cut:1500},
@@ -571,7 +564,7 @@ Return ONLY JSON: {"letter":"the full letter text"}`;
   const res=await withTO(AI.fn(prompt,{}),40000);const j=parseJSON(res&&res.text);if(j&&typeof j.letter==='string'&&j.letter.length>40)text=j.letter;}catch(e){}}
  if(!text)text=letterCanned(h);text=String(text).replace(/\*[^*]*\*/g,'').trim().slice(0,1400);
  letters().push({t:NOW(),text,h:+h.toFixed(1),read:false});if(letters().length>40)mem.letters=letters().slice(-40);HEART.letterBusy=false;saveSoon();
- try{if(startOpen)renderStart(awaySummary);else toast('📜 Job left you a letter. It\'s in the journal.');}catch(e){}}
+ try{if(startOpen)renderStart(awaySummary);else note('📜 Job left you a letter. It\'s in the journal.');}catch(e){}}
 function letterNow(){const L=letters();const l=L[L.length-1];return l&&!l.read&&NOW()-l.t<18*36e5?l:null;}
 function letterCardHTML(){const l=letterNow();if(!l)return '';const first=esc(l.text.split('\n').find(x=>x.trim())||'').slice(0,80);
  return `<button class="ltCard" id="ltOpen"><span class="ltSeal">📜</span><span><b>He left you a letter</b><i>${first}…</i></span></button>`;}
@@ -586,7 +579,7 @@ const NIGHTMARES=['The gate… someone was holding the gate… and I just ran.',
 function nightmareTick(){if(!running||S.dead||!here()||!KS.sleeping||KS.mode!=='normal'||DRM.on||CAVE.on||HEART.nm||startOpen)return;if(routine().ph!=='night')return;
  if(!HEART.nmNext){HEART.nmNext=RT+Rn(90,200);return;}if(RT<HEART.nmNext)return;HEART.nmNext=RT+Rn(500,900);if(Math.random()>.45)return;
  const line=pick(NIGHTMARES);HEART.nm={t:RT,line};KS.sleeping=false;clearQ();Q(A.base('sit'),A.wait(.4),A.fn(()=>{say(pick(['—!','Hah— hah—','No— no!']));setEmotion('scared',2,40);}),A.wait(2.2),A.fn(()=>{say(pick(['…Is anyone there?','…Hello? Are you up there?','…Just a dream. Just a dream.']));}));
- setTimeout(()=>{if(!HEART.nm)return;choiceSheet('🌙 Job woke from a nightmare','<i>"'+esc(line)+'"</i>',[['stay','🕯️','Stay with him','Speak softly until he sleeps again'],['tell','💬','Say something','Your own words'],['quiet','🌑','Let him be','He\'ll settle on his own… probably']],k=>nightmareAnswer(k),'nmSheet');},4200);}
+ nightWait(line);}
 function nightmareAnswer(k){const nm=HEART.nm;HEART.nm=null;if(!nm)return;const g=godInit();
  if(k==='stay'){godShift(3,0);addFriend&&addFriend(3);setEmotion('content',1,300);say(pick(['…You\'re there. Okay. Okay.','…Thanks. Stay a minute?','I didn\'t think you\'d… thank you.']));addDiary('I had the dream again tonight. The sky stayed with me until I fell asleep. I didn\'t say it, but it helped.');addEvent('He woke from a nightmare in the night, and the god stayed with him until he slept.');Q(A.wait(4),A.base('lie'),A.fn(()=>{KS.sleeping=true;}));try{scoreSting('prayer');}catch(e){}}
  else if(k==='tell'){const m=$('#msg');if(m){m.placeholder='Say something to him…';m.focus();}setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping&&!KS.cur)Q(A.wait(25),A.base('lie'),A.fn(()=>{KS.sleeping=true;}));},1000);}
@@ -633,14 +626,13 @@ function mystMarkerTick(dt){const mk=HEART.mystMarker;if(!mk)return;mk.glow.posi
  else if(mk.noticed&&d<2.2&&KS.mode==='normal'&&!KS.queue.length&&!KS.cur&&RT-mk.t>40)mystReveal(mk.it);}
 function mystReveal(it){const M=myst();if(M.found.includes(it.k))return;M.found.push(it.k);M.last=NOW();saveSoon();const mk=HEART.mystMarker;if(mk&&mk.it===it){scene.remove(mk.g);HEART.mystMarker=null;}
  addEvent('He discovered something: '+it.fact);try{addMajor(it.title+': '+it.fact);}catch(e){}addNews('✦','Job found something: '+it.title.toLowerCase()+'.');try{scoreSting('prayer');}catch(e){}
- choiceSheet('✦ '+esc(it.title),'<div style="font-style:italic;line-height:1.5">'+esc(it.text)+'</div><div class="dim" style="margin-top:8px;font-size:12px">'+(MYST.length-1-M.found.length>0?(MYST.length-1-M.found.length)+' more to find. They surface over the coming days.':'Something is coming. He has a question for you.')+'</div>',[['ok','👁','Keep it in the journal']],()=>{},'mystSheet');
+ note('✦ Job found something: '+it.title.toLowerCase()+'.');
  setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping){if(!reactAI||!AI.fn||!reactAI('He just discovered something: '+it.fact+' This is unsettling and important to him; react honestly, in one or two lines, maybe to the sky.',1.5))say(pick(it.job));}},2200);}
-function mystQuestion(){const M=myst();M.found.push('question');saveSoon();clearQ();Q(A.fn(faceCamera),A.base('stand'),A.fn(()=>say('I need to ask you something. And I need you to be honest.')),A.wait(3.2),A.fn(()=>say('There was a voice before you. Forty winters. Then it left, and Hollowmere burned.')),A.wait(4),A.fn(()=>{say('…Was that you?');
- choiceSheet('He\'s looking straight up at you','"Was that you? Are you the voice that left?"',[['new','🌅','No. I\'m someone new.','The old voice is gone. You are not it.'],['me','🕯️','Yes. I came back.','Whatever happened then, you are here now.'],['silent','🌑','Say nothing','Let him wonder.']],k=>mystAnswer(k),'mystSheet');}));}
+function mystQuestion(){const M=myst();M.found.push('question');saveSoon();clearQ();Q(A.fn(faceCamera),A.base('stand'),A.fn(()=>say('I need to ask you something. And I need you to be honest.')),A.wait(3.2),A.fn(()=>say('There was a voice before you. Forty winters. Then it left, and Hollowmere burned.')),A.wait(4),A.fn(()=>{say('…Was that you?');mystWait();}));}
 function mystAnswer(k){const M=myst();M.answer=k;M.last=NOW();const g=godInit();
- if(k==='new'){godShift(4,0);g.view='The god says it is not the voice that abandoned Hollowmere. He wants to believe that.';say(pick(['…Okay. Okay. Someone new.','Then don\'t do what it did. Don\'t go quiet on us.']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said it was someone new.');}
- else if(k==='me'){godShift(-2,6);g.view='The god admitted it is the same voice that once fell silent over Hollowmere, before the fire. It came back.';setEmotion('surprised',2,300);say(pick(['…Why did you leave?','You let them burn. …And now you\'re here. Why?']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said yes.');}
- else{godShift(-1,2);g.view='He asked the god if it was the voice that abandoned Hollowmere. The god did not answer. He does not know what that means.';say(pick(['…That\'s an answer too, I guess.','Fine. Keep your secrets.']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said nothing.');}
+ if(k==='new'){godShift(4,0);g.view='The god says it is not the voice that abandoned Hollowmere. He wants to believe that.';mystSay(pick(['…Okay. Okay. Someone new.','Then don\'t do what it did. Don\'t go quiet on us.']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said it was someone new.');}
+ else if(k==='me'){godShift(-2,6);g.view='The god admitted it is the same voice that once fell silent over Hollowmere, before the fire. It came back.';setEmotion('surprised',2,300);mystSay(pick(['…Why did you leave?','You let them burn. …And now you\'re here. Why?']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said yes.');}
+ else{godShift(-1,2);g.view='He asked the god if it was the voice that abandoned Hollowmere. The god did not answer. He does not know what that means.';mystSay(pick(['…That\'s an answer too, I guess.','Fine. Keep your secrets.']));addMajor('Job asked the god if it was the voice that left Hollowmere. The god said nothing.');}
  addEvent('He asked the god whether it was the old voice that left Hollowmere. '+(k==='new'?'The god said it is someone new.':k==='me'?'The god said yes.':'The god stayed silent.'));saveSoon();}
 function mystPrompt(){const M=myst();const F=MYST.filter(it=>M.found.includes(it.k)&&it.fact).map(it=>it.fact);if(!F.length)return '';
  return ' What he has uncovered about the sky before this god: '+F.join(' ')+(M.answer?(' He asked the god if it was that old voice; '+(M.answer==='new'?'it said it is someone new.':M.answer==='me'?'it said yes, it came back.':'it did not answer.')):'');}

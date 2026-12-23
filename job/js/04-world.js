@@ -419,7 +419,7 @@ For anything that is NOT a library model and NOT an ordinary-looking person, giv
 async function createThing(desc,by='visitor',at){
  if(!AI.fn){toast('Creating needs AI. Open in the Claude app.');return null;}
  const mark=at||null;if(mark)marker(mark);
- toast(by==='visitor'?'✨ Creating…':by==='world'?'🧳 Someone is coming…':'🔨 Job is building…');
+ if(by==='visitor')toast('✨ Creating…');
  const prompt=`You are the world-builder for a 3D life game. The player (a god) wants to create: "${desc}".
 Job (the main character) lives in a meadow with an oak, a bench and a pond. ${nmTaken()}${by==='job'?'Job is building this himself, so it should be something a person could make by hand. His building skill is '+skillWord(lifeInit().skills.building)+': '+(lifeInit().skills.building<30?'make it simple, rough and a little crooked.':lifeInit().skills.building<65?'make it solid and decent.':'make it finely crafted with real detail.'):''}
 LIBRARY (realistic 3D models available):
@@ -428,7 +428,7 @@ Anyone who can talk like a person is category "person" with no model: ordinary p
 ${CREATE_SCHEMA}`;
  let spec=null;
  try{const r=await AI.fn(prompt,aiNow(Object.assign(brain('create'),{cache:false})));spec=parseJSON(r&&r.text);}catch(e){if(e&&e.code==='not_granted'){AI.fn=null;AI.state='denied';updNote();}}
- if(!spec||typeof spec!=='object'){toast('Hmm, that one fizzled. Try describing it differently.');return null;}
+ if(!spec||typeof spec!=='object'){if(by==='visitor')toast('Hmm, that one fizzled. Try describing it differently.');return null;}
  if(spec.model&&!LIB[spec.model])delete spec.model;
  if(spec.model&&LIB[spec.model]){const L=LIB[spec.model];if(spec.rideable==null&&L.ride)spec.rideable=true;if(spec.edible==null&&L.edible)spec.edible=true;if(spec.drink==null&&L.drink)spec.drink=true;if(spec.sittable==null&&L.sit)spec.sittable=true;if(spec.sleepable==null&&L.sleep)spec.sleepable=true;if(spec.treasure==null&&L.treasure)spec.treasure=true;if(spec.holdable==null&&L.hold)spec.holdable=true;if(spec.hp==null&&L.hp)spec.hp=L.hp;if(!spec.category)spec.category=L.cat;if(L.train)spec.train=true;if(L.cook)spec.cook=true;}
  if(spec.drink)spec.edible=true;

@@ -166,7 +166,7 @@ For ${two?'each talk':'this talk'}:
 - By the last line something is settled or has shifted: a plan for today, a confession, a refusal, a promise, a quarrel, a kindness.
 - Only use what is given above. Do not invent deaths, births, marriages, crimes or names. No proverbs, no small talk, no speeches, no stage directions.${SET_MATURE?' Mild swearing is fine.':''}
 Return ONLY JSON: {"talks":[{"lines":[["A","..."],["B","..."]],"gist":"one plain sentence in the past tense, with their names: what was said and what came of it","feel":-2 to 2 (how it left things between them)}]}`;
-  const r=await AI.fn(prompt,aiNow({modelTier:'default',cache:false},1));const j=parseJSON(r&&r.text),K=j&&(Array.isArray(j.talks)?j.talks:Array.isArray(j)?j:null);const x=K&&cvParse(K[0],p.a,p.b);if(x){Object.assign(p,x);CONV.aiN=(CONV.aiN||0)+1;}const y=two&&K&&cvParse(K[1],two.a,two.b);if(y)CONV.ready.push(Object.assign({a:two.a,b:two.b,f:two.f,t:RT},y));CONV.aiT=RT+70;}
+  const r=await AI.fn(prompt,aiNow(aiYield({modelTier:'default',cache:false}),1));const j=parseJSON(r&&r.text),K=j&&(Array.isArray(j.talks)?j.talks:Array.isArray(j)?j:null);const x=K&&cvParse(K[0],p.a,p.b);if(x){Object.assign(p,x);CONV.aiN=(CONV.aiN||0)+1;}const y=two&&K&&cvParse(K[1],two.a,two.b);if(y)CONV.ready.push(Object.assign({a:two.a,b:two.b,f:two.f,t:RT},y));CONV.aiT=RT+70;}
  catch(e){CONV.aiT=RT+(e&&e.code==='rate_limited'?600:60);}
  finally{CONV.busy=false;p.wr=false;}}
 /* a second talk written in the same go, for the next time: other people, another matter */

@@ -278,7 +278,7 @@ function workEvent(r,live){const d=callDef(r.k);let evs=WEV[r.k];if(!evs){evs=[{
 function rankUp(r,nr,live){const old=r.rank;r.rank=nr;const t=roleTitle(r),nm=heirName(),p=P4();r.joy=clamp(r.joy+12,0,100);p.fame=clamp(p.fame+5*nr,0,100);
  addMajor(nm+' became '+aN(t)+'.');verse('And '+nm+' became '+aN(t)+'.','');addNews(CD(r.k).i,nm+' is now '+aN(t)+'.');addDiary(pick(['They\'re calling me '+aN(t)+' now. Me.','I\'m '+aN(t)+'. I don\'t know when that happened.','Years of this, and now I\'m '+aN(t)+'. Huh.']));
  if(nr>=2&&!r.mw)r.mw={p:0};
- if(live){toast(CD(r.k).i+' '+nm+' became '+aN(t)+'!');try{scoreSting('fanfare');}catch(e){}hearts(6);if(present())reactAI(nm+' just earned a new rank in his work after a long time: he is now '+aN(t)+'. React honestly, out loud.',1,true);}}
+ if(live){note(CD(r.k).i+' '+nm+' became '+aN(t)+'!');try{scoreSting('fanfare');}catch(e){}hearts(6);if(present())reactAI(nm+' just earned a new rank in his work after a long time: he is now '+aN(t)+'. React honestly, out loud.',1,true);}}
 function aN(t){return (/^[aeiou]/i.test(t)?'an ':'a ')+t;}
 function masterwork(r){return MASTERWORK[r.k]||('a masterpiece of '+heirName()+'\'s work as '+aN(roleTitle(r)));}
 function masterworkDone(r,live){r.mw.done=NOW();const d=masterwork(r),nm=heirName(),p=P4();p.works.push({t:NOW(),k:r.k,d,by:nm});p.fame=clamp(p.fame+10,0,100);
@@ -332,7 +332,7 @@ function pathChoose(k,o={}){const p=P4(),d=callDef(k);if(!d)return false;const n
   logWork(t+(o.why?' "'+o.why+'"':''),!!o.live,d.i);addMajor(t);verse(k==='none'?'And '+nm+' laid down his work.':'And '+nm+' took up the work of '+aN(d.n.toLowerCase())+'.','');}
  if(k==='leader'&&!p.elect)p.elect={next:now+1.5*864e5,term:0,wins:0,losses:0};
  if(o.dream)p.dream=String(o.dream).slice(0,180);if(d.ws)try{wsBuild(d.ws);}catch(e){}
- if(o.live){toast(d.i+' '+(k==='none'?nm+' put down his work':nm+' is now '+aN(callTitle(k,(pathRole(k)||{}).rank||0))));try{setEmotion(k==='none'?'peaceful':'excited',2,600);}catch(e){}}
+ if(o.live){note(d.i+' '+(k==='none'?nm+' put down his work':nm+' is now '+aN(callTitle(k,(pathRole(k)||{}).rank||0))));try{setEmotion(k==='none'?'peaceful':'excited',2,600);}catch(e){}}
  saveSoon();return true;}
 function pathDrop(k,why,live){const p=P4();const i=p.side.findIndex(s=>s.k===k);if(i<0)return;const r=p.side.splice(i,1)[0];p.past.push({k,from:r.since,to:NOW(),rank:r.rank,title:roleTitle(r),xp:r.xp,why:why||'',side:1,age:jobAge()});logWork(heirName()+' gave up being '+aN(roleTitle(r))+(why?': "'+why+'"':'.'),live,CD(k).i);if(k==='leader')P4().elect=null;saveSoon();}
 const CROSS_WHY={start:'he has been here a while now and is wondering what to make of his life',restless:'he has been restless lately',god:'the god in the sky suggested something',unhappy:'he is unhappy in his work and has been for days',retire:'he is getting old and his body is slowing down',checkin:'a quiet moment to take stock of his life',lost:'he just lost the election',caught:'his secret came out'};
@@ -371,7 +371,7 @@ async function stageShow(r){const p=P4(),d=callDef(r.k),nm=heirName();if(!d||!d.
  const what={performer:'put on a play',holy:'lead the village in prayer and preach',leader:'give a speech to the village',scholar:'teach the village children a lesson'}[r.k]||'show the village his work';
  const label={performer:'watching '+nm+'\'s play',holy:'listening to '+nm+' preach',leader:'listening to '+nm+'\'s speech',scholar:'in '+nm+'\'s lesson'}[r.k]||'watching '+nm;
  const crowd=gatherCrowd(cc,label,130,r.k==='scholar'?o=>/child|teen/.test(o.spec.age_stage||''):null);if(!crowd.length)return;
- p.showOn=1;toast(d.i+' '+nm+' is about to '+what+'. Everyone is gathering.');let title='',lines=null;
+ p.showOn=1;note(d.i+' '+nm+' is about to '+what+'. Everyone is gathering.');let title='',lines=null;
  if(AI.fn){try{const fp=faithPath();const rr=await AI.fn(buildPrompt('none',{})+`\n${nm} is about to ${what} (he is ${aN(roleTitle(r))}). ${crowd.length} people have gathered: ${crowd.map(o=>o.spec.name).join(', ')}.${r.k==='holy'?' What he preaches follows his own faith in the god right now ('+PATH_TXT[fp]+').':''}${r.k==='leader'&&P4().ch.kind<-25?' He has grown hard and power-hungry lately; it shows.':''} Write it. Original words only, in his own voice, fitting his skill (${roleTitle(r)}). Return ONLY JSON: {"title":"a short title","lines":["4 short spoken lines, in order, each under 18 words"]}`,{modelTier:'quick',cache:false});const j=parseJSON(rr&&rr.text);if(j&&Array.isArray(j.lines)&&j.lines.length){title=String(j.title||'').slice(0,60);lines=j.lines.slice(0,4).map(x=>String(x).slice(0,140));}}catch(e){}}
  if(!lines){const c=pick(SHOW_CANNED[r.k]||SHOW_CANNED.performer);title=c[0];lines=c.slice(1);}
  const clips=(d.anim||['Idle_Talking_Loop']).filter(n=>CH.clips[n]);const steps=[];let li=0;for(const ln of lines){const dd=Math.min(7,2.5+ln.length*.06);const gv=r.k==='holy'&&li%2===0?'preach':r.k==='performer'&&li%3===2?'bow2':'speech';steps.push(A.fn(()=>{say(ln);}),(li++%2===0||!clips.length)?A.g(gv,dd):A.anim(pick(clips),dd,{}));}
@@ -399,7 +399,7 @@ function runElection(live){const p=P4(),e=p.elect,r=pathRole('leader');if(!e||!r
  if(!live){finish();return;}
  ELX.on=true;const w=wsPos('podium');try{wsBuild('podium');}catch(e2){}const cc={x:w.cx+Math.sin(w.ry)*4.4,z:w.cz+Math.cos(w.ry)*4.4};gatherCrowd(cc,'at the election',90);
  clearQ();Q(...toStand(),A.walk(w.x,w.z,.2),A.fn(()=>{facePoint(new THREE.Vector3(cc.x,0,cc.z));say(pick(['Well. This is it.','Whatever happens, thank you for coming.','Vote with your hearts. And for me.']));}),A.g('speech',4));
- setTimeout(()=>electCard(rv,votes,won,()=>{finish();ELX.on=false;if(won){sfx('clap',.9);hearts(8);say(pick(['I won\'t let you down.','…I actually won.','Right. Now the hard part.']));}else{setEmotion('sad',2,900);try{Q(A.g('clap',2.2));}catch(e){}say(pick(['Well. The people have spoken.','Congratulations, '+(rv?rv.spec.name:'everyone')+'. I mean it. Mostly.','Fine. Fine.']));}if(present())reactAI(nm+' just '+(won?'won':'lost')+' the village election'+(rv?' against '+rv.spec.name:'')+' ('+votes.filter(v=>v.job).length+' to '+votes.filter(v=>!v.job).length+').',2.5,true);}),9000);}
+ setTimeout(()=>electQuiet(votes,()=>{finish();ELX.on=false;if(won){sfx('clap',.9);hearts(8);say(pick(['I won\'t let you down.','…I actually won.','Right. Now the hard part.']));}else{setEmotion('sad',2,900);try{Q(A.g('clap',2.2));}catch(e){}say(pick(['Well. The people have spoken.','Congratulations, '+(rv?rv.spec.name:'everyone')+'. I mean it. Mostly.','Fine. Fine.']));}if(present())reactAI(nm+' just '+(won?'won':'lost')+' the village election'+(rv?' against '+rv.spec.name:'')+' ('+votes.filter(v=>v.job).length+' to '+votes.filter(v=>!v.job).length+').',2.5,true);}),9000);}
 function electCard(rv,votes,won,done){let el=document.getElementById('electCard');if(!el){el=document.createElement('div');el.id='electCard';document.body.appendChild(el);}const nm=heirName();
  el.innerHTML=`<div class="ecIn"><div class="ecK">🗳️ The village votes</div><div class="ecRow"><div class="ecC"><div class="ecN">${esc(nm)}</div><div class="ecV" id="ecA">0</div></div><div class="ecVs">vs</div><div class="ecC"><div class="ecN">${rv?esc(rv.spec.name):'No'}</div><div class="ecV" id="ecB">0</div></div></div><div class="ecList" id="ecL"></div><div class="ecRes" id="ecR"></div><button class="chip glass ecX">Close</button></div>`;
  el.classList.add('show');let a=0,b=0,i=0;const L=el.querySelector('#ecL');el.querySelector('.ecX').onclick=()=>{el.classList.remove('show');};
@@ -425,13 +425,11 @@ function dilemmaTick(force){const p=P4();if(DIL.on)return;if(!force){if(!AI.fn&&
  p.next.dil=NOW()+Rn(2,4)*864e5;const vs=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby'&&/adult|teen/.test(o.spec.age_stage||'adult'));const ld=pathRole('leader');
  const opts=DILEMMAS.filter(d=>(!d.needV||vs.length)&&(!d.needKid||kids().some(o=>/child|teen/.test(o.spec.age_stage||'')))&&(!d.needOffice||ld&&ld.rank>=1)&&!(p.dDone||[]).slice(-4).includes(d.k));if(!opts.length)return;
  const d=pick(opts);const v=vs.length?pick(vs):null;const nm=heirName();const q=d.q.replace(/\{nm\}/g,nm).replace(/\{v\}/g,v?v.spec.name:'someone');DIL.on={d,v,q,wh:null,t:NOW()};p.dDone=(p.dDone||[]).concat(d.k).slice(-8);
- let el=document.getElementById('dilCard');if(!el){el=document.createElement('div');el.id='dilCard';document.body.appendChild(el);}
- el.innerHTML=`<div class="dcK">⚖️ ${esc(nm)} is torn</div><div class="dcQ">${esc(q)}</div><div class="dcO"><span>A: ${esc(d.a)}</span><span>B: ${esc(d.b)}</span></div><div class="dcW">Whisper to him, or let him choose:</div><div class="tr"><button class="chip" data-w="a" style="flex:1;background:#46c35a;color:#fff">${esc(d.a)}</button><button class="chip" data-w="b" style="flex:1;background:#8a5ad6;color:#fff">${esc(d.b)}</button><button class="chip glass" data-w="0" style="flex:1">Stay silent</button></div><div class="dcT" id="dcT"></div>`;
- el.classList.add('show');el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{if(!DIL.on||DIL.on.done)return;DIL.on.wh=b.dataset.w==='0'?'silent':b.dataset.w;el.querySelectorAll('[data-w]').forEach(x=>x.disabled=true);if(DIL.on.wh!=='silent'){godSpeaks&&godSpeaks(DIL.on.wh==='a'?d.a+'.':d.b+'.');lookUp&&lookUp(3);}dilemmaDecide();});
- Q(...toStand(),A.g('ponder'));if(chatterOK())think('⚖️',pick(['What do I do here…','Nobody would know. Would they?','Right thing. Easy thing. Not the same thing.']));DIL.timer=setTimeout(dilemmaDecide,24000);}
-async function dilemmaDecide(){const D=DIL.on;if(!D||D.done)return;D.done=1;clearTimeout(DIL.timer);const p=P4(),d=D.d,nm=heirName();const el=document.getElementById('dilCard');const tEl=el&&el.querySelector('#dcT');if(tEl)tEl.textContent=nm+' is deciding…';
+ dilAsk(DIL.on);
+ Q(...toStand(),A.g('ponder'));if(chatterOK())think('⚖️',pick(['What do I do here…','Nobody would know. Would they?','Right thing. Easy thing. Not the same thing.']));DIL.timer=setTimeout(dilemmaDecide,45000);}
+async function dilemmaDecide(){const D=DIL.on;if(!D||D.done)return;D.done=1;clearTimeout(DIL.timer);try{dilHeard(D);}catch(e){}const p=P4(),d=D.d,nm=heirName();const el=document.getElementById('dilCard');const tEl=el&&el.querySelector('#dcT');if(tEl)tEl.textContent=nm+' is deciding…';
  let ch=null,say1='';const wh=D.wh&&D.wh!=='silent'?(D.wh==='a'?d.a:d.b):null;
- if(AI.fn){try{const r=await AI.fn(buildPrompt('none',{})+`\nA real choice in front of ${nm}: ${D.q} Option A: ${d.a}. Option B: ${d.b}.${wh?' The god whispered from the sky: "'+wh+'". He weighs that by how he feels about the god (trust '+Math.round(godInit().trust)+'/100); he may obey, defy, or ignore it.':D.wh==='silent'?' The god is watching and said nothing.':''} His character lately: kindness ${Math.round(p.ch.kind)}, honesty ${Math.round(p.ch.honest)}, loyalty ${Math.round(p.ch.loyal)}, family ${Math.round(p.ch.family)}, hunger for power ${Math.round(p.ch.power)} (-100 to 100). Choose what HE would really do. People are complicated: good people slip, hard people surprise you. Return ONLY JSON: {"choice":"A or B","say":"what he says out loud, 1 sentence","why":"one first-person sentence for his diary"}`,{modelTier:'quick',cache:false});const j=parseJSON(r&&r.text);if(j&&/^[ab]/i.test(String(j.choice||''))){ch=/^a/i.test(j.choice)?'a':'b';say1=String(j.say||'').slice(0,200);if(j.why)addDiary(String(j.why).slice(0,280));}}catch(e){}}
+ if(AI.fn){try{const r=await AI.fn(buildPrompt('none',{})+`\nA real choice in front of ${nm}: ${D.q} Option A: ${d.a}. Option B: ${d.b}.${(wh||D.words)?' '+(D.words?'He asked the god, and the god said to him: "'+D.words+'".':'The god whispered from the sky: "'+wh+'".')+' He weighs that by how he feels about the god (trust '+Math.round(godInit().trust)+'/100); he may obey, defy, or ignore it.':D.wh==='silent'?' The god is watching and said nothing.':''} His character lately: kindness ${Math.round(p.ch.kind)}, honesty ${Math.round(p.ch.honest)}, loyalty ${Math.round(p.ch.loyal)}, family ${Math.round(p.ch.family)}, hunger for power ${Math.round(p.ch.power)} (-100 to 100). Choose what HE would really do. People are complicated: good people slip, hard people surprise you. Return ONLY JSON: {"choice":"A or B","say":"what he says out loud, 1 sentence","why":"one first-person sentence for his diary"}`,{modelTier:'quick',cache:false});const j=parseJSON(r&&r.text);if(j&&/^[ab]/i.test(String(j.choice||''))){ch=/^a/i.test(j.choice)?'a':'b';say1=String(j.say||'').slice(0,200);if(j.why)addDiary(String(j.why).slice(0,280));}}catch(e){}}
  if(!ch){const c=p.ch;let s=(c.kind+c.honest+c.loyal+(d.k==='child'?c.family*1.5:0)-(d.k==='power'||d.k==='tax'?c.power:0))/3+Rn(-25,25);if(wh)s+=(D.wh==='a'?1:-1)*(godInit().trust-35)*.6;ch=s>-5?'a':'b';}
  const e=ch==='a'?d.ea:d.eb;if(e.ch)chShift(e.ch);if(e.coin)p.purse=Math.max(0,p.purse+e.coin);if(e.food)campState().food=Math.max(0,campState().food+e.food);if(e.rep)repShift(e.rep);if(e.repV&&D.v)repShift(e.repV,D.v);if(e.kid){for(const k of kids())k.spec.pbond=clamp((k.spec.pbond||0)+e.kid,-100,100);}
  if(wh){const obeyed=(D.wh===ch);godShift(obeyed?1:-1,obeyed?1:0);}
@@ -722,7 +720,7 @@ function faithHTML(){const f=LORE();const sec=(t,b)=>`<div class="mindS"><div cl
  return h;}
 // a holy day comes round: they gather at the shrine (or the fire) and keep it
 function holyTick(){const f=LORE();const d=new Date(NOW());const k=d.toDateString();for(const x of f.holy){if(x.dom!==d.getDate()||x.kept===k||NOW()-x.t<20*36e5)continue;if(!here()||!running||KS.mode!=='normal'||KS.sleeping)continue;const ph=routine().ph;if(ph!=='evening'&&ph!=='afternoon')continue;
-  x.kept=k;const at=SHRINE.pos||CAMP.pos;gatherCrowd({x:at.x+1.5,z:at.z+1.5},'keeping '+x.name,110);toast('🎉 Today is '+x.name+'. The village is gathering.');addEvent('The village kept '+x.name+'.');
+  x.kept=k;const at=SHRINE.pos||CAMP.pos;gatherCrowd({x:at.x+1.5,z:at.z+1.5},'keeping '+x.name,110);note('🎉 Today is '+x.name+'. The village is gathering.');addEvent('The village kept '+x.name+'.');
   for(let i=0;i<30;i++)setTimeout(()=>{try{emit('spark',new THREE.Vector3(at.x+Rn(-2,2),gY(at.x,at.z)+Rn(.5,2),at.z+Rn(-2,2)),new THREE.Vector3(Rn(-.3,.3),Rn(.5,1.2),Rn(-.3,.3)),2,.06,pick(['#ffd27a','#fff2b0','#ffb347']),0,.97);}catch(e){}},i*200);
   reactAI('Today is '+x.name+', a holy day the village made up ('+(x.why||'')+'). Everyone is gathering to keep it. Take part, or not, as he would.',3,true);break;}}
 (function(){const tabs=document.querySelector('#journal .tabs');if(!tabs||document.querySelector('#journal .tab[data-tab="faith"]'))return;const b=document.createElement('button');b.className='tab';b.dataset.tab='faith';b.textContent='Faith';tabs.appendChild(b);b.addEventListener('click',()=>{jTab='faith';document.querySelectorAll('#journal .tab').forEach(x=>x.classList.toggle('on',x===b));renderJ();});})();
@@ -765,7 +763,7 @@ function holidayTick(){if(!running||S.dead)return;const d=new Date(NOW());const 
  if(fw&&here()&&RT>(HOL.fwT||0)){HOL.fwT=RT+Rn(1.2,3.5);const c=CAMP.pos;firework(c.x+Rn(-12,12),c.z+Rn(-12,12),Rn(9,16));}
  const key=d.toDateString();mem.holSeen=mem.holSeen||{};
  for(const h of hs){const hk=h.k+key;if(mem.holSeen[hk]||!here()||KS.mode!=='normal'||RT<20)continue;mem.holSeen[hk]=1;const ks2=Object.keys(mem.holSeen);if(ks2.length>60)for(const x of ks2.slice(0,ks2.length-60))delete mem.holSeen[x];
-  toast(h.i+' '+(h.k==='anniv'?'It has been '+h.n:'Today is '+h.n));addEvent('It is '+h.n+' in the world beyond the sky, and the village marks it in its own way.');
+  note(h.i+' '+(h.k==='anniv'?'It has been '+h.n:'Today is '+h.n));addEvent('It is '+h.n+' in the world beyond the sky, and the village marks it in its own way.');
   const nm=heirName(),ppl=people();
   if(h.k==='valentine'){const pt=partnerOf();if(pt){hearts(10);try{love(pt).t=clamp((love(pt).t||30)+5,0,100);}catch(e){}}}
   if(['thanks','christmas','newyear','midsummer','halloween','nye'].includes(h.k)&&ppl.length)gatherCrowd({x:CAMP.pos.x+1.5,z:CAMP.pos.z+1.2},h.k==='halloween'?'telling scary stories by the fire':'celebrating '+h.n,140);
@@ -785,30 +783,30 @@ function hapTick(){const h=HAP();const now=NOW();
  if(h.pend&&now>=h.pend.at){const p=h.pend;const def=HAPS.find(x=>x.k===p.k);const nightOk=!def||!def.night||(W.night||0)>.45;if(here()&&running&&KS.mode==='normal'&&nightOk){h.pend=null;hapRun(p.k,true);}else if(now>p.at+(def&&def.night?20:10)*36e5){h.pend=null;hapRun(p.k,false);}return;}
  if(h.pend||now<h.next||S.dead)return;h.next=now+Rn(2,4)*864e5;const ps=people().filter(o=>!o.spec.visitor);
  const ok=HAPS.filter(x=>(!x.need)||(x.need==='people'&&ps.length>=2)||(x.need==='couple'&&weddingPair())||(x.need==='job'&&!soul().lineage.length));let t=ok.reduce((a,b)=>a+b.w,0),q=Math.random()*t,ch=ok[0];for(const x of ok){q-=x.w;if(q<=0){ch=x;break;}}if(!ch)return;
- h.pend={k:ch.k,at:now+(ch.ahead||0)*864e5-(ch.ahead?Rn(0,3)*36e5:0)};if(ch.ann){addNews('📯',ch.ann);addEvent('Word came: '+ch.ann);if(here())toast('📯 '+ch.ann.split('.')[0]+'.');}saveSoon();}
+ h.pend={k:ch.k,at:now+(ch.ahead||0)*864e5-(ch.ahead?Rn(0,3)*36e5:0)};if(ch.ann){addNews('📯',ch.ann);addEvent('Word came: '+ch.ann);if(here())note('📯 '+ch.ann.split('.')[0]+'.');}saveSoon();}
 function weddingPair(){const ps=people().filter(o=>!o.spec.visitor&&o.spec.age_stage==='adult'&&!o.spec.partner&&!/wife|husband|partner|mother|father|son|daughter|sister|brother/i.test(o.spec.relationship||''));for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){if(ps[i].spec.gender!==ps[j].spec.gender&&bondOf(ps[i],ps[j])>15)return [ps[i],ps[j]];}return null;}
 const COMET={g:null,t:0};
 async function hapRun(k,live){const h=HAP(),nm=heirName(),c=CAMP.pos;h.log.push({k,t:NOW()});if(h.log.length>30)h.log.shift();try{LORE().next=Math.min(LORE().next,NOW()+2*36e5);}catch(e){}
  switch(k){
   case 'comet':{const t='The comet came. It hung over the meadow all night, burning, and nobody could sleep.';addMajor(t);verse('And a star with a tail of fire passed over the meadow, and they did not know what it meant.','');addNews('☄️',t);
-   if(live){toast('☄️ The comet is here. Look up!');const g=new THREE.Group();const head=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,10),new THREE.MeshBasicMaterial({color:LC('#eaf6ff')}));g.add(head);for(let i=0;i<18;i++){const tl=new THREE.Mesh(new THREE.SphereGeometry(1.1-i*.05,8,6),new THREE.MeshBasicMaterial({color:LC('#9fd8ff'),transparent:true,opacity:.5-i*.025,depthWrite:false}));tl.position.set(i*1.6,i*.25,0);g.add(tl);}
+   if(live){note('☄️ The comet is here. Look up!');const g=new THREE.Group();const head=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,10),new THREE.MeshBasicMaterial({color:LC('#eaf6ff')}));g.add(head);for(let i=0;i<18;i++){const tl=new THREE.Mesh(new THREE.SphereGeometry(1.1-i*.05,8,6),new THREE.MeshBasicMaterial({color:LC('#9fd8ff'),transparent:true,opacity:.5-i*.025,depthWrite:false}));tl.position.set(i*1.6,i*.25,0);g.add(tl);}
     g.position.set(-120,70,-60);scene.add(g);COMET.g=g;COMET.t=0;gatherCrowd({x:c.x+2,z:c.z+2},'staring at the comet',160);Q(...toStand(),A.fn(()=>lookUp&&lookUp(20)));reactAI('A huge comet is crossing the night sky above the meadow right now, burning. Everyone is outside staring at it. What does he think it means?',2,true);}break;}
-  case 'meteors':{addNews('🌠','A storm of shooting stars filled the sky.');addEvent('A storm of shooting stars filled the sky.');if(live){toast('🌠 Shooting stars! Look up.');for(let i=0;i<40;i++)setTimeout(()=>{const s=new THREE.Vector3(Rn(-60,60),Rn(40,60),Rn(-60,60));const v=new THREE.Vector3(Rn(-30,-15),Rn(-12,-6),Rn(-8,8));for(let j=0;j<6;j++)emit('spark',s.clone().addScaledVector(v,-j*.03),v.clone(),1.2,.25,'#ffffff',0,.99);},i*Rn(500,1600));gatherCrowd({x:c.x+1,z:c.z+1},'watching the shooting stars',120);reactAI('Shooting stars are streaking across the sky over and over. Everyone is watching. He makes a wish, or doesn\'t.',3,true);}break;}
+  case 'meteors':{addNews('🌠','A storm of shooting stars filled the sky.');addEvent('A storm of shooting stars filled the sky.');if(live){note('🌠 Shooting stars! Look up.');for(let i=0;i<40;i++)setTimeout(()=>{const s=new THREE.Vector3(Rn(-60,60),Rn(40,60),Rn(-60,60));const v=new THREE.Vector3(Rn(-30,-15),Rn(-12,-6),Rn(-8,8));for(let j=0;j<6;j++)emit('spark',s.clone().addScaledVector(v,-j*.03),v.clone(),1.2,.25,'#ffffff',0,.99);},i*Rn(500,1600));gatherCrowd({x:c.x+1,z:c.z+1},'watching the shooting stars',120);reactAI('Shooting stars are streaking across the sky over and over. Everyone is watching. He makes a wish, or doesn\'t.',3,true);}break;}
   case 'fair':{const t='A traveling fair arrived: painted tents, music, and strangers selling things nobody here has seen.';addNews('🎪',t);addMajor(t);P4().purse=Math.max(0,P4().purse-Rn(2,8));
-   if(live){toast('🎪 The traveling fair has arrived!');const g=new THREE.Group();const tx=c.x-8,tz=c.z+6;for(let i=0;i<3;i++){const tent=new THREE.Mesh(new THREE.ConeGeometry(1.4,2.2,8),new THREE.MeshStandardMaterial({color:LC(['#c0392b','#e2b13c','#2e86de'][i]),roughness:.85}));tent.position.set(tx+i*3.2,gY(tx+i*3.2,tz)+1.1,tz+(i%2)*1.5);tent.castShadow=true;g.add(tent);}scene.add(g);setTimeout(()=>scene.remove(g),3*36e5);
+   if(live){note('🎪 The traveling fair has arrived!');const g=new THREE.Group();const tx=c.x-8,tz=c.z+6;for(let i=0;i<3;i++){const tent=new THREE.Mesh(new THREE.ConeGeometry(1.4,2.2,8),new THREE.MeshStandardMaterial({color:LC(['#c0392b','#e2b13c','#2e86de'][i]),roughness:.85}));tent.position.set(tx+i*3.2,gY(tx+i*3.2,tz)+1.1,tz+(i%2)*1.5);tent.castShadow=true;g.add(tent);}scene.add(g);setTimeout(()=>scene.remove(g),3*36e5);
     for(const [n,gd,d] of [[pick(['Zara','Mirella','Tova']),'female','a juggler with a traveling fair, bright clothes, laughs a lot'],[pick(['Bram','Odo','Fennick']),'male','a fire-eater with a traveling fair, booming voice, tells tall tales']]){try{await spawnObject({category:'person',name:n,gender:gd,age_stage:'adult',personality:d,relationship:'stranger',description:d},new THREE.Vector3(tx+Rn(-2,4),0,tz+Rn(1,3)),{silent:true,landed:true});const o=OBJ.list.find(q=>q.person&&q.spec.name===n&&q.alive);if(o)o.spec.visitor={kind:'performer',arrived:NOW(),leave:NOW()+Rn(4,7)*36e5};}catch(e){}}
     gatherCrowd({x:tx+3,z:tz+2.5},'at the traveling fair',160);reactAI('A traveling fair just arrived at the edge of the village: tents, a juggler, a fire-eater. Everyone is going. What does he do?',3,true);}break;}
   case 'prophet':{let msg='The god speaks through me! Repent, for the sky is watching every one of you!';if(AI.fn){try{const r=await AI.fn(buildPrompt('none',{})+'\nA wandering prophet just arrived in the village claiming to speak for the god in the sky. Write what he shouts in the square: one or two dramatic sentences, original. He may be sincere, mad, or a fraud. Return only the words.',{modelTier:'quick',cache:false});if(r&&r.text)msg=String(r.text).trim().slice(0,220);}catch(e){}}
    const t='A wandering prophet arrived, claiming to speak for the god: "'+msg+'"';addNews('📢',t);addEvent(t);
    if(live){try{await spawnObject({category:'person',name:pick(['Brother Aldous','Mother Sennet','Ezekiah','the Barefoot Prophet']),gender:'male',age_stage:'adult',personality:'a wild-eyed wandering prophet who claims to speak for the god',relationship:'stranger'},new THREE.Vector3(c.x+Rn(-4,4),0,c.z+Rn(3,6)),{silent:true,landed:true});const o=OBJ.list.filter(q=>q.person&&q.alive&&/prophet/.test(q.spec.personality||'')).pop();if(o){o.spec.visitor={kind:'prophet',arrived:NOW(),leave:NOW()+Rn(3,6)*36e5};npcSay(o,msg,7,true);gatherCrowd(o.g.position,'listening to the prophet',90);}}catch(e){}
-    toast('📢 A prophet claims to speak for you. Do you?');reactAI('A wandering prophet is shouting in the village that he speaks for the god: "'+msg+'". The real god is watching. What does he make of it?',4,true);}break;}
-  case 'treasure':{const ps=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby');const v=ps.length&&Math.random()<.6?pick(ps):null;const amt=Math.round(Rn(20,60));const t=(v?v.spec.name:nm)+' dug up a buried chest of old coins'+(v?'.':', '+amt+' of them.');if(!v)P4().purse+=amt;addNews('💰',t);addEvent(t);addMajor(t);if(live){toast('💰 '+t);reactAI(t+(v?' Everyone is talking about it. Does he feel happy for them, or envious?':' He can hardly believe it.'),2,true);}break;}
+    note('📢 A prophet claims to speak for you. Do you?');reactAI('A wandering prophet is shouting in the village that he speaks for the god: "'+msg+'". The real god is watching. What does he make of it?',4,true);}break;}
+  case 'treasure':{const ps=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby');const v=ps.length&&Math.random()<.6?pick(ps):null;const amt=Math.round(Rn(20,60));const t=(v?v.spec.name:nm)+' dug up a buried chest of old coins'+(v?'.':', '+amt+' of them.');if(!v)P4().purse+=amt;addNews('💰',t);addEvent(t);addMajor(t);if(live){note('💰 '+t);reactAI(t+(v?' Everyone is talking about it. Does he feel happy for them, or envious?':' He can hardly believe it.'),2,true);}break;}
   case 'wedding':{const pr=weddingPair();if(!pr)break;const [a,b]=pr;a.spec.partner=b.spec.name;b.spec.partner=a.spec.name;a.spec.together=b.spec.together=NOW();const t=a.spec.name+' and '+b.spec.name+' got married. The whole village came.';addNews('💒',t);addMajor(t);verse('And '+a.spec.name+' and '+b.spec.name+' were wed, and the whole village danced.','');
-   if(live){toast('💒 '+a.spec.name+' and '+b.spec.name+' are getting married!');const wg=gatherCrowd({x:c.x+1.5,z:c.z+1.5},'at the wedding',150);setTimeout(()=>{for(const o of wg)if(o.alive&&o.life&&!o.held&&o.life.act==='social'&&!o.__ev&&o!==a&&o!==b){o.lifeAnim='dance';o.life.label='dancing at the wedding';o.life.until=Math.max(o.life.until,T+70);}hearts(10,a.g.position.clone().add(new THREE.Vector3(0,1.8,0)));},40000);reactAI(t+' He is at the wedding.',3,true);}break;}
-  case 'sickness':{const ps=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby');const n=Math.min(ps.length,1+Math.floor(Math.random()*3));const sick=ps.sort(()=>Math.random()-.5).slice(0,n);for(const o of sick)o.spec.sickUntil=NOW()+Rn(1.5,3)*864e5;const t='A sickness is going around: '+sick.map(o=>o.spec.name).join(', ')+(sick.length>1?' are':' is')+' in bed with a fever.';addNews('🤒',t);addEvent(t);if(live){toast('🤒 '+t);reactAI(t+' What does he do?',2,true);}break;}
-  case 'child':{const nmC=pick(['Pip','Wren','Tobin','Elsie','Moss','Kit']);const t='A child walked out of the forest alone. '+nmC+' won\'t say where they came from.';addNews('🧒',t);addMajor(t);if(live){try{await spawnObject({category:'person',name:nmC,gender:Math.random()<.5?'female':'male',age_stage:'child',personality:'quiet, watchful, a little wild; came out of the forest alone',relationship:'foundling',born:NOW()-10*864e5},new THREE.Vector3(c.x+Rn(6,9),0,c.z+Rn(-3,3)),{silent:true,landed:true});}catch(e){}toast('🧒 A lost child walked out of the forest');reactAI(t+' The child is standing at the edge of the camp. What does he do?',2,true);}break;}
+   if(live){note('💒 '+a.spec.name+' and '+b.spec.name+' are getting married!');const wg=gatherCrowd({x:c.x+1.5,z:c.z+1.5},'at the wedding',150);setTimeout(()=>{for(const o of wg)if(o.alive&&o.life&&!o.held&&o.life.act==='social'&&!o.__ev&&o!==a&&o!==b){o.lifeAnim='dance';o.life.label='dancing at the wedding';o.life.until=Math.max(o.life.until,T+70);}hearts(10,a.g.position.clone().add(new THREE.Vector3(0,1.8,0)));},40000);reactAI(t+' He is at the wedding.',3,true);}break;}
+  case 'sickness':{const ps=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby');const n=Math.min(ps.length,1+Math.floor(Math.random()*3));const sick=ps.sort(()=>Math.random()-.5).slice(0,n);for(const o of sick)o.spec.sickUntil=NOW()+Rn(1.5,3)*864e5;const t='A sickness is going around: '+sick.map(o=>o.spec.name).join(', ')+(sick.length>1?' are':' is')+' in bed with a fever.';addNews('🤒',t);addEvent(t);if(live){note('🤒 '+t);reactAI(t+' What does he do?',2,true);}break;}
+  case 'child':{const nmC=pick(['Pip','Wren','Tobin','Elsie','Moss','Kit']);const t='A child walked out of the forest alone. '+nmC+' won\'t say where they came from.';addNews('🧒',t);addMajor(t);if(live){try{await spawnObject({category:'person',name:nmC,gender:Math.random()<.5?'female':'male',age_stage:'child',personality:'quiet, watchful, a little wild; came out of the forest alone',relationship:'foundling',born:NOW()-10*864e5},new THREE.Vector3(c.x+Rn(6,9),0,c.z+Rn(-3,3)),{silent:true,landed:true});}catch(e){}note('🧒 A lost child walked out of the forest');reactAI(t+' The child is standing at the edge of the camp. What does he do?',2,true);}break;}
   case 'pastletter':{let txt='Job. They told me you went east, past the mountains. I don\'t blame you for leaving. I just wanted you to know some of us remember. — Corin';if(AI.fn){try{const r=await AI.fn(buildPrompt('none',{})+'\nA rider brought Job a letter from his old life as a knight, from someone he knew before the battle. Write it: 3-5 sentences, first person, signed with a name. It should reopen something. Return only the letter.',{modelTier:'default',cache:false});if(r&&r.text)txt=String(r.text).trim().slice(0,800);}catch(e){}}
-   addNews('✉️','A rider brought Job a letter from his old life.');addEvent('A letter came from his old life: '+txt);addMajor('A letter came from Job\'s past.');if(live){showCard('✉️ A letter from his past','For Job',txt);reactAI('A rider just handed him a letter from his old life as a knight. It says: "'+txt+'". He reads it.',3,true);}break;}}
+   addNews('✉️','A rider brought Job a letter from his old life.');addEvent('A letter came from his old life: '+txt);addMajor('A letter came from Job\'s past.');if(live){note('✉️ A letter came for Job from his old life.');reactAI('A rider just handed him a letter from his old life as a knight. It says: "'+txt+'". He reads it.',3,true);}break;}}
  saveSoon();}
 function cometTick(dt){if(!COMET.g)return;COMET.t+=dt;COMET.g.position.x+=dt*.9;COMET.g.position.z+=dt*.35;COMET.g.lookAt(camera.position);if(COMET.t>300){scene.remove(COMET.g);COMET.g=null;}}
 {const _uw6=updWorld;updWorld=function(dt){_uw6(dt);try{cometTick(dt);}catch(e){}};}
@@ -1191,7 +1189,7 @@ function heartAct(){const ps=people().filter(o=>o.life&&!o.held&&!o.air&&o.life.
 function OWN(){const w=mem.own=mem.own||{};w.items=w.items||[];w.n=w.n||0;return w;}
 const SHOP=[['a warm wool cloak','🧥',8,'useful'],['a pair of good leather boots','🥾',10,'useful'],['a carved wooden pipe','🪈',6,'showy'],['a book of old stories','📕',18,'treasured'],['a lute','🪕',25,'treasured'],['a feather bed','🛏️',40,'useful'],['a silver ring','💍',30,'showy'],['a fine steel knife','🔪',22,'useful'],['a good saddle','🐴',45,'useful'],['a glass window for his home','🪟',50,'showy'],['a fine sword with a leather grip','🗡️',60,'treasured'],['a painted portrait of himself','🖼️',80,'showy'],['a gold chain','📿',150,'showy'],['a velvet coat with brass buttons','🧥',120,'showy'],['a spyglass','🔭',90,'treasured']];
 function ownAdd(name,icon,kind,feel,from,value,live){const w=OWN();const it={id:++w.n,name:String(name).slice(0,60),icon:icon||'📦',kind:kind||'thing',feel:feel||'useful',from:from||'',v:Math.round(value||0),t:NOW()};w.items.push(it);if(w.items.length>60){const i=w.items.findIndex(x=>x.lost||x.feel!=='treasured');if(i>=0)w.items.splice(i,1);}
- if(live&&here())toast(it.icon+' '+heirName()+' now owns '+it.name);saveSoon();return it;}
+ if(live&&here())note(it.icon+' '+heirName()+' now owns '+it.name);saveSoon();return it;}
 function ownLose(it,how,live){if(!it||it.lost)return;it.lost=NOW();it.lostHow=how||'';const nm=heirName();addEvent(nm+' lost his '+it.name+(how?' ('+how+')':'')+'.');if(it.feel==='treasured'){addNews('💔',nm+' lost his '+it.name+'. '+(how||''));setEmotion('heartbroken',2,600);if(live&&present())reactAI('He just realized his '+it.name+' is gone'+(how?' ('+how+')':'')+'. It mattered to him'+(it.from?'; it came from '+it.from:'')+'.',1,true);}saveSoon();}
 function wealth(){const w=OWN(),p=P4();const val=w.items.filter(i=>!i.lost).reduce((a,i)=>a+i.v,0)+p.purse;return val;}
 function wealthWord(){const v=wealth();return v<10?'poor':v<60?'getting by':v<200?'comfortable':v<600?'well-off':'rich';}
@@ -1278,7 +1276,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{WATCH,gatherCrowd,SAFE,nanGuard,
 function sceneRescue(why){try{if(CAVE.on&&!CAVE.scene){CAVE.on=false;KS.inCave=false;}if(DRM.on&&!DRM.scene)DRM.on=false;if(K.anchor.parent!==scene&&!CAVE.on&&!DRM.on){scene.add(K.anchor);}const b=$('#caveOut');if(b&&!CAVE.on)b.classList.remove('show');if(!CAVE.on&&!DRM.on&&KS.nextAuto>T+600)KS.nextAuto=T+3;}catch(e){}if(why)softErr('rescue',why);}
 {const _ec=enterCave;enterCave=function(){try{_ec();try{if(CAVE.on&&CAVE.scene){const sc=CAVE.scene;if(scene.environment){sc.environment=scene.environment;sc.traverse(m=>{if(m.isMesh&&m.material&&!K.anchor.getObjectById(m.id)){const ms=Array.isArray(m.material)?m.material:[m.material];for(const x of ms)if('envMapIntensity' in x)x.envMapIntensity=.12;}});}sc.fog.color.setHex(0x0e1118);sc.fog.density=.04;sc.background=new THREE.Color(0x0b0e14);}}catch(e){}}catch(e){CAVE.on=false;CAVE.scene=null;sceneRescue(e);}};}
 {const _ed=enterDream;enterDream=function(){try{_ed();try{if(DRM.on&&DRM.scene&&scene.environment)DRM.scene.environment=scene.environment;}catch(e){}}catch(e){DRM.on=false;DRM.scene=null;sceneRescue(e);}};}
-{const _ct=caveTick;caveTick=function(dt){if(CAVE.on&&T-CAVE.t>180){try{leaveCave();}catch(e){}sceneRescue();try{toast('🕳️ He climbs back out into the daylight.');}catch(e){}return;}try{_ct(dt);}catch(e){try{leaveCave();}catch(_){}sceneRescue(e);}};}
+{const _ct=caveTick;caveTick=function(dt){if(CAVE.on&&T-CAVE.t>180){try{leaveCave();}catch(e){}sceneRescue();try{note('🕳️ He climbs back out into the daylight.');}catch(e){}return;}try{_ct(dt);}catch(e){try{leaveCave();}catch(_){}sceneRescue(e);}};}
 {const _dt=dreamTick;dreamTick=function(dt){if(DRM.on&&T-DRM.t>240){try{leaveDream();}catch(e){}sceneRescue();return;}try{_dt(dt);}catch(e){try{leaveDream();}catch(_){}sceneRescue(e);}};}
 {const _lc=leaveCave;leaveCave=function(){try{_lc();}catch(e){CAVE.on=false;sceneRescue(e);}};}
 {const _ld=leaveDream;leaveDream=function(){try{_ld();}catch(e){DRM.on=false;DRM.scene=null;sceneRescue(e);}};}
@@ -1416,7 +1414,7 @@ function feelHe(v){return v>=55?'loves':v>=25?'likes':v>-10?'is fine with':v>-35
 function theyFeel(v){return v>55?'they adore him':v>25?'they like him':v>-10?'they\'re okay with him':v>-40?'they don\'t trust him':'they can\'t stand him';}
 function jJobHTML(){const nm=heirName(),e=emotion(),EM=EMO[e.name]||['','',''];const t=sv(()=>heroTitle(),'');
  let h=`<div class="j18h"><div class="f">${S.dead?'🪦':EM[2]}</div><div><div class="n">${esc(nm)}, ${jobAge()}</div><div class="s">${t?esc(t)+' · ':''}${S.dead?'at rest':'feeling '+esc((S.moodWord||EM[0]||'').toLowerCase())}</div><div class="s">${esc(sv(()=>{const a=activity();return a[0].toUpperCase()+a.slice(1);},''))}</div></div></div>`;
- const op=sv(()=>openPrayer(),null);if(op)h+=`<div class="j18c"><div class="k">🙏 He's praying to you</div><div class="l">“${esc(op.text)}”</div><div class="j18b"><button data-pray="answer" style="background:#46c35a;color:#fff">Answer</button><button data-pray="twist" style="background:#8a5ad6;color:#fff">Twist</button><button data-pray="ignore">Ignore</button></div></div>`;
+ const op=sv(()=>openPrayer(),null);if(op)h+=`<div class="j18c"><div class="k">🙏 He is hoping for ${PRAY[op.kind].label}</div><div class="l">“${esc(op.text)}”</div><div class="dim" style="font-size:12px;margin-top:4px">${esc(wishHow(op.kind,1))}</div></div>`;
  const s=sv(()=>soul(),{goals:[]});const want=(s.goals&&s.goals.length?s.goals[s.goals.length-1].text:sv(()=>nextPlan().replace(/^SETTLER:/,'someone to come live here: '),''));
  const H=sv(()=>heartOf(),{love:[],hate:[],regret:[],fear:[]});const two=a=>a.slice(0,2).map(x=>esc(String(x).split(' (')[0])).join(' · ');
  let heart='';if(want)heart+=`<div class="l">🎯 <b>Wants</b> ${esc(want)}</div>`;if(H.love.length)heart+=`<div class="l">❤️ <b>Loves</b> ${two(H.love)}</div>`;if(H.hate.length)heart+=`<div class="l">💢 <b>Resents</b> ${two(H.hate)}</div>`;if(H.fear&&H.fear.length)heart+=`<div class="l">😨 <b>Fears</b> ${two(H.fear)}</div>`;if(H.regret.length)heart+=`<div class="l">🌧️ <b>Regrets</b> ${two(H.regret)}</div>`;
@@ -1430,11 +1428,12 @@ function j18Feed(){const out=[];const W=(t,ic,who,txt,k,extra)=>out.push({t,ic,w
  let conv=null;for(const x of (mem.log||[]).slice().sort((a,b)=>a.t-b.t)){if(x.r!=='you'&&x.r!=='knight')continue;const line=(x.r==='you'?'<b>You:</b> ':'<b>'+esc(heirName())+':</b> ')+esc(x.text);if(conv&&x.t-conv.last<10*60e3&&conv.n<6){conv.txt+='<br>'+line;conv.last=x.t;conv.t=x.t;conv.n++;}else{conv={t:x.t,last:x.t,ic:'💬',who:'Talk',txt:line,k:'talk',n:1,extra:''};out.push(conv);}}
  for(const x of (mem.diary||[]))W(x.t,'📖','His diary',esc(x.text),'diary');
  sv(()=>letters().forEach((l,i)=>W(l.t,'📜','A letter to you'+(l.read?'':' · new'),esc(l.text).replace(/\n/g,'<br>'),'letters',` data-lt="${i}"`)));
- sv(()=>soul().prayers.forEach(p=>W(p.t,'🙏','A prayer · '+p.status,'“'+esc(p.text)+'”'+(p.status==='open'?`<div class="j18b"><button data-pray="answer" data-pid="${p.id}" style="background:#46c35a;color:#fff">Answer</button><button data-pray="twist" data-pid="${p.id}" style="background:#8a5ad6;color:#fff">Twist</button><button data-pray="ignore" data-pid="${p.id}">Ignore</button></div>`:''),'prayers')));
+ sv(()=>soul().prayers.forEach(p=>W(p.t,'🙏','A prayer · '+p.status,'“'+esc(p.text)+'”'+(p.status==='open'?'<div class="dim" style="font-size:12px">'+esc(wishHow(p.kind,1))+'</div>':''),'prayers')));
+ for(const n of (mem.news||[]))W(n.t,n.icon||'🗞️','Village news',esc(n.text),'news');
  for(const r of (mem.recaps||[]))W(r.t,'🌙','While you were away · '+sv(()=>goneFor(r.h),''),esc(r.summary||(r.items||[]).slice(0,3).map(x=>x.t).join(' · ')),'away');
  sv(()=>lifeInit().book.forEach(v=>W(v.t,'✒️','The Book',esc(v.text)+(v.n>1?' <span style="opacity:.6">(×'+v.n+')</span>':''),'book')));
  return out.sort((a,b)=>b.t-a.t);}
-function jStoryHTML(){const F=[['all','All'],['talk','Talks'],['diary','Diary'],['letters','Letters'],['prayers','Prayers'],['valley','The valley'],['book','The Book'],['away','Away']];
+function jStoryHTML(){const F=[['all','All'],['talk','Talks'],['diary','Diary'],['letters','Letters'],['prayers','Wishes'],['news','News'],['valley','The valley'],['book','The Book'],['away','Away']];
  let h=`<div class="j18f">${F.map(([k,n])=>`<button data-jf="${k}" class="${JR.f===k?'on':''}">${n}</button>`).join('')}</div>`;
  const all=j18Feed().filter(x=>JR.f==='all'||x.k===JR.f).slice(0,JR.f==='all'?50:120);
  if(!all.length)return h+`<div class="empty">${JR.f==='all'?'Nothing has happened yet. Talk to him, or come back later.':'Nothing here yet.'}</div>`;
@@ -1545,7 +1544,7 @@ function storyBeat(th,live){const def=THREADS[th.k];const fn=def&&def.stages[th.
  th.stage++;th.knows=b.knows||th.knows;th.rumor=b.rumor||th.rumor||null;if(b.end||th.stage>=def.stages.length)th.end=1;
  const s=STORY();s.log.push({t:NOW(),ic:b.ic,head:b.head,text:b.text,k:th.k});if(s.log.length>60)s.log=s.log.slice(-60);
  addNews(b.ic,b.text);addEvent(b.text);if(th.end)try{addMajor(b.text);}catch(e){}
- if(live){try{showCard(b.ic+' '+b.head,b.head,b.text);}catch(e){toast(b.ic+' '+b.head);}
+ if(live){note(b.ic+' '+b.text);
   try{if(b.live&&b.live.say)b.live.say.forEach(([o,l],i)=>setTimeout(()=>npcSay(o,l,3,true),i*1600));if(b.live&&b.live.go){const o=b.live.go;vSetGo(o,KS.pos.x+Rn(-1.5,1.5),KS.pos.z+Rn(1,2),'coming to find '+heirName());}}catch(e){}
   reactAI(`Something just happened in the valley that Job can see or has just heard: ${b.knows||b.text} React in the moment, the way he really would. Don't resolve it yourself.`,2500,true);}
  saveSoon();return b;}
@@ -2113,7 +2112,7 @@ Numbers: coins -300..300, health and needs -40..40, toward_job -30..30, bond cha
  (FATE.narrating||Promise.resolve()).then(()=>setTimeout(()=>reactAI('FATE EVENT ('+kind+'): '+(narr||head)+(ch.length?' What changed: '+ch.join(', ')+'.':''),0,true),500));saveSoon();};
 function fateLater(live){const L=mem.fatePend;if(!L||!L.length)return [];const now=NOW(),due=L.filter(x=>x&&x.at<=now);if(!due.length)return [];mem.fatePend=L.filter(x=>x&&x.at>now);const out=[];
  for(const d of due){let ch=[];try{ch=d.fx&&!live?fateApply(d.fx,d.desc,d.kind):[];}catch(e){}addNews('⏳',d.text);addEvent('It followed: '+d.text);out.push(d);
-  if(live){try{showCard('⏳ What followed',d.text,'');}catch(e){}(d.fx?fscPlay({kind:d.kind,desc:d.desc,fx:d.fx,scene:null}):Promise.resolve([])).then(()=>reactAI('Something followed from what the god did earlier ("'+d.desc+'"): '+d.text,1500,true));}}saveSoon();return out;}
+  if(live){note('⏳ '+d.text);(d.fx?fscPlay({kind:d.kind,desc:d.desc,fx:d.fx,scene:null}):Promise.resolve([])).then(()=>reactAI('Something followed from what the god did earlier ("'+d.desc+'"): '+d.text,1500,true));}}saveSoon();return out;}
 setInterval(()=>{try{if(running&&!startOpen&&!S.dead)fateLater(here());}catch(e){softErr('fate later',e);}},20000);
 {const _rb28=recapBuild;recapBuild=function(){try{if((+mem.awayHours||0)>=.33)fateLater(false);}catch(e){}return _rb28();};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{humanRule,godNameGuess,feelWhy,embarrass,angstTick,ANGST,FEEL,witnesses,fate,fateApply,fateContext,fateLater,blush,tripCheck});}catch(e){}},0);
@@ -2139,9 +2138,9 @@ const CRADLE={m:new THREE.Matrix4(),x:new THREE.Vector3(),y:new THREE.Vector3(),
 /* ---- pick the weather (and the time of day) directly instead of cycling through every option ---- */
 setTimeout(()=>{try{const swap=id=>{const o=document.getElementById(id);if(!o)return null;const n=o.cloneNode(true);o.replaceWith(n);n.addEventListener('pointerdown',e=>e.stopPropagation());return n;};
  const wb=swap('pRain');if(wb)wb.addEventListener('click',e=>{e.stopPropagation();audioInit();userAct();const WN={clear:'Clear skies',rain:'Rain',storm:'Thunderstorm',snow:'Snow',fog:'Fog',flood:'Flood'};
-  choiceSheet('🌦️ Weather','It is '+(WN[W.weather]||W.weather).toLowerCase()+' now.',WEATHERS.map(w=>[w,WICON[w],WN[w]||w,w===W.weather?'now':'']),w=>{if(!WEATHERS.includes(w)||w===W.weather)return;setWeather(w);toast(WICON[w]+' '+(WN[w]||w));
+  choiceSheet('🌦️ Weather','It is '+(WN[W.weather]||W.weather).toLowerCase()+' now.',WEATHERS.map(w=>[w,WICON[w],WN[w]||w,w===W.weather?'now':'']),w=>{if(!WEATHERS.includes(w)||w===W.weather)return;setWeather(w);
    if(w!=='clear'){addEvent('The visitor changed the weather to '+w+'.');if(KS.mode==='normal'&&!KS.sleeping){attend(5);KS.nextAuto=Math.min(KS.nextAuto,T+3);setTimeout(()=>{if(!reactAI('The weather just turned to '+w+'. The visitor controls the weather.',.1))cannedThought(w==='snow'?'snow':'rain');},2500);}}});});
- const tb=swap('pTime');if(tb)tb.addEventListener('click',e=>{e.stopPropagation();audioInit();userAct();choiceSheet('🕰️ Time of day','',PLABEL.map((l,i)=>[String(i),PICON[i],l,i===presetIdx?'now':'']),k=>{const i=+k;if(!(i>=0&&i<PRESETS.length))return;presetIdx=i;const b=document.getElementById('pTime');if(b&&b.firstChild)b.firstChild.nodeValue=PICON[i];const lb=document.getElementById('pTimeLbl');if(lb)lb.textContent=PLABEL[i];toast(PLABEL[i]);envTimer=0;});});}catch(e){console.warn('pick',e);}},900);
+ const tb=swap('pTime');if(tb)tb.addEventListener('click',e=>{e.stopPropagation();audioInit();userAct();choiceSheet('🕰️ Time of day','',PLABEL.map((l,i)=>[String(i),PICON[i],l,i===presetIdx?'now':'']),k=>{const i=+k;if(!(i>=0&&i<PRESETS.length))return;presetIdx=i;const b=document.getElementById('pTime');if(b&&b.firstChild)b.firstChild.nodeValue=PICON[i];const lb=document.getElementById('pTimeLbl');if(lb)lb.textContent=PLABEL[i];envTimer=0;});});}catch(e){console.warn('pick',e);}},900);
 
 /* ---- ages: every villager has an age in years that slowly moves on ---- */
 const AGE_YEAR=20*864e5; // one year of a grown villager's life per 20 real days
@@ -2221,7 +2220,7 @@ function worldFit(full){try{mem.world=[];let rest=bytesOf(JSON.stringify(mem));l
   let budget=SAVE_LIM-rest-reserve;if(budget<need){saveDiet(mem,need-budget+6000);rest=bytesOf(JSON.stringify(mem));budget=SAVE_LIM-rest-reserve;}
   const out=worldKeep(full,Math.max(budget,2000),1e6,1e9,w=>worldPrio(w)+(worldMover(w)?10:0),w=>worldPrio(w)>=6||worldMover(w));if(SAVEFIT.last){SAVEFIT.last.restKB=Math.round(rest/1024);SAVEFIT.last.limKB=Math.round(SAVE_LIM/1024);}return out;}catch(e){softErr('savefit',e);return worldKeep(full,90000,1e6,1e9,w=>worldPrio(w)+(worldMover(w)?10:0),w=>worldPrio(w)>=6||worldMover(w));}}
 // a refused cloud save: thin the history, try again, and say so once instead of going quiet
-function saveRefused(e){const L=SAVEFIT.last;if(!L||(L.restKB||0)+(L.worldKB||0)<150)return false;SAVEFIT.fails++;SAVE_LIM=Math.round(SAVE_LIM*.85);try{saveDiet(mem,40000);}catch(_){}if(SAVEFIT.fails<=3){saveSoon();if(!SAVEFIT.warned){SAVEFIT.warned=1;try{toast('💾 The save was too big. Trimming old history and trying again.');}catch(_){}}return true;}return false;}
+function saveRefused(e){const L=SAVEFIT.last;if(!L||(L.restKB||0)+(L.worldKB||0)<150)return false;SAVEFIT.fails++;SAVE_LIM=Math.round(SAVE_LIM*.85);try{saveDiet(mem,40000);}catch(_){}if(SAVEFIT.fails<=3){saveSoon();if(!SAVEFIT.warned){SAVEFIT.warned=1;try{svNote('too big: trimmed');}catch(_){}}return true;}return false;}
 setTimeout(()=>Object.assign(window.__JOB,{saveSizes,worldKeep,worldFit,saveDiet,SAVEFIT,bytesOf}),0);
 
 /* ---- the world can no longer be lost by a save taken while it is still loading ----
@@ -2379,18 +2378,18 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
    unasked: he speaks in his own voice or not at all. A late line is still never spoken after the fact. ---- */
 function vWhy(m){m=String(m||'');return /memory|alloc|grow|OOM|Aborted\(/i.test(m)?'not enough free memory':/missing|fetch|load failed|network|arriv|incomplete|larger/i.test(m)?'the download did not finish':/too long|stopped answering/i.test(m)?'it did not answer in time':'it would not start';}
 function vTell(){if(!VOICE.on)return;
- if(JV.state==='loading'&&VFIX.told!==JV.run&&(VFIX.lf||0)<3){VFIX.told=JV.run;toast('🔈 Job\'s voice is still '+(JV.stage==='download'?'downloading ('+JV.pct+'%)':'warming up')+'. Until it is ready his words show as text.');}
- else if(JV.state==='ready'&&JVM.state==='loading'&&VFIX.toldM!==JVM.key){VFIX.toldM=JVM.key;toast('🔈 Job\'s voice is still loading. Until it is ready his words show as text.');}}
+ if(JV.state==='loading'&&VFIX.told!==JV.run&&(VFIX.lf||0)<3){VFIX.told=JV.run;voiceNote('🔈 Job\'s voice is still '+(JV.stage==='download'?'downloading ('+JV.pct+'%)':'warming up')+'. Until it is ready his words show as text.');}
+ else if(JV.state==='ready'&&JVM.state==='loading'&&VFIX.toldM!==JVM.key){VFIX.toldM=JVM.key;voiceNote('🔈 Job\'s voice is still loading. Until it is ready his words show as text.');}}
 function vDone(){try{
   if(JV.state==='ready'){vNote('built-in voice ready'+(JV.how?' ('+String(JV.how).slice(0,70)+')':''));const waited=VFIX.told===JV.run||VFIX.lf>0||VFIX.dev;VFIX.lf=0;VFIX.dev=false;VFIX.devDead=false;VFIX.devMiss=0;
-   if(waited&&VOICE.on)toast('🔊 Job\'s voice is ready. He speaks out loud from here on.');try{voiceRows();}catch(e){}return;}
+   if(waited&&VOICE.on)voiceNote('🔊 Job\'s voice is ready. He speaks out loud from here on.');try{voiceRows();}catch(e){}return;}
   if(JV.state!=='error')return;
   VFIX.lf=(VFIX.lf||0)+1;VFIX.failT=performance.now();vNote('built-in voice failed ('+VFIX.lf+'): '+String(JV.why).slice(0,90));softErr('voice',JV.why);const why=vWhy(JV.why);
-  if(VFIX.lf<3){if(VOICE.on&&VFIX.lf===1)toast('🔇 Job\'s voice could not load ('+why+'). It will try again; until then his words show as text.');
+  if(VFIX.lf<3){if(VOICE.on&&VFIX.lf===1)voiceNote('🔇 Job\'s voice could not load ('+why+'). It will try again; until then his words show as text.');
    setTimeout(()=>{try{if(JV.state==='error'&&!VOICE.tts&&VOICE.mode!=='device'&&VFIX.lf<3)jvLoad();}catch(e){}},VFIX.lf*8000);return;}
   // his own voice or none: the phone's voice never stands in unasked (it can still be chosen in Settings). A few more tries follow, minutes apart
   vNote('built-in voice cannot load; text only for now');
-  if(VFIX.lf<7){if(VOICE.on&&VFIX.lf===3)toast('🔇 Job\'s voice would not load ('+why+'). His words show as text for now. It will try again in a few minutes.');
+  if(VFIX.lf<7){if(VOICE.on&&VFIX.lf===3)voiceNote('🔇 Job\'s voice would not load ('+why+'). His words show as text for now. It will try again in a few minutes.');
    setTimeout(()=>{try{if(JV.state==='error'&&!VOICE.tts&&VOICE.mode!=='device'&&VFIX.lf>=3)jvLoad();}catch(e){}},(VFIX.lf-2)*120000);}
   else if(VOICE.on)toast('🔇 Job\'s voice would not load ('+why+'). His words will show as text. The Test button in Settings tries again.');
   try{voiceRows();}catch(e){}}catch(e){}}
@@ -2445,7 +2444,7 @@ function apvHyWatch(st,was,r){const c=AU.ctx;
  const bad=c.state!=='running'||APV.hyMid;APV.hyCtx='';APV.hyMid=0;if(!bad)return;
  APV.hyHit++;apvLog('the game\'s own sound was '+c.state+' after a villager was read aloud');try{const q=c.resume();if(q&&q.catch)q.catch(()=>{});}catch(e){}
  if(APV.hyHit>=2&&!APV.hyBad&&APV.hy!=='always'){APV.hyBad=1;APV.hyT=-1e9;try{localStorage.setItem('job.apvHyBad',String(Date.now()));}catch(e){}
-  toast('🔇 The Claude app\'s voices keep stopping the game\'s own sound on this device, so the villagers\' words show without sound again. Settings ⚙️ can turn them back on.');try{voiceRows();}catch(e){}}}
+  voiceNote('🔇 The Claude app\'s voices keep stopping the game\'s own sound on this device, so the villagers\' words show without sound again. Settings ⚙️ can turn them back on.');try{voiceRows();}catch(e){}}}
 function apvCount(k){APV.n[k]=(APV.n[k]||0)+1;}
 function apvLog(m){try{APV.log.push(Math.round(RT)+' '+m);if(APV.log.length>14)APV.log.shift();}catch(e){}}
 function apvAmbSet(n){APV.ambMax=n>=2?1:n===1?2:4;APV.ambGap=n>=2?30000:n===1?15000:8000;}   // passing remarks a minute: four; two once the app's allowance has run out; one if it ran out again
@@ -2483,12 +2482,12 @@ function apvNeed(why,ms){const now=apvNow();ms=ms>0?ms:0;
  if(!APV.need){APV.need=1;APV.needT=now;apvLog(APV.why==='limit'?'the app\'s allowance is used up':'stopped in the app');}
  apvTell(APV.why);}
 function apvTell(why){if(!VOICE.on)return;const now=apvNow(),k=why==='limit'?'limit':'stop',hy=!VOICE.tts;if(now-(APV.told[k]||-1e9)<(k==='limit'?600000:45000))return;APV.told[k]=now;
- toast(k==='limit'?(hy?'🔇 The Claude app has read aloud as much as it allows for now, so the villagers\' words show as text for a while. Job keeps his own voice.':'🔇 The Claude app has read aloud as much as it allows for now, so words show as text. Job\'s voice comes back when you write to him a little later.')
+ voiceNote(k==='limit'?(hy?'🔇 The Claude app has read aloud as much as it allows for now, so the villagers\' words show as text for a while. Job keeps his own voice.':'🔇 The Claude app has read aloud as much as it allows for now, so words show as text. Job\'s voice comes back when you write to him a little later.')
    :hy?(APV.armBad?'🔇 The villagers\' voices were stopped. The note above the message box turns them back on.':'🔇 The villagers\' voices were stopped. They speak again when you next write to Job.')
    :APV.armBad?'🔇 The voice was stopped. The note above the message box turns it back on.':'🔇 The voice was stopped. Job speaks again when you next write to him.');}
 function apvOff(){if(!APV.off){APV.off=true;APV.probeT=apvNow();APV.seen=0;apvLog('reading aloud is off in the app');try{fillVoiceSel();}catch(e){}}
- if(VOICE.on&&!APV.told.off){APV.told.off=1;toast(VOICE.tts?'🔇 Reading aloud is switched off for this game in the Claude app, so words show as text. It is switched back on in the app, in this game\'s Permissions menu.':'🔇 Reading aloud is switched off for this game in the Claude app, so the villagers\' words show as text. Job keeps his own voice. It is switched back on in the app, in this game\'s Permissions menu.');}}
-function apvRest(ms){const now=apvNow();APV.rest=Math.max(APV.rest,now+ms);if(VOICE.on&&now-(APV.told.rest||-1e9)>600000){APV.told.rest=now;toast(VOICE.tts?'🔇 The Claude app\'s voice is not answering just now, so words show as text for a few minutes.':'🔇 The Claude app\'s voices are not answering just now, so the villagers\' words show as text for a few minutes.');}}
+ if(VOICE.on&&!APV.told.off){APV.told.off=1;voiceNote(VOICE.tts?'🔇 Reading aloud is switched off for this game in the Claude app, so words show as text. It is switched back on in the app, in this game\'s Permissions menu.':'🔇 Reading aloud is switched off for this game in the Claude app, so the villagers\' words show as text. Job keeps his own voice. It is switched back on in the app, in this game\'s Permissions menu.');}}
+function apvRest(ms){const now=apvNow();APV.rest=Math.max(APV.rest,now+ms);if(VOICE.on&&now-(APV.told.rest||-1e9)>600000){APV.told.rest=now;voiceNote(VOICE.tts?'🔇 The Claude app\'s voice is not answering just now, so words show as text for a few minutes.':'🔇 The Claude app\'s voices are not answering just now, so the villagers\' words show as text for a few minutes.');}}
 function apvArmed(){const was=APV.need||APV.off;APV.need=0;APV.why='';APV.until=0;APV.rest=0;APV.fails=0;if(APV.off){APV.off=false;APV.told.off=0;try{fillVoiceSel();}catch(e){}}if(was)apvLog('voice back on');apvChip();}
 function apvFail(e){const code=String((e&&e.code)||''),r=String((e&&e.reason)||''),ms=+(e&&e.retryAfterMs)||0;apvCount(code==='stopped'?'stopped '+(r||'?'):(code||'error'));
  if(code==='stopped'){APV.okN++;if(r==='viewer_stopped'){APV.stopN++;apvNeed('stop',6000);}else if(r==='rate_limited')apvNeed('limit',ms);else if(r==='not_granted')apvOff();else if(r==='unavailable')apvRest(120000);return;}   // replaced, the game's own stop, an interruption, a hidden page: nothing is wrong
@@ -2522,14 +2521,14 @@ document.addEventListener('submit',e=>{try{if(e.target&&e.target.id==='form')apv
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{APV.pressed=1;},true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)APV.seen=1;});addEventListener('focus',()=>{APV.seen=1;});
 // the note above the message box: only while the app is waiting for your press and the wait is over. It sits in the bottom bar's own flow, so it covers nothing
-(function(){const st=document.createElement('style');st.id='apv67css';st.textContent='#apvHint{display:none;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:100%;margin:0 auto 8px;padding:8px 14px;border-radius:999px;border:none;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 13px Nunito,system-ui,sans-serif;color:#2b3a4a;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:nowrap;-webkit-tap-highlight-color:transparent}';document.head.appendChild(st);})();
+(function(){const st=document.createElement('style');st.id='apv67css';st.textContent='#apvHint{display:none;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;border-radius:50%;border:none;background:rgba(22,50,74,.1);font-size:17px;line-height:1;-webkit-tap-highlight-color:transparent}';document.head.appendChild(st);})();
 function apvChip(){try{let el=document.getElementById('apvHint');const now=apvNow();
-  const show=!!(apvT()&&VOICE.on&&APV.need&&!APV.off&&now>=APV.until&&typeof running!=='undefined'&&running&&(APV.armBad||now-Math.max(APV.needT,APV.until)<240000))&&!document.querySelector('#spaceDown.show,#caveOut.show');
+  const show=!!(apvT()&&VOICE.on&&(APV.off||APV.need&&now>=APV.until)&&typeof running!=='undefined'&&running&&(APV.off||APV.armBad||now-Math.max(APV.needT,APV.until)<240000))&&!document.querySelector('#spaceDown.show,#caveOut.show');
   if(!show){if(el)el.style.display='none';return;}
   if(!el){const form=document.getElementById('form');if(!form)return;el=document.createElement('button');el.id='apvHint';el.type='button';
-   el.addEventListener('click',e=>{e.stopPropagation();try{audioInit();}catch(_){}el.style.display='none';APV.needT=apvNow();if(VOICE.tts)apvDirect("I'm here.");else apvDirect('We are here.',apvList(false)[0]);});form.parentNode.insertBefore(el,form);}
-  const txt=VOICE.tts?'🔈 Tap to turn Job\'s voice back on':'🔈 Tap to turn the villagers\' voices back on';if(el.textContent!==txt)el.textContent=txt;
-  const snd=document.getElementById('sndHint');el.style.display=snd&&snd.style.display==='flex'?'none':'flex';}catch(e){}}
+   el.addEventListener('click',e=>{e.stopPropagation();try{audioInit();}catch(_){}el.style.display='none';APV.needT=apvNow();(VOICE.tts?apvDirect("I'm here."):apvDirect('We are here.',apvList(false)[0])).then(r=>{if(r&&!r.ok)toast('🔇 '+r.why);});});form.insertBefore(el,document.getElementById('mic')||document.getElementById('send'));}
+  const txt=VOICE.tts?'Turn Job\'s voice back on':'Turn the villagers\' voices back on';if(el.title!==txt){el.title=txt;el.setAttribute('aria-label',txt);el.textContent='🔈';}
+  el.style.display='flex';}catch(e){}}
 setInterval(apvChip,1000);
 // whose voice: Job's is the one you chose. The women share out one or two of the app's other voices and the men another one or two (never Job's, unless you chose it so);
 // a person always keeps the same one. Left to the game: the women Airy and Glassy, the men Buttery where Job speaks with his own voice and Rounded where Buttery is his.
@@ -2566,8 +2565,8 @@ function apvSpeak(text,altVoice,obj,cont){const t2=speakable(text),t=apvT();if(!
   let p;try{p=t[fn](apvLines(sayName(t2)),opts);}catch(e){p=Promise.reject(e);}p=Promise.resolve(p);
   if(!vill){APV.jobPend++;APV.jobBusy=Math.max(APV.jobBusy,now)+wait;const dn=()=>{APV.jobPend=Math.max(0,APV.jobPend-1);if(!APV.jobPend)APV.jobBusy=0;};p.then(dn,dn);}
   return Promise.race([p.then(()=>{APV.fails=0;APV.lim=0;APV.okN++;APV.ngN=0;apvCount('spoken');return true;},e=>{apvFail(e);return false;}),new Promise(r=>setTimeout(()=>r(false),wait))]);};
- if(vill&&!hy&&!APV.told.one&&apvSame()){APV.told.one=1;try{if(!localStorage.getItem('job.apvOneTold')){localStorage.setItem('job.apvOneTold','1');toast('🔈 The Claude app has only one voice here, so the villagers sound like Job. With Job\'s own voice (Settings ⚙️, Job\'s voice) they sound different from him.');}}catch(e){}}
- if(hy){if(!APV.told.hy){APV.told.hy=1;try{if(!localStorage.getItem('job.apvHyTold')){localStorage.setItem('job.apvHyTold','1');toast('🔈 The villagers now speak with the Claude app\'s voices, and Job keeps his own. Settings ⚙️ has the choice.');}}catch(e){}}
+ if(vill&&!hy&&!APV.told.one&&apvSame()){APV.told.one=1;try{if(!localStorage.getItem('job.apvOneTold')){localStorage.setItem('job.apvOneTold','1');voiceNote('🔈 The Claude app has only one voice here, so the villagers sound like Job. With Job\'s own voice (Settings ⚙️, Job\'s voice) they sound different from him.');}}catch(e){}}
+ if(hy){if(!APV.told.hy){APV.told.hy=1;try{if(!localStorage.getItem('job.apvHyTold')){localStorage.setItem('job.apvHyTold','1');voiceNote('🔈 The villagers now speak with the Claude app\'s voices, and Job keeps his own. Settings ⚙️ has the choice.');}}catch(e){}}
   if(apvJobBusy())return apvAfterJob().then(ok=>{if(!ok||apvT()!==t||APV.off||APV.need||!obj.alive||!VOICE.on){APV.skip++;return false;}return go();});}   // his own voice is speaking: they wait for him
  return go();}
 // Settings, wherever the villagers are read aloud by the app's voices: whose voices, and who is read aloud. With Job's own voice chosen, one more row says whether they are
@@ -2735,7 +2734,7 @@ speechStream=function(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
     let pk=0;for(let j=0;j<pcm.length;j++){const a=Math.abs(pcm[j]);if(a>pk)pk=a;}const g=Math.min(2,.8/Math.max(pk,1e-3));
     const buf=c.createBuffer(1,pcm.length,V.meta.sample_rate);const ch=buf.getChannelData(0);for(let j=0;j<pcm.length;j++)ch[j]=pcm[j]*g;const s=c.createBufferSource();s.buffer=buf;const gn=c.createGain();gn.gain.value=style.gain||1;s.connect(gn);gn.connect(JV.node);
     if(style.trem){const lfo=c.createOscillator();lfo.frequency.value=style.tremHz||5;const lg=c.createGain();lg.gain.value=(style.gain||1)*style.trem;lfo.connect(lg);lg.connect(gn.gain);lfo.start();lfo.stop(c.currentTime+buf.duration+1);}
-    const at=Math.max(st.t,c.currentTime+.02);s.start(at);JV.cur.push(s);vcAdd(sent,at,buf.duration,meta);st.t=at+buf.duration+(/[?!.…]["”']?$/.test(sent)?.22:.08);VOICE.speaking=true;duck(true);KS.speakingUntil=Math.max(KS.speakingUntil||0,T+(st.t-c.currentTime));
+    const at=Math.max(st.t,c.currentTime+.02);s.start(at);JV.cur.push(s);if(MND.sT){const L=MND.lag[MND.lag.length-1];if(L)L[1]=+((performance.now()-MND.sT)/1000+at-c.currentTime).toFixed(1);MND.sT=0;}vcAdd(sent,at,buf.duration,meta);st.t=at+buf.duration+(/[?!.…]["”']?$/.test(sent)?.13:.03);VOICE.speaking=true;duck(true);KS.speakingUntil=Math.max(KS.speakingUntil||0,T+(st.t-c.currentTime));
     setTimeout(()=>{if(JV.turn===st.turn&&c.currentTime>=st.t-.05){VOICE.speaking=false;duck(false);}},(st.t-c.currentTime)*1000+80);}catch(e){}finally{VC.busy=Math.max(0,VC.busy-1);}});}
   else if(VOICE.on){if(VOICE.tts){const first=!st.apv;st.apv=1;APV.cont=first?0:1;let p;try{p=speakLine(sent);}finally{APV.cont=0;}st.play=st.play.then(()=>p);}   // the app's voice: handed over at once, so the app reads the reply as one piece
    else st.play=st.play.then(()=>speakLine(sent));}};
@@ -3201,7 +3200,7 @@ function evStart(kind,opts){opts=opts||{};const K=EVK[kind];if(!K)return null;if
  if(cands.length<K.min)return null;let ok=false;try{ok=K.start(E,cands,opts);}catch(e){softErr('ev start '+kind,e);ok=false;}
  if(!ok||E.parts.length<K.min){evEnd(E,true);return null;}
  if(E.big){VLF.ev=E;try{CROWD.until=Math.max(CROWD.until,RT+70);CROWD.what=E.label;}catch(e){}}else VLF.games.add(E);
- if(E.big&&opts.by!=='test')try{toast((K.icon||'🎪')+' '+(K.announce?K.announce(E):('The village is holding '+E.label+'.')));jobNotice(E);}catch(e){}
+ if(E.big&&opts.by!=='test')try{note((K.icon||'🎪')+' '+(K.announce?K.announce(E):('The village is holding '+E.label+'.')));jobNotice(E);}catch(e){}
  return E;}
 function evEnd(E,cancel){if(!E||E.over)return;E.over=true;try{if(!cancel&&EVK[E.k].finish)EVK[E.k].finish(E);}catch(e){softErr('ev finish',e);}
  for(const o of E.parts.slice())evRelease(o);for(const o of E.spect){if(o.alive&&o.life&&o.life.act==='watch'&&o.life.ev===E){o.lpose=null;o.life.until=Math.min(o.life.until,T+Rn(1,4));if(o.life.stage==='go'){o.target=null;}}}
@@ -3349,7 +3348,7 @@ function vlJobs(){if(T<VLF.jobsT)return;VLF.jobsT=T+Rn(150,240);const A=people()
  const spare=A.filter(o=>!NR[o.spec.role]&&(cnt[o.spec.role]||0)>=2&&o.life&&!o.__ev);if(!spare.length)return;
  const fit=o=>{let t={};try{t=vtr(o);}catch(e){}const k=t.kind||0,so=t.social||0,w=t.work||0,te=t.temper||0,ho=t.honest||0;return ({doctor:k*1.5+w,athlete:w+te-(isElder(o)?3:0)+(o.spec.age_stage==='teen'?.5:0),musician:so*1.2+(vlInstr(o)?1.5:0),actor:so*1.4-ho*.3,guard:ho+te*.6-(isElder(o)?2:0),teacher:k+w+(isElder(o)?.8:0),smith:w*1.5-(isElder(o)?1:0),merchant:so-k*.4,judge:ho*1.4+(isElder(o)?1.5:0)-te*.5,jailer:te*.6+ho*.6+w*.4-(isElder(o)?1.5:0),advocate:so+ho*.8+k*.3,clerk:w*.8+ho*.6+(isElder(o)?.5:0),crier:so*1.3+te*.3-(isElder(o)?.6:0),innkeeper:so*1.3+k*.4,pastor:k*1.1+ho+(isElder(o)?.8:0),banker:ho*1.2+w*.5-te*.4,professor:k*.7+w*.6+(isElder(o)?1.1:0),projectionist:so*.6+w*.3,storekeeper:w*1.2+ho*.6-(isElder(o)?.8:0),worker:w*1.5-(isElder(o)?1.4:0),baker:w+k*.6}[role]||0)+vlRand(hashStr(o.spec.name||''),7)*.6;};
  spare.sort((a,b)=>fit(b)-fit(a));const o=spare[0];const was=o.spec.role;o.spec.role=role;try{if(o.life&&o.life.act==='work'){npcLeave(o);o.life.stage='idle';o.life.act=null;}}catch(e){}
- const nm=(o.spec.name||'Someone');drama(nm+', who was a '+was+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())toast(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
+ const nm=(o.spec.name||'Someone');drama(nm+', who was a '+was+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())note(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
 // people made from now on can be born into the new occupations too
 {const _ni43=npcInit;npcInit=function(o){const had=!!(o&&o.spec&&o.spec.role);const r=_ni43(o);try{const s=o.spec;if(!had&&s.role&&ROLES.includes(s.role)&&!s.visitor&&!s.incarnate){const h=hashStr((s.name||'')+'job43'+o.id);if(h%100<45)s.role=NR_ALL[(h>>4)%NR_ALL.length];}}catch(e){}return r;};}
 
@@ -3876,7 +3875,7 @@ function bldFounder(kind,c){const free=c.ad.filter(o=>!(o.dying>0));if(!free.len
 function bldStart(kind,asked){const c=bldCtx();if(!bldCan(kind,c))return null;const f=bldFounder(kind,c);if(!f&&kind==='home')return null;const fn=f?(f.spec.name||''):'';const B=bldBegin(kind,fn);if(!B)return null;const nm=B.K.n.toLowerCase();let text;
  if(kind==='home'){const p=f.spec.partner&&people().find(q=>q.spec.name===f.spec.partner&&!bldHoused(q));text=fn+(p?' and '+p.spec.name+' have':' has')+' marked out the ground for a real home of their own.';}
  else text=asked?'The village felt what you wanted. '+(fn||'Someone')+' has marked out the ground for a '+nm+'.':(fn||'Someone')+' wants the village to have a '+nm+', and the others agreed. They have marked out the ground.';
- try{drama(text,true,'🏗️');}catch(e){}if(here())try{toast('🏗️ '+text);}catch(e){}
+ try{drama(text,true,'🏗️');}catch(e){}if(here())try{note('🏗️ '+text);}catch(e){}
  if(f)setTimeout(()=>{try{if(f.alive)npcSay(f,pick(kind==='home'?['A real roof. Imagine that.','No more tent. I mean it this time.','Right here. This is the spot.']:['Right here. This is the spot.','We can do this. All of us.','It\'ll take a while. Worth it.','Somebody fetch the string and the stakes.']),3.2,true);}catch(e){}},1500);
  try{reactAI('The villagers have just started building something new: '+(kind==='home'?'a real home for '+fn:'a '+nm+' for the village')+(fn&&kind!=='home'?', which was '+fn+'\'s idea':'')+'. It will take them days. He reacts the way he would: interested, doubtful, proud, wanting to help, whatever is true for him.',2.5,false);}catch(e){}
  // a few hands turn up straight away
@@ -3884,9 +3883,10 @@ function bldStart(kind,asked){const c=bldCtx();if(!bldCan(kind,c))return null;co
  return B;}
 /* who can be called to a site at once: only people with nothing much on, never someone in the middle of a talk, a meal or their work */
 function bldHand(o){const l=o&&o.life;return !!l&&tFree(o)&&!o.__ev&&!o.seated&&!isElder(o)&&!isKid(o)&&(l.stage==='idle'||/^(wander|home|explore|rest|stretch|lean)$/.test(l.act||''));}
-function bldCap(c){return c.n>=14?3:c.n>=5?2:1;}
+function bldCap(c){return c.n>=14?3:c.n>=5?2:1;}                                                 // how many the village takes on by itself
+function bldCapAsk(c){return bldCap(c)+(c.n>=110?3:2);}                               // and with what you asked for: a big village has hands to spare
 function bldDecide(force){if(!running||S.dead&&!bldAdults().length)return null;const m=bldMem();const c=bldCtx();if(!c.n)return null;const act=bldActive();const now=NOW();
- if(m.ask.length&&act.length<bldCap(c)+2){const kind=m.ask[0];const B=bldStart(kind,true);m.ask.shift();if(!B&&here())try{toast(bldNoRoom(kind));}catch(e){}return B;}
+ if(m.ask.length&&act.length<bldCapAsk(c)){const kind=m.ask[0];const B=bldStart(kind,true);m.ask.shift();if(!B&&here())try{note(bldNoRoom(kind));}catch(e){}return B;}
  if(act.length>=bldCap(c))return null;
  if(!force){if(!m.first){m.first=now;saveSoon();return null;}const since=now-Math.max(m.last||0,0);const first=!m.L.length&&!m.last;
   const wait=first?(now-m.first<100000?1e15:0):(act.length?civPace(c,act):35*6e4);if(since<wait)return null;if((m.fin||0)&&now-m.fin<12*6e4&&!first)return null;}
@@ -3894,7 +3894,7 @@ function bldDecide(force){if(!running||S.dead&&!bldAdults().length)return null;c
  if(!best)return null;const B=bldStart(best,false);if(B)m.lk=best;else{BLD.noRoom[best]=RT+1800;m.last=now-(act.length?5*36e5:35*6e4)+2*6e4;}return B;}   // no room for that one: think of something else, and try it again later
 
 /* ---------- stages and the day it is finished ---------- */
-function bldStageUp(B,was){if(B.stage>=5){bldFinish(B);return;}if(B.__quiet||!here())return;const nm=bldName(B);try{toast('🏗️ '+nm.replace(/^./,c=>c.toUpperCase())+': '+(B.K.stg||['','the foundation is in.','the frame is going up.','the walls are going up.','they have started on the roof.'])[B.stage]);}catch(e){}
+function bldStageUp(B,was){if(B.stage>=5){bldFinish(B);return;}if(B.__quiet||!here())return;const nm=bldName(B);try{note('🏗️ '+nm.replace(/^./,c=>c.toUpperCase())+': '+(B.K.stg||['','the foundation is in.','the frame is going up.','the walls are going up.','they have started on the roof.'])[B.stage]);}catch(e){}
  try{sfxAt('thud',.5,new THREE.Vector3(B.x,B.y,B.z));for(let i=0;i<16;i++)emit('puff',new THREE.Vector3(B.x+Rn(-B.hw,B.hw),B.y+.2,B.z+Rn(-B.hd,B.hd)),new THREE.Vector3(Rn(-.6,.6),Rn(.5,1.2),Rn(-.6,.6)),.9,.08,'#d8c8a8',0,.92);}catch(e){}}
 function bldMoveIn(B){if(B.k!=='home'||bldResidents(B).length)return [];const c=bldCtx();let f=c.tents.find(o=>o.spec.name===B.founder)||null;if(!f){const cand=c.tents.slice().sort((a,b)=>(b.spec.partner?1:0)-(a.spec.partner?1:0));f=cand[0]||null;}if(!f)return [];
  const fam=[f];const p=f.spec.partner&&c.tents.find(q=>q!==f&&q.spec.name===f.spec.partner);if(p)fam.push(p);const names=fam.map(o=>o.spec.name);for(const k of c.kids)if(names.includes(k.spec.homeShared)&&fam.length<5)fam.push(k);
@@ -3905,16 +3905,22 @@ function bldFinish(B){const m=bldMem();m.fin=NOW();B.walls=null;const K=B.K;let 
  if(B.k==='home'){const fam=bldMoveIn(B);const ad=fam.filter(o=>!isKid(o)).map(o=>o.spec.name);text=ad.length?(ad.join(' and ')+' finished '+(ad.length>1?'their':'a')+' home and moved in'+(fam.length>ad.length?' with the children':'')+'. The tent came down.'):'A new home stands finished, waiting for someone to move in.';}
  else text='The village finished the '+K.n.toLowerCase()+'. '+K.about;
  try{drama(text,true,K.i);}catch(e){}try{addMajor&&B.k!=='home'&&addMajor('The village built a '+K.n.toLowerCase()+'.');}catch(e){}
- if(!B.__quiet&&here()){try{toast(K.i+' '+text);sfx('sparkle',.9);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<50;i++)emit('spark',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(1,4),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-2,2),Rn(1,4),Rn(-2,2)),Rn(1,2),Rn(.05,.1),pick(['#ffd27a','#ff8fb0','#8fd3ff','#b7ff8f','#ffffff']),0,.96);}catch(e){}
+ if(!B.__quiet&&here()){try{note(K.i+' '+text);sfx('sparkle',.9);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<50;i++)emit('spark',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(1,4),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-2,2),Rn(1,4),Rn(-2,2)),Rn(1,2),Rn(.05,.1),pick(['#ffd27a','#ff8fb0','#8fd3ff','#b7ff8f','#ffffff']),0,.96);}catch(e){}
   for(const o of people()){if(o.life&&o.life.act==='build'&&o.life.b===B.id){try{propOff(o);o.lifeAnim='idle';lpSet(o,'cheer');o.life.until=T+3.5;}catch(e){}}}
   try{reactAI('The villagers just finished building '+(B.k==='home'?'a real home ('+bldName(B)+')':'the '+K.n.toLowerCase())+' after days of work. '+K.about+' He reacts the way he would.',2,false);}catch(e){}}
  else try{addEvent('While you were away '+text.replace(/^./,c=>c.toLowerCase()));}catch(e){}
  saveSoon();}
 
 /* ---------- what the player can do ---------- */
-function bldAsk(kind){const K=BK[kind];if(!K)return false;const m=bldMem(),c=bldCtx();if(!c.n){toast('There is nobody here to build it.');return false;}if(!bldCan(kind,c)){toast((c.has[kind]?'They already have a ':'They are already building a ')+K.n.toLowerCase()+'.');return false;}
- if(m.ask.includes(kind)&&!K.multi){toast('You have already asked for that.');return false;}if(kind==='home'&&!bldFounder('home',c)){toast('Everyone who needs a home already has one on the way.');return false;}if(m.ask.length>=3){toast('They have enough to think about for now.');return false;}
- m.ask.push(kind);saveSoon();const act=bldActive();if(act.length>=bldCap(c)+2){toast('🙏 They heard you. A '+K.n.toLowerCase()+' is next, once the hands are free.');return true;}bldDecide(true);return true;}
+function bldTell(t){BLD.msg=t;const d=document.getElementById('bldPick');if(!(d&&d.classList.contains('open')))toast(t);}      // the answer is given inside the menu, where you are looking
+function bldAsk(kind){const K=BK[kind];if(!K)return false;const m=bldMem(),c=bldCtx(),nm=K.n.toLowerCase();if(!c.n){bldTell('There is nobody here to build it.');return false;}
+ if(!K.multi&&m.ask.includes(kind)){m.ask=m.ask.filter(x=>x!==kind);saveSoon();bldTell(K.i+' You took back the '+nm+'.');return true;}
+ if(!bldCan(kind,c)){bldTell((c.has[kind]?'They already have a ':'They are already building a ')+nm+'.');return false;}
+ if(kind==='home'&&(!bldFounder('home',c)||m.ask.filter(x=>x==='home').length>=c.tents.length)){bldTell('Everyone who needs a home already has one on the way.');return false;}
+ if(m.ask.length>=20){bldTell('That is a long list already. Let them finish something first.');return false;}
+ m.ask.push(kind);saveSoon();const n0=m.ask.length;if(bldActive().length<bldCapAsk(c)){const B=bldDecide(true);if(B&&B.k===kind){bldTell(K.i+' They marked out the ground for a '+nm+'.');return true;}if(!m.ask.includes(kind)&&n0===1){bldTell(bldNoRoom(kind));return false;}}
+ const at=m.ask.lastIndexOf(kind)+1;bldTell(K.i+' They heard you. The '+nm+' is '+bldNth(at)+'.');return true;}
+function bldNth(n){return n<=1?'next':n+(n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':n%10===1&&n!==11?'st':'th')+' in line';}
 function bldBless(B){if(B.stage>=5)return false;const now=NOW();if((B.rec[7]||0)>now){toast('Your blessing is still on it.');return false;}B.rec[7]=now+3*36e5;saveSoon();try{sfx('magic',.8);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<40;i++)emit('spark',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(.3,3),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-.5,.5),Rn(.6,1.8),Rn(-.5,.5)),Rn(1,2),Rn(.05,.09),'#ffe9a8',0,.97);}catch(e){}
  toast('✨ You blessed the work. For three hours it goes twice as fast.');try{drama('The god blessed the work on '+bldName(B)+'.',false);}catch(e){}
  for(const o of bldAdults().filter(bldHand).slice(0,3)){try{npcLeave(o);if(o.seated)o.seated=false;o.__bp={a:'build',b:B.id};o.forcePlan='build';o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(.5,3);}catch(e){}}return true;}
@@ -4060,22 +4066,24 @@ function bldCard(B){const d=document.getElementById('bldCard');if(!d)return;BLD.
  d.querySelector('.bar').style.display=done?'none':'block';d.querySelector('.bar i').style.width=f+'%';d.querySelector('.bl').innerHTML=I.l.map(t=>'<p>'+esc(t)+'</p>').join('');const bb=d.querySelector('.bless');bb.style.display=done?'none':'block';bb.textContent=(B.rec[7]||0)>NOW()?'✨ Blessed':'✨ Bless the work';const tb=d.querySelector('.tear');tb.textContent='💥 Tear it down';delete tb.dataset.sure;d.classList.add('open');try{sfx('ui');}catch(e){}}
 function bldSheet(){const d=document.getElementById('bldPick');if(!d)return;const c=bldCtx(),m=bldMem();const act=bldActive();const top=d.querySelector('.now');
  top.innerHTML=act.length?act.map(B=>'<div class="row"><b>'+B.K.i+'</b><span>'+esc(B.k==='home'?'A home for '+(B.founder||'a family'):B.K.n)+'<small>'+BLD_ST[B.stage]+' · '+Math.round(B.done/B.need*100)+'% · '+bldHrs(bldLeft(B))+' left</small></span></div>').join(''):'<div class="row"><span><small>Nothing is being built right now.'+(c.n?'':' There is nobody here to build.')+'</small></span></div>';
- d.querySelector('.g').innerHTML=BLD_KINDS.map(k=>{const K=BK[k];const has=c.has[k]||0,on=c.act[k]||0,asked=m.ask.includes(k);let st=asked?'asked':on?'being built':has?(K.multi?has+' built':'built'):'ask';const dis=!K.multi&&(has||on)||asked&&!K.multi;return '<button data-k="'+k+'"'+(dis?' class="off"':'')+'><b>'+K.i+'</b>'+esc(K.n)+'<small>'+st+'</small></button>';}).join('');d.classList.add('open');}
+ d.querySelector('.g').innerHTML=BLD_KINDS.map(k=>{const K=BK[k];const has=c.has[k]||0,on=c.act[k]||0,asked=m.ask.includes(k);let st=asked?'✓ '+bldNth(m.ask.indexOf(k)+1):on?'being built':has?(K.multi?has+' built':'built'):'ask';const dis=!K.multi&&(has||on);return '<button data-k="'+k+'"'+(asked?' class="asked"':dis?' class="off"':'')+'><b>'+K.i+'</b>'+esc(K.n)+'<small>'+st+'</small></button>';}).join('');const ms=d.querySelector('.msg');ms.textContent=BLD.msg||'';ms.style.display=BLD.msg?'block':'none';d.classList.add('open');}
 (function(){const st=document.createElement('style');st.textContent=`#bldPick,#bldCard{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(6,10,20,.55)}#bldPick.open,#bldCard.open{display:grid}
 #bldPick .ip,#bldCard .ip{width:min(92vw,360px);max-height:86vh;overflow:auto;padding:18px;border-radius:20px;background:linear-gradient(180deg,rgba(32,26,18,.96),rgba(20,16,12,.96));color:#f3e8d2;font-family:Nunito,system-ui;border:1px solid rgba(240,200,130,.4)}
 #bldPick h3,#bldCard h3{margin:0 0 6px;font:900 19px Nunito,system-ui}#bldPick p,#bldCard p{margin:0 0 8px;font-size:13.5px;opacity:.85;line-height:1.4}
 #bldPick .now{margin:0 0 10px}#bldPick .row{display:flex;gap:9px;align-items:center;padding:7px 9px;border-radius:11px;background:rgba(255,255,255,.06);margin-bottom:5px}#bldPick .row b{font-size:21px;font-weight:400}#bldPick .row span{font:800 13.5px Nunito,system-ui}#bldPick .row small{display:block;font:600 11.5px Nunito,system-ui;opacity:.75}
 #bldPick .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:12px}#bldPick .g button{border:1px solid rgba(240,200,130,.3);border-radius:12px;padding:8px 3px 6px;background:rgba(255,255,255,.06);color:#fff;font:800 11.5px/1.2 Nunito,system-ui}#bldPick .g button b{display:block;font-size:22px;font-weight:400;margin-bottom:2px}#bldPick .g button small{display:block;font:600 10.5px Nunito,system-ui;opacity:.7;margin-top:2px}#bldPick .g button.off{opacity:.45}
-#bldPick .x,#bldCard .x,#bldCard .bless,#bldCard .tear{width:100%;border:none;border-radius:12px;padding:10px;background:rgba(255,255,255,.1);color:#fff;font:800 14px Nunito,system-ui;margin-top:7px}#bldCard .bless{background:rgba(240,200,110,.28)}#bldCard .tear{background:rgba(160,40,40,.35)}
+#bldPick .g button.asked{border-color:#f0c86e;background:rgba(240,200,110,.24)}#bldPick .g button.asked small{opacity:1;color:#ffe2a0}#bldPick .g button:active{transform:scale(.96)}
+#bldPick .ft{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:8px 18px 16px;background:#1a150f}#bldPick .msg{padding:9px 12px;border-radius:12px;background:rgba(240,200,110,.2);color:#ffe9bd;font:800 13.5px/1.3 Nunito,system-ui;text-align:center}
+#bldPick .x,#bldCard .x,#bldCard .bless,#bldCard .tear{width:100%;height:auto;min-height:42px;border:none;border-radius:12px;padding:10px;background:rgba(255,255,255,.1);color:#fff;font:800 14px Nunito,system-ui;margin-top:7px}#bldCard .bless{background:rgba(240,200,110,.28)}#bldCard .tear{background:rgba(160,40,40,.35)}
 #bldCard .hd{display:flex;gap:11px;align-items:center;margin-bottom:8px}#bldCard .bi{font-size:34px}#bldCard .bs{font:700 12px Nunito,system-ui;opacity:.7}#bldCard .bar{height:9px;border-radius:6px;background:rgba(255,255,255,.12);margin:4px 0 10px;overflow:hidden}#bldCard .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8b65a,#f3dc9a);border-radius:6px}`;document.head.appendChild(st);
- const d=document.createElement('div');d.id='bldPick';d.innerHTML='<div class="ip"><h3>What they are building</h3><p>The villagers decide what to build and do the work themselves. It takes real days, and it carries on while you are away. You can ask for something, and they will take it up when hands are free.</p><div class="now"></div><div class="g"></div><button class="x">Close</button></div>';document.body.appendChild(d);
- d.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target===d||(b&&b.classList.contains('x'))){d.classList.remove('open');return;}if(b&&b.dataset.k){try{audioInit();}catch(_){}let ok=false;try{ok=bldAsk(b.dataset.k);}catch(err){softErr('bldAsk',err);}if(ok)d.classList.remove('open');else bldSheet();}});
+ const d=document.createElement('div');d.id='bldPick';d.innerHTML='<div class="ip"><h3>What they are building</h3><p>The villagers decide what to build and do the work themselves. It takes real days, and it carries on while you are away. Tap anything to ask for it, as many as you like. Tap it again to take it back.</p><div class="now"></div><div class="g"></div><div class="ft"><div class="msg"></div><button class="x">Close</button></div></div>';document.body.appendChild(d);
+ d.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target===d||(b&&b.classList.contains('x'))){d.classList.remove('open');return;}if(b&&b.dataset.k){try{audioInit();}catch(_){}BLD.msg='';try{bldAsk(b.dataset.k);}catch(err){softErr('bldAsk',err);}bldSheet();}});
  const c=document.createElement('div');c.id='bldCard';c.innerHTML='<div class="ip"><div class="hd"><div class="bi"></div><div><h3></h3><div class="bs"></div></div></div><div class="bar"><i></i></div><div class="bl"></div><button class="bless"></button><button class="tear"></button><button class="x">Close</button></div>';document.body.appendChild(c);
  c.addEventListener('click',e=>{const b=e.target.closest('button');const B=BLD.card;if(e.target===c||(b&&b.classList.contains('x'))){c.classList.remove('open');return;}if(!b||!B||!BLD.byId.has(B.id)){c.classList.remove('open');return;}
   if(b.classList.contains('bless')){try{audioInit();}catch(_){}try{if(bldBless(B))c.classList.remove('open');}catch(err){softErr('bless',err);}}
   else if(b.classList.contains('tear')){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='💥 Are you sure? Tap again';return;}c.classList.remove('open');try{bldTear(B);}catch(err){softErr('tear',err);}}});
  const add=()=>{if(document.getElementById('pBuild'))return true;const pw=document.getElementById('powers');if(!pw)return false;const b=document.createElement('button');b.className='pw glass';b.id='pBuild';b.innerHTML='<i class="pl">What they build</i>🏗️';const w=document.getElementById('pEvent')||document.getElementById('pWalk');if(w&&w.parentNode)w.parentNode.insertBefore(b,w.nextSibling);else (document.getElementById('pwPanel')||pw).appendChild(b);
-  b.addEventListener('click',e=>{e.stopPropagation();try{document.body.classList.remove('pwOpen');}catch(_){}bldSheet();});return true;};
+  b.addEventListener('click',e=>{e.stopPropagation();try{document.body.classList.remove('pwOpen');}catch(_){}BLD.msg='';bldSheet();});return true;};
  if(!add())setTimeout(add,1500);setTimeout(add,4200);})();
 /* the powers menu is a panel the older buttons were moved into; ones added later have to be moved in as well, or they exist but cannot be seen */
 function pwAdopt(){const panel=document.getElementById('pwPanel');if(!panel)return false;const walk=document.getElementById('pWalk');let after=walk&&walk.parentNode===panel?walk:panel.lastElementChild;let all=true;
@@ -4355,7 +4363,7 @@ function svWarn(on){on=!!on;if(on===SV.warn)return;SV.warn=on;try{
   if(on){let c=SV.chip;if(!c){c=SV.chip=document.createElement('button');c.id='svChip';c.textContent='⚠️ Not saving';c.addEventListener('click',e=>{e.stopPropagation();try{toast('⚠️ '+svWarnText());}catch(_){}});
      const st=document.createElement('style');st.textContent='#svChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 58px);z-index:70;border:0;border-radius:999px;padding:7px 14px;background:#b3261e;color:#fff;font:800 12.5px Nunito,system-ui;box-shadow:0 4px 14px rgba(0,0,0,.35)}';document.head.appendChild(st);}
    document.body.appendChild(c);svNote('warn on',SV.stop||'');}
-  else{if(SV.chip&&SV.chip.parentNode)SV.chip.parentNode.removeChild(SV.chip);try{toast('💾 Saving again.');}catch(e){}svNote('warn off');}}catch(e){}}
+  else{if(SV.chip&&SV.chip.parentNode)SV.chip.parentNode.removeChild(SV.chip);try{svNote('saving again');}catch(e){}svNote('warn off');}}catch(e){}}
 setInterval(()=>{try{if(!memLoaded)return;if(SV.stop){svWarn(true);return;}if(!sharedRef){return;}if(SV.needT&&NOW()-SV.needT>75e3)svWarn(true);else if(!SV.needT)svWarn(false);
   if((SV.peek==='fail'||SV.peek==null)&&WORLDOK.ready&&NOW()-SV.peekT>15e3)svPeek().then(()=>{if(SV.peek==='ok'||SV.peek==='none')saveSoon();}).catch(()=>{});}catch(e){}},5000);
 // history that can be thinned when the save itself (not the world) grows too big
@@ -4788,7 +4796,7 @@ function fnTick(){if(!running||!WORLDOK.ready||WORLDOK.loading||RT<16)return;fam
  for(const o of people()){const r=o.spec.risen;if(r&&!o.__fnR&&now-r<90e3){o.__fnR=1;try{evStart('reunion',{who:o});}catch(e){softErr('reunion',e);}}}
  if(vlBad())return;
  if(!FN.E&&T>FN.next){const gv=gs.find(g=>g&&g.name&&g.fn==null&&now-(g.t||0)>12e3&&cemMesh(g));
-  if(gv){FN.next=T+20;gv.fa=(gv.fa||0)+1;const also=gs.filter(g=>g&&g!==gv&&g.name&&g.fn==null&&now-(g.t||0)>12e3&&cemMesh(g)).slice(0,7);const E=evStart('funeral',{gv,also});if(E){FN.E=E;FN.next=T+150;try{toast('🕯️ The village is burying '+(also.length?'its dead.':gv.name+'.'));}catch(e){}fnJob(gv);}
+  if(gv){FN.next=T+20;gv.fa=(gv.fa||0)+1;const also=gs.filter(g=>g&&g!==gv&&g.name&&g.fn==null&&now-(g.t||0)>12e3&&cemMesh(g)).slice(0,7);const E=evStart('funeral',{gv,also});if(E){FN.E=E;FN.next=T+150;try{note('🕯️ The village is burying '+(also.length?'its dead.':gv.name+'.'));}catch(e){}fnJob(gv);}
    else if(gv.fa>=4||!fnMourners(gv,people().filter(o=>!isBaby(o)&&!o.spec.visitor)).length)gv.fn=2;}}
  if(!FN.E&&T>FN.vT){FN.vT=T+Rn(150,280);try{fnVisit();}catch(e){softErr('grave visit',e);}}}
 {const _uw50=updWorld;updWorld=function(dt){_uw50(dt);if(RT>FN.tk){FN.tk=RT+4;try{fnTick();}catch(e){softErr('funerals',e);}}};}
@@ -4860,7 +4868,7 @@ function voxCount(){let n=0;for(const o of OBJ.list)if(o.person&&o.alive)n++;ret
 function voxHold(){try{if(APV.hy==='always'&&(VOICE.tts||apvHyCan()))return 'app';}catch(e){}if(!MOBILE||VMEM.forced)return '';return VMEM.unclean?'closed':VMEM.ctx?'graphics':(JV.hurt||(JV.state==='error'&&!VOICE.tts))?'voice':'';}   // why the villagers' voices stay out of memory, or '' when they may load
 // nothing about the voices happens silently: the first time a stand-in speaks for this reason, the game says why and where to change it (once a visit, on the first few visits)
 function voxTell(h){try{if(VMEM.told||!VOICE.on||VOICE.tts||VOICE.mode==='device'||apvHy())return;VMEM.told=1;const n=+localStorage.getItem('job.voxTold2')||0;if(n>=2)return;localStorage.setItem('job.voxTold2',String(n+1));
-  toast('🔈 This phone was short of memory, so for now the villagers speak with simpler voices. Settings ⚙️ → Villager voices changes that.');}catch(e){}}
+  voiceNote('🔈 This phone was short of memory, so for now the villagers speak with simpler voices. Settings ⚙️ → Villager voices changes that.');}catch(e){}}
 {const _vw71=voxWant;voxWant=function(k,fem){try{if(k&&k!=='ryan'&&!voxFind(k)){const h=voxHold();if(h)voxTell(h);}}catch(e){}return _vw71.apply(this,arguments);};}
 setInterval(()=>{try{if(!MOBILE)return;const now=performance.now(),lim=voxHold()?0:VMEM.idle*1000;   // (held back: a voice that was loaded all the same goes as soon as it has finished its sentence)
   for(const S2 of JOBV==='ryan'?[JVF,VOX.X,JVM]:[JVF,VOX.X]){if(S2.state!=='ready'||S2.pending.size||now-(VOX.use.get(S2)||0)<lim)continue;
@@ -5148,7 +5156,7 @@ function ambWin(o){const a=o.spec.amb,K=AMBK[a.k];let txt='';try{txt=K.win(o,a);
  if(a.k==='master')o.spec.title='Master '+ambRoleName(o);if(a.k==='remember'){try{const g=K.grave(o,a);if(g&&typeof fnAddFlower==='function')fnAddFlower(g);}catch(e){}}
  try{o.spec.faith=clamp(villagerFaith(o)+(a.k==='sky'||a.k==='heard'?14:5),-100,100);}catch(e){}
  addNews(K.i,txt);addEvent(txt);AMBS.log.push(['won',o.spec.name,a.k]);ambEnd(o,'won');
- try{if(here()){toast(K.i+' '+txt);if(o.life&&!o.held&&!o.air){lpSet(o,'cheer');o.__lpEnd=T+3.5;}npcSay(o,pick(K.cheer),3.4,true);ambCrowd(o,true);const at=o.g.position.clone();for(let i=0;i<18;i++)emit('spark',at.clone().add(new THREE.Vector3(Rn(-.5,.5),Rn(.3,2.2),Rn(-.5,.5))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,1.3),Rn(-.3,.3)),Rn(.8,1.5),.07,'#ffe39a',0,.95);}}catch(e){}}
+ try{if(here()){note(K.i+' '+txt);if(o.life&&!o.held&&!o.air){lpSet(o,'cheer');o.__lpEnd=T+3.5;}npcSay(o,pick(K.cheer),3.4,true);ambCrowd(o,true);const at=o.g.position.clone();for(let i=0;i<18;i++)emit('spark',at.clone().add(new THREE.Vector3(Rn(-.5,.5),Rn(.3,2.2),Rn(-.5,.5))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,1.3),Rn(-.3,.3)),Rn(.8,1.5),.07,'#ffe39a',0,.95);}}catch(e){}}
 function ambLose(o,why){const a=o.spec.amb,K=AMBK[a.k];let txt='';try{txt=K.lose?K.lose(o,a,why):`${o.spec.name} wanted ${ambWant(o)}. ${why}`;}catch(e){}const want=ambWant(o);addNews('🥀',txt);addEvent(txt);AMBS.log.push(['lost',o.spec.name,a.k]);ambEnd(o,'lost');
  try{if(here()){if(K.sad)npcSay(o,pick(K.sad),3.2,true);ambCrowd(o,false);}}catch(e){}}
 /* the two that only you can grant */
@@ -5223,14 +5231,14 @@ function f57Elig(o,q){try{const s=o.spec,t=q&&q.spec;if(!q||!t||s.gender!=='fema
   if(ageOf(o)>45||s.due)return false;if(!s.together||NOW()-s.together<2*864e5)return false;if(NOW()-(s.kidT||0)<FAM57.cool)return false;if(f57Kids(o,q)>=FAM57.maxKids)return false;
   return hashStr(s.name+'|'+t.name+'|child')%100<80;}catch(e){return false;}}                                        // one couple in five simply does not want children
 function f57Decide(o,q,quiet){const s=o.spec;s.due=NOW()+Rn(FAM57.carry[0],FAM57.carry[1])*864e5;const txt=q.spec.name+' and '+s.name+' have decided to have a child. '+s.name+' is expecting.';
- try{addNews('🍼',txt);addEvent(txt);}catch(e){}FAM57.log.push(['decide',s.name]);if(!quiet&&here()){try{toast('🍼 '+txt);}catch(e){}
+ try{addNews('🍼',txt);addEvent(txt);}catch(e){}FAM57.log.push(['decide',s.name]);if(!quiet&&here()){try{note('🍼 '+txt);}catch(e){}
   try{for(const x of [o,q])for(let i=0;i<5;i++)emit('heart',x.g.position.clone().add(new THREE.Vector3(Rn(-.2,.2),1.7,Rn(-.2,.2))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,.9),Rn(-.3,.3)),Rn(1.3,2),Rn(.07,.12));}catch(e){}}
  saveSoon();return s.due;}
 async function f57Born(o,q,quiet){const s=o.spec,pn=q?q.spec.name:(s.partner||'');s.due=null;s.kidT=NOW();const girl=Math.random()<.5;let nm=null;try{nm=q?famBabyName(o,q,girl):null;}catch(e){}
  nm=nm||freeName(girl?NAMES39.f:NAMES39.m)||pick(girl?['Poppy','Mira','Bea','Lark','Tess']:['Jory','Kit','Arlo','Ned','Ivo']);const d=npcDoor(o);let baby=null;
  try{baby=await spawnObject({name:nm,category:'person',gender:girl?'female':'male',age_stage:'baby',movement:'none',relationship:s.name+' and '+pn+'\'s baby',born:NOW(),personality:'tiny and loud'},new THREE.Vector3(d.x+.6,0,d.z+.6),{silent:true,landed:true});}catch(e){softErr('birth',e);}
  const txt=s.name+' and '+pn+' had a baby '+(girl?'girl':'boy')+' named '+nm+'.';try{addNews('👶',txt);addEvent(txt);}catch(e){}FAM57.log.push(['born',s.name,nm]);
- if(!quiet&&here()){try{toast('👶 '+txt);}catch(e){}try{sfxAt('chime',.3,o.g.position);}catch(e){}
+ if(!quiet&&here()){try{note('👶 '+txt);}catch(e){}try{sfxAt('chime',.3,o.g.position);}catch(e){}
   try{for(const x of people())if(x!==o&&!isBaby(x)&&!x.held&&!x.air&&Math.hypot(x.g.position.x-d.x,x.g.position.z-d.z)<9&&x.life&&x.life.act!=='sleep'){lpSet(x,x===q?'cheer':pick(['cheer','clap']));x.__lpEnd=T+3.4;}}catch(e){}}
  saveSoon();return baby;}
 /* ---------- the birth, when you are there to see it: she hurries home and goes in, he waits outside (the doctor comes if there is one), then there are three ---------- */
@@ -5239,7 +5247,7 @@ function f57Labour(o,q){if(FAM57.busy)return false;const d=npcDoor(o),l=o.life;t
  const out=Math.hypot(d.x,d.z)||1,ox=-d.x/out,oz=-d.z/out;                                                    // "outside" is the side of the door away from the house
  if(q&&q.alive&&q.life&&!q.held&&!q.air&&!q.__ev)send(q,ox*1.3+oz*.7,oz*1.3-ox*.7,'waiting outside for the baby');
  const doc=people().find(x=>x!==o&&x!==q&&x.spec.role==='doctor'&&x.life&&!x.held&&!x.air&&!x.__ev&&x.life.act!=='sleep');if(doc)send(doc,ox*.9-oz*.8,oz*.9+ox*.8,'helping '+o.spec.name+' with the birth');
- FAM57.busy={o,q,help,t0:T,t1:0,d};if(here())try{toast('🍼 '+o.spec.name+'\'s baby is coming!');}catch(e){}return true;}
+ FAM57.busy={o,q,help,t0:T,t1:0,d};if(here())try{note('🍼 '+o.spec.name+'\'s baby is coming!');}catch(e){}return true;}
 function f57EndLabour(born){const B=FAM57.busy;if(!B)return;FAM57.busy=null;const o=B.o;try{o.g.visible=true;o.__f57in=0;}catch(e){}
  for(const x of B.help)try{if(x.life&&x.life.act==='birthwait'){npcLeave(x);x.life.stage='idle';x.life.act=null;x.life.wait=T+Rn(4,8);}}catch(e){}
  try{if(o.alive&&o.life&&o.life.act==='birth'){const l=o.life;l.act='rest';l.stage='do';l.label=born?'resting with the baby':'resting at home';o.lifeAnim='idle';l.until=T+Rn(50,80);o.target=null;}}catch(e){}
@@ -5325,7 +5333,7 @@ function lwLoose(o){return lwAdult(o)&&!lwIn(o)&&o.life&&!o.held&&!o.air&&!o.car
 function lwAwake(o){return !!(o&&o.alive&&o.life&&o.life.act!=='sleep'&&o.life.act!=='nap'&&!o.held&&!o.air&&o.g.visible!==false);}
 function lwDist(a,x,z){return Math.hypot(a.g.position.x-x,a.g.position.z-z);}
 function lwPriors(o){const L=o.spec.law;return L&&L.rec?L.rec.length:0;}
-function lwNews(icon,text){try{drama(text,true,icon);}catch(e){}LAW.log.push(['news',icon+' '+text]);if(LAW.log.length>400)LAW.log.splice(0,150);if(LAW.live&&here())try{toast(icon+' '+text);}catch(e){}}
+function lwNews(icon,text){try{drama(text,true,icon);}catch(e){}LAW.log.push(['news',icon+' '+text]);if(LAW.log.length>400)LAW.log.splice(0,150);if(LAW.live&&here())try{note(icon+' '+text);}catch(e){}}
 /* ---------- cases ---------- */
 function lwCase(id){return lwMem().cases.find(c=>c.id===id)||null;}
 function lwOpenCases(){return lwMem().cases.filter(c=>c.st==='open');}
@@ -5484,8 +5492,7 @@ function lwRelease(o,why){const L=lwL(o),I=L.in;if(!I)return;L.in=null;const K=L
  if(L.b){if(why!=='pardon'&&Math.random()<(I.u-I.t>48*36e5?.45:.3)){L.b=0;LAW.log.push(['reformed',nm]);}else lwNext(o,1.4);}lwKick(o);o.lpose=null;saveSoon();}
 /* you are asked whether it should stand */
 function lwAsk(c,o,sent){if(!LAW.live||!here()||typeof choiceSheet!=='function')return;const nm=lwNm(o),K=LWK[c.k];
- if(playerChatting()||document.querySelector('.sheetWrap.open,#romSheet.open')){try{toast('⚖️ '+nm+': '+lwSay(sent)+'. To overrule, open the village book, Law.');}catch(e){}return;}LAW.card={c:c.id,o:nm,t:RT};
- try{choiceSheet('⚖️ The court has spoken',esc(nm)+' was found guilty of '+esc(K.n)+': '+esc(lwSay(sent))+'. The village is waiting to see if you agree.',[['ok','✅','Let it stand','The court\'s word is final.'],['pardon','🕊️','Pardon '+esc(nm),'They walk free, whatever they did.'],['harsh','⛓️','Make it harsher',esc(lwSay(lwHarsher(sent,c.k)))]],k=>lwGod(c.id,k));}catch(e){softErr('law card',e);}}
+ note('⚖️ '+nm+': '+lwSay(sent)+'. You can overrule it in the village book, Law.');}
 function lwGod(cid,k){LAW.card=null;const c=lwCase(cid),o=c&&lwWho(c.sus);if(!c||!o||!lwIn(o))return;c.god=k;
  if(k==='pardon'){lwRelease(o,'pardon');for(const q of people())if(lwAdult(q)&&q!==o){let near=q.spec.name===o.spec.partner;try{near=near||bondOf(q,o)>40;}catch(e){}q.spec.faith=clamp((q.spec.faith||0)+(near?5:-2),-100,100);}}   // the court said guilty: most take it badly, those who love them do not
  else if(k==='harsh'){const s=lwHarsher(c.sent||{k:'cell',h:24},c.k),L=lwL(o);c.sent=s;L.in={k:s.k,c:c.id,w:c.k,t:NOW(),u:NOW()+s.h*36e5,lab:s.lab?1:0,seen:1};lwNews('⛓️','The god was not satisfied. '+lwNm(o)+' is now sentenced to '+lwSay(s)+'.');lwKick(o);}saveSoon();}
@@ -5652,7 +5659,7 @@ function plVoter(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&
 function plVoters(){return people().filter(plVoter);}
 function plWho(n){return n?people().find(o=>o.spec.name===n)||null:null;}
 function plJobName(){try{return heirName();}catch(e){return 'Job';}}
-function plNews(icon,text){try{drama(text,true,icon);}catch(e){}POL.log.push(['news',icon+' '+text]);if(POL.log.length>300)POL.log.splice(0,120);if(POL.live&&here())try{toast(icon+' '+text);}catch(e){}}
+function plNews(icon,text){try{drama(text,true,icon);}catch(e){}POL.log.push(['news',icon+' '+text]);if(POL.log.length>300)POL.log.splice(0,120);if(POL.live&&here())try{note(icon+' '+text);}catch(e){}}
 function plHash(a,b){let h=hashStr(String(a)+'|pol'+b);h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
 /* what each person would like, from who they are: -1..1 in each area */
 function plPref(o,k){let t={};try{t=vtr(o);}catch(e){}const s=o.spec;switch(k){case 'work':return clamp((t.work||0)*1.1,-1,1);case 'law':return clamp((t.temper||0)*.6-(t.kind||0)*.7+(s.woundedUntil>NOW()?.5:0),-1,1);
@@ -5830,7 +5837,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{POL,PAREA,PKEYS,plMem,plVoters,p
    A thing made for one particular character goes to that character; if they are not here, someone else has the use of it until they are.
    Saved on the thing itself: spec.use, spec.own, spec.ownFor, spec.ownTemp, spec.useLine, spec.usePose, spec.usedT (and the usual home fields on people). */
 const OWNS={t:0,t2:0,claimT:0,ride:new Map(),carry:new Map(),inside:new Map(),log:[],JOB:'@job',kinds:['home','vehicle','mount','held','toy','seat','bed','pet','food','place'],p:.2};
-function ownNews(icon,text){try{drama(text,true,icon);}catch(e){}OWNS.log.push(icon+' '+text);if(OWNS.log.length>300)OWNS.log.splice(0,120);if(here())try{toast(icon+' '+text);}catch(e){}}
+function ownNews(icon,text){try{drama(text,true,icon);}catch(e){}OWNS.log.push(icon+' '+text);if(OWNS.log.length>300)OWNS.log.splice(0,120);if(here())try{note(icon+' '+text);}catch(e){}}
 function ownSave(){try{saveSoon();}catch(e){}try{saveWorldSoon();}catch(e){}}
 function ownJobName(){try{return heirName();}catch(e){return 'Job';}}
 function ownText(o){const s=o.spec;return ((s.name||'')+' '+(s.description||s.desc||'')+' '+(s.model||'')).trim();}
@@ -6153,10 +6160,10 @@ const QOL_R3=/\b(has died|died|passed away|was killed|murdered|murder of|drowned
 const QOL_VIL=/^(💞|🧳|🦹|👋|🏡|🤒|🌩️|💰|🧒|🏗️|📯|📣|💐|🔨|📈|🏅|🎭|🎶|🎬|⚽|🏃|🥊|🗡️|✊|🏛️|📜|🖋️|🔔)/;   // light village news, the start of a village event included: never pops up
 function qolRank(t){return QOL_R3.test(t)?3:QOL_R2.test(t)?2:QOL_R1.test(t)?1:0;}
 {const _t62=toast;toast=function(t){t=String(t||'');if(!t)return;if(!qolOn())return _t62(t);try{QOL.tl.push([Math.round(performance.now()),t.slice(0,40)]);if(QOL.tl.length>30)QOL.tl.shift();}catch(e){}
-  if(performance.now()-QOL.tapT<1500||QOL_SYS.test(t)||/\b(you|your)\b/i.test(t)||(/\bJob\b/.test(t)&&/pray/i.test(t)))return _t62(t);
+  if((performance.now()-QOL.tapT<1500&&!QOL.news)||QOL_SYS.test(t)||(!QOL.news&&/\b(you|your)\b/i.test(t)))return _t62(t);const nw=QOL.news;
   Promise.resolve().then(()=>{let show=true;try{const core=t.replace(/^[^\w"'“(]+\s*/,'').slice(0,40);const news=core.length>8&&(mem.news||[]).slice(-8).some(n=>NOW()-n.t<8000&&String(n.text).includes(core));
     const r=qolRank(t);
-    if(news||r>0||QOL_VIL.test(t)){const gap=RT-QOL.noteT;                                                                  // village news
+    if(nw||news||r>0||QOL_VIL.test(t)){const gap=RT-QOL.noteT;                                                                  // village news
      if(r>0&&gap>=QOL.noteGap*(r===1?1.6:1))QOL.noteT=RT;
      else{show=false;QOL.quiet.push(t);if(QOL.quiet.length>40)QOL.quiet.shift();if(!news){const m=t.match(/^([^\w"'“(]+)\s*(.*)$/);try{addNews(m?m[1].trim():'',m?m[2]:t);}catch(e){}}}}}catch(e){}
    if(show)_t62(t);});};}                                                              // decided as soon as the code that raised it has finished (news written alongside is in by then)
@@ -6178,7 +6185,7 @@ function qolTimeline(){const B=qolBigLog().map(b=>({t:b.t,i:b.i,x:esc(b.x)}));
  try{for(const r of (mem.recaps||[])){const s=r.summary||(r.items||[]).slice(0,3).map(x=>x.t).join(' · ');if(s)B.push({t:r.t,i:'🌙',x:'<b>While you were away'+(()=>{try{return ' ('+goneFor(r.h)+')';}catch(e){return '';}})()+'.</b> '+esc(s)});}}catch(e){}
  B.sort((a,b)=>b.t-a.t);const L=B.slice(0,160);if(!L.length)return '<div class="empty">Nothing big has happened yet. Births, deaths, weddings, verdicts and elections are written here as they come.</div>';
  let h='',day='';for(const b of L){const d=qolDay(b.t);if(d!==day){day=d;h+=`<div class="q62d">${esc(d)}</div>`;}h+=`<div class="q62e"><span class="i">${esc(b.i)}</span><span class="x">${b.x}</span><span class="t">${new Date(b.t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span></div>`;}return h;}
-jStoryHTML=function(){const F=[['time','Timeline'],['talk','Talks'],['diary','Diary'],['letters','Letters'],['prayers','Prayers'],['book','The Book']];if(!F.some(f=>f[0]===JR.f))JR.f='time';
+jStoryHTML=function(){const F=[['time','Timeline'],['news','News'],['talk','Talks'],['diary','Diary'],['letters','Letters'],['prayers','Wishes'],['book','The Book']];if(!F.some(f=>f[0]===JR.f))JR.f='time';
  let h=`<div class="j18f">${F.map(([k,n])=>`<button data-jf="${k}" class="${JR.f===k?'on':''}">${n}</button>`).join('')}</div>`;
  if(JR.f==='time')return h+qolTimeline();
  const all=j18Feed().filter(x=>x.k===JR.f).slice(0,120);if(!all.length)return h+'<div class="empty">Nothing here yet.</div>';
@@ -6748,7 +6755,6 @@ $('#wExit').addEventListener('click',exitWatch);
 $('#smVerdict').addEventListener('click',()=>{audioInit();jTab='verdict';document.querySelectorAll('#journal .tab').forEach(x=>x.classList.toggle('on',x.dataset.tab==='verdict'));jOpen=true;openSheet('journal');renderJ();});
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='vAsk'){audioInit();judgeMe();}});
 document.querySelectorAll('[data-test]').forEach(b=>b.addEventListener('click',()=>{audioInit();testFaith(b.dataset.test);}));
-document.querySelectorAll('#prayCard [data-pact]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audioInit();answerPrayer($('#prayCard').dataset.id,b.dataset.pact);}));
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pray]');if(!b)return;const op=b.dataset.pid||(openPrayer()&&openPrayer().id);if(op){audioInit();answerPrayer(op,b.dataset.pray);try{closeSheets();}catch(_){}}});
 try{if(localStorage.getItem('job.pwHide')==='1')document.body.classList.add('pwHide');}catch(e){}
 $('#pwTog').addEventListener('click',e=>{e.stopPropagation();const h=!document.body.classList.contains('pwHide');document.body.classList.toggle('pwHide',h);$('#pwTog').firstChild.textContent=h?'✋':'✕';try{localStorage.setItem('job.pwHide',h?'1':'0');}catch(_){}if(!h){document.body.classList.add('plabels');setTimeout(()=>document.body.classList.remove('plabels'),2500);}});

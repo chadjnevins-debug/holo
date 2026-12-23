@@ -215,8 +215,8 @@ const TOOLS=[
 ];
 function lifeEvent(i){i=i||{};const t=String(i.type||'change');mem.life=mem.life||{};const who=OBJ.list.find(o=>o.id===+i.with_id);const nm=who?(who.spec.name||'them'):'';try{addMajor(({falling_in_love:'Job fell in love',marriage:'Job got married',pregnancy:'A child was on the way',breakup:'Job\'s heart was broken',betrayal:'Job was betrayed',sickness:'Job fell sick',recovery:'Job recovered',new_friend:'Job made a new friend',loss:'Job lost someone'}[t]||'Something changed in Job\'s life')+(nm?' ('+nm+')':'')+(i.detail?': '+String(i.detail).slice(0,80):'')+'.');if(t==='betrayal'&&nm)addGrudge(nm,'betrayed him',4);}catch(e){}
  addEvent('Life event: '+t.replace('_',' ')+(nm?' with '+nm:'')+(i.detail?' — '+i.detail:''));addDiary((i.detail||t.replace('_',' ')));
- if(t==='pregnancy'&&!mem.life.babyDue){mem.life.babyDue=NOW()+3*864e5;mem.life.parentId=who?who.id:null;toast('💞 A baby is on the way!');}
- if(t==='marriage'&&who){who.spec.relationship='wife';mem.life.spouse=nm;toast('💍 '+(S.name||'Job')+' and '+nm+' got married!');hearts(14);}
+ if(t==='pregnancy'&&!mem.life.babyDue){mem.life.babyDue=NOW()+3*864e5;mem.life.parentId=who?who.id:null;note('💞 A baby is on the way!');}
+ if(t==='marriage'&&who){who.spec.relationship='wife';mem.life.spouse=nm;note('💍 '+(S.name||'Job')+' and '+nm+' got married!');hearts(14);}
  if(t==='sickness'){S.health=Math.max(5,S.health-25);}if(t==='recovery'){S.health=Math.min(100,S.health+30);}
  if(t==='betrayal'||t==='breakup'||t==='loss'){setEmotion('sad',3,600);S.moodWord=t==='betrayal'?'heartbroken':'sad';}
  if(t==='falling_in_love'){setEmotion('loving',3,600);}
@@ -245,6 +245,9 @@ function speechStream(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
 const BEST_MODEL='claude-fable-5-2';
 // conversation needs speed to feel alive: talk on the default tier, quick thoughts on the quick tier, and keep the biggest model for slow, deep work (what happened while you were away)
 // whatever the god is waiting on (their own words to him, a thing they asked for) goes ahead of everything (2); what he owes them once, his greeting and the story of the time they were away, comes next (1); all the rest is background and lives on a small allowance
+// slow background writing (overheard talks, his own reflections) steps aside the moment you speak to someone, and is tried again later
+const AIY=new Set();function aiYield(o){const c=new AbortController();o.signal=c.signal;AIY.add(c);if(AIY.size>4)AIY.delete(AIY.values().next().value);return o;}
+function aiYieldNow(){for(const c of AIY)try{c.abort();}catch(e){}AIY.clear();}
 const AIPRI=new WeakMap();function aiNow(o,p){AIPRI.set(o,p||2);return o;}
 // when Claude is out of breath he tries the god's last words again by himself: once after a minute and a half, once more three minutes later, then he waits to be spoken to
 function chatRetry(text,n){clearTimeout(AI.retryT);AI.retry=null;if(n>2)return;const r=AI.retry={text,n};
@@ -257,7 +260,8 @@ async function callAI(kind,p){
  else if(kind==='converse'&&((AI.busy&&AI.kind==='chat')||!aiRoom(1)))return null;
  else if(AI.busy&&AI.kind!=='chat'&&kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}}
  if(kind==='chat'&&!(p&&p.again)){clearTimeout(AI.retryT);AI.retry=null;}
- const ctrl=new AbortController();AI.ctrl=ctrl;AI.busy=true;AI.kind=kind;KS.thinking=true;
+ if(kind==='chat')aiYieldNow();
+ const ctrl=new AbortController();AI.ctrl=ctrl;AI.busy=true;AI.kind=kind;KS.thinking=true;let qT=0;
  if(kind==='chat'||kind==='greet')thinkingDots();
  try{
   let prompt,opts=Object.assign(brain(kind),{cache:false,signal:ctrl.signal});if(kind==='chat')aiNow(opts);else if(kind==='away'||owed)aiNow(opts,1);
@@ -268,9 +272,12 @@ async function callAI(kind,p){
   const silent=kind==='event'&&!present();const live=(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event')&&!silent;let sp=null,idx=0;
   const emit=seg=>{if(AI.ctrl!==ctrl)return;const r=voiceSplit(seg);if(r.thoughts.length){const th=r.thoughts.join(' ');setTimeout(()=>{if(!CAP.on)caption('',th,jobHeadAnchor,{thought:true});else CAP.q.push('💭 '+th);},400);}let t=segQ(r.spoken.replace(/^\s*(Job|Knight)\s*:\s*/i,'').replace(/\s+/g,' ').trim());if(!t||!/[a-z0-9]/i.test(t))return;
    const first41=!sp;if(!sp)sp=speechStream();vcSpoken(t,first41);sp.push(t);};
-  const feed=full=>{let pend=full.slice(idx);const RX=/^[\s\S]*?[.!?…]+["”'*)\]]*\s+/;let m;while((m=pend.match(RX))){let seg=m[0];while(!balancedSeg(seg)){const m2=pend.slice(seg.length).match(RX);if(!m2){seg=null;break;}seg+=m2[0];}if(!seg)break;idx+=seg.length;pend=pend.slice(seg.length);emit(seg);}};
-  if(live){opts.onText=({text})=>{if(!text||/^\s*Thinking/.test(text))return;feed(text);};}
-  const res=await AI.fn(prompt,opts);
+  const feed=(full,still)=>{let pend=full.slice(idx);const RX=/^[\s\S]*?[.!?…]+["”'*)\]]*\s+/;let m;while((m=pend.match(RX))){let seg=m[0];while(!balancedSeg(seg)){const m2=pend.slice(seg.length).match(RX);if(!m2){seg=null;break;}seg+=m2[0];}if(!seg)break;idx+=seg.length;pend=pend.slice(seg.length);emit(seg);}
+   // the first words leave as soon as they can stand by themselves: at a comma, or at a full stop with nothing behind it yet (a one-sentence answer used to wait for the whole reply to end)
+   if(!sp&&pend&&(m=pend.match(/^\s*(?:\[[^\]]*\]\s*)?[^\[\]()*"“”.!?…]{24,}?[,;—]\s+(?=\S)/))){idx+=m[0].length;emit(m[0]);}
+   else if(still&&/[.!?…]["”'*)\]]*\s*$/.test(pend)&&balancedSeg(pend)){idx+=pend.length;emit(pend);}};
+  if(live){opts.onText=({text})=>{clearTimeout(qT);if(!text||/^\s*Thinking/.test(text))return;feed(text);if(AI.ctrl===ctrl)qT=setTimeout(()=>{if(AI.ctrl===ctrl)feed(text,true);},170);};}
+  const res=await AI.fn(prompt,opts);clearTimeout(qT);
   if(AI.ctrl!==ctrl)return null;
   const txt=(res&&res.text)||'';
   if(kind==='converse'){const arr=parseJSON(txt);return Array.isArray(arr)?arr.filter(l=>l&&l.line).slice(0,6).map(l=>({who:String(l.who||''),line:clean(l.line)})):null;}
@@ -282,7 +289,7 @@ async function callAI(kind,p){
   else if(silent&&t){const th=splitThoughts(txt);const tt=(th.spoken+' '+th.thoughts.join(' ')).replace(/\s+/g,' ').trim()||t;caption('',tt,jobHeadAnchor,{thought:true});}
   else if(t){showThoughts(txt);say(t);logLine('knight',t);}else if(kind==='chat'||kind==='greet'){BUB.until=T;}
   AI.state='ok';updNote();return t||null;
- }catch(e){const code=e&&e.code;if(AI.ctrl!==ctrl)return null;
+ }catch(e){clearTimeout(qT);const code=e&&e.code;if(AI.ctrl!==ctrl)return null;
   if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();}
   else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();if(p.again)BUB.until=T;else say("Give me a second… my head's spinning.");if(code==='rate_limited')chatRetry(p.text,(p.again||0)+1);}else BUB.until=T;}
   else if(kind==='chat')say('Sorry, lost my train of thought. Say that again?');else BUB.until=T;return null;

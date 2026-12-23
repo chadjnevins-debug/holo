@@ -46,8 +46,8 @@ function fvFor(sent,tags,first){let k=null,snd=null;for(const t of tags||[]){if(
 const fvKey=t=>speakable(String(t||'')).toLowerCase();
 function fvPut(sent,o){FV.map.set(fvKey(sent),o);if(FV.map.size>40)FV.map.delete(FV.map.keys().next().value);}
 function fvGet(sent){const k=fvKey(sent),o=FV.map.get(k);if(o)FV.map.delete(k);return o||null;}
-{const _syn=jvSynth;jvSynth=function(text,len,noise,noiseW,V,sid){const o=FV.on?fvGet(text):null;const p=_syn(text,o?clamp((len||1)*fvPace(o),.88,1.2):len,noise,noiseW,V,sid);if(!o||!(o.tail>.03))return p;const v=V||JV;   // the voice only speaks a little slower or faster and leaves a pause: the sound it makes is never reshaped
-  return p.then(a=>{if(!a||!a.length)return a;const r=new Float32Array(a.length+Math.round(Math.min(.25,o.tail)*((v.meta&&v.meta.sample_rate)||22050)));r.set(a);return r;});};}
+{const _syn=jvSynth;jvSynth=function(text,len,noise,noiseW,V,sid){const o=FV.on?fvGet(text):null;const p=_syn(text,o?clamp((len||1)*fvPace(o),.88,1.06):len,noise,noiseW,V,sid);if(!o||!(o.tail>.03))return p;const v=V||JV;   // the voice only speaks a little slower or faster and leaves a pause: the sound it makes is never reshaped
+  return p.then(a=>{if(!a||!a.length)return a;const r=new Float32Array(a.length+Math.round(Math.min(.1,o.tail)*((v.meta&&v.meta.sample_rate)||22050)));r.set(a);return r;});};}
 {const _sty=jvStyle;jvStyle=function(obj){const st=_sty(obj),o=FV.cur;if(obj||!FV.on||!o)return st;return Object.assign({},st,{trem:0,gain:(st.gain||1)*clamp(o.g,.8,1.12)});};}
 /* a reply, sentence by sentence */
 {const _ss=speechStream;speechStream=function(){const st=_ss.apply(this,arguments),push=st.push;let n=0;FV.hold=null;FV.holdN=0;st.push=function(sent){const tags=FV.next;FV.next=null;const s=speakable(sent);if(!FV.on||!s)return push(sent);const o=fvFor(s,tags,!n++);FV.cur=o;FV.last=o.k||'';fvPut(s,o);if(o.tag)fvShow(o.k);try{return push(sent);}finally{FV.cur=null;}};return st;};}

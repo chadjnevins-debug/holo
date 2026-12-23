@@ -11,12 +11,12 @@ function mnd(){return mem.mind&&typeof mem.mind==='object'&&!Array.isArray(mem.m
 const mStr=(x,n)=>typeof x==='string'?cutNice(clean(x),n):'',mList=(L,k,n)=>Array.isArray(L)?L.map(x=>mStr(x,n)).filter(x=>x.length>3).slice(0,k):[];
 
 /* ---- how much thought an answer gets ---- */
-// small talk is quick; when it matters he takes a moment. "Quick" never does, "Deep" always does
+// he answers at the speed of talk. The slow, careful model thinks things over between talks (below), and what it finds colours the quick answers. Only "Deep" makes you wait for it
 const MND_DEEP=/\b(why|should i|should you|what do you think|do you (?:believe|think|love|remember|ever|trust|want|wish|regret)|are you (?:afraid|scared|happy|lonely|real|angry|okay|ok|alright)|how do you feel|what would you|afraid|scared|die|died|dead|death|dying|kill|killed|love|lonely|alone|sorry|forgive|hate|miss|believe|faith|pray|soul|heaven|meaning|purpose|dream|regret|secret|truth|lied|lie|promise|remember when|tell me about|your (?:wife|father|mother|family|son|daughter|past|life|childhood)|what happened)\b/i;
-function mndDeep(t){t=String(t||'');return MND.mode===2||(MND.mode===1&&!MND.slow&&(t.length>150||(t.length>14&&MND_DEEP.test(t))));}
-{const _br=brain;brain=function(k,p){if(k==='muse')return {modelTier:'default'};if(k==='chat'&&MND.deep)return {modelTier:'complex'};if(k==='mind')return {modelTier:'complex'};return _br(k);};
+function mndDeep(t){t=String(t||'');return MND.mode===2&&(t.length>150||t.length<15||MND_DEEP.test(t)||/\?/.test(t));}
+{const _br=brain;brain=function(k,p){if(k==='muse')return {modelTier:'default'};if(k==='chat'&&MND.deep)return {modelTier:'complex'};if(k==='mind')return {modelTier:'complex'};if(k==='chat'&&MND.mode===0)return {modelTier:'default',effort:'low'};return _br(k);};
  const _ca=callAI;callAI=async function(kind,p){if(kind==='chat'){MND.deep=mndDeep(p&&p.text);MND.t0=performance.now();}else if(kind==='muse')MND.t0=0;try{return await _ca.apply(this,arguments);}finally{if(kind==='chat')MND.t0=0;}};
- const _ss=speechStream;speechStream=function(){if(MND.t0){const ms=performance.now()-MND.t0;MND.t0=0;if(MND.deep){MND.lag.push(Math.round(ms));if(MND.lag.length>6)MND.lag.shift();if(MND.mode===1&&MND.lag.length>1&&MND.lag.slice(-2).every(x=>x>14000))MND.slow=1;}}return _ss.apply(this,arguments);};}   // when careful answers keep you waiting too long, he goes back to quick ones for this visit
+ const _ss=speechStream;speechStream=function(){if(MND.t0){MND.lag.push([+(((MND.sT=MND.t0),performance.now()-MND.t0)/1000).toFixed(1),0]);MND.t0=0;if(MND.lag.length>6)MND.lag.shift();}return _ss.apply(this,arguments);};}   // how long his first words took, for the bug report
 
 /* ---- what he carries around with him, as he is told it ---- */
 function mndText(kind){const m=mnd(),o=[];if(!m.t)return '';const day=(NOW()-m.t)/864e5;
@@ -96,9 +96,9 @@ async function mndSit(){if(MND.busy||DIG.busy||RT<MND.next||!running||startOpen|
  const from=mem.dig||0,L=mem.log.filter(x=>x.t>from&&!x.inc),mine=L.filter(x=>x.r==='you'&&!awTo.test(x.text||'')),old=L.length&&NOW()-L[L.length-1].t>30*6e4;
  const talk=mine.length>=6||(mine.length>=2&&(old||RT-TALK.chatT>150)),life=!talk&&RT>240&&NOW()-(mnd().t||0)>(mnd().t?9*36e5:0)&&(!mine.length||!mnd().t);if(!talk&&!life)return;if(!aiRoom(0))return;
  MND.busy=DIG.busy=true;MND.next=RT+300;const upto=L.length?L[L.length-1].t:from;
- try{const txt=talk?L.slice(-60).map(x=>awLine(Object.assign({},x,{text:cutNice(x.text,240)}))).join('\n'):'';const r=await AI.fn(mndPrompt(txt),Object.assign(brain('mind'),{cache:false}));const j=parseJSON(r&&r.text),ok=j&&typeof j==='object'&&mndTake(j);
+ try{const txt=talk?L.slice(-60).map(x=>awLine(Object.assign({},x,{text:cutNice(x.text,240)}))).join('\n'):'';const r=await AI.fn(mndPrompt(txt),aiYield(Object.assign(brain('mind'),{cache:false})));const j=parseJSON(r&&r.text),ok=j&&typeof j==='object'&&mndTake(j);
   if(talk&&j&&typeof j.talk==='string'){const T=mem.talks=Array.isArray(mem.talks)?mem.talks:[];T.push({t:upto,x:cutNice(clean(j.talk),260)});if(T.length>16)T.splice(0,T.length-16);if(Array.isArray(j.facts))for(const f of j.facts.slice(0,4))if(typeof f==='string'&&f.trim().length>8)addNote(cutNice(f,158));mem.dig=upto;DIG.n++;DIG.fail=0;}
-  else if(talk&&(DIG.fail=(DIG.fail||0)+1)>=2){mem.dig=upto;DIG.fail=0;}if(ok)saveSoon();}catch(e){MND.next=RT+600;}MND.busy=DIG.busy=false;}
+  else if(talk&&(DIG.fail=(DIG.fail||0)+1)>=2){mem.dig=upto;DIG.fail=0;}if(ok)saveSoon();}catch(e){MND.next=RT+(RT-TALK.chatT<5?90:600);}MND.busy=DIG.busy=false;}
 digTalk=mndSit;   // the old after-talk note is part of this now, in the same single call
 
 /* ---- what he means to do, he does ---- */
@@ -114,5 +114,5 @@ function mndDo(){const m=mnd(),x=(m.plan||[]).find(q=>!q.done);if(!x)return fals
 
 /* ---- Settings: how much thought ---- */
 {const row=$('#tTalk')&&$('#tTalk').closest('.row');if(row){const b=document.createElement('div');b.className='row';b.innerHTML='<span>Job\'s mind<br><span class="dim" style="font-size:11px" id="tMindN"></span></span><button id="tMind" style="border:0;border-radius:999px;padding:8px 14px;font:800 13px Nunito,system-ui;background:rgba(127,127,127,.16);color:inherit"></button>';row.after(b);
-  const t=b.querySelector('#tMind'),n=b.querySelector('#tMindN'),sync=()=>{t.textContent=['Quick','Balanced','Deep'][MND.mode];n.textContent=['Always answers fast','Thinks harder when it matters','Always thinks harder: slower, uses more of your allowance'][MND.mode];};t.onclick=()=>{MND.mode=(MND.mode+1)%3;MND.slow=0;try{localStorage.setItem('job.mind',String(MND.mode));}catch(e){}sync();};sync();}}
+  const t=b.querySelector('#tMind'),n=b.querySelector('#tMindN'),sync=()=>{t.textContent=['Quick','Balanced','Deep'][MND.mode];n.textContent=['The fastest answers','Quick answers, and he thinks things over between talks','Thinks before he answers: slower, uses more of your allowance'][MND.mode];};t.onclick=()=>{MND.mode=(MND.mode+1)%3;MND.slow=0;try{localStorage.setItem('job.mind',String(MND.mode));}catch(e){}sync();};sync();}}
 setTimeout(()=>{try{Object.assign(window.__JOB,{MND,mnd,mndSit,mndText,mndRule,mndDo,mndTake,mndPrompt,mndDeep});}catch(e){}},0);

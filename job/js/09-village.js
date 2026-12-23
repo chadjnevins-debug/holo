@@ -23,13 +23,12 @@ async function makePrayer(){const s=soul(),path=faithPath();if(openPrayer()||pat
  if(!text)text=pick(PRAY_CANNED[kind]);const p={id:Date.now(),t:NOW(),kind,text,status:'open',due:NOW()+20*36e5};s.prayers.push(p);if(s.prayers.length>40)s.prayers.shift();
  addEvent(heirName()+' prayed for '+PRAY[kind].label+'.');addDiary('I prayed for '+PRAY[kind].label+'.');
  if(KS.mode==='normal'&&!KS.sleeping){clearQ();Q(...toStand(),A.base('kneel'),A.fn(()=>{lookUp(6);if(present())say(text);}),A.wait(6),A.base('stand'));}
- if(present())setTimeout(()=>prayCard(p),present()?2500:0);saveSoon();}
-function prayCard(p){if(!p||p.status!=='open')return;p.shown=true;const c=$('#prayCard');c.dataset.id=p.id;$('#pcK').textContent='🙏 '+heirName()+' prays for '+PRAY[p.kind].label;$('#pcT').textContent='“'+p.text+'”';c.classList.add('show');}
-function answerPrayer(id,how){const s=soul(),p=s.prayers.find(x=>x.id==id);if(!p||p.status!=='open')return;$('#prayCard').classList.remove('show');const C=campState(),L=lifeInit(),f=s.faith;const nm=heirName();
+ try{wishOpen('job',p);}catch(e){}saveSoon();}
+function answerPrayer(id,how,deed){const s=soul(),p=s.prayers.find(x=>x.id==id);if(!p||p.status!=='open')return;const C=campState(),L=lifeInit(),f=s.faith;const nm=heirName();
  const P=new THREE.Vector3(KS.pos.x,0,KS.pos.z);let result='';
  if(how==='ignore'){p.status='ignored';f.ignored++;godShift(-5,0);try{cruelty('ignored',4);}catch(e){}addGrudge('god','was silent when he prayed for '+PRAY[p.kind].label,1.4);verse('And '+nm+' prayed for '+PRAY[p.kind].label+', and the heavens were silent.','And he waited, and nothing came.');reactAI(`He prayed for ${PRAY[p.kind].label} and the god chose to ignore him. Nothing happened.`,1,true);faithPath();saveSoon();return;}
  const twist=how==='twist';p.status=twist?'twisted':'answered';if(twist)f.twisted++;else f.answered++;
- switch(p.kind){
+ if(deed)result=deed;else switch(p.kind){
   case 'rain':setWeather(twist?'flood':'rain');result=twist?'The rain came, and did not stop. The meadow flooded.':'The rain came.';break;
   case 'heal':S.health=100;L.body.sick=0;hearts(8);if(twist){const v=pick(people());if(v){v.spec.sickUntil=NOW()+2*864e5;result='He was healed, but the sickness passed to '+(v.spec.name||'another')+'.';}else{L.body.scars.length<6&&addScar('the god\'s healing');result='He was healed, but it left a mark on him.';}}else result='He was healed.';break;
   case 'food':C.food+=10;C.fish+=4;for(let i=0;i<4;i++)dropApple(P.x+Rn(-2,2),P.z+Rn(-2,2));updCampVisuals();if(twist){bodyAdd('sick',45);result='Food fell from the sky. Some of it was rotten, and it made him sick.';}else result='Food fell from the sky.';break;
@@ -40,8 +39,8 @@ function answerPrayer(id,how){const s=soul(),p=s.prayers.find(x=>x.id==id);if(!p
   case 'child':{const partner=people().find(o=>/wife|husband|partner|lover/i.test(o.spec.relationship||''));if(partner&&!(mem.life&&mem.life.babyDue))lifeEvent({type:'pregnancy',with_id:partner.id,detail:twist?'a child is coming, but it is a hard pregnancy':'a child is coming'});if(twist&&partner){partner.spec.sickUntil=NOW()+3*864e5;}result=twist?'A child is coming, but his partner fell ill.':'A child is coming.';break;}
   default:{setEmotion(twist?'anxious':'relieved',2,600);result=twist?'Peace came, but it felt like being watched.':'Peace came over him.';}}
  godShift(twist?-6:6,twist?7:4);verse('And '+nm+' prayed for '+PRAY[p.kind].label+', and the god answered'+(twist?', but not as he asked.':'.'),result);addEvent('Prayer '+(twist?'answered, but twisted':'answered')+': '+result);
- reactAI(`His prayer for ${PRAY[p.kind].label} was just ${twist?'answered, but twisted cruelly':'answered'}: ${result}`,1.5,true);faithPath();saveSoon();}
-function expirePrayers(){const s=soul();for(const p of s.prayers)if(p.status==='open'&&NOW()>p.due){p.status='ignored';s.faith.ignored++;godShift(-5,0);addGrudge('god','was silent when he prayed for '+PRAY[p.kind].label,1.2);verse('And '+heirName()+' prayed for '+PRAY[p.kind].label+', and the heavens were silent.','And he stopped waiting.');}}
+ if(!WISH.spoke)reactAI(`His prayer for ${PRAY[p.kind].label} was just ${twist?'answered, but twisted cruelly':'answered'}: ${result}`,1.5,true);faithPath();saveSoon();}
+function expirePrayers(){const s=soul();for(const p of s.prayers)if(p.status==='open'&&NOW()>p.due){p.status='unanswered';godShift(-1,0);verse('And '+heirName()+' prayed for '+PRAY[p.kind].label+', and the heavens were silent.','And he stopped waiting.');}}
 /* ---------- tests of faith ---------- */
 function testFaith(what){const s=soul(),C=campState(),L=lifeInit(),nm=heirName();let desc='';closeSheets();
  if(what==='harvest'){C.food=0;C.fish=0;C.meals=0;C.garden.growth=.03;updCampVisuals();for(let i=0;i<10;i++)emit('puff',new THREE.Vector3(CAMP.garden.x+Rn(-1,1),gY(CAMP.garden.x,CAMP.garden.z)+.3,CAMP.garden.z+Rn(-.6,.6)),new THREE.Vector3(0,.6,0),2,.2,'#5a4a3a',.4,.97);desc='Blight took his garden and every scrap of stored food.';}
@@ -80,7 +79,7 @@ async function reflect(){const s=soul();if(NOW()-s.lastReflect<10*36e5)return;s.
 async function weeklyLetter(){const s=soul();if(NOW()-s.lastLetter<7*864e5||S.dead)return;s.lastLetter=NOW();const wk=s.letters.length+1,nm=heirName(),f=s.faith;let text=null;
  if(AI.fn){try{const r=await AI.fn(buildPrompt('none',{})+`\nA week has passed. ${nm} sits down by the fire and writes a letter to the god in the sky, about this past week: what the god did and didn't do, what it meant, how he feels, what he wants from the god now. Raw, honest, specific, 4-7 sentences, first person, addressed to the god. Return only the letter.`,{modelTier:'default',cache:false});text=r&&String(r.text||'').trim().slice(0,1400);}catch(e){}}
  if(!text)text=`To whoever is up there. This week you answered ${f.answered} of my prayers${f.ignored?' and ignored '+f.ignored:''}. ${f.twisted?'Some answers felt like jokes at my expense. ':''}${mem.stats&&mem.stats.zaps?'You threw lightning at me. ':''}I'm still here. I don't know what you want from me. — ${nm}`;
- s.letters.push({t:NOW(),week:wk,text});verse('The Letter of '+nm+', week '+wk+': '+text,'');letterCard(wk,text);saveSoon();}
+ s.letters.push({t:NOW(),week:wk,text});verse('The Letter of '+nm+', week '+wk+': '+text,'');note('✉️ '+nm+' wrote you a letter.');saveSoon();}
 function letterCard(wk,text){const c=$('#fateCard');$('#fcK').textContent='✉️ A letter to you · week '+wk;c.classList.remove('trouble');$('#fcH').textContent='From '+heirName();$('#fcN').textContent=text;c.classList.add('show');clearTimeout(FATE.t);FATE.narrating=narrate(text);FATE.narrating.then(()=>{FATE.t=setTimeout(()=>c.classList.remove('show'),9000);});}
 /* ---------- aging and generations ---------- */
 function oldAge(){const a=jobAge();if(a<72||S.dead)return;if(KS.sleeping&&Math.random()<(a-71)*.0004)die('He died of old age, peacefully in his sleep, at '+a+'.');}
@@ -94,8 +93,7 @@ function continueAs(o){const s=soul(),old=heirName();try{const [vt,vl]=godArchet
 let soulChk=0,soulWasSleeping=false;
 function soulTick(){if(!running||startOpen||!memLoaded||RT<soulChk)return;soulChk=RT+5;const s=soul();
  expirePrayers();checkTest();faithPath();oldAge();
- {const op=openPrayer();if(op&&!op.shown&&present()&&!$('#fateCard').classList.contains('show')&&RT>8){op.shown=true;prayCard(op);}}
- if(!S.dead&&!KS.sleeping&&KS.mode==='normal'&&!openPrayer()&&NOW()>s.nextPrayer){s.nextPrayer=NOW()+Rn(5,11)*36e5;makePrayer();}
+ if(!S.dead&&!KS.sleeping&&KS.mode==='normal'&&!openPrayer()&&NOW()>s.nextPrayer){s.nextPrayer=NOW()+Rn(9,18)*36e5;makePrayer();}
  if(KS.sleeping&&!soulWasSleeping)setTimeout(reflect,8000);soulWasSleeping=KS.sleeping;
  if(!S.dead&&present()&&RT>12)weeklyLetter();
  if(!s.shrine){const ppl=people();const believers=ppl.filter(o=>villagerFaith(o)>40).length;const p=faithPath();if((p==='devoted'&&ppl.length>=1)||believers>=2){s.shrine=true;buildShrine();addMajor('A shrine was raised to the god at the edge of the camp.');verse('And they raised a stone to the god at the edge of the camp.','');}}
@@ -125,9 +123,9 @@ function renderMind(){const s=soul(),g=godInit(),p=faithPath(),nm=heirName();con
  h+=sec('What he wants',(s.goals.length?s.goals.slice().reverse().map(g=>'<div class="smTxt">• '+esc(g.text)+'</div>').join(''):'')+`<div class="smTxt dim">• ${esc(nextPlan().replace(/^SETTLER:/,'hoping someone might come live here: '))}</div>`);
  try{const rm=romMind();if(rm)h+=sec('His heart',rm);}catch(e){}
  const ppl=people();if(ppl.length)h+=sec('The people in his life',ppl.map(o=>`<div class="smTxt"><b>${esc(o.spec.name||'Someone')}</b> <span class="dim">${esc(o.spec.relationship||'')}${o.spec.role&&o.spec.role!=='baby'?' · '+esc(o.spec.role):''} · ${faithWord(villagerFaith(o))}</span>${o.spec.jobFeels?'<br>He feels: '+esc(o.spec.jobFeels):''}</div>`).join(''));
- const op=openPrayer();if(op)h+=sec('Waiting on you',`<div class="smTxt">“${esc(op.text)}”</div><div class="tr" style="margin-top:6px"><button class="chip" data-pray="answer" style="flex:1;background:#46c35a;color:#fff">Answer</button><button class="chip" data-pray="twist" style="flex:1;background:#8a5ad6;color:#fff">Twist</button><button class="chip glass" data-pray="ignore" style="flex:1">Ignore</button></div>`);
+ const op=openPrayer();if(op)h+=sec('What he is hoping for',`<div class="smTxt">“${esc(op.text)}”</div><div class="dim" style="font-size:12px;margin-top:4px">${esc(wishHow(op.kind,1))}</div>`);
  return h;}
-function renderPrayers(){const s=soul();if(!s.prayers.length)return '<div class="empty">He hasn\'t prayed to you yet.</div>';return s.prayers.slice().reverse().map(p=>`<div class="mindS"><div class="dim" style="font-size:11px">${ago(NOW()-p.t)} · for ${PRAY[p.kind].label} · <b>${p.status}</b></div><div class="smTxt">“${esc(p.text)}”</div>${p.status==='open'?`<div class="tr" style="margin-top:6px"><button class="chip" data-pray="answer" data-pid="${p.id}" style="flex:1;background:#46c35a;color:#fff">Answer</button><button class="chip" data-pray="twist" data-pid="${p.id}" style="flex:1;background:#8a5ad6;color:#fff">Twist</button><button class="chip glass" data-pray="ignore" data-pid="${p.id}" style="flex:1">Ignore</button></div>`:''}</div>`).join('');}
+function renderPrayers(){const s=soul();if(!s.prayers.length)return '<div class="empty">He hasn\'t prayed to you yet.</div>';return s.prayers.slice().reverse().map(p=>`<div class="mindS"><div class="dim" style="font-size:11px">${ago(NOW()-p.t)} · for ${PRAY[p.kind].label} · <b>${p.status}</b></div><div class="smTxt">“${esc(p.text)}”</div>${p.status==='open'?`<div class="dim" style="font-size:12px;margin-top:4px">${esc(wishHow(p.kind,1))}</div>`:''}</div>`).join('');}
 
 /* ================= speaking out loud (fallbacks when Claude's dictation isn't offered, e.g. on iPhone) ================= */
 const VM={on:false,t:0,rec:null,mode:null};

@@ -18,7 +18,7 @@ function settleSpot(){const c=colonyInit();const k=(c.built.length+OBJ.list.leng
 async function colonyFlushAll(){const c=colonyInit();while(c.pending.length>1){await colonyFlush(false);}colonyFlush(true);}
 async function colonyFlush(present){const c=colonyInit();if(!c.pending.length||!AI.fn||S.dead)return;const item=c.pending.shift();c.built.push(item.replace(/^SETTLER:/,''));saveSoon();
  const at=settleSpot();
- if(item.startsWith('SETTLER:')){const d=item.slice(8);await createThing(d,'world',at);addEvent('New arrivals: '+d+'.');toast('🧳 Someone new has come to the meadow');reactAI('New people just arrived to live near him: '+d+'. React like a real person meeting them.',1.2,true);return;}
+ if(item.startsWith('SETTLER:')){const d=item.slice(8);await createThing(d,'world',at);addEvent('New arrivals: '+d+'.');note('🧳 Someone new has come to the meadow');reactAI('New people just arrived to live near him: '+d+'. React like a real person meeting them.',1.2,true);return;}
  if(present&&KS.mode==='normal'&&!KS.queue.length&&!KS.cur){KS.pos&&0;say(pick(["Alright. Today's the day I finally build "+item.replace(/^a /,'the ')+'.',"I've been planning this for a while. Time to build.","Okay. Let's make something that lasts."]));
   clearQ();const tx=at.x,tz=at.z;Q(...toStand(),A.walk(tx-1.2,tz-1.2,.3),A.fn(()=>{facePoint(at);buildSequence(item,()=>{addEvent('He built '+item+'.');addDiary('Finished building '+item+'. It feels good to make something that lasts.');setEmotion('proud',2,300);});}));}
  else{await createThing(item,'job',at);addEvent('While you were away he built '+item+'.');}
@@ -151,9 +151,9 @@ $('#pMiracle').addEventListener('click',()=>{audioInit();userAct();openMiracles(
 $('#pVillage').addEventListener('click',()=>{audioInit();userAct();openVillage();});
 $('#pWrath').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='wrath'?null:'wrath');if(armed==='wrath')toast('🩸 Tap a person, or Job.');});
 if($('#pApple'))$('#pApple').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='apple'?null:'apple');});
-$('#pRain').addEventListener('click',()=>{audioInit();userAct();const i=(WEATHERS.indexOf(W.weather)+1)%WEATHERS.length;const w=WEATHERS[i];setWeather(w);toast(WICON[w]+' '+w[0].toUpperCase()+w.slice(1));
+$('#pRain').addEventListener('click',()=>{audioInit();userAct();const i=(WEATHERS.indexOf(W.weather)+1)%WEATHERS.length;const w=WEATHERS[i];setWeather(w);
  if(w!=='clear'){addEvent('The visitor changed the weather to '+w+'.');if(KS.mode==='normal'&&!KS.sleeping){attend(5);KS.nextAuto=Math.min(KS.nextAuto,T+3);setTimeout(()=>{if(!reactAI('The weather just turned to '+w+'. The visitor controls the weather.',.1))cannedThought(w==='snow'?'snow':'rain');},2500);}}});
-$('#pTime').addEventListener('click',()=>{audioInit();userAct();presetIdx=(presetIdx+1)%PRESETS.length;$('#pTime').firstChild.nodeValue=PICON[presetIdx];$('#pTimeLbl').textContent=PLABEL[presetIdx];toast(PLABEL[presetIdx]);envTimer=0;});
+$('#pTime').addEventListener('click',()=>{audioInit();userAct();presetIdx=(presetIdx+1)%PRESETS.length;$('#pTime').firstChild.nodeValue=PICON[presetIdx];$('#pTimeLbl').textContent=PLABEL[presetIdx];envTimer=0;});
 $('#pCreate').addEventListener('click',()=>{audioInit();userAct();openSheet('createSheet');setTimeout(()=>$('#createIn').focus(),120);});
 $('#pFate').addEventListener('click',()=>{audioInit();userAct();openSheet('fateSheet');});
 document.querySelectorAll('#createSheet .ex').forEach(b=>b.addEventListener('click',()=>{$('#createIn').value=b.textContent;}));
