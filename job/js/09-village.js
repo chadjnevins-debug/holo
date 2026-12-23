@@ -6,7 +6,7 @@ function faithPath(){const g=godInit(),f=soul().faith;const t=g.trust,a=g.awe;le
  if(t>=72&&a>=35)p='devoted';else if(t>=56)p='trusting';else if(t<18&&a<40)p='unbeliever';else if(t<26)p=(f.twisted+f.tests>=2)?'rebel':'bitter';else if(t<44)p='doubting';else p='unsure';
  if(p!==f.lastPath){const old=f.lastPath;f.lastPath=p;f.path=p;if(mem.born&&NOW()-mem.born>36e5){addEvent(heirName()+'\'s faith changed: now '+p+'.');verse('And '+heirName()+' became '+({devoted:'devoted to the god',trusting:'trusting of the god',unsure:'uncertain',doubting:'full of doubt',bitter:'bitter toward the god',rebel:'defiant before the god',unbeliever:'an unbeliever'})[p]+'.','');}}
  return p;}
-function verse(text,reading){const L=lifeInit();L.book.push({t:NOW(),k:null,text,reading:reading||''});if(L.book.length>200)L.book.splice(0,L.book.length-200);saveSoon();}
+function verse(text,reading){const L=lifeInit();L.book.push({t:NOW(),k:null,text,reading:reading||''});if(L.book.length>600)L.book.splice(0,L.book.length-600);saveSoon();}
 /* ---------- prayers ---------- */
 const PRAY={rain:{label:'rain',ans:'rain'},heal:{label:'healing'},food:{label:'food'},love:{label:'someone to love'},safety:{label:'protection'},sign:{label:'a sign that you are real'},child:{label:'a child'},peace:{label:'peace'},forgive:{label:'forgiveness'}};
 const PRAY_CANNED={rain:['Please. Rain. The garden is dying and so am I, a little.','If you\'re up there, send rain. Just this once.'],heal:['I\'m sick and I\'m scared. Make it stop. Please.','Heal me. I don\'t ask for much.'],food:['There\'s nothing left to eat. Help me.','Give us food. Anything.'],
@@ -261,7 +261,7 @@ const GREET={friend:['Hey, you.','There you are!','Morning!','Walk with me later
 let greetT=0;
 function npcGreetings(){if(RT<greetT)return;greetT=RT+1.2;if(!chatterOK())return;const ps=people().filter(o=>o.moving&&!o.held&&!o.air);for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const a=ps[i],b=ps[j];if(Math.hypot(a.g.position.x-b.g.position.x,a.g.position.z-b.g.position.z)>1.8)continue;if(T<(a._gT||0)||T<(b._gT||0))continue;a._gT=b._gT=T+90;if(Math.random()>.55)continue;const bd=bondOf(a,b);npcSay(a,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);if(Math.random()<.6)setTimeout(()=>{if(b.alive)npcSay(b,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);},1300);}}
 /* ---------- news: what happened while you were gone ---------- */
-function addNews(icon,text){mem.news=mem.news||[];mem.news.push({t:NOW(),icon,text:String(text).slice(0,220)});if(mem.news.length>40)mem.news=mem.news.slice(-40);}
+function addNews(icon,text){mem.news=mem.news||[];mem.news.push({t:NOW(),icon,text:String(text).slice(0,220)});if(mem.news.length>100)mem.news=mem.news.slice(-100);}
 const NEWCOMERS={f:['Wren','Hazel','Marta','Junie','Ada','Sable','Elin','Rhea'],m:['Bram','Silas','Corin','Pell','Abel','Tobin','Rook','Dace']};
 async function villageAway(h){if(h<.5||S.dead)return [];const out=[];const push=(i,t)=>{out.push([i,t]);addNews(i,t);};const days=h/24;const ps=people().filter(o=>!o.spec.visitor);const C=campState();
  // the camp kept working

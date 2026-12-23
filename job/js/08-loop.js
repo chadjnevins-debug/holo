@@ -75,7 +75,7 @@ function bookVerse(k,text){const L=lifeInit();const now=NOW();
  let reading='';if(k&&GOD_FX[k]){const d=GOD_FX[k][0],tr=godInit().trust,e=emotion().name;
   reading=d>=1.5?pick(['And Job gave thanks.','And Job called it a blessing.','And Job was glad.']):d>0?pick(['And Job smiled at it.','And Job was comforted.']):d<=-3?(tr<35?pick(['And Job cursed the day.','And Job raised his fist to the sky.']):pick(['And Job did not understand why.','And Job asked what he had done.'])):d<0?pick(['And Job endured it.','And Job said nothing.','And Job sighed.']):pick(['And Job wondered at it.','And Job looked up.']);
   if(/hateful|bitter|resentful/.test(e)&&d<0)reading='And Job hated the god for it.';}
- L.book.push({t:now,k,text:String(text).slice(0,180),reading});if(L.book.length>200)L.book.splice(0,L.book.length-200);saveSoon();}
+ L.book.push({t:now,k,text:String(text).slice(0,180),reading});if(L.book.length>600)L.book.splice(0,L.book.length-600);saveSoon();}
 function renderBook(){return chaptersHTML()+renderBook0();}
 function renderBook0(){const L=lifeInit();if(!L.book.length)return '<div class="empty">Nothing written yet. What you do to him will be recorded here.</div>';
  const born=mem.born||NOW();const ch={};for(const v of L.book){const c=Math.max(1,Math.floor((v.t-born)/864e5)+1);(ch[c]=ch[c]||[]).push(v);}

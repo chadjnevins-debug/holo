@@ -289,7 +289,8 @@ function updObjects(dt0){
    if(o._tg!==o.target){o._tg=o.target;o._bd=dist;o._bt=T;}else if(dist<o._bd-.15){o._bd=dist;o._bt=T;}else if(T-o._bt>2.4){o.target=null;o.moving=false;o._tg=null;}
    if(o.target)
    if(dist<.3+o.radius*.5){o.target=null;o.moving=false;}
-   else{d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,dt);}else{const sp=Math.min(dist,(o.run?o.speed*1.8:o.speed)*dt);p.x+=d.x*sp;p.z+=d.z*sp;o.curSpeed=o.run?o.speed*1.8:o.speed;const want=Math.atan2(d.x,d.z);o.g.rotation.y+=wrapA(want-o.g.rotation.y)*Math.min(1,dt*5);}o.moving=true;o._yawT=null;if(o.human&&o.act&&(o.curA==='Walk_Loop'||o.curA==='Jog_Fwd_Loop'))o.act.timeScale=clamp(o.curSpeed/(o.curA==='Jog_Fwd_Loop'?2.7:.9)/(o.model?o.model.scale.x:1),.5,1.7);}}
+   else{if(o.__via&&!o.person){const v=o.__via;if(T>v.t||Math.hypot(v.x-p.x,v.z-p.z)<.4)o.__via=v.nx||null;else{d.x=v.x-p.x;d.z=v.z-p.z;}}d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,dt);}else{let sp=Math.min(dist,(o.run?o.speed*1.8:o.speed)*dt);if(o.__wait>T)sp=0;const hd=o.g.rotation.y,hx=Math.sin(hd),hz=Math.cos(hd),al=hx*d.x+hz*d.z;if(o.move!=='swim'&&o.move!=='fly'){sp*=clamp(.35+al,.15,1);const mx=hx+d.x*.8,mz=hz+d.z*.8,ml=Math.hypot(mx,mz)||1;p.x+=mx/ml*sp;p.z+=mz/ml*sp;}else{p.x+=d.x*sp;p.z+=d.z*sp;}   /* a body turns, then goes: it does not slide sideways */
+    o.curSpeed=o.run?o.speed*1.8:o.speed;const want=Math.atan2(d.x,d.z);o.g.rotation.y+=wrapA(want-o.g.rotation.y)*Math.min(1,dt*5);}o.moving=!(o.__wait>T);o._yawT=null;if(o.human&&o.act&&(o.curA==='Walk_Loop'||o.curA==='Jog_Fwd_Loop'))o.act.timeScale=clamp(o.curSpeed/(o.curA==='Jog_Fwd_Loop'?2.7:.9)/(o.model?o.model.scale.x:1),.5,1.7);}}
   else o.moving=false;
   if(!o.moving&&o.person&&!o.seated){if(!o._yawT&&o._yawT!==0&&dJob<2.6&&!o.talking&&T>(o._lookUntil||0)&&Math.sin(T*.23+o.id)>.2&&o.lifeAnim!=='lie'&&!(o.life&&/work|sleep/.test(o.life.act||''))){o._yawT=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);o._lookUntil=T+5;}
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
@@ -309,7 +310,7 @@ function solidObstacles(){if(RT<COL.t)return COL.list;COL.t=RT+.4;const L=[{x:OA
  for(const q of CAMP.seats){const ax=Math.cos(q.yaw),az=-Math.sin(q.yaw);for(const k of [-.42,0,.42])L.push({x:q.p.x+ax*k,z:q.p.z+az*k,r:.2,s:1});}
  if(CAMPV.n>0)for(const k of [-.25,.25])L.push({x:CAMP.block.x+.35+k,z:CAMP.block.z-.88,r:.36,s:1});
  if(BENCH.pos)L.push({x:BENCH.pos.x,z:BENCH.pos.z,r:.6});
- for(const h of HOMES.values())L.push({x:h.pos.x,z:h.pos.z,r:1.0,s:1});
+ for(const h of HOMES.values())L.push({x:h.pos.x,z:h.pos.z,r:h.lvl>=3?1.15:1,s:1});
  for(const o of OBJ.list){if(!o.alive||o.dying>0||o.person||KS.riding===o||(o.move&&o.move!=='none')||o.spec.edible||o.spec.holdable||o.spec.category==='food')continue;
   if(o._colR==null||RT>(o._colT||0)){o._colT=RT+8;const b=new THREE.Box3().setFromObject(o.g),sz=b.getSize(new THREE.Vector3());o._colH=sz.y;o._colR=Math.min(3,Math.max(sz.x,sz.z)*.42);}
   if(o._colH<.45||o._colR<.18)continue;L.push({x:o.g.position.x,z:o.g.position.z,r:o._colR,o});}
@@ -321,8 +322,8 @@ function colNear(L,x,z){let G=L.__g;if(!G||G.n!==L.length){G=L.__g={n:L.length,m
    for(let a=Math.floor((c.x-R)/2);a<=x1;a++)for(let b=z0;b<=z1;b++){const k=(a+4096)*8192+b+4096;let q=G.m.get(k);if(!q)G.m.set(k,q=[]);q.push(c);}}}
  return G.bad?L:G.m.get((Math.floor(x/2)+4096)*8192+Math.floor(z/2)+4096)||_colNone;}
 function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.o&&c.o===skip)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rad;if(d>=m)continue;
-  if(tx!=null&&Math.hypot(tx-c.x,tz-c.z)<(c.s?m-.02:m+.35))continue; // walking right up to it on purpose
-  if(d<1e-4){p.x+=m;continue;}const k=(m-d)/d;p.x+=dx*k;p.z+=dz*k;
+  let mm=m;if(tx!=null){const tg=Math.hypot(tx-c.x,tz-c.z);if(tg<m-.02){mm=tg-.03;if(d>=mm)continue;}}   // walking right up to it on purpose: as close as the spot itself, no deeper
+  if(d<1e-4){p.x+=mm;continue;}const k=(mm-d)/d;p.x+=dx*k;p.z+=dz*k;
   if(tx!=null){const tdx=tx-p.x,tdz=tz-p.z,side=Math.sign(-dz*tdx+dx*tdz)||1;p.x+=(-dz/d)*side*.015;p.z+=(dx/d)*side*.015;}}}
 function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base==='lie'||KS.seat)return;const c=KS.cur;const tx=c&&c.t==='walk'?c.x:null,tz=c&&c.t==='walk'?c.z:null;const p=KS.pos;
  pushOut(p,.3,null,tx,tz);

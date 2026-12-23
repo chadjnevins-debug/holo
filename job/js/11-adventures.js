@@ -178,7 +178,7 @@ function recapBuild(){const h=+mem.awayHours||0;if(!(h>=.33)||S.dead){mem.curRec
  for(const e of (mem.events||[]))if(e.t>=since&&!/^While you were away|secret|does not know|doesn't know|hidden from|\(god|^\(/i.test(e.text))add('•',e.text);
  for(const d of (mem.diary||[]))if(d.t>=since&&items.length<16)add('📖','From his diary: “'+cutNice(d.text,160)+'”');
  const sum=String(awaySummary||'').trim()||(h<3?'He napped, practiced a little and watched the clouds.':h<24?'He kept himself busy around the meadow while you were gone.':'Days passed. He kept the meadow going on his own and wondered when you\'d be back.');const rec={t:NOW(),h:+h.toFixed(2),summary:sum.slice(0,600),items:items.slice(0,16)};
- mem.recaps=(mem.recaps||[]).filter(r=>r&&r.t);mem.recaps.push(rec);if(mem.recaps.length>40)mem.recaps=mem.recaps.slice(-40);mem.curRecap=rec.t;}
+ mem.recaps=(mem.recaps||[]).filter(r=>r&&r.t);mem.recaps.push(rec);if(mem.recaps.length>120)mem.recaps=mem.recaps.slice(-120);mem.curRecap=rec.t;}
 function recapNow(){const r=(mem.recaps||[]).find(x=>x.t===mem.curRecap);return r&&NOW()-r.t<12*36e5?r:null;}
 function goneFor(h){return h<1?Math.max(1,Math.round(h*60))+' minutes':h<48?Math.round(h)+(Math.round(h)===1?' hour':' hours'):Math.round(h/24)+' days';}
 function recapCardHTML(){const r=recapNow();if(!r)return '';const show=r.items.slice(0,6),more=r.items.length-show.length;
@@ -341,7 +341,7 @@ Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
  if(!reply){let x=null;try{x=murLine(o);}catch(e){}reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter'])+(x&&(s.heard||[]).length>2?' '+x:'');   // no answer to be had: something of their own, and the reason is said once
   if(/rate_limited|session_expired/.test(why)&&!(RT-(TALKTO.toldT||-1e9)<300)){TALKTO.toldT=RT;toast(why==='rate_limited'?'💬 Claude is busy or your usage limit is used up, so '+nm+' can only say a few words for now.':'💬 Your Claude sign-in has expired, so '+nm+' can only say a few words. Sign in again, then reload.');}}
  reply=cutNice(clean(String(reply)),260);
- s.heard.push({w:'me',t:reply,a:NOW()});s.faith=clamp(villagerFaith(o)+dF,-100,100);try{TALK.chatT=RT;}catch(e){}npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW(),q:t0});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
+ s.heard.push({w:'me',t:reply,a:NOW()});s.faith=clamp(villagerFaith(o)+dF,-100,100);try{TALK.chatT=RT;}catch(e){}npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW(),q:t0});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);
  const told=real?awTell(o,text,reply,t0):null;
  if(jOpen)renderJ();saveSoon();
  if(told&&told.h&&!told.s&&RT-(TALKTO.jobT||-1e9)>240&&Math.random()<.5){TALKTO.jobT=RT;setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping&&!(TALKTO.busy)&&T>=(KS.speakingUntil||0)&&chatterOK0())say(pick(s.toldJob?['So you\'re talking to '+nm+' again.','You and '+nm+' have a lot to say to each other.']:['Did… the sky just talk to '+nm+'?','Why does it talk to '+nm+' and not me?','Huh. '+nm+' too?']));if(!s.toldJob){s.toldJob=1;addEvent('The god spoke to '+nm+' directly.');}},9000);}}
@@ -539,7 +539,7 @@ Write the letter in Job's own voice: 60-140 words, plain and real, like a guy wr
 Return ONLY JSON: {"letter":"the full letter text"}`;
   const res=await withTO(AI.fn(prompt,{}),40000);const j=parseJSON(res&&res.text);if(j&&typeof j.letter==='string'&&j.letter.length>40)text=j.letter;}catch(e){}}
  if(!text)text=letterCanned(h);text=String(text).replace(/\*[^*]*\*/g,'').trim().slice(0,1400);
- letters().push({t:NOW(),text,h:+h.toFixed(1),read:false});if(letters().length>40)mem.letters=letters().slice(-40);HEART.letterBusy=false;saveSoon();
+ letters().push({t:NOW(),text,h:+h.toFixed(1),read:false});if(letters().length>120)mem.letters=letters().slice(-120);HEART.letterBusy=false;saveSoon();
  try{if(startOpen)renderStart(awaySummary);else note('📜 Job left you a letter. It\'s in the journal.');}catch(e){}}
 function letterNow(){const L=letters();const l=L[L.length-1];return l&&!l.read&&NOW()-l.t<18*36e5?l:null;}
 function letterCardHTML(){const l=letterNow();if(!l)return '';const first=esc(l.text.split('\n').find(x=>x.trim())||'').slice(0,80);

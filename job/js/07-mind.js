@@ -22,9 +22,9 @@ function godWord(){const t=godInit().trust;return t>=85?'devoted to you':t>=68?'
 function stat(k){mem.stats[k]=(mem.stats[k]||0)+1;try{godLog(k);}catch(e){}if(GOD_FX[k])godShift(GOD_FX[k][0],GOD_FX[k][1]);try{if(VERSE[k])bookVerse(k,VERSE[k]);lifeGod(k);villagersReact(k);}catch(e){}saveSoon();return mem.stats[k];}
 function addEvent(t){const E=mem.events;E.push({t:NOW(),text:t});   // village chatter may not push out what matters: only the last dozen such lines are kept
  if(AW_TRIV.test(t)){let n=0;for(let i=E.length-1;i>=0;i--)if(AW_TRIV.test(E[i].text||'')&&++n>12){E.splice(i,1);break;}}if(E.length>54)E.splice(0,E.length-54);saveSoon();}
-function logLine(r,text){mem.log.push({r,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);saveSoon();if(jOpen)renderJ();}
+function logLine(r,text){mem.log.push({r,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);saveSoon();if(jOpen)renderJ();}
 function addNote(f){f=String(f||'').trim().slice(0,160);if(!f)return;if(mem.notes.some(n=>n.text.toLowerCase()===f.toLowerCase()))return;mem.notes.push({text:f,t:NOW()});if(mem.notes.length>50)mem.notes.shift();saveSoon();if(jOpen)renderJ();}
-function addDiary(f){f=String(f||'').trim().slice(0,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>60)mem.diary.shift();saveSoon();if(jOpen)renderJ();}
+function addDiary(f){f=String(f||'').trim().slice(0,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>300)mem.diary.shift();saveSoon();if(jOpen)renderJ();}
 function applyMem(d){if(!d||typeof d!=='object')return;for(const k in d){if(d[k]!==undefined&&d[k]!==null||k in mem)mem[k]=d[k]===undefined?mem[k]:d[k];}mem.chapBusy=0;}
 function waitClaude(ms){return new Promise(res=>{const t0=NOW();(function chk(){if(window.claude&&typeof window.claude.use==='function')return res(window.claude);if(NOW()-t0>ms)return res(null);setTimeout(chk,120);})();});}
 const withTO=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
@@ -338,7 +338,7 @@ function renderJ(){const b=$('#jbody');let h='';
  const st=mem.stats;$('#jstats').textContent=`Visit ${mem.visits||1} · ${st.created||0} creations · ${st.flowers||0} flowers`;}
 let resetArm=false;
 $('#resetBtn').addEventListener('click',()=>{slotWipeAsk(SLOT);});
-function newLife(){SV.fresh=true;OBJ.list.slice().forEach(o=>removeObj(o,false));mem={visits:1,lastVisit:NOW(),born:NOW(),playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:mem.ideas||[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null};
+function newLife(){SV.fresh=true;OBJ.list.slice().forEach(o=>removeObj(o,false));mem={visits:1,lastVisit:NOW(),born:NOW(),playSec:0,friendship:8,needs:null,health:100,emo:null,name:'Job',notes:[],diary:[],events:[],log:[],stats:{},char:0,ideas:mem.ideas||[],people:[],world:[],armor:true,weather:'clear',life:{},dead:null,voice:mem.voice||null};
  S.friendship=8;S.emo=null;S.dead=null;S.health=100;S.needs={energy:85,social:60,fun:65,comfort:80,hunger:85,thirst:90};clearQ();KS.base='stand';KS.mode='normal';saveNow();renderJ&&renderJ();toast('A new life begins');}
 const TG={tMusic:v=>{setMusic(v);},tSfx:v=>{AU.on=v;if(AU.fx)AU.fx.gain.value=v?.8:0;},tVoice:v=>{VOICE.on=v;},tMature:v=>{SET_MATURE=v;try{localStorage.setItem('job.mature',v?'1':'0');}catch(e){}}};
 for(const id in TG){$('#'+id).addEventListener('click',()=>{const b=$('#'+id);b.classList.toggle('on');TG[id](b.classList.contains('on'));try{localStorage.setItem('job.set.'+id,b.classList.contains('on')?'1':'0');}catch(e){}});try{const v=localStorage.getItem('job.set.'+id);if(v==='0'){$('#'+id).classList.remove('on');TG[id](false);}else if(v==='1'&&!$('#'+id).classList.contains('on')){$('#'+id).classList.add('on');TG[id](true);}}catch(e){}}

@@ -90,7 +90,7 @@ setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const b
 
 const APVN=['buttery','rounded','airy','glassy'];             // the voices the Claude app has
 function fillVoiceSel(){const sel=$('#voiceSel');sel.innerHTML='';let note='';
- if(VOICE.tts||VOICE.tts0){APVN.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v[0].toUpperCase()+v.slice(1)+' (Claude app)';sel.appendChild(o);});const oj=document.createElement('option');oj.value='__job';oj.textContent='Job\'s own voice (built in)';sel.appendChild(oj);
+ if(VOICE.tts||VOICE.tts0){const oj=document.createElement('option');oj.value='__job';oj.textContent='Job\'s own voice (built in)';sel.appendChild(oj);APVN.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v[0].toUpperCase()+v.slice(1)+' (Claude app)';sel.appendChild(o);});
   if(VOICE.tts){sel.value=VOICE.name;note=apvNoteText();}else{sel.value='__job';note='Job speaks with his own built-in voice (it downloads once, about 70MB, then loads from your phone). The Claude app\'s voices are in the list as well.';}}
  else if(true){const oj=document.createElement('option');oj.value='__job';oj.textContent='Job (built-in voice)';sel.appendChild(oj);const vs=window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' (device)';sel.appendChild(o);});sel.value=VOICE.mode==='device'&&VOICE.web?VOICE.web.name:'__job';note='Job has his own built-in voice (it downloads once, about 70MB, then loads from your phone). To talk to him by voice, tap the text box and use the 🎤 on your keyboard.';}
  else{$('#voiceRow').style.display='none';note='Voice isn\'t available in this view, so what people say shows in the small box at the side.';}
@@ -107,7 +107,7 @@ $('#vTest').addEventListener('click',()=>{audioInit();VOICE.on=true;const st=$('
  setTimeout(()=>{if(!started)log('Speech engine never started (speaking='+ss.speaking+', pending='+ss.pending+', paused='+ss.paused+')');},3500);});
 $('#voiceSel').addEventListener('change',e=>{const v=e.target.value;
  if(APVN.includes(v)&&(VOICE.tts||VOICE.tts0)){apvPick('claude:'+v);apvDirect("Hey. This is how I sound now.",v).then(r=>{if(!r.ok)$('#vStat').textContent=r.why;});return;}
- if(v==='__job'){if(VOICE.tts0)apvPick('builtin');VOICE.mode='builtin';if(JV.state!=='ready')jvLoad();}else{VOICE.mode='device';VOICE.web=speechSynthesis.getVoices().find(x=>x.name===v)||VOICE.web;}speakLine("Hey. This is how I sound now.");});
+ if(v==='__job'){apvPick('builtin');VOICE.mode='builtin';if(JV.state!=='ready')jvLoad();}else{VOICE.mode='device';VOICE.web=speechSynthesis.getVoices().find(x=>x.name===v)||VOICE.web;}speakLine("Hey. This is how I sound now.");});
 let unlockedWebVoice=false;
 function unlockVoice(){const ss=window.speechSynthesis;if(!ss)return;try{if(!unlockedWebVoice){unlockedWebVoice=true;const u=new SpeechSynthesisUtterance('.');u.volume=.01;u.rate=2;ss.speak(u);}if(ss.paused)ss.resume();}catch(e){}}
 /* ================= Job's built-in voice (Piper "Ryan", runs on-device in a worker) ================= */
@@ -294,12 +294,14 @@ async function jvLoad(){if(JV.state!=='idle'&&JV.state!=='error')return JV.loadi
  }catch(e){JV.why=String(e&&e.message||e);JV.fail=(JV.fail||0)+1;JV.state='error';JV_AHEAD.clear();try{w&&w.terminate();}catch(_){}JV.worker=null;if(w&&jvBad(JV.why,JV_KEY))JV.threw=(JV.threw||0)+1;
   if(/magic word|CompileError|does(n't| not) (parse|validate)/i.test(JV.why))try{jvIdb('put',0,JV_KEY+'#ortWasm');jvIdb('put',0,JV_KEY+'#meta');}catch(_){}
   jvStatus('Voice failed to load: '+JV.why);}})();return JV.loading;}
-/* asked at the very start of a visit: does the app have a voice of its own here, and which one did he speak with last time? His built-in voice starts
-   loading at once when it is the one you chose or the one he had, and otherwise as soon as the app has said that it has none. */
-function jvEarly(cl){let last='',pick='';try{last=localStorage.getItem('job.voiceEngine')||'';pick=localStorage.getItem('job.voicePick')||'';}catch(e){}
+/* asked at the very start of a visit. Job has his own built-in voice wherever the game is opened (the app, Safari, the Home Screen), and it starts loading at once.
+   One of the app's voices is his only if you chose it. The choice is kept on the device and with the saved life: some browsers forget what a page keeps as soon as they close. */
+function jobPick(){let p='';try{p=localStorage.getItem('job.voicePick')||'';}catch(e){}if(!p)try{p=mem&&mem.voice||'';}catch(e){}return /^(builtin|claude:[a-z]+)$/.test(p)?p:'';}
+function jobOwn(){return !/^claude:/.test(jobPick());}
+function jvEarly(cl){
  const go=()=>{try{if(JV.state==='idle'&&VOICE.mode!=='device'&&VOICE.on)jvLoad();}catch(e){}};
  if(cl&&!VOICE.ask){try{VOICE.ask=Promise.resolve(cl.use('tts')).catch(()=>null);}catch(e){VOICE.ask=Promise.resolve(null);}}
- if(pick==='builtin'||(last==='builtin'&&!/^claude:/.test(pick)))go();else if(!cl)go();else VOICE.ask.then(t=>{if(!t)go();});}
+ if(jobOwn()||!cl)go();else VOICE.ask.then(t=>{if(!t)go();});}
 {const gs=$('#gfxSel');gs.value=GFX;gs.addEventListener('change',()=>{try{localStorage.setItem('job.gfx',gs.value);}catch(e){}toast('🖥️ Switching graphics…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),700);});{const ss=$('#styleSel');if(ss){ss.value=STYLE;ss.addEventListener('change',()=>setStyle(ss.value));}}{const ti=$('#tIcons');ti.classList.toggle('on',SET_ICONS);ti.addEventListener('click',()=>{SET_ICONS=!SET_ICONS;ti.classList.toggle('on',SET_ICONS);try{localStorage.setItem('job.icons',SET_ICONS?'1':'0');}catch(e){}});}{const tc=$('#tCool');if(tc){tc.classList.toggle('on',COOL.on);tc.addEventListener('click',()=>{COOL.on=!COOL.on;tc.classList.toggle('on',COOL.on);try{localStorage.setItem('job.cool',COOL.on?'1':'0');}catch(e){}toast(COOL.on?'❄️ Keeping cool: an even 30 frames a second':(MOBILE?'Smooth: up to 60 frames a second when the phone keeps up':'Full frame rate'));});}}const tf=$('#tFps');tf.classList.toggle('on',FPSM.on);tf.addEventListener('click',()=>{FPSM.on=!FPSM.on;tf.classList.toggle('on',FPSM.on);try{localStorage.setItem('job.fps',FPSM.on?'1':'0');}catch(e){}if(!FPSM.on&&FPSM.el){FPSM.el.remove();FPSM.el=null;}});}
 {const ls=$('#landSel');ls.value=LAND;ls.addEventListener('change',()=>{try{localStorage.setItem('job.land',ls.value);}catch(e){}toast('🌍 Reshaping the land…');try{saveNow();}catch(e){}setTimeout(()=>location.reload(),900);});}
 {const sel=$('#jobSel');sel.innerHTML=JOB_VOICES.map(v=>`<option value="${v[0]}">${v[1]}</option>`).join('');sel.value=JOBV;

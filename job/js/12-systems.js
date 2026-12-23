@@ -1060,7 +1060,8 @@ function dramaPrompt(){const d=(mem.drama||[]).slice(-5);const rv=people().filte
 // the village book shows what each person is like, and who they can't stand
 {const _tie=tiesOf;tiesOf=function(o){const out=_tie(o);try{const w=vWord(o);if(w.length)out.unshift('🧭 '+esc(w.join(', ')));if((o.spec.rivals||[]).length)out.push('⚔️ rival of '+o.spec.rivals.map(esc).join(', '));if(o.spec.caught)out.push('🚨 caught stealing');out.push('💭 '+esc(feelWord(jrep(o)).replace('him',heirName())));}catch(e){}return out;};}
 /* walking like a person: ease in and out, turn before striding off, and give each other room */
-function npcWalk(o,p,d,dist,dt){const vmax=o.run?o.speed*1.8:o.speed;
+function npcWalk(o,p,d,dist,dt){return npcWalk0(o,p,d,dist,dt);}
+function npcWalk0(o,p,d,dist,dt){const vmax=o.run?o.speed*1.8:o.speed;
  // other people count as soft obstacles
  let ax=0,az=0;for(const q of nearPeople(p.x,p.z,2)){if(q===o||!q.alive||!q.person||q.held||q.air)continue;const rx=q.g.position.x-p.x,rz=q.g.position.z-p.z;const pr=rx*d.x+rz*d.z;if(pr<0||pr>1.8)continue;const lx=rx-d.x*pr,lz=rz-d.z*pr,ld=Math.hypot(lx,lz);if(ld>.75)continue;const k=(.75-ld)/.75*(1-pr/1.8);if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}
  {const jx=KS.pos.x-p.x,jz=KS.pos.z-p.z,pr=jx*d.x+jz*d.z;if(pr>0&&pr<1.8){const lx=jx-d.x*pr,lz=jz-d.z*pr,ld=Math.hypot(lx,lz);if(ld<.8){const k=(.8-ld)/.8;if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}}}
@@ -2085,7 +2086,7 @@ setTimeout(()=>Object.assign(window.__JOB,{ageOf,ageLabel,ageWord,ageSweep,ageFr
 /* ---- save size: the cloud save is ONE document and the platform refuses anything over 256 KiB.
    A refused save used to switch cloud saving off without a word. So the world is fitted to what is left
    after everything else, people first, and old history is thinned if the save is still too big. ---- */
-let SAVE_LIM=228000;const SAVEFIT={last:null,fails:0,warned:0};
+let SAVE_LIM=214000;const SAVEFIT={last:null,fails:0,warned:0};
 // the size in bytes as the cloud counts it (UTF-8), counted directly: making a Blob for every villager on every save was a large part of a save's time
 function bytesOf(s){s=String(s);const L=s.length;let n=L;for(let i=0;i<L;i++){const c=s.charCodeAt(i);if(c>127){if(c<2048)n++;else if(c>=0xD800&&c<=0xDBFF&&i+1<L&&(s.charCodeAt(i+1)&0xFC00)===0xDC00){n+=2;i++;}else n+=2;}}return n;}
 // one villager or built thing is measured once per save, however many steps of the save ask for its size
@@ -2095,7 +2096,7 @@ function worldWeight(w){const sp=w.spec||{};return sp.category==='person'?4:Arra
 function worldPrio(w){const sp=w.spec||{};if(sp.category==='person')return sp.visitor?4:6;const mine=w.by==='visitor'||w.by==='fate',food=sp.category==='food'||sp.edible;if(mine)return food?3:5;if(w.by==='job')return 3;if(sp.category==='creature'||sp.category==='mount')return 2;return food?0:1;}
 // keep, in order: everyone who lives here, then what the god made, what Job built, animals, the rest; newest first inside each
 function worldMover(w){const sp=w.spec||{};return sp.category==='person'||sp.category==='creature'||sp.category==='mount'||(sp.movement&&sp.movement!=='none');}
-function worldKeep(L,budget,cap,wcap,prio,must){const CAP=cap||400,WCAP=wcap||6000;prio=prio||worldPrio;if(!L||!L.length)return L||[];if(budget==null)budget=1e12;
+function worldKeep(L,budget,cap,wcap,prio,must){const CAP=cap||50000,WCAP=wcap||1e9;prio=prio||worldPrio;if(!L||!L.length)return L||[];if(budget==null)budget=1e12;
  const order=L.map((w,i)=>[prio(w),i]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]);const keep=[];let bytes=0,weight=0,n=0;
  for(const [p,i] of order){const w=L[i];const b=objB(w);if(b<0)continue;const ww=worldWeight(w);
   if(!(must?must(w):worldPrio(w)>=6)&&(n>=CAP||bytes+b>budget||weight+ww>WCAP))continue;keep.push(i);bytes+=b;weight+=ww;n++;}
@@ -2153,7 +2154,7 @@ function worldForSave(){if(!WORLDOK.ready)return mem.world||[];const all=worldKe
    Two sets of files (A and B). A new copy is always written to the set NOT in use, and only when every piece is
    safely stored does the main save start pointing at it. A half-written copy can therefore never be the one loaded. */
 const WX={set:null,parts:0,chash:null,cur:null,curT:0,sig:'',writing:false,fail:false,want:null,errs:0,mode:false};
-const WX_CHUNK=200000,WX_MAXPARTS=12;
+const WX_CHUNK=200000,WX_MAXPARTS=120;
 const wxRef=(set,i)=>DBH.doc((SLOT===1?'game/main':'game/slot'+SLOT)+'-w'+set+i);
 function wxHash(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36)+'.'+s.length;}
 function wxPlan(all,main){let maxId=0;for(const w of all)maxId=Math.max(maxId,w.id||0);
@@ -2165,8 +2166,8 @@ function wxPlan(all,main){let maxId=0;for(const w of all)maxId=Math.max(maxId,w.
  if(!WX.cur.n&&WX.chash!==WX.cur.h){WX.parts=0;WX.chash=WX.cur.h;}
  mem.worldX={hash:WX.cur.h,n:WX.cur.n,set:WX.set,parts:WX.parts,chash:WX.chash,maxId};}
 async function wxWrite(){if(WX.writing||WX.fail||!WORLDOK.ready||!DBH||!sharedRef)return;const cur=WX.cur;if(!cur||!cur.n||cur.h===WX.chash)return;if(NOW()-WX.curT<6000)return;
- WX.writing=true;try{const chunks=[];let c=[],b=0;for(const w of cur.list){const n=bytesOf(JSON.stringify(w))+2;if(c.length&&b+n>WX_CHUNK){chunks.push(c);c=[];b=0;}c.push(w);b+=n;}if(c.length)chunks.push(c);
-  const set=WX.set==='A'?'B':'A';for(let i=0;i<chunks.length;i++)await wxRef(set,i).set({born:mem.born,hash:cur.h,i,n:chunks.length,t:NOW(),world:chunks[i]});
+ WX.writing=true;try{const chunks=[];let c=[],b=0;for(let w of cur.list){let q=JSON.stringify(w);if(q.length>60000){q=kpSlim(w,q);w=JSON.parse(q);}const n=bytesOf(q)+2;if(c.length&&b+n>WX_CHUNK){chunks.push(c);c=[];b=0;}c.push(w);b+=n;}if(c.length)chunks.push(c);
+  const set=WX.set==='A'?'B':'A';for(let i=0;i<chunks.length;i++)await svSet(wxRef(set,i),{born:mem.born,hash:cur.h,i,n:chunks.length,t:NOW(),world:chunks[i]});
   WX.set=set;WX.parts=chunks.length;WX.chash=cur.h;WX.errs=0;saveNow();}catch(e){WX.errs++;if(e&&(e.code==='revoked'||e.code==='not_granted'))WX.errs=99;}finally{WX.writing=false;}}
 setInterval(()=>{try{if(WX.errs<6)wxWrite();}catch(e){}},9000);
 // loading the rest of the world. If it should be there and cannot be read, nothing about it is overwritten this session.
@@ -2187,9 +2188,10 @@ const bakRef=()=>{try{return DBH?DBH.doc(SLOT===1?'game/main-bak':'game/slot'+SL
 const pplIn=w=>(w||[]).filter(x=>x&&x.spec&&x.spec.category==='person'&&!x.spec.visitor).length;
 async function worldBakLoad(){let b=null;try{const s=localStorage.getItem(LS+'.bak');if(s)b=JSON.parse(s);}catch(e){}
  try{const r=bakRef();if(r){const snap=await withTO(r.get(),8000);if(snap&&snap.exists){const d=snap.data();if(d&&Array.isArray(d.world)&&(!b||(d.t||0)>=(b.t||0)))b=JSON.parse(JSON.stringify(d));}}}catch(e){}
- if(b&&b.born===mem.born&&Array.isArray(b.world)){WORLDOK.bak={t:b.t,n:b.world.length,ppl:pplIn(b.world)};
+ if(b&&b.born===mem.born&&Array.isArray(b.world)){WORLDOK.bak={t:b.t,n:b.c||b.world.length,ppl:b.ppl||pplIn(b.world)};if(b.full&&b.full.n&&b.full.h)KP.full=b.full;
   const liveP=OBJ.list.filter(o=>o.person&&o.alive&&!o.spec.visitor).length;
-  if(OBJ.list.length<=2&&liveP<=1&&b.world.length>=5&&NOW()-(b.t||0)<21*864e5){const have=new Set(OBJ.list.map(o=>o.id));await worldSpawnList(b.world.filter(w=>w&&!have.has(w.id)));
+  if(OBJ.list.length<=2&&liveP<=1&&b.world.length>=5&&NOW()-(b.t||0)<21*864e5){if(KP.full&&DBH)try{const L=await kpGet('bak'+KP.full.set,KP.full);if(Array.isArray(L)){const B=new Set(b.world.map(w=>w&&w.id));for(const w of L)if(w&&!B.has(w.id))b.world.push(w);}}catch(e){}
+   const have=new Set(OBJ.list.map(o=>o.id));await worldSpawnList(b.world.filter(w=>w&&!have.has(w.id)));
    try{toast('🕯️ Your village was missing. It has been restored from the backup.');addEvent('The village was restored from its backup.');}catch(e){}}}}
 function worldBakSave(force){try{if(!WORLDOK.ready||S.dead||WX.fail)return;const w=worldLive();const ppl=pplIn(w);const B=WORLDOK.bak;
   if(!force&&NOW()-WORLDOK.bakT<8*60e3)return;
@@ -2236,7 +2238,7 @@ rimPatch=function(){};rimScan=function(){};
    show), and the voice he used last time starts loading the moment the game opens. ---- */
 const VFIX={inited:false,fails:0,dev:false,jvErr:0,log:[]};
 const vNote=m=>{try{VFIX.log.push(Math.round(RT)+' '+m);if(VFIX.log.length>12)VFIX.log.shift();}catch(e){}};
-{const _iv34=initVoice;initVoice=async function(cl){try{return await _iv34(cl);}finally{VFIX.inited=true;try{localStorage.setItem('job.voiceEngine',VOICE.tts?'claude':'builtin');}catch(e){}vNote('engine '+(VOICE.tts?'claude':VOICE.mode==='device'?'device':'builtin'));}};}
+{const _iv34=initVoice;initVoice=async function(cl){try{APV.known=jobOwn()?1:0;}catch(e){}try{return await _iv34(cl);}finally{VFIX.inited=true;try{localStorage.setItem('job.voiceEngine',VOICE.tts?'claude':'builtin');}catch(e){}vNote('engine '+(VOICE.tts?'claude':VOICE.mode==='device'?'device':'builtin'));}};}
 // start warming the built-in voice straight away if that is what he spoke with last time
 // (on a phone it waits until the world has been put back: the two are the heaviest moments for memory and should not fall together)
 try{if(!MOBILE&&localStorage.getItem('job.voiceEngine')==='builtin')setTimeout(()=>{try{if(JV.state==='idle')jvLoad();}catch(e){}},800);}catch(e){}
@@ -2247,7 +2249,7 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
  // only the very first line of a visit is worth holding back for the voice to finish loading
  const early=!VFIX.first&&RT<60,t0=performance.now(),mine=altVoice?0:(VFIX.sq=(VFIX.sq||0)+1);VFIX.first=1;   // (and while it is loading, his newest line; an older one that is still waiting then stays text)
  (async()=>{
-  const held=!VFIX.inited;if(held)await vWait(()=>VFIX.inited,early?9000:1500);
+  const held=!VFIX.inited&&(!!altVoice||!jobOwn());if(held)await vWait(()=>VFIX.inited,early?9000:1500);
   if(held&&VOICE.tts&&!obj&&apvJobBusy()){fin=true;res();return;}   // a line of his that had to wait for the app's voice to answer stays as text if he is already being read aloud: it would cut into what he is saying now (71)
   if(VOICE.mode==='device'){webSpeak(text,altVoice,obj,done);return;}
   if(VFIX.dev){vDev(text,altVoice,obj,done);return;}
@@ -2260,7 +2262,7 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
   if(!APV.known){done();return;}                                // which voice is his is not known yet: nothing is fetched on a guess
   if(JV.state==='idle'){try{jvLoad();}catch(e){}}
   if(JV.state==='error'&&(VFIX.lf||0)<3&&performance.now()-(VFIX.failT||0)>5000){try{jvLoad();}catch(e){}}   // (it also tries again by itself; see vDone)
-  if(JV.state==='error'&&(VFIX.lf||0)>=3){done();return;}     // it has given up for now: nothing to wait for
+  if(JV.state==='error'&&(VFIX.lf||0)>=3){if(mine&&performance.now()-(VFIX.failT||0)>45000){try{jvLoad();}catch(e){}}done();return;}     // it has given up for now: nothing to wait for, but it is tried again behind the line
   const ready=()=>altVoice?JV.state==='ready':jobVoiceReady();
   const lim=early?12000:mine&&JV.state==='loading'&&(JV.stage!=='download'||JV.pct>70)?9000:1500;
   if(!ready())await vWait(()=>ready()||(mine&&mine!==VFIX.sq),lim);if(mine&&mine!==VFIX.sq&&performance.now()-t0>1200&&!JV.cur.length){done();return;}
@@ -2288,9 +2290,10 @@ function vDone(){try{
   vNote('built-in voice cannot load; text only for now');
   if(VFIX.lf<7){if(VOICE.on&&VFIX.lf===3)voiceNote('🔇 Job\'s voice would not load ('+why+'). His words show as text for now. It will try again in a few minutes.');
    setTimeout(()=>{try{if(JV.state==='error'&&!VOICE.tts&&VOICE.mode!=='device'&&VFIX.lf>=3)jvLoad();}catch(e){}},(VFIX.lf-2)*120000);}
-  else if(VOICE.on)toast('🔇 Job\'s voice would not load ('+why+'). His words will show as text. The Test button in Settings tries again.');
+  else if(VOICE.on&&VFIX.lf===7)toast('🔇 Job\'s voice would not load ('+why+'). His words will show as text. The Test button in Settings tries again.');
   try{voiceRows();}catch(e){}}catch(e){}}
 {const _jl66=jvLoad;jvLoad=function(){const was=JV.state,p=_jl66.apply(this,arguments);if((was==='idle'||was==='error')&&p&&p.then)p.then(vDone,vDone);return p;};}
+document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&JV.state==='error'&&VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'&&performance.now()-(VFIX.failT||0)>8000)jvLoad();}catch(e){}});   // back in the game: his voice is tried again
 {const _jx66=jvLate;jvLate=function(V){const was=JV.state;_jx66(V);if(V===JV&&was==='ready'&&JV.state==='error')vDone();};}
 // the phone's own voice standing in: a line it never starts is let go after a few seconds instead of holding up everything behind it, and after two of those it is left alone
 function vDev(text,altVoice,obj,done){const ss=window.speechSynthesis;if(!ss||VFIX.devDead){done();return;}let over=false;
@@ -2318,7 +2321,7 @@ setTimeout(()=>Object.assign(window.__JOB,{VFIX,jobVoiceReady,VOICE,JV,JVM,speak
    3. Reading aloud switched off for this game in the app means text. No other voice starts by itself.
    4. The app counts how often a reading starts. A reply is now one reading (its first sentence, the rest added to it), a villager's passing
       remark never cuts Job off, and such remarks have an allowance of their own so that they cannot use up the hour before he has spoken.
-   5. Which voice is his is your choice and is remembered: one of the app's four, or his own built-in voice, which asks nothing of the app. ---- */
+   5. Which voice is his is your choice and is remembered: his own built-in voice, which asks nothing of the app and is the one he starts with, or one of the app's four. ---- */
 const APV={known:0,need:0,why:'',until:0,needT:0,off:false,rest:0,lim:0,limT:-1e9,limN:0,state:'idle',fails:0,n:{},told:{},amb:[],ambMax:4,ambGap:8000,limSeen:0,armT:-1e9,armOkT:-1e9,armBad:0,probeT:-1e9,seen:0,pressed:0,okN:0,stopN:0,ngN:0,jobPend:0,jobBusy:0,sent:0,adds:0,skip:0,vill:{fem:'',male:'',mode:'all'},have:null,more:[],hy:'auto',hyBad:0,hyHit:0,hyMid:0,hyCtx:'',hyT:-1e9,hyV:false,cont:0,log:[]};
 const apvNow=()=>performance.now();
 /* ---- his own voice, and theirs from the app (68) ----
@@ -2345,9 +2348,9 @@ function apvHyWatch(st,was,r){const c=AU.ctx;
 function apvCount(k){APV.n[k]=(APV.n[k]||0)+1;}
 function apvLog(m){try{APV.log.push(Math.round(RT)+' '+m);if(APV.log.length>14)APV.log.shift();}catch(e){}}
 function apvAmbSet(n){APV.ambMax=n>=2?1:n===1?2:4;APV.ambGap=n>=2?30000:n===1?15000:8000;}   // passing remarks a minute: four; two once the app's allowance has run out; one if it ran out again
-function apvWaitMs(){try{return localStorage.getItem('job.voiceEngine')==='claude'&&localStorage.getItem('job.voicePick')!=='builtin'?11000:8000;}catch(e){return 8000;}}   // where the app's voice spoke last time, it is waited for until the app has surely answered
-try{if(localStorage.getItem('job.voicePick')==='builtin')APV.known=1;}catch(e){}   // you chose his own voice: it does not wait for the app's answer
-function apvInit(){const t=VOICE.tts||null;VOICE.tts0=t;APV.known=1;let pick='';try{pick=localStorage.getItem('job.voicePick')||'';}catch(e){}
+function apvWaitMs(){return jobOwn()?8000:11000;}   // where the app's voice spoke last time, it is waited for until the app has surely answered
+try{if(jobOwn())APV.known=1;}catch(e){}   // his own voice does not wait for the app's answer
+function apvInit(){const t=VOICE.tts||null;VOICE.tts0=t;APV.known=1;const pick=jobPick();try{if(pick&&mem.voice!==pick)mem.voice=pick;}catch(e){}
  try{const v=JSON.parse(localStorage.getItem('job.apvVill')||'null');if(v&&typeof v==='object'){const old='sf' in v||'sm' in v||'spare' in v;                    // (as it was kept before: only a voice you chose yourself carries over)
    if(apvOkPick(v.fem)&&(!old||v.sf))APV.vill.fem=v.fem;if(apvOkPick(v.male)&&(!old||v.sm))APV.vill.male=v.male;if(/^(all|talk|none)$/.test(v.mode))APV.vill.mode=v.mode;}}catch(e){}
  try{const h=localStorage.getItem('job.apvHy')||'';if(/^(auto|always|never)$/.test(h))APV.hy=h;const b=+localStorage.getItem('job.apvHyBad')||0;if(b&&Date.now()-b<7*864e5)APV.hyBad=1;}catch(e){}APV.hyT=-1e9;
@@ -2355,10 +2358,10 @@ function apvInit(){const t=VOICE.tts||null;VOICE.tts0=t;APV.known=1;let pick='';
  if(t){try{t.onState(apvState);}catch(e){}
   try{if(typeof t.voices==='function')Promise.resolve(t.voices()).then(v=>{if(!Array.isArray(v))return;const all=v.map(x=>String((typeof x==='string'?x:x&&(x.name||x.id||x.voice))||'').toLowerCase()).filter(x=>/^[a-z][a-z0-9_-]{1,23}$/.test(x)),h=all.filter((x,i)=>APVN.includes(x)&&all.indexOf(x)===i);
     if(!h.length)return;APV.have=h;APV.more=all.filter(x=>!APVN.includes(x)).slice(0,6);APV.hyT=-1e9;if(h.length<APVN.length||APV.more.length)apvLog('the app has '+all.slice(0,8).join(', '));try{voiceRows();}catch(e){}},()=>{});}catch(e){}   // which of its voices the app has here: a voice it does not have would be read in Job's
-  if(pick==='builtin')VOICE.tts=null;else{const m=/^claude:([a-z]+)$/.exec(pick);if(m&&APVN.includes(m[1]))VOICE.name=m[1];}}
+  const m=/^claude:([a-z]+)$/.exec(pick);if(!m)VOICE.tts=null;else if(APVN.includes(m[1]))VOICE.name=m[1];}
  try{if(!VOICE.tts&&VOICE.mode!=='device'&&typeof running!=='undefined'&&running&&!startOpen&&JV.state==='idle')setTimeout(()=>{try{if(!VOICE.tts&&JV.state==='idle')jvLoad();}catch(e){}},300);}catch(e){}}   // you were already in the game when the app answered: his own voice, if that is the one, starts loading now
 // your choice of his voice, from Settings: kept for every later visit
-function apvPick(p){try{localStorage.setItem('job.voicePick',p);}catch(e){}
+function apvPick(p){try{localStorage.setItem('job.voicePick',p);}catch(e){}try{mem.voice=p;saveSoon();}catch(e){}
  if(p==='builtin'){if(VOICE.tts){try{const q=VOICE.tts.stop();if(q&&q.catch)q.catch(()=>{});}catch(e){}VOICE.tts=null;VOICE.speaking=false;try{duck(false);}catch(e){}}}
  else{const v=p.slice(7);if(VOICE.tts0&&APVN.includes(v)){if(!VOICE.tts){try{jvStop();}catch(e){}VOICE.tts=VOICE.tts0;VFIX.dev=false;if(VOICE.mode==='device')VOICE.mode='builtin';}VOICE.name=v;}}
  try{localStorage.setItem('job.voiceEngine',VOICE.tts?'claude':'builtin');}catch(e){}APV.hyT=-1e9;apvLog('chosen: '+p);try{fillVoiceSel();}catch(e){}}
@@ -2537,7 +2540,7 @@ splitThoughts=function(t){const th=[];const src=String(t||'');
  x=x.replace(/\(([^)]{3,160})\)/g,(m,a)=>{if(/^(thinks?|thinking|sighs?|laughs?|smiles?|pauses?|whispers?|quietly|to himself)/i.test(a.trim())){th.push(a.trim());return ' ';}return m;});
  x=x.replace(/[*_#`~>|]/g,'');return {spoken:x,thoughts:th.filter(Boolean)};};
 clean=function(t){return cutNice(unwrapQ(splitThoughts(t).spoken.replace(/^\s*(Job|Knight)\s*:\s*/i,'').replace(/\s+/g,' ').trim()),700);};
-addDiary=function(f){f=cutNice(f,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>60)mem.diary.shift();saveSoon();if(jOpen)renderJ();};
+addDiary=function(f){f=cutNice(f,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>300)mem.diary.shift();saveSoon();if(jOpen)renderJ();};
 setTimeout(()=>Object.assign(window.__JOB,{cutNice,unwrapQ,segQ,splitThoughts:t=>splitThoughts(t),clean:t=>clean(t),voiceSplit:t=>voiceSplit(t),CONVX}),0);
 
 /* ---- small things found in the bug sweep ---- */
@@ -2714,7 +2717,7 @@ function incSus(d){if(!INC.on||INC.revealed)return;const b=INC.sus;INC.sus=clamp
 function incHist(o){let h=INC.hist.get(o.id);if(!h){h=[];INC.hist.set(o.id,h);}return h;}
 function incHand(o){if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});return o.handR;}
 function incActWord(){const a=INC.act;if(!a)return '';return a.k==='sit'?'sitting by the fire':a.k==='eat'?'eating by the fire with the others':a.k==='help'?'lending a hand with the work':'';}
-function incLog(text){mem.log.push({r:'npc',n:'You, as '+INC.name,inc:INC.name,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);}
+function incLog(text){mem.log.push({r:'npc',n:'You, as '+INC.name,inc:INC.name,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);}
 
 /* ---------- arriving: on foot, from the edge, like anyone ---------- */
 function incEntry(){const k=KS.pos;let best=null,bs=-1;for(const dist of [16,12,9,6]){for(let i=0;i<12;i++){const a=i/12*TAU+.26;const x=k.x+Math.sin(a)*dist,z=k.z+Math.cos(a)*dist;const r=Math.hypot(x,z);if(r>WR-2.5)continue;
@@ -2813,7 +2816,7 @@ async function incToVillager(o,text){const s=o.spec,nm=s.name||'someone',me=INC.
  if(!INC.on||INC.o!==me||!o.alive)return;
  if(!reply)reply=incCanned(o,text);reply=cutNice(clean(String(reply)),260);if(!reply)reply=incCanned(o,text);
  h.push({w:'me',t:reply});incFamAdd(o,2+dW);if(dS)incSus(dS);
- npcSayYou(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW()});if(mem.log.length>80)mem.log.splice(0,mem.log.length-80);
+ npcSayYou(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW()});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);
  INC.talkUntil=T+40;try{if(o.life&&o.life.act==='meet')o.life.until=Math.max(o.life.until,T+26);}catch(e){}if(jOpen)try{renderJ();}catch(e){}saveSoon();}
 
 /* ---------- how Job and the villagers are told about you ---------- */
@@ -3471,7 +3474,8 @@ function bldPush(p,rad){const a=bldNear(p.x,p.z);if(!a)return;rad=Math.min(.3,ra
 /* ---------- finding the way: round the corners, in and out by the door ---------- */
 function bldSegHits(B,ax,az,bx,bz,m){const [x0,z0]=bldLocal(B,ax,az),[x1,z1]=bldLocal(B,bx,bz);const hw=B.hw+m,hd=B.hd+m;let t0=0,t1=1;const dx=x1-x0,dz=z1-z0;
  for(const [p,q] of [[-dx,x0+hw],[dx,hw-x0],[-dz,z0+hd],[dz,hd-z0]]){if(Math.abs(p)<1e-9){if(q<0)return false;}else{const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}}return t1-t0>1e-4;}
-function bldCorner(B,px,pz,qx,qz){const m=.75,hw=B.hw+m,hd=B.hd+m;const C=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(c=>bldWorld(B,c[0],c[1]));const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);const P={x:px,z:pz},Q={x:qx,z:qz};
+function bldCorner(B,px,pz,qx,qz){{const [lx,lz]=bldLocal(B,px,pz),ex=B.hw+.34-Math.abs(lx),ez=B.hd+.34-Math.abs(lz);if(ex>0&&ez>0){const w=ex<ez?bldWorld(B,(lx<0?-1:1)*(B.hw+.34),lz):bldWorld(B,lx,(lz<0?-1:1)*(B.hd+.34));px=w.x;pz=w.z;}}   /* close up against the wall: the corners are seen from half a step out */
+ const m=.75,hw=B.hw+m,hd=B.hd+m;const C=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(c=>bldWorld(B,c[0],c[1]));const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);const P={x:px,z:pz},Q={x:qx,z:qz};
  const dq=C.map(c=>bldSegHits(B,c.x,c.z,qx,qz,.3)?1e9:D(c,Q));for(let r=0;r<3;r++)for(let i=0;i<4;i++)for(const j of [(i+1)%4,(i+3)%4]){const v=D(C[i],C[j])+dq[j];if(v<dq[i])dq[i]=v;}
  let bi=-1,bs=1e12;for(let i=0;i<4;i++){const vis=!bldSegHits(B,px,pz,C[i].x,C[i].z,.3);const sc=D(P,C[i])+dq[i]+(vis?0:60);if(sc<bs){bs=sc;bi=i;}}if(bi<0)return null;
  if(D(P,C[bi])<.45){if(!bldSegHits(B,C[bi].x,C[bi].z,qx,qz,.3))return Q;let bj=-1,b2=1e12;for(const j of [(bi+1)%4,(bi+3)%4]){const v=D(C[bi],C[j])+dq[j];if(v<b2){b2=v;bj=j;}}return C[bj];}return C[bi];}
@@ -3481,6 +3485,7 @@ function bldWay(px,pz,tx,tz,o){if(!BLD.list.length)return null;let Bt=bldAt(tx,t
  if(Bp&&Bt===Bp)return null;
  if(Bp){const [lx,lz]=bldLocal(Bp,px,pz),dx=Bp.K.doorX||0,dw=(Bp.K.doorW||1.5)/2;if(Bp.K.nofront)return bldWorld(Bp,clamp(lx,-Bp.hw+.5,Bp.hw-.5),Bp.hd+1.1);
   if(Math.abs(lx-dx)<dw-.22&&lz>Bp.hd-1.1)return bldDoor(Bp,1.1);return bldWorld(Bp,dx,Bp.hd-.75);}
+ if(!Bp){const D=bldAt(px,pz,.75);if(D&&D!==Bt&&D.stage>=3&&!D.K.open&&!D.K.nofront){const [lx,lz]=bldLocal(D,px,pz);if(lz>D.hd-.01&&lz<D.hd+.72&&Math.abs(lx-(D.K.doorX||0))<(D.K.doorW||1.5)/2+.05)return bldDoor(D,1.05);}}
  let G=null;
  if(Bt){const [lx,lz]=bldLocal(Bt,px,pz),dx=Bt.K.doorX||0,dw=(Bt.K.doorW||1.5)/2;
   if(Bt.K.nofront){if(lz>Bt.hd-.1&&lz<Bt.hd+1.6&&Math.abs(lx)<Bt.hw-.3)return null;G=bldWorld(Bt,clamp(lx,-Bt.hw+.6,Bt.hw-.6),Bt.hd+.9);}
@@ -3491,7 +3496,7 @@ function bldWay(px,pz,tx,tz,o){if(!BLD.list.length)return null;let Bt=bldAt(tx,t
 /* the fire and its ring of seats are walked round, not through, by anyone just passing */
 function bldRoundCamp(px,pz,gx,gz){const c=CAMP.pos,R=2.9;if(Math.hypot(px-c.x,pz-c.z)<R+.15||Math.hypot(gx-c.x,gz-c.z)<R+.3)return null;const sx=gx-px,sz=gz-pz,L2=sx*sx+sz*sz;if(L2<.01)return null;const t=((c.x-px)*sx+(c.z-pz)*sz)/L2;if(t<=0||t>=1)return null;
  let ox=px+sx*t-c.x,oz=pz+sz*t-c.z,od=Math.hypot(ox,oz);if(od>=R)return null;if(od<.05){ox=-sz;oz=sx;od=Math.hypot(ox,oz)||1;}const k=(R+.85)/od;return {x:c.x+ox*k,z:c.z+oz*k};}
-{const _nw44=npcWalk;npcWalk=function(o,p,d,dist,dt){try{if(BLD.list.length&&o.target&&o.__nav&&o.__nav.wp&&bldAt(o.target.x,o.target.z,0))o._bt=T;if(BLD.list.length&&o.target&&!(o.__nav&&o.__nav.wp)){let w=bldWay(p.x,p.z,o.target.x,o.target.z,o);const r=bldRoundCamp(p.x,p.z,w?w.x:o.target.x,w?w.z:o.target.z);if(r)w=r;
+{const _nw44=npcWalk;npcWalk=function(o,p,d,dist,dt){try{if(BLD.list.length&&o.target&&o.__nav&&o.__nav.wp&&bldAt(o.target.x,o.target.z,0))o._bt=T;if((BLD.list.length||YD.n)&&o.target&&!(o.__nav&&o.__nav.wp)){let w=bldWay(p.x,p.z,o.target.x,o.target.z,o);const r=bldRoundCamp(p.x,p.z,w?w.x:o.target.x,w?w.z:o.target.z);if(r)w=r;
    if(w){const dx=w.x-p.x,dz=w.z-p.z,l=Math.hypot(dx,dz);if(l>.05){d.x=dx/l;d.z=dz/l;o._bt=T;o.__bw=T;try{steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),w);const n=Math.hypot(d.x,d.z)||1;d.x/=n;d.z/=n;}catch(e){}}}}}catch(e){}return _nw44(o,p,d,dist,dt);};}
 /* Job walks round buildings too: his walk is pointed at the corner first, then put back */
 function bldJobWay(){const c=KS.cur;if(!c||c.t!=='walk'||KS.mode!=='normal'||KS.riding)return;if(c.__ox==null||(c.__wx!=null&&(c.x!==c.__wx||c.z!==c.__wz))){c.__ox=c.x;c.__oz=c.z;}const p=KS.pos;const w=bldWay(p.x,p.z,c.__ox,c.__oz,null);
@@ -3793,7 +3798,7 @@ function bldDecide(force){if(!running||S.dead&&!bldAdults().length)return null;c
 /* ---------- stages and the day it is finished ---------- */
 function bldStageUp(B,was){if(B.stage>=5){bldFinish(B);return;}if(B.__quiet||!here())return;const nm=bldName(B);try{note('🏗️ '+nm.replace(/^./,c=>c.toUpperCase())+': '+(B.K.stg||['','the foundation is in.','the frame is going up.','the walls are going up.','they have started on the roof.'])[B.stage]);}catch(e){}
  try{sfxAt('thud',.5,new THREE.Vector3(B.x,B.y,B.z));for(let i=0;i<16;i++)emit('puff',new THREE.Vector3(B.x+Rn(-B.hw,B.hw),B.y+.2,B.z+Rn(-B.hd,B.hd)),new THREE.Vector3(Rn(-.6,.6),Rn(.5,1.2),Rn(-.6,.6)),.9,.08,'#d8c8a8',0,.92);}catch(e){}}
-function bldMoveIn(B){if(B.k!=='home'||bldResidents(B).length)return [];const c=bldCtx();let f=c.tents.find(o=>o.spec.name===B.founder)||null;if(!f){const cand=c.tents.slice().sort((a,b)=>(b.spec.partner?1:0)-(a.spec.partner?1:0));f=cand[0]||null;}if(!f)return [];
+function bldMoveIn(B){if(B.k!=='home'||bldResidents(B).length)return [];const c=bldCtx();let f=c.tents.find(o=>o.spec.name===B.founder)||null;if(!f){const pin=people().filter(q=>q.spec.homePin>NOW()-864e5&&q.spec.home),cand=c.tents.filter(o=>!pin.some(q=>q===o||(o.spec.home&&q.spec.home.x===o.spec.home.x&&q.spec.home.z===o.spec.home.z))).sort((a,b)=>(b.spec.partner?1:0)-(a.spec.partner?1:0));f=cand[0]||null;}if(!f)return [];
  const fam=[f];const p=f.spec.partner&&c.tents.find(q=>q!==f&&q.spec.name===f.spec.partner);if(p)fam.push(p);const names=fam.map(o=>o.spec.name);for(const k of c.kids)if(names.includes(k.spec.homeShared)&&fam.length<5)fam.push(k);
  const beds=B.K.spots.bed;let ai=0;fam.forEach((o,i)=>{const kid=isKid(o);const b=kid?beds[2]:beds[Math.min(1,ai++)];const w=bldWorld(B,b[0]+(kid&&i>2?.25:0),b[1]+(kid&&i>2?.3:0));o.spec.home={x:+w.x.toFixed(2),z:+w.z.toFixed(2)};o.spec.homeShared='b'+B.id;o.spec.homeV=2;try{dropHome(o.id);}catch(e){}});
  if(!B.founder){B.founder=f.spec.name||'';B.rec[6]=B.founder;}COL.t=-1;saveSoon();return fam;}
@@ -3921,7 +3926,7 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 {const _hs44=homeSpot;homeSpot=function(o){let h=_hs44(o);try{for(let t=0;t<14&&bldAt(h.x,h.z,2.6);t++){const a=Math.atan2(h.x,h.z)+Rn(-.7,.7),r=Math.min(WR-3,Math.hypot(h.x,h.z)+Rn(-4,5));h={x:+(Math.sin(a)*r).toFixed(2),z:+(Math.cos(a)*r).toFixed(2)};}}catch(e){}return h;};}
 
 /* ---------- every frame, and once a second ---------- */
-function bldFrame(dt){if(BLD.list.length){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;
+function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;
  for(const o of OBJ.list){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
   if(o.__sy&&(o.held||o.air||o.carried||!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
@@ -4149,13 +4154,13 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{createThing:(...a)=>createThing(
    - The size is measured before sending, so an over-size save is never sent; saving never gives up for size.
    - If the cloud holds something newer than what this visit loaded (the first read failed), nothing is overwritten.
    - If saving stops for more than a minute, a red "Not saving" chip says so until it works again. ---- */
-const SV={okT:0,needT:0,fails:0,blocked:0,bytes:0,busy:false,again:false,hold:0,stop:null,peek:null,peekT:0,cloud:{wx:null,mx:null,born:null,t:0},loadedVisit:0,HARD:250000,LIM0:228000,warn:false,chip:null,log:[],nextTry:0,pend:0,wrote:0,timer:null};
+const SV={okT:0,needT:0,fails:0,blocked:0,bytes:0,busy:false,again:false,hold:0,stop:null,peek:null,peekT:0,cloud:{wx:null,mx:null,born:null,t:0},loadedVisit:0,HARD:250000,LIM0:214000,warn:false,chip:null,log:[],nextTry:0,pend:0,wrote:0,timer:null};
 const SV_ROOM=36000,SV_BACK=30000;
 const svPtr=p=>p&&p.set&&p.parts>0?{set:p.set,chash:p.chash,parts:p.parts}:null;
 const svNote=(...a)=>{try{SV.log.push([Math.round(RT)].concat(a));if(SV.log.length>60)SV.log.shift();}catch(e){}};
 const WXS={by:{}};
 const MX={stored:null,ids:new Set(),want:[],dirty:0,freshT:0,writing:false,fail:false,failWant:null,errs:0,n:0};
-const MX_CHUNK=200000,MX_MAXPARTS=24;
+const MX_CHUNK=200000,MX_MAXPARTS=120;
 const mxRef=(set,i)=>DBH.doc((SLOT===1?'game/main':'game/slot'+SLOT)+'-m'+set+i);
 /* ---- the memory, too, in files of its own ----
    The main file held every memory Job and the village have (the graves, the book, the court cases, everyone who
@@ -4164,7 +4169,7 @@ const mxRef=(set,i)=>DBH.doc((SLOT===1?'game/main':'game/slot'+SLOT)+'-m'+set+i)
    with two copies (A and B) exactly like the villagers: a new copy is written beside the one in use, and only then
    does the main file point at it. A part leaves the main file only once its own file is safely stored, and the
    save no longer thins anything to make room. ---- */
-const HX={cloud:{},spare:{},cur:[],sz:{},fail:null,fell:[],heal:{},bad:new Set(),err:{},wr:{},MIN:4000,BACK:2500,ROOM:48000,CH:180000,MAXP:24};
+const HX={cloud:{},spare:{},cur:[],sz:{},fail:null,fell:[],heal:{},bad:new Set(),err:{},wr:{},MIN:4000,BACK:2500,ROOM:48000,CH:180000,MAXP:120};
 const HX_HOT=new Set(['people','life2','path','log','diary','events','notes','news']);   // these change all the time: they stay in the main file while there is room
 const hxHot=k=>HX_HOT.has(k)||(HX.wr[k]||[]).length>=4;   // so does any part that turns out to be rewritten again and again
 const HX_STAY=new Set(['world','worldM','worldX','memX']);
@@ -4250,7 +4255,7 @@ async function svPeek(){if(!sharedRef){SV.peek='none';return null;}SV.peekT=NOW(
  if(!snap.exists){SV.peek='none';SV.cloud={wx:null,mx:null,born:null,t:0};if(!SV.wrote)HX.cloud={};return null;}
  let m=null;try{const d=snap.data();m=d&&d.mem;}catch(e){}
  if(!m||typeof m!=='object'){SV.peek='none';SV.cloud={wx:null,mx:null,born:null,t:0};if(!SV.wrote)HX.cloud={};return null;}
- SV.cloud={wx:svPtr(m.worldX),mx:svPtr(m.worldM),born:m.born||null,t:m.lastVisit||0};SV.peek='ok';if(!SV.wrote)SV.had=(m.worldM&&m.worldM.n||0)+pplIn(m.world);if(!SV.wrote)HX.cloud=hxPtrs(m);
+ SV.cloud={wx:svPtr(m.worldX),mx:svPtr(m.worldM),born:m.born||null,t:m.lastVisit||0};SV.peek='ok';if(!SV.wrote)SV.had=svFar(m.worldM)+pplIn(m.world);if(!SV.wrote)HX.cloud=hxPtrs(m);
  if(SV.stop==='stale')return m;
  if(!SV.wrote&&(m.lastVisit||0)>(prevVisit||0)+90e3){svNote('stale',m.lastVisit,prevVisit);svStale(false);}
  else{try{sessionStorage.removeItem('job.staleReload');}catch(e){}}
@@ -4280,7 +4285,7 @@ function mxPlan(spill,live,maxId){
  const now=NOW();if(!same){if(!MX.dirty)MX.dirty=now;}
  else if(st&&spill.length&&!MX.dirty&&!document.hidden&&now-MX.freshT>Math.min(300e3,90e3+60e3*Math.max(0,st.parts-1)))MX.dirty=now-6000;   // nobody moved in or out: refresh what is stored now and then
  const gone=st?[...st.ids].filter(id=>!live.has(id)):[];
- mem.worldM={v:1,n:st?st.ids.size:0,set:st?st.set:null,parts:st?st.parts:0,chash:st?st.chash:null,gone:gone.slice(0,500),maxId};}
+ mem.worldM={v:1,n:st?st.ids.size:0,set:st?st.set:null,parts:st?st.parts:0,chash:st?st.chash:null,gone:gone.slice(0,2500),maxId};}
 worldForSave=function(){if(!WORLDOK.ready){try{hxDecide(0);}catch(e){softErr('hx',e);}return mem.world||[];}
  OBJB=new WeakMap();const all=worldKeep(worldLive());const B=w=>{const b=objB(w);return b<0?6000:b;};
  let maxId=0;const live=new Set();for(const w of all){maxId=Math.max(maxId,w.id||0);live.add(w.id);}
@@ -4305,7 +4310,7 @@ worldForSave=function(){if(!WORLDOK.ready){try{hxDecide(0);}catch(e){softErr('hx
  // what the extra files really hold right now
  try{if(WX.cur&&WX.chash&&WX.chash===WX.cur.h&&!WXS.by[WX.chash])WXS.by[WX.chash]=new Set(WX.cur.list.map(w=>w.id));}catch(e){}
  const wxHas=(!WX.fail&&WX.parts>0&&WX.chash&&WXS.by[WX.chash])||null;
- try{if(mem.worldX&&!WX.fail)mem.worldX.gone=wxHas?[...wxHas].filter(id=>!live.has(id)).slice(0,500):[];}catch(e){}
+ try{if(mem.worldX&&!WX.fail)mem.worldX.gone=wxHas?[...wxHas].filter(id=>!live.has(id)).slice(0,2500):[];}catch(e){}
  mxPlan(spill,live,maxId);
  const mainSet=new Set(mainS),mxHas=MX.stored&&!MX.fail?MX.stored.ids:null;const main=[];let pend=0,wb=0;
  for(const w of all){let keep=inMain.has(w)||mainSet.has(w);
@@ -4334,7 +4339,7 @@ async function mxWrite(now){if(MX.writing||MX.fail||!WORLDOK.ready||!DBH||!share
  try{try{await saveChain;}catch(e){}   // a save already on its way lands first, so we know which copy the cloud points at
   const list=(MX.want||[]).slice();
   if(!list.length){MX.stored=null;MX.dirty=0;MX.freshT=NOW();try{localStorage.removeItem(LS+'.m');}catch(e){}}
-  else{const chunks=[],ids=[];let c=[],b=0;for(const w of list){let s;try{s=JSON.stringify(w);}catch(e){continue;}const n=bytesOf(s)+2;if(c.length&&b+n>MX_CHUNK){chunks.push(c);c=[];b=0;}c.push(s);b+=n;ids.push(w.id);}if(c.length)chunks.push(c);
+  else{const chunks=[],ids=[];let c=[],b=0;for(const w of list){let s;try{s=JSON.stringify(w);if(s.length>60000)s=kpSlim(w,s);}catch(e){continue;}const n=bytesOf(s)+2;if(c.length&&b+n>MX_CHUNK){chunks.push(c);c=[];b=0;}c.push(s);b+=n;ids.push(w.id);}if(c.length)chunks.push(c);
    if(chunks.length>MX_MAXPARTS)throw new Error('too many villagers for the extra files');
    const h=wxHash(chunks.map(x=>x.join('\n')).join('\n'));const cm=SV.cloud.mx;const set=cm&&cm.set==='A'?'B':'A';
    for(let i=0;i<chunks.length;i++)await svSet(mxRef(set,i),{born:mem.born,hash:h,i,n:chunks.length,t:NOW(),world:chunks[i].map(s=>JSON.parse(s))});
@@ -4364,9 +4369,10 @@ document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&WX.cur
     const gone=new Set(want.gone||[]);if(gone.size)for(const o of got)if(gone.has(o.id)){try{removeObj(o,false);}catch(e){}}}}catch(e){softErr('wx after',e);}
   try{await mxLoad(cm);}catch(e){softErr('mxload',e);if(mem.worldM&&mem.worldM.parts>0){MX.fail=true;MX.failWant=mem.worldM;}}
   try{saveSoon();}catch(e){}};}
-const svSet=(ref,doc)=>Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]);
+const svSet=(ref,doc)=>{SV.prog=RT;return Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]).then(v=>{SV.prog=RT;return v;},e=>{SV.prog=RT;throw e;});};
 /* before the first save of a visit: a village that is suddenly half empty is not written over the full one that the cloud holds */
-function svSame(){try{if(SV.fresh||S.dead||MX.fail||WX.fail||!(SV.had>=12))return true;const n=WORLDOK.ready&&!WORLDOK.loading?pplIn(worldLive()):pplIn(mem.world)+(mem.worldM&&mem.worldM.n||0);if(n>=SV.had*.5)return true;
+const svFar=w=>{const g=w&&Array.isArray(w.gone)?w.gone.length:0;return !w||g>=500?0:Math.max(0,(w.n||0)-g);};
+function svSame(){try{if(SV.fresh||S.dead||MX.fail||WX.fail||!(SV.had>=12))return true;const n=WORLDOK.ready&&!WORLDOK.loading?pplIn(worldLive()):pplIn(mem.world)+svFar(mem.worldM);if(n>=SV.had*.5)return true;
  svNote('half empty',n,SV.had);SV.half=(SV.half||0)+1;if(SV.half<4){SV.again=false;svRetry(9000);return false;}svStale(true);return false;}catch(e){return true;}}
 function svShrink(n){SAVE_LIM=Math.max(120000,SAVE_LIM-Math.max(0,n-SV.HARD)-12000);svNote('lim',SAVE_LIM);}
 function svRetry(ms){clearTimeout(SV.timer);SV.timer=setTimeout(()=>{try{saveNow();}catch(e){}},ms);}
@@ -4411,10 +4417,10 @@ saveNow=function(){if(!memLoaded||window.__noSave)return;
 worldBakSave=function(force){try{if(!WORLDOK.ready||S.dead||WX.fail||MX.fail||SV.stop)return;const w=worldLive();const ppl=pplIn(w);const B=WORLDOK.bak;
   if(!force&&NOW()-WORLDOK.bakT<8*60e3)return;
   if(B&&(ppl<B.ppl*.6||w.length<B.n*.5)&&NOW()-(B.t||0)<3*864e5)return;
-  if(w.length<1)return;WORLDOK.bakT=NOW();const fit=SAVEFIT.last;const body={born:mem.born,t:NOW(),world:worldKeep(JSON.parse(JSON.stringify(w)),205000,1e6,1e9,x=>svPrio(x)+(worldMover(x)?100:worldPrio(x)),()=>false)};SAVEFIT.last=fit;
-  WORLDOK.bak={t:body.t,n:body.world.length,ppl:pplIn(body.world)};
+  if(w.length<1)return;WORLDOK.bakT=NOW();const fit=SAVEFIT.last;const body={born:mem.born,t:NOW(),full:KP.full||null,c:w.length,ppl,world:worldKeep(JSON.parse(JSON.stringify(w)),205000,1e6,1e9,x=>svPrio(x)+(worldMover(x)?100:worldPrio(x)),()=>false)};SAVEFIT.last=fit;
+  WORLDOK.bak={t:body.t,n:body.c,ppl:body.ppl};
   try{localStorage.setItem(LS+'.bak',JSON.stringify(body));}catch(e){}
-  const r=bakRef();if(r)r.set(body).catch(()=>{});}catch(e){softErr('baksave',e);}};
+  const r=bakRef();if(r)svSet(r,body).catch(()=>{});}catch(e){softErr('baksave',e);}};
 document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&MX.stored&&MX.want&&MX.want.length&&!MX.dirty&&NOW()-MX.freshT>20e3){MX.dirty=NOW();mxWrite(true);}}catch(e){}});
 setTimeout(()=>{try{Object.assign(window.__JOB,{SV,MX,HX,WXS,svPeek,mxWrite,mxLoad,svDiet,svPrio,svWarn,saveNow:()=>saveNow(),worldForSave:()=>worldForSave(),NOW:()=>NOW()});}catch(e){}},0);
 {const _brS=bugReport;bugReport=function(){let s=_brS();try{const ago=t=>t?Math.round((NOW()-t)/1000)+'s ago':'never';

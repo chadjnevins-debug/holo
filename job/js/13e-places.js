@@ -129,7 +129,7 @@ function critTick(){if(RT<CRIT.t3)return;CRIT.t3=RT+1.5;for(const o of critList(
 const BABY={t:0};
 function babyHome(){if(RT<BABY.t)return;BABY.t=RT+2;for(const o of people()){if(!isBaby(o)||!o.spec.home||o.held||o.air||o.carried)continue;const hs=o.spec.homeShared;if(typeof hs!=='string'||!/^o\d+$/.test(hs))continue;const h=o.spec.home,p=o.g.position,far=Math.hypot(p.x-h.x,p.z-h.z);
   let inn=false;for(const v of OWNS.inside.values())if(v&&v.q&&v.q!==o&&v.q.spec.homeShared===hs){inn=true;break;}
-  if(far>2.2&&(inn||Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>22)){p.x=h.x+.5;p.z=h.z+.35;p.y=gY(p.x,p.z);}
+  if(far>2.2&&(inn||Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>22)){{let i=0;for(const q of people()){if(q===o)break;if(isBaby(q)&&q.spec.homeShared===hs)i++;}p.x=h.x+.5-(i%3)*.5;p.z=h.z+.35+(i%2)*.2;}p.y=gY(p.x,p.z);}
   if(inn){if(o.g.visible){o.g.visible=false;o.__bi=1;}}else if(o.__bi){o.__bi=0;o.g.visible=true;}}}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{babyHome();}catch(e){softErr('baby home',e);}return r;};}
 
