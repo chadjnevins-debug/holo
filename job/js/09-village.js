@@ -407,7 +407,8 @@ function love(o){const s=o.spec;if(!s.love){const h=hashStr((s.name||'')+'heart'
  return s.love;}
 function stageIx(o){return Math.max(0,STAGES.indexOf(love(o).stage));}
 function romPartner(){return people().filter(romEligible).filter(o=>stageIx(o)>=3).sort((a,b)=>stageIx(b)-stageIx(a))[0]||null;}
-function romCrush(){const c=people().filter(romEligible).filter(o=>love(o).stage!=='broken');if(!c.length)return null;const p=romPartner();if(p)return p;return c.sort((a,b)=>love(b).j-love(a).j)[0];}
+function romCrush(){const M=ROM.mem;if(!M)return romCrush0();if(!M.ok){M.v=romCrush0();M.ok=1;}return M.v;}   // while one look goes over all the pairs, it is worked out once
+function romCrush0(){const c=people().filter(romEligible).filter(o=>love(o).stage!=='broken');if(!c.length)return null;const p=romPartner();if(p)return p;return c.sort((a,b)=>love(b).j-love(a).j)[0];}
 function setStage(o,st){const L=love(o);if(L.stage===st)return;const was=L.stage;L.stage=st;L.since=NOW();const nm=o.spec.name||'her';
  if(st==='crush'){addDiary(pick(['I keep finding reasons to walk past '+nm+'\'s tent. That\'s normal. Probably.','I don\'t know what it is about '+nm+'. I just notice everything she does.']));addNews('💭','Job can\'t stop looking at '+nm+'.');}
  if(st==='courting'){addNews('🌼','Job has started courting '+nm+'. Everyone has noticed.');addEvent('Job started courting '+nm+'.');}

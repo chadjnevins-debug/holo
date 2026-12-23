@@ -1753,7 +1753,7 @@ function tDirect(){if(TOUCH.cur||T<TOUCH.nextT||!here())return;TOUCH.nextT=T+Rn(
  if(!opts.length)return;let tot=opts.reduce((s,x)=>s+x[3],0),q=Math.random()*tot;for(const x of opts){q-=x[3];if(q<=0){TOUCH.start(x[0],x[1],x[2]);return;}}}
 {const _nt25=npcTick;npcTick=function(o,dt){if(o&&o.__pair){if(o.__pair.phase==='do')o.target=null;return true;}return _nt25(o,dt);};}
 {const _sep=npcSeparate;npcSeparate=function(o){if(o&&(o.__pair||o.carried))return;return _sep(o);};}
-{const _uo25=updObjects;updObjects=function(dt){_uo25(dt);try{tTick();tDirect();for(const o of OBJ.list)if(o.vpose&&o.person&&o.alive){if(!o.__pair&&o.vpose!=='hugJob'){o.vpose=null;continue;}vPose(o);}}catch(e){softErr('touch',e);}};}
+{const _uo25=updObjects;updObjects=function(dt){_uo25(dt);try{tTick();ROM.mem={};try{tDirect();}finally{ROM.mem=null;}for(const o of OBJ.list)if(o.vpose&&o.person&&o.alive){if(!o.__pair&&o.vpose!=='hugJob'){o.vpose=null;continue;}vPose(o);}}catch(e){softErr('touch',e);}};}
 // when Job hugs someone, they hug him back
 {const _ov25=overlays;overlays=function(dt){_ov25(dt);try{const g=KS.gesture;if(g&&g.v==='hug'&&!g.__hb){g.__hb=1;const q=people().filter(o=>o.alive&&!o.held&&!o.air&&!isBaby(o)&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<1.6).sort((x,y)=>Math.hypot(x.g.position.x-KS.pos.x,x.g.position.z-KS.pos.z)-Math.hypot(y.g.position.x-KS.pos.x,y.g.position.z-KS.pos.z))[0];
   if(q&&!q.__pair){const P={k:'hug',a:q,b:q,phase:'do',t:T,job:1};q.__pair=P;q.vpose='hug';q.target=null;q._yawT=Math.atan2(KS.pos.x-q.g.position.x,KS.pos.z-q.g.position.z);setTimeout(()=>{if(q.__pair===P){q.__pair=null;q.vpose=null;if(q.life){q.life.stage='idle';q.life.act=null;}}},(g.dur||2.6)*1000);}}}catch(e){}};}
@@ -3080,7 +3080,7 @@ function ballKick(b,tx,tz,time,lift){const p=b.p;time=Math.max(.35,time);b.v.set
 
 /* ---------- groups: a handful of people doing one thing together, for a while ---------- */
 const EVK={};
-function evFree(o){return tFree(o)&&!isBaby(o)&&!o.seated&&!o.__ev&&o.g.visible!==false&&!(o.spec.sickUntil>NOW())&&!(o.dying>0);}
+function evFree(o){return tFree(o)&&o.move!=='none'&&!isBaby(o)&&!o.seated&&!o.__ev&&o.g.visible!==false&&!(o.spec.sickUntil>NOW())&&!(o.dying>0);}
 {const _tf43=tFree;tFree=function(o){return _tf43(o)&&!o.__ev;};}
 function evOwn(E,o,label){npcLeave(o);if(o.seated)o.seated=false;const l=o.life;l.act='event';l.stage='do';l.label=label||E.label;l.with=null;l.sub=null;l.haul=null;l.until=T+900;o.target=null;o.run=false;o.__ev=E;if(!E.parts.includes(o))E.parts.push(o);}
 function evRelease(o){if(!o)return;o.__ev=null;try{vlClean(o);propOff(o);}catch(e){}o.lifeAnim=null;o.lifeOnce=false;o.target=null;o.run=false;if(o.life&&o.life.act==='event'){o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(1,3);o.life.until=T;}}
@@ -3558,9 +3558,20 @@ function bldBase(k,B){const K=B.K,hw=B.hw,hd=B.hd,dip=B.dip;const WOOD='#8a6a44'
 /* ---------- choosing a place ---------- */
 function bldObbGap(A,x,z,rot,hw,hd,gap){const c=Math.cos(rot),s=Math.sin(rot);const B={x,z,cos:c,sin:s,hw,hd};const ax=[[A.cos,-A.sin],[A.sin,A.cos],[c,-s],[s,c]];const dx=x-A.x,dz=z-A.z;
  for(const [ux,uz] of ax){const ra=A.hw*Math.abs(A.cos*ux-A.sin*uz)+A.hd*Math.abs(A.sin*ux+A.cos*uz),rb=hw*Math.abs(c*ux-s*uz)+hd*Math.abs(s*ux+c*uz);if(Math.abs(dx*ux+dz*uz)>ra+rb+gap)return true;}return false;}
+/* while a place is being looked for, everything in the way is listed once: x, z and how much room it wants */
+function bldWayList(){const L=[],SK=BLD.skip||0,add=(p,m)=>{if(p&&isFinite(p.x+p.z))L.push(p.x,p.z,m);};
+ try{if(!SK.water){add(POND.pos,(POND.rEff||POND.r)+2);add(LAKE.pos,LAKE.r+2.5);}
+  if(!SK.camp){add(OAK,3.5);add(CAMP.pos,5.5);add(CAMP.garden,3.4);add(CAMP.block,2.6);if(SHRINE.pos)add(SHRINE.pos,3.4);if(BENCH.pos){add(BENCH.pos,2);const a=BENCH.pos,b=POND.pos,l=Math.hypot(b.x-a.x,b.z-a.z);for(let d=0;d<=l;d+=.8)add({x:a.x+(b.x-a.x)*d/l,z:a.z+(b.z-a.z)*d/l},.5);}}
+  if(!SK.town){const t=mem.town;if(t&&t.spots)for(const k in t.spots)add(t.spots[k],3.6);for(const k in WS.g){const g=WS.g[k];if(g)add(g.position,2.6);}}
+  if(!SK.tent&&!BLD.tentOk)for(const h of HOMES.values())add(h.pos,2.6);
+  if(!SK.grave)for(const g of graves())if(g&&g.x!=null)add(g,1.8);
+  if(!SK.object)for(const o of OBJ.list){if(!o.alive||o.person||(o.move&&o.move!=='none')||o.spec.edible||o.spec.holdable)continue;add(o.g.position,(o._colR||.6)+1.5);}
+  if(!SK.scenery)for(const q of SCENCOL)if(q)add(q,(q.r||.5)+.45);
+ }catch(e){return null;}return Float64Array.from(L);}
 function bldClear(kind,x,z,rot){const K=BK[kind],hw=K.w/2,hd=K.d/2,R=Math.hypot(hw,hd),SK=BLD.skip||0,no=k=>{BLD.why=k;return false;};if(Math.hypot(x,z)+R>WR-2.5)return no('edge');const c=Math.cos(rot),s=Math.sin(rot);
  const far=(px,pz,m)=>{const dx=px-x,dz=pz-z,lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)>hw+m||Math.abs(lz)>hd+m;};
- try{if(!SK.water){if(!far(POND.pos.x,POND.pos.z,(POND.rEff||POND.r)+2))return no('water');if(!far(LAKE.pos.x,LAKE.pos.z,LAKE.r+2.5))return no('water');}
+ const WL=BLD.way;if(WL){for(let i=0;i<WL.length;i+=3){const dx=WL[i]-x,dz=WL[i+1]-z,m=WL[i+2],lx=dx*c-dz*s;if(lx>hw+m||lx<-hw-m)continue;const lz=dx*s+dz*c;if(lz>hd+m||lz<-hd-m)continue;return no('object');}}
+ else try{if(!SK.water){if(!far(POND.pos.x,POND.pos.z,(POND.rEff||POND.r)+2))return no('water');if(!far(LAKE.pos.x,LAKE.pos.z,LAKE.r+2.5))return no('water');}
   if(!SK.camp){if(!far(OAK.x,OAK.z,3.5))return no('camp');if(!far(CAMP.pos.x,CAMP.pos.z,5.5))return no('camp');if(!far(CAMP.garden.x,CAMP.garden.z,3.4))return no('camp');if(!far(CAMP.block.x,CAMP.block.z,2.6))return no('camp');
    if(SHRINE.pos&&!far(SHRINE.pos.x,SHRINE.pos.z,3.4))return no('camp');if(BENCH.pos&&!far(BENCH.pos.x,BENCH.pos.z,2))return no('camp');
    if(BENCH.pos){const a=BENCH.pos,b=POND.pos,L=Math.hypot(b.x-a.x,b.z-a.z);for(let d=0;d<=L;d+=.8)if(!far(a.x+(b.x-a.x)*d/L,a.z+(b.z-a.z)*d/L,.5))return no('camp');}}   // nor is the stepping-stone path to the pond built over
@@ -3572,12 +3583,15 @@ function bldClear(kind,x,z,rot){const K=BK[kind],hw=K.w/2,hd=K.d/2,R=Math.hypot(
   if(!SK.scenery)for(const q of SCENCOL)if(q&&isFinite(q.x+q.z)&&!far(q.x,q.z,(q.r||.5)+.45))return no('scenery');   // trees, rocks and bushes stay where they are
  }catch(e){}
  if(!SK.building)for(const A of BLD.list)if(!bldObbGap(A,x,z,rot,hw,hd,2.3))return no('building');
+ if(!SK.slope&&!BLD.hill){let lo=1e9,hi=-1e9;for(const [fx,fz] of BLD_COR){const h=BLD.h0(x+fx*hw*c+fz*hd*s,z-fx*hw*s+fz*hd*c);if(h<lo)lo=h;if(h>hi)hi=h;}if(hi-lo>(K.slope||(K.open?.7:.55)))return no('slope');}
  if(!SK.slope){const f=bldFloorY(K,x,z,rot),sl=f.hi-f.lo;if(sl>(K.slope||(K.open?.7:.55))&&!(BLD.hill&&K.hill&&sl<=BLD.hill&&bldFrontLevel(K,x,z,rot,f.hi)))return no('slope');}return true;}
 function bldFindSite(kind){BLD.tentOk=false;let at=bldFindSite0(kind);if(!at&&HOMES.size){BLD.tentOk=true;try{at=bldFindSite0(kind);}finally{BLD.tentOk=false;}if(at)at.tents=1;}return at;}
 /* when the only room left has a tent on it, the tent moves */
 function bldShiftTents(B){const moved=[];try{for(const h of [...HOMES.values()]){if(!bldInside(B,h.pos.x,h.pos.z,2.3))continue;const o=h.owner;if(!o||!o.spec)continue;delete o.spec.home;o.spec.homeV=0;o.spec.homeShared=false;try{dropHome(o.id);}catch(e){}moved.push(o.spec.name||'someone');}
   for(const k of people()){if(isKid(k)&&k.spec.home&&!/^b\d+$/.test(String(k.spec.homeShared))&&bldInside(B,k.spec.home.x,k.spec.home.z,1.2)){delete k.spec.home;k.spec.homeV=0;}}}catch(e){}return moved;}
-function bldFindSite0(kind){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2;let best=null,bs=-1e9;const c=CAMP.pos;const rMax=WR-3-R;
+const BLD_COR=[[-1,-1],[1,1],[1,-1],[-1,1]];
+function bldFindSite0(kind){BLD.way=bldWayList();try{return bldFindSite1(kind);}finally{BLD.way=null;}}
+function bldFindSite1(kind){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2;let best=null,bs=-1e9;const c=CAMP.pos;const rMax=WR-3-R;
  for(let t=0;t<260;t++){const u=t/260;const r=Math.min(rMax,8+R+u*(rMax-8-R)*Rn(.4,1.15));const a=Math.random()*TAU;const x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r;let rot=Math.atan2(c.x-x,c.z-z);rot=Math.round(rot/(Math.PI/8))*(Math.PI/8);
   if(!bldClear(kind,x,z,rot))continue;let s=-Math.hypot(x-c.x,z-c.z)*(K.far?-.35:1)+Rn(0,3);
   // neighbours make a street: a little credit for standing near another building, but not on top of it
@@ -3585,7 +3599,9 @@ function bldFindSite0(kind){const K=BK[kind];if(!K)return null;const R=Math.hypo
   if(s>bs){bs=s;best={x:+x.toFixed(1),z:+z.toFixed(1),rot:+rot.toFixed(3)};}if(best&&t>90&&bs>-(14+R))break;}
  if(best)return best;
  // nothing by chance: walk the whole land on a grid, every way round
- const st=K.w>9?2.5:2;for(let x=-WR;x<=WR;x+=st)for(let z=-WR;z<=WR;z+=st){if(Math.hypot(x,z)+R>WR-2.5)continue;const face=Math.round(Math.atan2(c.x-x,c.z-z)/(Math.PI/8))*(Math.PI/8);for(const dr of [0,Math.PI/2,Math.PI/4,-Math.PI/4]){const rot=face+dr;if(!bldClear(kind,x,z,rot))continue;const s=-Math.hypot(x-c.x,z-c.z)-Math.abs(dr)*2;if(s>bs){bs=s;best={x:+x.toFixed(1),z:+z.toFixed(1),rot:+rot.toFixed(3)};}break;}}
+ // the nearest first, so it can stop as soon as nothing further out could be better
+ const st=K.w>9?2.5:2,near=[];for(let x=-WR;x<=WR;x+=st)for(let z=-WR;z<=WR;z+=st)if(Math.hypot(x,z)+R<=WR-2.5)near.push([Math.hypot(x-c.x,z-c.z),x,z]);near.sort((a,b)=>a[0]-b[0]);
+ for(const [far,x,z] of near){if(-far<=bs)break;const face=Math.round(Math.atan2(c.x-x,c.z-z)/(Math.PI/8))*(Math.PI/8);for(const dr of [0,Math.PI/2,Math.PI/4,-Math.PI/4]){const rot=face+dr;if(!bldClear(kind,x,z,rot))continue;const s=-Math.hypot(x-c.x,z-c.z)-Math.abs(dr)*2;if(s>bs){bs=s;best={x:+x.toFixed(1),z:+z.toFixed(1),rot:+rot.toFixed(3)};}break;}}
  return best;}
 
 /* bushes, rocks and flowers are scattered afresh each visit: they wait until the buildings are known, and keep off them */
