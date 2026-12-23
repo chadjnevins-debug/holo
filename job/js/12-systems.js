@@ -6480,7 +6480,7 @@ function carryAt(px,py){setNDC(px,py);const d=ray.ray.direction,o=ray.ray.origin
   if(gh&&Math.hypot(gh.point.x,gh.point.z)>WR+6&&mountainAt(gh.point.x,gh.point.z)){R.x=gh.point.x;R.z=gh.point.z;R.y=gh.point.y;R.mtn=true;return R;}}
  if(sky){R.sky=true;return R;}
  const hx=x-o.x,hz=z-o.z,hd=Math.hypot(hx,hz),MAXD=58;if(hd>MAXD){x=o.x+hx/hd*MAXD;z=o.z+hz/hd*MAXD;R.far=true;}
- const r=Math.hypot(x,z),lim=WR-1.2;if(r>lim){x*=lim/r;z*=lim/r;}
+ const q9={x,z};bchHold(q9,WR-1.2);x=q9.x;z=q9.z;
  R.x=x;R.z=z;R.y=gY(x,z);return R;}
 function carryBegin(kind){CARRY.near={x:KS.grab.x,z:KS.grab.z,t:performance.now()};CARRY.start={x:KS.grab.x,z:KS.grab.z,t:performance.now(),px:null,py:null};if(kind!=='job')CARRY.near=null;CARRY.on=true;CARRY.kind=kind;CARRY.init=true;CARRY.travel=0;CARRY.hasGoal=false;CARRY.far=false;CARRY.panX=CARRY.panY=0;CARRY.dropAt=0;
  if(!mem.carryHint&&kind){mem.carryHint=1;setTimeout(()=>toast('👆 Slide your finger to where you want '+(kind==='job'?'him':'them')+'. Push to the screen edge to carry further.'),700);}}
@@ -6523,7 +6523,7 @@ function carryPan(dt){CARRY.panX=CARRY.panY=0;const job=KS.mode==='held'&&SPACE.
  if(py>H-bz)ey=-(py-(H-bz))/bz;else if(CARRY.far||py<H*.2)ey=CARRY.far?.85:(1-py/(H*.2))*.8;
  ex=clamp(ex,-1,1);ey=clamp(ey,-1,1);carryGlow(ex,-ey);if(!ex&&!ey)return false;
  const sp=(5+controls.r*1.05)*dt,az=controls.az;const rx=Math.cos(az),rz=-Math.sin(az),fx=-Math.sin(az),fz=-Math.cos(az);
- const t=controls.target;let nx=t.x+(rx*ex+fx*ey)*sp,nz=t.z+(rz*ex+fz*ey)*sp;const r=Math.hypot(nx,nz),lim=WR-2;if(r>lim){nx*=lim/r;nz*=lim/r;}
+ const t=controls.target;let nx=t.x+(rx*ex+fx*ey)*sp,nz=t.z+(rz*ex+fz*ey)*sp;const r=Math.hypot(nx,nz),lim=WR-2;if(r>lim){const q9={x:nx,z:nz};if(bchView(q9)){nx=q9.x;nz=q9.z;}else{nx*=lim/r;nz*=lim/r;}}
  t.x=nx;t.z=nz;t.y+=(gY(nx,nz)+1-t.y)*Math.min(1,dt*4);CARRY.panX=ex;CARRY.panY=ey;return true;}
 function carryAfterCam(){if(!CARRY.on||(!CARRY.panX&&!CARRY.panY))return;camera.updateMatrixWorld();
  if(NH.o)moveNpcHold(CARRY.px,CARRY.py);else if(OH.o||OH.home)moveObjHold(CARRY.px,CARRY.py);else if(KS.mode==='held')moveHold(CARRY.px,CARRY.py);}
@@ -6570,7 +6570,7 @@ function startNpcHold0(o){if(NH.o&&NH.o!==o)releaseNpcHold();NH.o=o;npcUnsettle(
  o.curA=null;playObj(o,'flail');sfx('whoosh',.5);userAct();stat('lifts');
  if(Math.random()<.4)npcSay(o,pick(HELD_LINES.pick),2.6);villagerFaith(o);o.spec.awe=clamp((o.spec.awe||0)+8,0,100);jobWitness(o,'pick');setTimeout(()=>npcWitnessX(o.g.position,'lift',o),300);}
 function moveNpcHoldOld(px,py){const o=NH.o;if(!o||!o.alive){NH.o=null;return;}ndc.set(px/innerWidth*2-1,-(py/innerHeight)*2+1);ray.setFromCamera(ndc,camera);const p=new THREE.Vector3();if(!ray.ray.intersectPlane(NH.plane,p))return;
- const r=Math.hypot(p.x,p.z);if(r>WR){p.x*=WR/r;p.z*=WR/r;}const h=npcNeckH(o),gy=gY(p.x,p.z);p.y=clamp(p.y,gy+h+.12,gy+h+7);NH.tgt.copy(p);
+ bchHold(p,WR);const h=npcNeckH(o),gy=gY(p.x,p.z);p.y=clamp(p.y,gy+h+.12,gy+h+7);NH.tgt.copy(p);
  const now=performance.now();NH.hist.push({t:now,p:p.clone()});while(NH.hist.length>2&&now-NH.hist[0].t>220)NH.hist.shift();}
 function releaseNpcHoldNow(){const o=NH.o;NH.o=null;if(!o||!o.alive||!o.held)return;const v=NH.gv.clone().multiplyScalar(.3);const now=performance.now();const last=NH.hist[NH.hist.length-1];
  if(last&&now-last.t<110){let s0=NH.hist[0];for(const q of NH.hist){if(last.t-q.t<=100){s0=q;break;}}const dtt=(last.t-s0.t)/1000;if(dtt>.016)v.addScaledVector(last.p.clone().sub(s0.p).divideScalar(dtt),.65);}else v.multiplyScalar(.4);
@@ -6599,7 +6599,7 @@ function npcPhys(o,dt){const p=o.g.position;const h=npcNeckH(o);
   if(Math.random()<dt*.12)npcSay(o,pick(HELD_LINES.hang),2.2);return;}
  if(o.air){const a=o.air;a.v.y-=13*dt;p.addScaledVector(a.v,dt);
   if(a.thrown){o.g.rotation.x+=a.sx*dt;o.g.rotation.z+=a.sz*dt;}else{o.g.rotation.x*=Math.pow(.02,dt);o.g.rotation.z*=Math.pow(.02,dt);}
-  const r=Math.hypot(p.x,p.z);if(r>WR-.3){const k=(WR-.3)/r;p.x*=k;p.z*=k;const nx=p.x/r,nz=p.z/r,dv=a.v.x*nx+a.v.z*nz;if(dv>0){a.v.x-=nx*dv*1.5;a.v.z-=nz*dv*1.5;}}
+  const r=Math.hypot(p.x,p.z);if(BCH.ok&&bchU(p.x,p.z)>WR*.6){if(r>WR&&bchHold(p,WR)){a.v.x*=-.3;a.v.z*=-.3;}if(p.y<COAST.y+.1&&a.v.y<0&&bchSea(p.x,p.z)){bchFall(o);return;}}else if(r>WR-.3){const k=(WR-.3)/r;p.x*=k;p.z*=k;const nx=p.x/r,nz=p.z/r,dv=a.v.x*nx+a.v.z*nz;if(dv>0){a.v.x-=nx*dv*1.5;a.v.z-=nz*dv*1.5;}}
   const pd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const ld=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z);const inLk=ld<LAKE.r*.95;const inPond=pd<(POND.rEff||POND.r)*.9||inLk;const gy=inLk?LAKE.m.position.y-.35:inPond?POND.pos.y-.35:gY(p.x,p.z);
   if(p.y<=gy&&a.v.y<0){const impact=a.v.length();
    if(inPond){for(let i=0;i<18;i++)emit('drop',new THREE.Vector3(p.x,POND.pos.y+.1,p.z),new THREE.Vector3(Rn(-2,2),Rn(2,4.5),Rn(-2,2)),Rn(.6,1.1),.08,'#bfe4ff',0,.97);sfx('splash');

@@ -10,7 +10,7 @@ function bdySize(o){const g=o.g,k=(o.size?o.size.y:1)*1000+(g.scale.x||1);if(o._
  else{const ry=g.rotation.y,rx=g.rotation.x,rz=g.rotation.z;g.rotation.set(0,0,0);g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);g.rotation.set(rx,ry,rz);g.updateMatrixWorld(true);
   const p=g.position,w=Math.min((b.max.x-b.min.x)/2,3),l=Math.min((b.max.z-b.min.z)/2,4);if(isFinite(w+l)&&w>0){const w2=w*.72,l2=l*.86;if(l2>=w2){r=clamp(w2,.1,1.4);h=Math.max(0,l2-r);}else r=clamp((w2+l2)/2,.1,1.4);c=clamp((b.max.z+b.min.z)/2-p.z,-l,l);}else r=clamp((o.radius||.4)*.6,.1,1.2);}
  return o.__bs={k,r,h,c};}
-function bdyIn(o){if(!o.alive||o.dying>0||o.held||o.air||o.oheld||o.oair||o.carried||o.downT||KS.riding===o||!o.g||o.g.visible===false)return false;
+function bdyIn(o){if(!o.alive||o.__sea||o.dying>0||o.held||o.air||o.oheld||o.oair||o.carried||o.downT||KS.riding===o||!o.g||o.g.visible===false)return false;
  if(o.person)return o.spec.role!=='baby'&&!o.__hid;if(!o.move||o.move==='none'||o.move==='fly'||o.move==='swim'||o.spec.edible||o.spec.visitorHold)return false;return !(OWNS.ride&&OWNS.ride.has(o.id));}
 /* two who are meant to be close: hugging, fighting, carrying, one bed */
 function bdyClose(a,b){if(a.__pair&&a.__pair===b.__pair)return true;if(OWNS.ride&&(OWNS.ride.has(a.id)||OWNS.ride.has(b.id)))return true;return (a.lifeAnim==='lie'&&b.lifeAnim==='lie')||(a.__hold===b||b.__hold===a);}
@@ -44,7 +44,7 @@ function bdyThings(b){const o=b.o;if(!o||b.fix)return;if(o.person)return;const p
 function bdySolve(dt){if(BDY.off||!OBJ.list.length)return;BDY.f++;bdyFill();const L=BDY.L;BDY.n=L.length;
  for(let pass=0;pass<2;pass++){for(const b of BDY.big)for(const q of L){if(q===b||(q.r+q.h>1.2&&q.i<b.i))continue;bdyPair(b,q,dt);}
   for(const b of L){if(b.r+b.h>1.2)continue;const cx=Math.floor(b.p.x/2),cz=Math.floor(b.p.z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const q=BDY.cell.get((cx+i+4096)*8192+cz+j+4096);if(q)for(const c of q)if(c.i>b.i)bdyPair(b,c,dt);}}}
- for(const b of L){bdyThings(b);const o=b.o;if(o){if(o.move!=='none'&&(b.hit||b.h)){const r=Math.hypot(b.p.x,b.p.z);if(r>WR){b.p.x*=WR/r;b.p.z*=WR/r;}}bdyStuck(b,o,dt);o.__px=b.p.x;o.__pz=b.p.z;}else{b.px=b.p.x;b.pz=b.p.z;}}}
+ for(const b of L){bdyThings(b);const o=b.o;if(o){if(o.move!=='none'&&(b.hit||b.h)){bchFix(b.p,!b.o);}bdyStuck(b,o,dt);o.__px=b.p.x;o.__pz=b.p.z;}else{b.px=b.p.x;b.pz=b.p.z;}}}
 /* walking, and getting nowhere? then stop, and think again */
 function bdyStuck(b,o,dt){if(o._slow&&o._ld>0)return;if(!o.moving||!o.target||o.hostile||o.__ev&&o.__ev.crowd){o.__go=1;return;}const want=(o.curSpeed||0)*dt;if(want<.0015){return;}
  const gone=o.__px==null?want:Math.hypot(b.p.x-o.__px,b.p.z-o.__pz);o.__go=(o.__go==null?1:o.__go)+(Math.min(1.2,gone/want)-(o.__go==null?1:o.__go))*Math.min(1,dt*4);if(o.__go>.3)return;
@@ -57,7 +57,7 @@ function bdyStuck(b,o,dt){if(o._slow&&o._ld>0)return;if(!o.moving||!o.target||o.
 }
 function bdyVia(o,x,z,sec){BDY.stat.round++;if(o.person){const N=o.__nav||(o.__nav={t:T,x:0,z:0,wp:null,until:0,n:0});N.wp={x,z};N.until=T+sec;N.t=T;}else o.__via={x,z,t:T+sec};}
 function bdyRound(o,p,t,cx,cz,R){const a0=Math.atan2(p.x-cx,p.z-cz),at=Math.atan2(t.x-cx,t.z-cz),df=wrapA(at-a0);let s=Math.abs(df)>2.6?-1:Math.sign(df)||-1;if(o.__tries%3===2)s=-s;   // head on: keep to the right; otherwise the shorter way
- for(const k of [s,-s]){const a=a0+k*1.15,x=cx+Math.sin(a)*R,z=cz+Math.cos(a)*R;if(Math.hypot(x,z)>WR-.5||plcWet(x,z,.2))continue;let bad=false;for(const c of colNear(solidObstacles(),x,z))if((c.x-x)**2+(c.z-z)**2<(c.r+.2)**2){bad=true;break;}if(!bad){bdyVia(o,x,z,2.6);return;}}}
+ for(const k of [s,-s]){const a=a0+k*1.15,x=cx+Math.sin(a)*R,z=cz+Math.cos(a)*R;if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.25))||plcWet(x,z,.2))continue;let bad=false;for(const c of colNear(solidObstacles(),x,z))if((c.x-x)**2+(c.z-z)**2<(c.r+.2)**2){bad=true;break;}if(!bad){bdyVia(o,x,z,2.6);return;}}}
 {const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);try{bdySolve(Math.min(dt,.1));}catch(e){if(!BDY.bad){BDY.bad=1;softErr('bodies',e);}}return r;};}
 /* standing and looking for a moment instead of pushing: the legs stop too */
 {const _nw=npcWalk;npcWalk=function(o,p,d,dist,dt){if(o.__wait>T){o._v=0;const dy=wrapA(Math.atan2(d.x,d.z)-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*2.5);o._bt=T;return 0;}return _nw.apply(this,arguments);};}

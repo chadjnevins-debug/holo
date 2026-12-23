@@ -312,7 +312,7 @@ function finishAction(){const a=KS.cur;KS.cur=null;if(!a)return;if(a.t==='gestur
 function processQueue(dt){
  if(!KS.cur){if(!KS.queue.length)return;KS.cur=KS.queue.shift();startAction(KS.cur);}
  const a=KS.cur;if(!a)return;a.el+=dt;
- if(a.t==='walk'){const tx=typeof a.x==='function'?a.x():a.x,tz=typeof a.z==='function'?a.z():a.z;const dx=tx-KS.pos.x,dz=tz-KS.pos.z;const dist=Math.hypot(dx,dz);if(dist<a.stop||a.el>30){finishAction();return;}
+ if(a.t==='walk'){const tx=typeof a.x==='function'?a.x():a.x,tz=typeof a.z==='function'?a.z():a.z;const dx=tx-KS.pos.x,dz=tz-KS.pos.z;const dist=Math.hypot(dx,dz);if(dist<a.stop||a.el>(a.lim||(a.lim=Math.max(30,dist*.9+8)))){finishAction();return;}
   if(a.bestD==null||dist<a.bestD-.15||(KS.pos.x-a.bx)**2+(KS.pos.z-a.bz)**2>.36){a.bestD=dist;a.bestT=a.el;a.bx=KS.pos.x;a.bz=KS.pos.z;}else if(a.el-a.bestT>2.2){finishAction();return;} // stuck against something: give up
   KS.walking=true;KS.run=(a.run||dist>7)&&!KS.bundle;KS.yawT=Math.atan2(dx,dz);const turn=Math.abs(wrapA(KS.yawT-KS.yaw));const spd=(KS.run?2.9:1.1)*((S.health<45||T<(KS.limpUntil||0))?.62:1);const want=(turn>1.2?.25:turn>.6?.6:1)*spd*Math.min(1,.35+dist/1.1);KS.spdCur=(KS.spdCur||0)+(want-(KS.spdCur||0))*Math.min(1,dt*(want>(KS.spdCur||0)?3.2:5));const sp=Math.min(dist,KS.spdCur*dt);{const dv={x:dx/dist,z:dz/dist};if(dist>.6)steerAround(KS.pos,dv,.3,{x:tx,z:tz});KS.pos.x+=dv.x*sp;KS.pos.z+=dv.z*sp;}
   if(AN.cur&&(AN.key==='Walk_Loop'||AN.key==='Jog_Fwd_Loop'))AN.cur.timeScale=clamp(KS.spdCur/(AN.key==='Jog_Fwd_Loop'?2.7:.9),.45,1.6);

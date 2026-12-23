@@ -410,7 +410,7 @@ function updJob(dt){try{collideJob();}catch(e){}
  CH.mixer.update(dt);
  for(const k of OVB){const b=CH.bones[k];if(b)(CH.ovc[k]||(CH.ovc[k]=new THREE.Quaternion())).copy(b.quaternion);}
  if((KS.mode==='normal'||KS.mode==='fallen')&&!KS.riding){KS.yaw+=wrapA(KS.yawT-KS.yaw)*Math.min(1,dt*(KS.walking?6:3));KS.tx*=Math.exp(-dt*6);KS.tz*=Math.exp(-dt*6);const dz=T<(KS.dizzyUntil||0)?Math.sin(T*2.4)*.05:0;
-  {let wy=null;try{wy=jobWater(dt);}catch(e){}K.anchor.position.set(KS.pos.x,wy!=null?wy:gY(KS.pos.x,KS.pos.z),KS.pos.z);K.swing.rotation.set(KS.tx+(KS.swimming?(KS.swPitch||0):0),0,KS.tz+dz);K.root.position.y=0;}}
+  {let wy=null;try{wy=jobWater(dt);}catch(e){}K.anchor.position.set(KS.pos.x,wy!=null?wy:gY(KS.pos.x,KS.pos.z),KS.pos.z);if(KS.swimming&&KS.swPitch){const q9=KS._swx||(KS._swx=new THREE.Vector3());q9.set(Math.cos(KS.yaw),0,-Math.sin(KS.yaw));K.swing.quaternion.setFromAxisAngle(q9,KS.swPitch);}else K.swing.rotation.set(KS.tx,0,KS.tz+dz);K.root.position.y=0;}}
  if(KS.riding)K.root.position.y=0;
  else if(KS.base==='sit'&&KS.seatH&&KS.mode==='normal')K.root.position.y=KS.seatH-BENCH.h;
  K.root.rotation.y=KS.yaw;

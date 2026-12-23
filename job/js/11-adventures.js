@@ -163,7 +163,7 @@ function freeBtnInit(){if(FREECAM.btn)return;const b=document.createElement('but
 function freeGround(px,py){setNDC(px,py);const d=ray.ray.direction,o=ray.ray.origin;const y=controls.target.y-1;if(d.y>-.02)return null;const t=(y-o.y)/d.y;if(!(t>0))return null;return new THREE.Vector3(o.x+d.x*t,y,o.z+d.z*t);}
 function freePan(px,py,dx,dy,now){const a=freeGround(px-dx,py-dy),b=freeGround(px,py);if(!a||!b)return;let mx=a.x-b.x,mz=a.z-b.z;const m=Math.hypot(mx,mz),cap=Math.max(2,controls.r*.6);if(m>cap){mx*=cap/m;mz*=cap/m;}
  const t=controls.target;t.x+=mx;t.z+=mz;freeClamp();const dtm=clamp(now-(FREECAM.lt||now-16),6,60);FREECAM.lt=now;FREECAM.pv.x=FREECAM.pv.x*.35+mx/dtm*1000*.65;FREECAM.pv.z=FREECAM.pv.z*.35+mz/dtm*1000*.65;FREECAM.pv.y=now;}
-function freeClamp(){const t=controls.target,r=Math.hypot(t.x,t.z),lim=Math.max(WR+4,Math.hypot(KS.pos.x,KS.pos.z)+10);if(r>lim){t.x*=lim/r;t.z*=lim/r;}}
+function freeClamp(){const t=controls.target,r=Math.hypot(t.x,t.z),lim=Math.max(WR+4,Math.hypot(KS.pos.x,KS.pos.z)+10);if(r>lim&&!bchView(t)){t.x*=lim/r;t.z*=lim/r;}}
 function freeRelease(){if(performance.now()-(FREECAM.pv.y||0)>90){FREECAM.pv.set(0,0,0);}}
 function freeTick(dt){if(!freeActive())return false;const v=FREECAM.pv;if(!downInfo&&(Math.abs(v.x)+Math.abs(v.z))>.05){const t=controls.target;t.x+=v.x*dt;t.z+=v.z*dt;freeClamp();const k=Math.pow(.04,dt);v.x*=k;v.z*=k;}
  const t=controls.target;t.y+=(gY(t.x,t.z)+1-t.y)*Math.min(1,dt*3);return true;}
@@ -214,7 +214,7 @@ function townLevelUp(){const t=town();t.lv++;t.since=NOW();const L=TOWN_LV[t.lv]
  addNews(L.i,'The camp has grown into a '+L.n.toLowerCase()+'. '+L.msg);addEvent('The settlement grew into a '+L.n.toLowerCase()+'. '+L.msg);try{addMajor('The camp became a '+L.n.toLowerCase()+'.');}catch(e){}
  try{scoreSting('fanfare');}catch(e){}note(L.i+' The camp is now a '+L.n.toLowerCase()+'.');
  const c=CAMP.pos;for(let i=0;i<70;i++)emit('spark',new THREE.Vector3(c.x+Rn(-3,3),gY(c.x,c.z)+Rn(2,5),c.z+Rn(-3,3)),new THREE.Vector3(Rn(-3,3),Rn(1,5),Rn(-3,3)),Rn(1,2.2),Rn(.06,.12),pick(['#ffd27a','#ff8fb0','#8fd3ff','#b7ff8f','#ffffff']),0,.96);
- for(const o of people()){if(!o.life||o.held||o.air||o.life.act==='sleep')continue;npcLeave(o);if(o.seated)o.seated=false;o.forcePlan='dance';o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(.5,3);}
+ for(const o of people()){if(!o.life||o.held||o.air||o.life.act==='sleep'||o.life.act==='sail')continue;npcLeave(o);if(o.seated)o.seated=false;o.forcePlan='dance';o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(.5,3);}
  setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping)say(pick(['Look at this place. It\'s really becoming something.','A '+L.n.toLowerCase()+'. Huh. When did that happen?','We built this. All of us.']));},2500);
  setTimeout(()=>townNewcomer('Word spread that a '+L.n.toLowerCase()+' had grown here.'),9000);}
 function townBanner(L){let b=document.getElementById('lvBanner');if(!b){b=document.createElement('div');b.id='lvBanner';document.body.appendChild(b);}

@@ -241,8 +241,8 @@ function jobWater(dt){const p=KS.pos;const d=LAKE.frozen?0:waterDepthAt(p.x,p.z)
  if(!KS.swimming){if(LAKE.frozen&&inLake(p.x,p.z)&&KS.mode==='normal'){KS.onIce=true;return LAKE.m.position.y+.04;}KS.onIce=false;return null;}
  const surf=LAKE.m.position.y,bot=gY(p.x,p.z);const moving=KS.walking;KS.swP=(KS.swP||0)+((moving?1:.25)-(KS.swP||0))*Math.min(1,dt*2.5);
  let dv=0;if(KS.diveT){const e=T-KS.diveT;dv=e<.8?e/.8:e<5.5?1:e<6.6?1-(e-5.5)/1.1:0;if(e>6.6){KS.diveT=0;if(chatterOK()&&Math.random()<.7)say(pick(SWIM_LINES.up));}if(dv>.5&&Math.random()<dt*6)emit('drop',headWorld(),new THREE.Vector3(Rn(-.1,.1),Rn(.6,1.2),Rn(-.1,.1)),Rn(.8,1.4),.06,'#e8f7ff',0,1.02);}
- const ySurf=surf-lerp(1.3,.16,KS.swP),yDive=Math.max(bot+.35,surf-2.4);const y=lerp(ySurf,yDive,dv);
- KS.swPitch=lerp(.18+KS.swP*1.15,1.45,dv);return y;}
+ const ySurf=surf-lerp(.36,.05,KS.swP),yDive=Math.max(bot+.35,surf-2.4);const y=lerp(ySurf,yDive,dv);
+ KS.swPitch=lerp(.02+KS.swP*.08,1.05,dv);return y;}
 function jobDive(){if(!KS.swimming||KS.diveT)return false;KS.diveT=T;if(chatterOK())say(pick(SWIM_LINES.dive));stat('dives');return true;}
 /* ---------- the high hills: carry him to a far top ---------- */
 function mountainAt(x,z){for(const m of MTNS){if(Math.hypot(x-m.x,z-m.z)<m.R*.85)return m;}return null;}

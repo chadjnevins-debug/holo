@@ -297,7 +297,7 @@ function updObjects(dt0){
   if(o.move!=='swim'&&o.move!=='fly'&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
    if(!o.person)critApart(o,p);if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
    if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0)continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
-  const r=Math.hypot(p.x,p.z);if(r>WR){p.x*=WR/r;p.z*=WR/r;}
+  if(!o.__sea)bchFix(p);
   if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
   else if(o.move==='fly'){p.y=lerp(p.y,gY(p.x,p.z)+(o.hostile&&dJob<3?1.4:2.6)+Math.sin(T*1.5+o.id)*.3,Math.min(1,dt*2));}
   else p.y=(p.x===o._hx&&p.z===o._hz&&RT<o._ht)?o._hy:(o._hx=p.x,o._hz=p.z,o._ht=RT+.5,o._hy=gY(p.x,p.z));   // whoever has not stirred stands on the ground they stood on a moment ago
