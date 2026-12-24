@@ -1174,7 +1174,7 @@ function heartPrompt(){const h=heartOf();const f=(k,t)=>h[k].length?t+': '+h[k].
 // how he feels about people moves with what happens between them
 {const _uo12=useObject;useObject=function(o,how){const r=_uo12(o,how);try{if(o&&o.person&&/talk|hug|play|romance|kiss|gift/.test(how||''))jfeelShift(o,how==='talk'?.8:2);if(o&&o.person&&/punch|attack|fight|shove/.test(how||''))jfeelShift(o,-6,'they fought');}catch(e){}return r;};}
 // he acts on it: goes to the people he loves, avoids the ones he can't stand, visits the graves of the ones he lost
-function heartAct(){const ps=people().filter(o=>o.life&&!o.held&&!o.air&&o.life.act!=='sleep'&&!o.spec.visitor);const near=o=>Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z);
+function heartAct(){const ps=people().filter(o=>o.life&&!o.held&&!o.air&&!o.__sea&&o.life.act!=='sleep'&&!o.spec.visitor);const near=o=>Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z);
  const foe=ps.filter(o=>jfeel(o)<=-30&&near(o)<5).sort((a,b)=>near(a)-near(b))[0];
  if(foe){const dx=KS.pos.x-foe.g.position.x,dz=KS.pos.z-foe.g.position.z,d=Math.hypot(dx,dz)||1;const tx=KS.pos.x+dx/d*6,tz=KS.pos.z+dz/d*6;if(Math.hypot(tx,tz)<WR-2){Q(...toStand(),A.fn(()=>{facePoint(foe.g.position);if(chatterOK())think('😠',pick(['Not him. Not today.','I can\'t even look at '+foe.spec.name+'.','Walk away. Just walk away.','If '+foe.spec.name+' says one word to me…']));}),A.g('shake'),A.walk(tx,tz,.2));return true;}}
  const dead=graves().filter(g=>g.name&&(g.loved||(g.rel&&/wife|husband|son|daughter|partner|mother|father|friend/i.test(g.rel)))&&NOW()-(g.t||0)<30*864e5&&NOW()-(g.visited||0)>864e5);
@@ -1765,12 +1765,12 @@ Object.assign(NEWG,{
  shoulders:(B,el,w,v)=>{for(const [u,l,sd] of [['upperarm_r','lowerarm_r',v.side],['upperarm_l','lowerarm_l',v.lside]]){aimBone(B[u],CH.axis[u],v.up.clone().multiplyScalar(.85).add(sd.clone().multiplyScalar(.45)).add(v.fwd.clone().multiplyScalar(.12)),w);aimBone(B[l],CH.axis[l],v.up.clone().multiplyScalar(.35).add(sd.clone().multiplyScalar(-.75)).add(v.fwd.clone().multiplyScalar(.3)),w);}},
  cradle:(B,el,w,v)=>{const r=Math.sin(el*1.4)*.05;aimBone(B.upperarm_r,CH.axis.upperarm_r,v.fwd.clone().multiplyScalar(.55).add(v.up.clone().multiplyScalar(-.75)).add(v.side.clone().multiplyScalar(.2)),w);aimBone(B.lowerarm_r,CH.axis.lowerarm_r,v.lside.clone().multiplyScalar(.85).add(v.fwd.clone().multiplyScalar(.35)).add(v.up.clone().multiplyScalar(.12+r)),w);
   aimBone(B.upperarm_l,CH.axis.upperarm_l,v.fwd.clone().multiplyScalar(.55).add(v.up.clone().multiplyScalar(-.7)).add(v.lside.clone().multiplyScalar(.25)),w);aimBone(B.lowerarm_l,CH.axis.lowerarm_l,v.side.clone().multiplyScalar(.85).add(v.fwd.clone().multiplyScalar(.4)).add(v.up.clone().multiplyScalar(.2-r)),w);rotWorld(B.Head,v.right,.35*w);}});
-function jcarryCands(){return people().filter(o=>(isKid(o)||isBaby(o))&&o.alive&&!(o.life&&o.life.act==='sleep')&&!o.held&&!o.air&&!o.__pair&&!o.__story&&!o.carried&&!o.__ev&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<20&&(()=>{try{return jfeel(o)>=0;}catch(e){return true;}})());}
+function jcarryCands(){return people().filter(o=>(isKid(o)||isBaby(o))&&o.alive&&!(o.life&&/^(sleep|sail)$/.test(o.life.act||''))&&!o.__sea&&!o.__wet&&!o.held&&!o.air&&!o.__pair&&!o.__story&&!o.carried&&!o.__ev&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<20&&(()=>{try{return jfeel(o)>=0;}catch(e){return true;}})());}
 function jcarryPick(){const c=jcarryCands();if(!c.length)return null;c.sort((a,b)=>{const own=o=>/son|daughter/i.test(o.spec.relationship||'')?40:0;return (jfeel(b)+own(b))-(jfeel(a)+own(a));});return c[0];}
 function jcarryAct(target){const o=target||jcarryPick();if(!o||JCARRY.o)return false;const baby=isBaby(o);const p=o.g.position;
  const away=()=>{const a=Math.random()*TAU,r=Rn(3,6);return [KS.pos.x+Math.sin(a)*r,KS.pos.z+Math.cos(a)*r];};const [x1,z1]=away(),[x2,z2]=away();
  Q(...toStand(),A.walk(p.x+.55,p.z+.35,.35),A.fn(()=>{if(!jcarryStart(o))setTimeout(()=>clearQ(),0);}),A.wait(1),A.walk(x1,z1,.3),A.wait(baby?3:1.5),A.walk(x2,z2,.3),A.wait(baby?4:2),A.fn(()=>jcarryEnd(true)));return true;}
-function jcarryStart(o){if(!o||!o.alive||o.held||o.air||JCARRY.o)return false;try{npcLeave(o);}catch(e){}o.carried=true;o.target=null;if(o.life){o.life.act='carried';o.life.stage='do';o.life.label=isBaby(o)?'in '+heirName()+'\'s arms':'riding on '+heirName()+'\'s shoulders';}
+function jcarryStart(o){if(!o||!o.alive||o.held||o.air||JCARRY.o||o.__sea||o.__wet||Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)>3.2)return false;try{npcLeave(o);}catch(e){}o.carried=true;o.target=null;if(o.life){o.life.act='carried';o.life.stage='do';o.life.label=isBaby(o)?'in '+heirName()+'\'s arms':'riding on '+heirName()+'\'s shoulders';}
  JCARRY.o=o;JCARRY.mode=isBaby(o)?'cradle':'shoulders';JCARRY.t=T;JCARRY.w=0;o.lifeAnim='sit';try{playObj(o,'sit');}catch(e){}
  const kid=JCARRY.mode==='shoulders';say(pick(kid?['Up you go!','Hold on tight.','Ready? Up!']:['Hey, little one.','Come here, tiny.','Shh. I\'ve got you.']));
  setTimeout(()=>{try{if(JCARRY.o===o)npcSay(o,pick(kid?['Higher! Higher!','I can see everything!','Giddy-up!','Don\'t drop me!']:['Hee hee!','Ba!','Goo.']),2.4,true);}catch(e){}},1400);
@@ -6654,12 +6654,12 @@ function npcPhys(o,dt){const p=o.g.position;const h=npcNeckH(o);
  if(o.air){const a=o.air;a.v.y-=13*dt;p.addScaledVector(a.v,dt);
   if(a.thrown){o.g.rotation.x+=a.sx*dt;o.g.rotation.z+=a.sz*dt;}else{o.g.rotation.x*=Math.pow(.02,dt);o.g.rotation.z*=Math.pow(.02,dt);}
   const r=Math.hypot(p.x,p.z);if(BCH.ok&&bchU(p.x,p.z)>WR*.6){if(r>WR&&bchHold(p,WR)){a.v.x*=-.3;a.v.z*=-.3;}if(p.y<COAST.y+.1&&a.v.y<0&&bchSea(p.x,p.z)){bchFall(o);return;}}else if(r>WR-.3){const k=(WR-.3)/r;p.x*=k;p.z*=k;const nx=p.x/r,nz=p.z/r,dv=a.v.x*nx+a.v.z*nz;if(dv>0){a.v.x-=nx*dv*1.5;a.v.z-=nz*dv*1.5;}}
-  const pd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const ld=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z);const inLk=ld<LAKE.r*.95;const inPond=pd<(POND.rEff||POND.r)*.9||inLk;const gy=inLk?LAKE.m.position.y-.35:inPond?POND.pos.y-.35:gY(p.x,p.z);
+  const pd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const ld=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z);const icy=wetIce(p.x,p.z);const inLk=icy==null&&ld<LAKE.r*.95;const inPond=icy==null&&(pd<(POND.rEff||POND.r)*.9||inLk);const gy=icy!=null?icy:inLk?LAKE.m.position.y-.35:inPond?POND.pos.y-.35:gY(p.x,p.z);
   if(p.y<=gy&&a.v.y<0){const impact=a.v.length();
-   if(inPond){for(let i=0;i<18;i++)emit('drop',new THREE.Vector3(p.x,POND.pos.y+.1,p.z),new THREE.Vector3(Rn(-2,2),Rn(2,4.5),Rn(-2,2)),Rn(.6,1.1),.08,'#bfe4ff',0,.97);sfx('splash');
+   if(inPond){for(let i=0;i<18;i++)emit('drop',new THREE.Vector3(p.x,POND.pos.y+.1,p.z),new THREE.Vector3(Rn(-2,2),Rn(2,4.5),Rn(-2,2)),Rn(.6,1.1),.08,'#bfe4ff',0,.97);sfx('splash');if(wetFall(o))return;
     const W0=inLk?LAKE.pos:POND.pos,WR0=inLk?LAKE.r:(POND.rEff||POND.r);const d=new THREE.Vector3(p.x-W0.x,0,p.z-W0.z);if(d.lengthSq()<.01)d.set(1,0,0);d.setLength(WR0+.5);p.x=W0.x+d.x;p.z=W0.z+d.z;
     npcResume(o,3);npcSay(o,pick(HELD_LINES.wet),2.6);stat('splashes');return;}
-   p.y=gy;o.air=null;o.g.rotation.x=0;o.g.rotation.z=0;
+   p.y=gy;o.air=null;o.g.rotation.x=0;o.g.rotation.z=0;if(icy!=null)wetLand(o);
    if(impact<5.2&&!a.thrown){npcResume(o);npcSay(o,pick(HELD_LINES.soft),2.6);o.spec.faith=clamp((o.spec.faith||0)+2,-100,100);return;}
    dust(new THREE.Vector3(p.x,gy,p.z),impact>8?14:7);sfx('thud',clamp(impact/9,.3,1));
    const dmg=Math.max(0,impact-12)*7;if(dmg>0){damageObj(o,dmg,'fall');if(!o.alive||o.dying>0){addEvent(npcName(o)+' was thrown by the god and did not get up.');stat('hardLandings');return;}}

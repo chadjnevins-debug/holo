@@ -20,7 +20,7 @@ function crwReady(){if(CRW.ok)return true;if(!CRW.on||CRW.bad)return false;try{i
 // someone the game builds itself (not Job in another body, not a ready-made model)
 function crwIs(o){return !!(o&&o.person&&o.human&&o.g&&o.spec&&!o.spec.model&&!o.spec.incarnate);}
 // a real body at once, whatever the distance / a real body sooner than their distance alone would give them
-function crwMust(o){return !!(o.held||o.air||o.talking||o.carried||o.downT||o.dying>0||o.flash>0||KS.riding===o||o._crwNeed>RT);}
+function crwMust(o){return !!(o.held||o.air||o.talking||o.carried||o.__sea||o.__wet||o.downT||o.dying>0||o.flash>0||KS.riding===o||o._crwNeed>RT);}
 function crwWant(o){return !!(o.vpose||o.__pair||o.__story||o.hostile||o.__ev);}
 function crwNeed(o,secs){if(o&&crwIs(o)){o._crwNeed=RT+(secs||20);if(o._crw&&o.alive)crwWake(o);}}
 

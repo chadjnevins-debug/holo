@@ -8,7 +8,7 @@ function lvMem(){let m=mem.lv;if(!m||typeof m!=='object')m=mem.lv={n:NOW()+Rn(1.
 /* real time between deaths, for so many people */
 function lvGap(n){n=clamp(n,6,175);return 7*864e5/(n<=50?n/20:2.5+(n-50)*.033);}
 function lvNear(o){return kinRx.test(o.spec.relationship||'')||/lover|fianc|best friend/i.test(o.spec.relationship||'');}
-function lvCan(o){const s=o.spec;return !!(o.alive&&o.person&&!o.hostile&&!s.visitor&&!s.incarnate&&!s.storyTag&&!s.ill&&!isKid(o)&&!isBaby(o)&&s.age_stage!=='teen'&&!(o.dying>0));}
+function lvCan(o){const s=o.spec;return !!(o.alive&&o.person&&!o.hostile&&!o.__sea&&!s.visitor&&!s.incarnate&&!s.storyTag&&!s.ill&&!isKid(o)&&!isBaby(o)&&s.age_stage!=='teen'&&!(o.dying>0));}
 function lvHasLittleOne(o){const n=o.spec.name;return people().some(k=>isBaby(k)&&String(k.spec.relationship||'').includes(n));}
 function lvW(o){const s=o.spec,rel=String(s.relationship||'');if(s.due||lvHasLittleOne(o))return 0;let w=1;if(/^(wife|husband|partner|lover|fianc)/i.test(rel))w*=.15;else if(/^(son|daughter)$/i.test(rel))w*=.05;else if(/^(mother|father|sister|brother|best friend)$/i.test(rel))w*=.4;if(s.widow&&NOW()-s.widow.t<14*864e5)w*=.1;if((s.spared||0)>NOW())w*=.05;if(s.role==='doctor')w*=.4;return w;}
 function lvWho(L,f){let t=0;const W1=L.map(o=>{const w=Math.max(0,lvW(o)*(f?f(o):1));t+=w;return w;});if(!(t>0))return null;let r=Math.random()*t;for(let i=0;i<L.length;i++){r-=W1[i];if(r<=0&&W1[i]>0)return L[i];}return null;}
@@ -20,7 +20,7 @@ function lvBegin(now,force){const P=people().filter(lvCan);if(P.length<5&&!force
  if(k==='old'){s.ill={k,at:now+Rn(16,44)*H,how:'old age',care:0};text=nm+' is '+ageOf(o)+' and very tired. '+pick(['The family have started taking turns.','People lower their voices when they walk past the door.','It will not be long, they say.']);}
  else if(k==='ill'){s.ill={k,at:now+Rn(18,40)*H,how:pick(['a fever','a sickness of the lungs','a bad fever']),care:0};text=nm+' has come down with '+s.ill.how+', and it is not a small one.'+(people().some(q=>q.spec.role==='doctor')?'':' There is no doctor to send for.');}
  else{let how=pick(LV_ACC[s.role]||['a snake bite','a slip on the wet rocks','a chicken bone in the wrong place']);if(/cow/.test(how)&&!(typeof zooHerd==='function'&&zooHerd().some(a=>a.k==='cow')))how='a snake bite';s.ill={k,at:now+22e3,how,care:0};text='';}
- if(k!=='acc'){s.sickUntil=s.ill.at+6*H;s.ill.su=s.sickUntil;const l=o.life;if(l&&!o.held&&!o.air&&!o.__ev&&!o.__pair&&!o.carried&&!/^(sleep|nap|jail|arrest)$/.test(l.act||'')){try{npcLeave(o);}catch(e){}if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.with=null;l.wait=T+.5;o.target=null;o.moveAnim=null;}}if(text)try{drama(text,P.length<60||lvNear(o),k==='old'?'🕯️':'🤒');}catch(e){}LV.log=(LV.log||[]);LV.log.push([k,nm]);saveSoon();return o;}
+ if(k!=='acc'){s.sickUntil=s.ill.at+6*H;s.ill.su=s.sickUntil;const l=o.life;if(l&&!o.held&&!o.air&&!o.__ev&&!o.__pair&&!o.carried&&!o.__sea&&!/^(sleep|nap|jail|arrest)$/.test(l.act||'')){try{npcLeave(o);}catch(e){}if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.with=null;l.wait=T+.5;o.target=null;o.moveAnim=null;}}if(text)try{drama(text,P.length<60||lvNear(o),k==='old'?'🕯️':'🤒');}catch(e){}LV.log=(LV.log||[]);LV.log.push([k,nm]);saveSoon();return o;}
 /* ---------- the moment itself ---------- */
 {const _b=blood;blood=function(){if(LV.quiet)return;return _b.apply(this,arguments);};}
 {const _r=removeObj;removeObj=function(o,fx){if(o&&o.__stay){o.__stay=0;setTimeout(()=>{try{removeObj(o,false);}catch(e){}},9000);return;}return _r.call(this,o,fx);};}
@@ -53,7 +53,7 @@ function lvTick(){if(!running||RT<LV.t||RT<25)return;LV.t=RT+3;if(!WORLDOK.ready
  for(const o of people()){const s=o.spec,I=s.ill;if(!I)continue;
   if(I.k!=='acc'){const su=s.sickUntil||0;if(su<=now&&now<I.at){lvPull(o,su===0?'god':'doctor');continue;}
    if(I.su&&su<I.su-18e5){I.care=(I.care||0)+Math.max(1,Math.round((I.su-su)/(10*36e5)));s.sickUntil=I.su;if(I.k==='ill'&&I.care>=9){lvPull(o,'doctor');continue;}}}
-  if(o.held||o.air||o.__ev||o.carried){if(I.k==='acc')I.at=Math.max(I.at,now+4e3);continue;}
+  if(o.held||o.air||o.__ev||o.carried||o.__sea||o.__wet){if(I.k==='acc')I.at=Math.max(I.at,now+4e3);continue;}       // nor out on the water, in it, or on the ice
   if(I.k==='acc'&&!I.on){lvHurt(o,I);continue;}
   if(now<I.at)continue;const sl=o.life&&o.life.act==='sleep';if(I.k==='old'&&!sl&&now<I.at+10*36e5&&npcHear(o)>0&&routine().ph!=='night')continue;   // the old go in their sleep, or when nobody is watching
   if(Math.random()<lvOdds(I))lvPass(o,I);else lvPull(o,I.k==='old'?'':'doctor');}

@@ -29,7 +29,7 @@ function bchHold(p,lim){const r=Math.hypot(p.x,p.z);if(r<=lim)return false;const
 function bchView(t){if(!BCH.ok)return false;const u=bchU(t.x,t.z);if(u<WR*.6)return false;const v=bchV(t.x,t.z),V=Math.max(30,WR*.55),a=clamp(v,-V,V),b=Math.min(u,BCH.j1+48);if(a!==v||b!==u){const q=bchXZ(b,a);t.x=q.x;t.z=q.z;}return true;}
 const bchAt=o=>{const p=o.g.position;return Math.hypot(p.x,p.z)>WR-2&&bchIn(p.x,p.z);};
 /* is it a day for it */
-const bchCold=()=>WINTER||(W.snow||0)>.05;
+const bchCold=()=>(SEAS.cur?SEAS.cur==='winter':WINTER)||(W.snow||0)>.05;
 function bchOpen(asked){if(!BCH.ok||!running||S.dead)return false;if((W.rain||0)>(asked?.6:.25)||(W.snow||0)>(asked?.6:.15))return false;return asked||((W.night||0)<.3&&routine().ph!=='night');}
 
 /* ---------- what stands there ---------- */
@@ -80,7 +80,7 @@ function bchGo(o){const l=o.life,F=rtnFam(o).find(q=>bchAt(q)),at=F?bchV(F.g.pos
  // to the jetty by way of its foot, not through the water
  const p=o.g.position,far=bchU(p.x,p.z)<BCH.j0-1||Math.abs(bchV(p.x,p.z)-BCH.jv)>BCH.jw;l.via=k==='fish'&&far?1:0;const g=l.via?bchXZ(BCH.j0+.4,BCH.jv):s;plcGo(o,g.x,g.z,near?BCH_LAB[k]:'on the way to the beach',false);return true;}
 function bchDo(o){const l=o.life,s=l.b0||{},p=o.g.position,k=l.bk,d=Math.hypot(s.x-p.x,s.z-p.z);if(l.via){l.via=0;plcGo(o,s.x,s.z,BCH_LAB[k],false);l.stage='go';o.run=false;return;}
- if(d>2.2&&(l.tr=(l.tr||0)+1)<3){plcGo(o,s.x,s.z,l.label,false);l.stage='go';return;}l.tr=0;l.stage='do';l.label=BCH_LAB[k]||'at the beach';l.until=T+Rn(24,48);l.tk=T;if(s.fx!=null)o._yawT=Math.atan2(s.fx-p.x,s.fz-p.z);
+ if(d>2.2&&(l.tr=(l.tr||0)+1)<3){plcGo(o,s.x,s.z,l.label,false);l.stage='go';return;}if(d>6){npcLeave(o);l.tr=0;l.stage='idle';l.act=null;l.label='';l.wait=T+Rn(1,3);return;}l.tr=0;l.stage='do';l.label=BCH_LAB[k]||'at the beach';l.until=T+Rn(24,48);l.tk=T;if(s.fx!=null)o._yawT=Math.atan2(s.fx-p.x,s.fz-p.z);
  if(k==='sit'){const q=l.seat;if(q&&q.by===o){const f=-(CH.sitPelvisZ||0)+.04;p.x=q.p.x+Math.sin(q.yaw)*f;p.z=q.p.z+Math.cos(q.yaw)*f;o.g.rotation.y=q.yaw;o._yawT=null;o.lifeAnim='sit';o.seated=true;}else o.lifeAnim='crouch';}
  else if(k==='lie'){o.lifeAnim=va(o,'lie')||'crouch';o.lifeOnce=o.lifeAnim==='lie';l.until=T+Rn(40,70);}
  else if(k==='paddle'){o.lifeAnim=isKid(o)?pick(['dance','crouch','dance']):pick(['idle','fold','crouch']);l.until=T+Rn(12,22);}
@@ -101,7 +101,9 @@ const BCH_LEIS=/^(wander|explore|stroll|social|visit|play|kidplay|rest|alone|lea
 {const _ns=npcStart;npcStart=function(o){const r=_ns.apply(this,arguments);try{const l=o&&o.life;if(!l||l.stage!=='go')return r;if(l.act==='beach'){npcLeave(o);l.tr=0;if(!bchGo(o)){l.act='wander';const [a,b]=nearHome(o,2,7);plcGo(o,a,b,'wandering',false);}}else if(l.act==='sail'){l.act='wander';const [a,b]=nearHome(o,2,7);plcGo(o,a,b,'wandering',false);}}catch(e){softErr('beach start',e);try{o.life.act='wander';}catch(q){}}return r;};}
 {const _na=npcArrive;npcArrive=function(o){const l=o&&o.life,a=l&&l.act;if(a==='beach'||a==='sail'){try{if(a==='beach')bchDo(o);else bchCome(o);}catch(e){softErr('beach do',e);l.stage='do';l.until=T+2;}return;}return _na.apply(this,arguments);};}
 {const _nf=npcFinish;npcFinish=function(o){try{const l=o&&o.life;if(l&&l.act==='beach')bchDone(o);}catch(e){}return _nf.apply(this,arguments);};}
-{const _nl=npcLeave;npcLeave=function(o){if(o&&(o.__sea||o.life&&/^(beach|sail)$/.test(o.life.act||''))){if(o.__sea)o.__sea=null;o.seated=false;if(o.life)o.life.cas=null;}return _nl.apply(this,arguments);};}
+/* out on the water nobody is simply taken away by something else: who swims goes on swimming to the sand, and who is called off a boat that is out goes over the side (bchBoat sees to that) */
+{const _nl=npcLeave;npcLeave=function(o){if(o&&(o.__sea||o.life&&/^(beach|sail)$/.test(o.life.act||''))){const e=o.__sea;if(o.life)o.life.cas=null;
+  if(!(e&&o.alive&&!o.held&&!o.air&&!o.carried&&!(o.dying>0)&&(e.sw||(e.b&&(e.b.st==='sail'||e.b.st==='dock'))))){if(e)o.__sea=null;o.seated=false;}}return _nl.apply(this,arguments);};}
 {const _nt=npcTick;npcTick=function(o,dt){if(o&&o.__sea){o.target=null;o.moving=false;return true;}return _nt.apply(this,arguments);};}
 {const _tf=tFree;tFree=function(o){return _tf(o)&&!o.__sea&&o.life.act!=='sail';};}
 try{Object.assign(AMB_ACTWHY,{beach:'the sea does one good',sail:'to be out on the water'});}catch(e){}
@@ -117,19 +119,28 @@ function bchCall(L,job,asked){const b=BCH.boats.find(b=>b.st==='moored');if(!b)r
 function bchCome(o){const l=o.life,b=BCH.boats[l.boat],p=o.g.position;if(!b||b.st!=='call'){bchFree(o);return;}
  if(l.leg===0){const f=bchXZ(BCH.j0+.3,BCH.jv);if(Math.hypot(f.x-p.x,f.z-p.z)>3&&(l.tr=(l.tr||0)+1)<4){plcGo(o,f.x,f.z,l.label,false);l.stage='go';return;}l.leg=1;l.tr=0;const w=bchSpotOf(b,l.k);plcGo(o,w.x,w.z,l.label,false);l.stage='go';o.run=false;return;}
  const w=bchSpotOf(b,l.k);if(Math.hypot(w.x-p.x,w.z-p.z)>1.6&&(l.tr=(l.tr||0)+1)<4){plcGo(o,w.x,w.z,l.label,false);l.stage='go';o.run=false;return;}l.stage='do';l.until=T+400;l.label='waiting to go sailing'+l.nm;o._yawT=Math.atan2(b.x-p.x,b.z-p.z);o.lifeAnim='idle';}
-function bchFree(o,wait){const l=o.life;o.__sea=null;o.seated=false;if(!l)return;if(l.act==='sail'){npcLeave(o);l.act=null;l.stage='idle';l.wait=T+(wait||Rn(.6,2.5));}}
+function bchFree(o,wait){const l=o.life;o.__sea=null;o.seated=false;if(!l)return;if(l.act==='sail'){npcLeave(o);l.act=null;l.stage='idle';l.label='';l.wait=T+(wait||Rn(.6,2.5));}}
 const bchMine=(b,q)=>q&&q.alive&&!q.held&&!q.air&&!(q.dying>0)&&q.life&&q.life.act==='sail'&&q.life.boat===b.i;
+/* what each of them is doing, in words, follows who is really coming */
+function bchRelabel(b){for(const q of b.crew){const l=q.life;if(!l)continue;const w=b.crew.filter(x=>x!==q),n=bchNames(w)+(b.job?(w.length?' and ':'')+(S.name||'Job'):'');l.nm=n?' with '+n:'';l.with=w[0]||null;if(l.label)l.label=l.label.replace(/^(going sailing|waiting to go sailing|out sailing).*$/,'$1'+l.nm);}}
+/* somebody is no longer of the crew (called away, hurt, struck down, lifted out): at the jetty they just step off; out at sea they go over the side and swim, and the dead sink */
+function bchOff(b,q){const out=b.st==='sail'||b.st==='dock';q.__sea=null;q.seated=false;if(q.life&&/sailing/.test(q.life.label||''))q.life.label='';if(!out||q.held||q.air||q.carried)return;const p=q.g.position;
+ if(!q.alive||q.dying>0){bchDrops(p.x,p.z,10);p.y=Math.min(p.y,COAST.y-1);return;}if(bchSea(p.x,p.z))bchOver(q);}
+function bchOver(o){const p=o.g.position;bchDrops(p.x,p.z,12);const s=bchShore(p.x,p.z);o.__sea={sw:1,t:T,x:s.x,z:s.z,k:0};if(!BCH.sw.includes(o))BCH.sw.push(o);o.seated=false;o.downT=0;o.upT=0;if(o.life)o.life.label='swimming ashore';}
 function bchWay(b){const L=[],c=[BCH.j1+Rn(27,32),BCH.jv+b.s*Rn(5,12)],R=Rn(16,20),d=b.s,n=7,rounds=b.asked||b.job?3:pick([1,2,2]);L.push([BCH.j1+7,BCH.jv+b.s*4.2]);for(let r=0;r<rounds;r++)for(let i=0;i<n;i++){const a=Math.PI+d*(.5+i/n*TAU)*-1;L.push([c[0]+Math.cos(a)*R*Rn(.85,1.1),c[1]+Math.sin(a)*R*1.25*Rn(.88,1.1)]);}L.push([BCH.j1+19,BCH.jv+b.s*6.5],[BCH.j1+9,BCH.jv+b.s*3.6]);b.way=L;b.wi=0;}
 function bchHome(b){if(b.st==='sail'&&b.wi<b.way.length-2){b.wi=b.way.length-2;b.fast=1;}}
-function bchBoat(b,dt){const c=b.crew.length;b.crew=b.crew.filter(q=>{if(bchMine(b,q))return true;if(q&&q.__sea&&q.__sea.b===b){q.__sea=null;q.seated=false;}return false;});const el=T-b.t0,storm=(W.rain||0)>.45||(W.snow||0)>.45;
+function bchBoat(b,dt){const c=b.crew.length;b.crew=b.crew.filter(q=>{if(bchMine(b,q))return true;if(q&&q.__sea&&q.__sea.b===b)bchOff(b,q);return false;});if(b.crew.length!==c)bchRelabel(b);const el=T-b.t0,storm=(W.rain||0)>.45||(W.snow||0)>.45;
  let want=0;
  if(b.st==='call'){const ready=b.crew.filter(q=>q.life.stage==='do');if(b.job&&b.jHere&&(KS.mode!=='normal'||KS.riding||Math.hypot(KS.pos.x-b.jx,KS.pos.z-b.jz)>2.5))b.jHere=0;const jw=b.job&&!b.jHere,all=ready.length===b.crew.length&&!jw;b.r0=ready.length+(b.jHere?1:0)>0?b.r0||T:0;
   if((storm&&!b.asked)||(!b.crew.length&&!b.job)||el>230||(b.job&&!b.crew.length&&!b.jHere&&T-BCH.jobT>200)){for(const q of b.crew)bchFree(q);bchMoor(b);bchLog('off',b.i,Math.round(el));}
-  else if(all||(b.r0&&T-b.r0>(b.jHere?26:50)&&el>40)){for(const q of b.crew)if(q.life.stage!=='do')bchFree(q);b.crew=ready;if(!b.jHere)b.job=0;if(!ready.length&&!b.job)bchMoor(b);else{b.st='board';b.t0=T;b.n=0;bchWay(b);}}}
- else if(b.st==='board'){const L=b.crew,i=b.n;if(el>i*1.05+.2){if(i<L.length){const q=L[i],p=q.g.position;q.__sea={b,k:q.life.k,t:T,x:p.x,y:p.y,z:p.z};q.seated=true;q.lifeAnim=va(q,'sit')||'idle';q.target=null;q._yawT=null;q.life.label='out sailing'+q.life.nm;q.life.until=T+900;sfxAt('step',.4,p);b.n++;}
-    else if(b.job&&!b.jOn){b.jOn={t:T,x:KS.pos.x,y:gY(KS.pos.x,KS.pos.z),z:KS.pos.z};clearQ();KS.seat=null;KS.riding=b.o;b.n++;}
-    else if(el>(L.length+(b.job?1:0))*1.05+.9){b.st='sail';b.t0=T;b.back=b.face?6.5:0;b.fast=0;b.lt=Rn(-1,1);bchLog('out',b.i,L.length,b.job);sfxAt('swoosh',.4,b.o.g.position);}}}
- else if(b.st==='sail'){b.sail=Math.min(1,b.sail+dt*.4);const out=!b.crew.length&&!b.jOn;if(out||(storm&&!b.asked)||((W.night||0)>.55&&!b.asked)||storm&&(W.rain||0)>.7||el>240)bchHome(b);
+  else if(all||(b.r0&&T-b.r0>(b.jHere?26:50)&&el>40)){for(const q of b.crew)if(q.life.stage!=='do')bchFree(q);b.crew=ready;if(!b.jHere)b.job=0;if(!ready.length&&!b.job)bchMoor(b);else{b.st='board';b.t0=T;b.n=0;bchWay(b);bchRelabel(b);}}}
+ else if(b.st==='board'){const L=b.crew,i=b.n;if(el>i*1.05+.2){const q=L.find(x=>!x.__sea);      // the next one still standing on the planks, whoever has been lifted away meanwhile
+    if(q){const p=q.g.position;q.__sea={b,k:q.life.k,t:T,x:p.x,y:p.y,z:p.z};q.seated=true;q.lifeAnim=va(q,'sit')||'idle';q.target=null;q._yawT=null;q.life.label='out sailing'+q.life.nm;q.life.until=T+900;sfxAt('step',.4,p);b.n++;}
+    else if(b.job&&!b.jOn){if(KS.mode==='normal'&&!KS.riding&&!S.dead&&Math.hypot(KS.pos.x-b.jx,KS.pos.z-b.jz)<3){b.jOn={t:T,x:KS.pos.x,y:gY(KS.pos.x,KS.pos.z),z:KS.pos.z};b.hadJob=1;clearQ();KS.seat=null;KS.riding=b.o;b.n++;}
+     else{b.job=0;b.jHere=0;bchRelabel(b);}}                                                   // he is in your hand, or gone: they go without him
+    else if(!L.length&&!b.jOn){bchMoor(b);bchLog('off',b.i,0);}
+    else if(el>b.n*1.05+.9){b.st='sail';b.out=1;b.t0=T;b.back=b.face?6.5:0;b.fast=0;b.lt=Rn(-1,1);bchLog('out',b.i,L.length,b.job);sfxAt('swoosh',.4,b.o.g.position);}}}
+ else if(b.st==='sail'){b.sail=Math.min(1,b.sail+dt*.4);const out=(!b.crew.length&&!b.jOn)||(b.jOn&&S.dead);if(out||(storm&&!b.asked)||((W.night||0)>.55&&!b.asked)||storm&&(W.rain||0)>.7||el>240)bchHome(b);
   if(el<2.2){const k=dt*.5;b.x+=BCH.wx*b.s*k;b.z+=BCH.wz*b.s*k;}
   if(b.back>0){b.back-=dt;b.v+=(-1.5-b.v)*Math.min(1,dt*1.2);b.yaw+=b.s*dt*.05;}else{const w=b.way[b.wi],q=bchXZ(w[0],w[1]),dx=q.x-b.x,dz=q.z-b.z,d=Math.hypot(dx,dz),e=wrapA(Math.atan2(dx,dz)-b.yaw),tr=clamp(e*1.1,-.52,.52)*clamp(.35+Math.abs(b.v)/3,.35,1);b.turn=lerp(b.turn||0,tr,Math.min(1,dt*2.2));b.yaw=wrapA(b.yaw+b.turn*dt);const vm=(b.fast?4.3:3.1)*(b.wi>=b.way.length-1?.62:1)*clamp(1.15-Math.abs(e)*.45,.45,1);b.v+=(vm-b.v)*Math.min(1,dt*.7);want=clamp(-b.turn*.16-Math.sin(b.yaw-1.1)*.05,-.13,.13);
     if(d<(b.wi>=b.way.length-1?2.4:5)||(b.wt=(b.wt||0)+dt)>40){b.wi++;b.wt=0;if(b.wi>=b.way.length){b.st='dock';b.t0=T;b.d0={x:b.x,z:b.z,yaw:b.yaw};}}}
@@ -138,7 +149,7 @@ function bchBoat(b,dt){const c=b.crew.length;b.crew=b.crew.filter(q=>{if(bchMine
  else if(b.st==='land'){b.sail=Math.max(0,b.sail-dt*.5);const L=b.crew;if(el>b.n*1.05+.5){if(b.jOn&&!b.jo){b.jo={t:T};b.n++;}else{const q=L.find(q=>q.__sea&&!q.__sea.o);if(q){q.__sea.o=T;b.n++;}}}
   for(const q of L.slice())if(q.__sea&&q.__sea.o&&T-q.__sea.o>.9){const w=bchSpotOf(b,q.life.k);q.g.position.set(w.x,gY(w.x,w.z),w.z);const n=npcNeeds(q);n.social=Math.min(100,n.social+20);n.rest=Math.min(100,n.rest+8);for(const x of b.crew)if(x!==q&&x.id>q.id)bondAdd(q,x,4);q.__sailed=T;b.gone=(b.gone||[]).concat([q]);bchFree(q,Rn(.3,3));L.splice(L.indexOf(q),1);}
   if(b.jo&&T-b.jo.t>.9)bchJobOut(b);
-  if((!L.length&&!b.jOn)||el>25){const G=b.gone||[];if(G.length&&(!BCH.told||T-BCH.told>900)&&G.length>1){BCH.told=T;addEvent(bchNames(G)+' went out sailing together and came back.');}for(const q of L)bchFree(q);bchMoor(b);BCH.done++;bchLog('back',b.i,G.length);}}
+  if((!L.length&&!b.jOn)||el>25){const G=b.gone||[];if(G.length&&!b.hadJob&&(!BCH.told||T-BCH.told>900)&&G.length>1){BCH.told=T;addEvent(bchNames(G)+' went out sailing together and came back.');}for(const q of L)bchFree(q);bchMoor(b);BCH.done++;bchLog('back',b.i,G.length);}}
  else{b.sail=Math.max(0,b.sail-dt);b.sw+=(b.s*.12-b.sw)*Math.min(1,dt);}
  if(b.st!=='moored'&&b.st!=='call'&&el>420){for(const q of b.crew)bchFree(q);if(b.jOn)bchJobOut(b);bchMoor(b);}
  // on the water
@@ -147,7 +158,7 @@ function bchBoat(b,dt){const c=b.crew.length;b.crew=b.crew.filter(q=>{if(bchMine
  // the sails swing with the wind and go up and down along the mast
  const M=BCH.mm||(BCH.mm=new THREE.Matrix4()),M2=BCH.m2||(BCH.m2=new THREE.Matrix4()),s=smooth(0,1,b.sail);M2.makeRotationY(b.sw);M2.scale(U.set(b.sw<0?-(.25+.75*s):.25+.75*s,Math.max(.03,s),1));M2.setPosition(0,.95*(1-Math.max(.03,s)),.5);M.multiplyMatrices(b.m,M2);BCH.sm.setMatrixAt(b.i,M);
  for(const q of b.crew)if(q.__sea)bchSeat(b,q);if(b.jOn)bchJobSeat(b);}
-function bchMoor(b){const p=bchXZ(b.bu,b.bv);b.st='moored';b.crew=[];b.job=0;b.jHere=0;b.jOn=null;b.jo=null;b.gone=null;b.x=p.x;b.z=p.z;b.v=0;b.yaw=BCH.a+(b.face?Math.PI:0);b.t0=T;b.r0=0;}
+function bchMoor(b){const p=bchXZ(b.bu,b.bv);b.st='moored';b.crew=[];b.job=0;b.jHere=0;b.jOn=null;b.jo=null;b.gone=null;b.out=0;b.hadJob=0;b.x=p.x;b.z=p.z;b.v=0;b.yaw=BCH.a+(b.face?Math.PI:0);b.t0=T;b.r0=0;}
 function bchWake(b,dt){if(b.v<1.4||camera.position.distanceTo(b.o.g.position)>75)return;b.wk=(b.wk||0)-dt;if(b.wk>0)return;b.wk=.16;const s=Math.sin(b.yaw),c=Math.cos(b.yaw);for(const k of [-1,1])emit('puff',new THREE.Vector3(b.x-s*2.2+c*k*.5,COAST.y+.06,b.z-c*2.2-s*k*.5),new THREE.Vector3(c*k*.45,.02,-s*k*.45),1.5,.16,'#f4fbff',.34,.96);}
 const BCHV=new THREE.Vector3();
 /* where a bench is, for a body of this size */
@@ -159,8 +170,11 @@ function bchSeat(b,q){const e=q.__sea,sc=(q.model&&q.model.scale.y)||1,v=bchBenc
 function bchShore(x,z){let v=bchV(x,z);const h=BCH.hw-1.5;v=v<BCH.jv?clamp(v,-h,BCH.jv-2.4):clamp(v,BCH.jv+2.4,h);return bchXZ(bchWater(v)-1.4,v);}
 function bchDrops(x,z,n){for(let i=0;i<n;i++)emit('drop',new THREE.Vector3(x,COAST.y+.1,z),new THREE.Vector3(Rn(-2.2,2.2),Rn(2.2,5),Rn(-2.2,2.2)),Rn(.6,1.2),.085,'#cfe9ff',0,.97);sfx('splash');}
 function bchFall(o){const p=o.g.position;bchDrops(p.x,p.z,18);o.air=null;npcResume(o,2);npcSay(o,pick(HELD_LINES.wet),2.6);stat('splashes');const s=bchShore(p.x,p.z);o.__sea={sw:1,t:T,x:s.x,z:s.z,k:0};BCH.sw.push(o);if(o.life)o.life.label='swimming ashore';}
-function bchSwim(o,dt){const e=o.__sea,p=o.g.position;if(!e||!e.sw)return false;if(!o.alive||o.held||o.air||o.dying>0){o.__sea=null;return false;}const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz),deep=heightAt(p.x,p.z)<COAST.y-.75;if(d<.5||!deep&&bchIn(p.x,p.z,0)||T-e.t>70){o.__sea=null;o.g.rotation.x=0;o.g.rotation.order='XYZ';if(T-e.t>70){p.x=e.x;p.z=e.z;}npcResume(o,1);if(o.life)o.life.label='';return false;}
- e.k=Math.min(1,e.k+dt*.8);const v=2.7*e.k;p.x+=dx/d*Math.min(d,v*dt);p.z+=dz/d*Math.min(d,v*dt);const y=Math.atan2(dx,dz);o.g.rotation.order='YXZ';o.g.rotation.y+=wrapA(y-o.g.rotation.y)*Math.min(1,dt*4);o.g.rotation.x=.1*e.k;p.y=COAST.y-lerp(.6,.05,e.k)*(o.model&&o.model.scale.y||1)+Math.sin(T*2.4+o.id)*.05;o.target=null;o.moving=false;o.seated=false;o._yawT=null;if(o.life){o.life.stage='do';o.life.act=null;o.life.until=T+5;}const a=va(o,'swim')||'walk';if(o.lifeAnim!==a)o.lifeAnim=a;if(o.amap&&o.curA!==o.amap[a])playObj(o,a);
+function bchSwim(o,dt){const e=o.__sea,p=o.g.position;if(!e||!e.sw)return false;if(!o.alive||o.held||o.air||o.carried||o.dying>0){o.__sea=null;return false;}if(o.downT){o.downT=0;o.upT=0;}const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz),gh=heightAt(p.x,p.z),deep=gh<COAST.y-.75,dry=gh>COAST.y-.4;if(d<.5||!deep&&bchIn(p.x,p.z,0)||T-e.t>70){o.__sea=null;o.g.rotation.x=0;o.g.rotation.order='XYZ';if(T-e.t>70){p.x=e.x;p.z=e.z;}o.lifeAnim=null;npcResume(o,1);if(o.life)o.life.label='';return false;}
+ e.k=Math.min(1,e.k+dt*.8);const v=(dry?1.8:2.7)*e.k;p.x+=dx/d*Math.min(d,v*dt);p.z+=dz/d*Math.min(d,v*dt);
+ for(const b of BCH.boats){const bx=p.x-b.x,bz=p.z-b.z,bd=Math.hypot(bx,bz);if(bd<1.9&&bd>.01&&T-e.t>1.2){const k=1.9/bd;p.x=b.x+bx*k-bz/bd*dt*1.3;p.z=b.z+bz*k+bx/bd*dt*1.3;}}     // round a boat, not through its hull
+ const y=Math.atan2(dx,dz);o.g.rotation.order='YXZ';o.g.rotation.y+=wrapA(y-o.g.rotation.y)*Math.min(1,dt*4);o.g.rotation.x=dry?0:.1*e.k;p.y=Math.max(gh,COAST.y-lerp(.6,.05,e.k)*(o.model&&o.model.scale.y||1)+Math.sin(T*2.4+o.id)*.05);     // over a spit of land they wade, they do not go under it
+ o.target=null;o.moving=false;o.seated=false;o._yawT=null;if(o.life){o.life.stage='do';o.life.act=null;o.life.until=T+5;}const a=dry?'walk':va(o,'swim')||'walk';if(o.lifeAnim!==a)o.lifeAnim=a;if(o.amap&&o.curA!==o.amap[a])playObj(o,a);
  e.w=(e.w||0)-dt;if(e.w<0){e.w=.5;if(camera.position.distanceTo(p)<40)emit('puff',new THREE.Vector3(p.x,COAST.y+.08,p.z),new THREE.Vector3(0,.05,0),1.1,.2,'#f4fbff',.4,.96);}return true;}
 /* ---------- Job ---------- */
 function bchJobFall(){const a=K.anchor.position;KS.spaceFall=false;KS.farHold=false;KS.zeroG=false;bchDrops(a.x,a.z,30);KS.pos.set(a.x,0,a.z);KS.swimming=true;KS.swimT=T;KS.diveT=0;KS.swP=0;KS.mode='normal';K.swing.rotation.set(0,0,0);KS.tum.set(0,0,0);KS.base='stand';KS.cur=null;stat('splashes');if(chatterOK())say(pick(['Pfff— salty! It is SO salty!','*splutters* The sea. Of course. The sea.','Ha! Cold! Okay — swimming, I am swimming!']));setEmotion('amused',1,20);bchToShore();}
@@ -168,7 +182,8 @@ function bchToShore(){const s=bchShore(KS.pos.x,KS.pos.z);clearQ();Q(A.walk(s.x,
 {const _jw=jobWater;jobWater=function(dt){const p=KS.pos,sw=BCH.ok&&KS.mode==='normal'&&!KS.riding&&Math.hypot(p.x,p.z)>WR&&bchSea(p.x,p.z);if(!sw)return _jw.apply(this,arguments);if(!KS.swimming){KS.swimming=true;KS.swimT=T;if(KS.base!=='stand')KS.base='stand';bchDrops(p.x,p.z,8);}KS.onIce=false;KS.diveT=0;KS.swP=(KS.swP||0)+((KS.walking?1:.25)-(KS.swP||0))*Math.min(1,dt*2.5);KS.swPitch=.02+KS.swP*.08;return COAST.y-lerp(.36,.05,KS.swP)+Math.sin(T*2.2)*.05;};}
 function bchJobSeat(b){if(KS.riding!==b.o){b.jOn=null;return;}const e=b.jOn,v=bchBench(b,0,1,BCHV);if(b.jo){const w=bchSpotOf(b,0),f={x:v.x,y:v.y,z:v.z};v.set(w.x,COAST.y+BCH.dy,w.z);bchHop(v,f,(T-b.jo.t)/.85);}else if(T-e.t<.95)bchHop(v,e,(T-e.t)/.9);
  K.anchor.position.copy(v);KS.pos.set(v.x,0,v.z);KS.yaw=KS.yawT=b.yaw;K.root.rotation.y=b.yaw;K.swing.rotation.set(0,0,0);K.root.position.y=0;}
-function bchJobOut(b){b.jOn=null;b.jo=null;if(KS.riding===b.o)KS.riding=null;const w=bchSpotOf(b,0);KS.pos.set(w.x,0,w.z);K.swing.rotation.set(0,0,0);const G=(b.gone||[]).concat(b.crew);const n=S.needs;n.fun=Math.min(100,n.fun+26);if(G.length)n.social=Math.min(100,n.social+14);n.comfort=Math.min(100,n.comfort+6);setEmotion('happy',2,150);
+function bchJobOut(b){const went=b.out&&!S.dead;b.jOn=null;b.jo=null;if(KS.riding===b.o)KS.riding=null;const w=bchSpotOf(b,0);KS.pos.set(w.x,0,w.z);K.swing.rotation.set(0,0,0);if(!went){BCH.jobT=T;return;}       // the boat never left the jetty, or he did not live to come back: nothing to tell
+ const G=(b.gone||[]).concat(b.crew);const n=S.needs;n.fun=Math.min(100,n.fun+26);if(G.length)n.social=Math.min(100,n.social+14);n.comfort=Math.min(100,n.comfort+6);setEmotion('happy',2,150);
  addEvent('Job went out sailing'+(G.length?' with '+bchNames(G):' on his own')+' and came back.');BCH.jobT=T;KS.nextAuto=T+Rn(10,18);Q(A.wait(1.2),...bchBack());saveSoon();}
 /* a long way on foot, in stretches */
 function bchLegs(x,z,stop,from){const p=from||KS.pos,L=[],d=Math.hypot(x-p.x,z-p.z),n=Math.max(1,Math.ceil(d/38));for(let i=1;i<n;i++){let ax=p.x+(x-p.x)*i/n,az=p.z+(z-p.z)*i/n;const nx=-(z-p.z)/d,nz=(x-p.x)/d;for(const s of [0,2.5,-2.5,5,-5,8,-8])if(!plcSolid(ax+nx*s,az+nz*s,.7)&&!plcWet(ax+nx*s,az+nz*s,.8)){ax+=nx*s;az+=nz*s;break;}L.push(A.walk(ax,az,2.2,true));}L.push(A.walk(x,z,stop||.3,d>14));return L;}
@@ -180,8 +195,13 @@ function bchMates(){const w=rtnSpouse(),F=people().filter(q=>q!==w&&/^(son|daugh
 function bchTrip(go){BCH.trip={go,n:0,t:T};go();}
 const bchThere=()=>A.fn(()=>{BCH.trip=null;});
 function bchTripTick(){const t=BCH.trip;if(!t)return;if(KS.mode!=='normal'||KS.riding||S.dead||KS.sleeping||T-t.t>260||t.n>4||!bchOpen(1)){BCH.trip=null;return;}KS.nextAuto=Math.max(KS.nextAuto,T+6);if(KS.cur||KS.queue.length||KS.convo||KS.walking||KS.gesture)return;t.n++;t.go();}
-function bchJob(what,who,asked){if(!bchJobCan()||!bchOpen(asked)||(BCH.trip&&T-BCH.trip.t<25)||(T-BCH.jobT<25&&BCH.boats.some(b=>b.job)))return false;BCH.trip=null;BCH.jobT=T;try{rtnGiveWay('beach');}catch(e){}if(KS.sleeping){KS.sleeping=false;}clearQ();
- if(what==='sail'){const L=(who&&who.length?who.filter(q=>bchFit(q,1)):bchMates()).slice(0,3),b=bchCall(L,true,asked);if(b){const f=bchXZ(BCH.j0+.3,BCH.jv),w=bchSpotOf(b,0);b.jx=w.x;b.jz=w.z;bchTrip(()=>{if(b.st!=='call'||!b.job){BCH.trip=null;return;}if(b.jHere){Q(A.wait(30));return;}const on=Math.abs(bchV(KS.pos.x,KS.pos.z)-BCH.jv)<BCH.jw&&bchU(KS.pos.x,KS.pos.z)>BCH.j0;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),...(on?[]:bchLegs(f.x,f.z,.5)),A.walk(w.x,w.z,.18),A.fn(()=>{if(b.st!=='call'||!b.job)return;if(Math.hypot(KS.pos.x-w.x,KS.pos.z-w.z)<2){b.jHere=1;b.jx=KS.pos.x;b.jz=KS.pos.z;KS.yawT=Math.atan2(b.x-KS.pos.x,b.z-KS.pos.z);}}),A.wait(30));});KS.nextAuto=T+90;return true;}}
+function bchJobTo(b){const f=bchXZ(BCH.j0+.3,BCH.jv),w=bchSpotOf(b,0);b.jx=w.x;b.jz=w.z;bchTrip(()=>{if(b.st!=='call'||!b.job){BCH.trip=null;return;}if(b.jHere){Q(A.wait(30));return;}const on=Math.abs(bchV(KS.pos.x,KS.pos.z)-BCH.jv)<BCH.jw&&bchU(KS.pos.x,KS.pos.z)>BCH.j0;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),...(on?[]:bchLegs(f.x,f.z,.5)),A.walk(w.x,w.z,.18),A.fn(()=>{if(b.st!=='call'||!b.job)return;if(Math.hypot(KS.pos.x-w.x,KS.pos.z-w.z)<2){b.jHere=1;b.jx=KS.pos.x;b.jz=KS.pos.z;KS.yawT=Math.atan2(b.x-KS.pos.x,b.z-KS.pos.z);}}),A.wait(30));});KS.nextAuto=T+90;}
+function bchJob(what,who,asked){if(!bchJobCan()||!bchOpen(asked)||(BCH.trip&&T-BCH.trip.t<25)||(T-BCH.jobT<25&&BCH.boats.some(b=>b.job)))return false;
+ {const wb=BCH.boats.find(b=>b.job&&(b.st==='call'||b.st==='board'));       // a boat is waiting for him already: he goes on to that one, and the second stays free for others
+  if(wb){if(what==='sail'){if(!BCH.trip&&wb.st==='call'&&!wb.jHere){BCH.jobT=T;clearQ();bchJobTo(wb);}return true;}wb.job=0;wb.jHere=0;bchRelabel(wb);}}
+ BCH.trip=null;BCH.jobT=T;try{rtnGiveWay('beach');}catch(e){}if(KS.sleeping){KS.sleeping=false;}clearQ();
+ if(what==='sail'){const L=(who&&who.length?who.filter(q=>bchFit(q,1)):bchMates()).slice(0,3),b=bchCall(L,true,asked);if(b){bchJobTo(b);return true;}}
+
 
  if(what==='swim'||(!asked&&!bchCold()&&S.needs.energy>55&&Math.random()<.3)){const v=Rn(-11,1),w=bchWater(v),q=(u,v)=>{const p=bchXZ(u,v);return A.walk(p.x,p.z,.6);},f=bchXZ(w-1.5,v);bchTrip(()=>{Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),...bchLegs(f.x,f.z,.5),bchThere(),q(w+7,v),q(w+10,v+(v>-5?-7:7)),A.wait(Rn(3,7)),q(w+6,v),q(w-2,v),A.fn(()=>{const n=S.needs;n.fun=Math.min(100,n.fun+18);n.comfort=Math.min(100,n.comfort+4);if(!BCH.jEv||T-BCH.jEv>600){BCH.jEv=T;addEvent('Job went for a swim in the sea.');}}),A.wait(3));});KS.nextAuto=T+60;return true;}
  const s=bchLogSeat(KS),spot=bchSpot({id:0,g:{position:KS.pos}},'look');if(!spot)return false;const f=bchXZ(spot.u,spot.v),sit=s&&Math.random()<.7,go=sit?bchXZ(s.u+.58,s.v):f;
@@ -200,10 +220,21 @@ function bchAsk(t){t=' '+String(t||'').toLowerCase().replace(/[’`]/g,"'")+' ';
 function bchWho(t,not){t=String(t||'').toLowerCase();const L=[];for(const q of people()){const n=(q.spec.name||'').toLowerCase().split(' ')[0];if(q===not||n.length<3||isBaby(q))continue;if(new RegExp('(^|[^a-z])'+n.replace(/[^a-z\u00c0-\u024f-]/g,'.')+'([^a-z]|$)').test(t)&&!L.some(x=>(x.spec.name||'').toLowerCase().split(' ')[0]===n))L.push(q);}
  const w=rtnSpouse();if(w&&w!==not&&/\b(wife|husband|spouse)\b/.test(t)&&!L.includes(w))L.unshift(w);if(/\b(family|kids|children|son|daughter)\b/.test(t)){const F=not?rtnFam(not):people().filter(q=>q===w||/^(son|daughter|child)$/i.test(q.spec.relationship||''));for(const q of F)if(!isBaby(q)&&!L.includes(q))L.push(q);}return L.slice(0,3);}
 {const _sm=sendMsg0;sendMsg0=function(text){try{const k=bchAsk(text);if(k&&!S.dead&&!DRM.on){const L=bchWho(text);setTimeout(()=>{try{if(T-BCH.jobT>12||!BCH.boats.some(b=>b.job))bchJob(k,L,1);}catch(e){softErr('beach asked',e);}},2600);}}catch(e){}return _sm.apply(this,arguments);};}
-function bchTell(o,k,L){if(k==='swim')k='beach';if(!o.alive||o.held||o.air||o.__sea||!bchOpen(1)||!rtnFree(o)||isBaby(o))return false;if(k==='sail'){L=(L||[]).filter(q=>q!==o&&bchFit(q,1));if(!L.length)L=rtnFam(o).filter(q=>bchFit(q)&&Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)<60).slice(0,2);if(bchCall([o,...L],false,1))return true;}
+function bchTell(o,k,L){if(k==='swim')k='beach';if(!o.alive||o.held||o.air||o.__sea||!bchOpen(1)||!rtnFree(o)||isBaby(o))return false;if(k==='sail'){L=(L||[]).filter(q=>q!==o&&bchFit(q,1));if(!L.length)L=rtnFam(o).filter(q=>bchFit(q)&&Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)<60).slice(0,2);
+  if(isKid(o)&&!L.some(q=>!isKid(q))){const g=rtnFam(o).find(q=>!isKid(q)&&!isBaby(q)&&!L.includes(q)&&bchFit(q,1)&&Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)<90);if(g)L=[g,...L].slice(0,3);}       // a child does not take a boat out alone: a grown-up of the family comes, or it is the beach
+  if((!isKid(o)||L.some(q=>!isKid(q)))&&bchCall([o,...L],false,1))return true;}
  npcLeave(o);o.seated=false;rtnClear(o);o.__bn=0;o.forcePlan='beach';o.life.stage='idle';o.life.act=null;o.life.wait=T+.3;return true;}
 {const _vh=villagerHear;villagerHear=async function(o,text){let k=null,L=null;try{k=bchAsk(text);if(k)L=bchWho(text,o);}catch(e){}const r=await _vh.apply(this,arguments);if(k)try{setTimeout(()=>{try{bchTell(o,k,L);}catch(e){softErr('beach told',e);}},1200);}catch(e){}return r;};}
 
+/* nobody goes after someone who is out in a boat or swimming in the sea, to talk, to court or to carry: it waits until they are back on land. (The pond and the lake are near enough to walk to, but courting waits there too.) */
+{const f=useObject;useObject=function(o,how){if(o&&o.person&&o.__sea&&how!=='romance')return false;return f.apply(this,arguments);};}
+{const f=court;court=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
+{const f=romMoment;romMoment=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
+{const f=propose;propose=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
+{const f=nightTogether;nightTogether=function(o){return o&&(o.__sea||o.__wet)?Promise.resolve(false):f.apply(this,arguments);};}
+/* whoever dies out on the water is buried on land, at the edge of the village on the beach side */
+{const _gb=graveBuild;graveBuild=function(gv){try{if(gv&&gv.x!=null&&BCH.ok&&Math.hypot(gv.x,gv.z)>WR&&!bchIn(gv.x,gv.z,0)&&heightAt(gv.x,gv.z)<COAST.y-.3){let h=0;for(const c of String(gv.name||''))h=(h*31+c.charCodeAt(0))>>>0;
+   for(let i=0;i<10;i++){const a=BCH.a+((h+i)%2?1:-1)*(.1+.045*((h+i*3)%9)),r=WR-3.5-((h+i)%3)*1.7,x=Math.sin(a)*r,z=Math.cos(a)*r;if(i===9||!plcSolid(x,z,.7)){gv.x=+x.toFixed(2);gv.z=+z.toFixed(2);break;}}}}catch(e){}return _gb.apply(this,arguments);};}
 /* ---------- looking for someone who is out sailing: the view stays with the boat until the player slides away ---------- */
 {const _fj=findJob;findJob=function(){const r=_fj.apply(this,arguments);const b=KS.riding&&KS.riding.__bt;BCH.fol=b?{b,t:RT,x:b.x,z:b.z}:null;return r;};
  const _sp=showPerson;showPerson=function(o){const r=_sp.apply(this,arguments);const b=o&&o.__sea&&o.__sea.b;BCH.fol=b?{b,t:RT,x:b.x,z:b.z}:null;return r;};}
