@@ -1842,7 +1842,7 @@ function homeDoor(o){const h=o.spec.home;const l=Math.hypot(h.x,h.z)||1;return {
  return _nw29b(o,p,d,dist,dt);};}
 {const _po29=pushOut;pushOut=function(p,rad,skip,tx,tz){try{if(skip&&skip.person&&skip.__viaDoor>T&&skip.spec&&skip.spec.home){tx=skip.spec.home.x;tz=skip.spec.home.z;}}catch(e){}return _po29(p,rad,skip,tx,tz);};}
 /* ---- trees are solid too ---- */
-function treeObstacles(){let n=0;const b=new THREE.Box3(),sz=new THREE.Vector3(),ct=new THREE.Vector3();for(const c of scene.children){if(c.userData.__trChk||c.isLight||c.isSprite||c.isPoints||c.isMesh||c===K.anchor)continue;c.userData.__trChk=1;if(!c.children||!c.children.length)continue;try{b.setFromObject(c);b.getSize(sz);b.getCenter(ct);if(sz.y>4.5&&sz.y<16&&Math.max(sz.x,sz.z)<12&&Math.min(sz.x,sz.z)>1.2&&!OBJ.list.some(o=>o.g===c)&&!SCENCOL.some(q=>Math.hypot(q.x-ct.x,q.z-ct.z)<1)){SCENCOL.push({x:ct.x,z:ct.z,r:.5,s:1,h:sz.y,tree:1});n++;}}catch(e){}}return n;}
+function treeObstacles(){let n=0;const b=new THREE.Box3(),sz=new THREE.Vector3(),ct=new THREE.Vector3();for(const c of scene.children){if(c.userData.__trChk||c.isLight||c.isSprite||c.isPoints||c.isMesh||c===K.anchor)continue;c.userData.__trChk=1;if(!c.children||!c.children.length)continue;try{b.setFromObject(c);b.getSize(sz);b.getCenter(ct);if(sz.y>4.5&&sz.y<16&&Math.max(sz.x,sz.z)<12&&Math.min(sz.x,sz.z)>1.2&&!OBJ.list.some(o=>o.g===c)&&!bldAt(ct.x,ct.z,0)&&!SCENCOL.some(q=>Math.hypot(q.x-ct.x,q.z-ct.z)<1)){SCENCOL.push({x:ct.x,z:ct.z,r:.5,s:1,h:sz.y,tree:1});n++;}}catch(e){}}return n;}
 setTimeout(()=>{try{treeObstacles();}catch(e){}},20000);setTimeout(()=>{try{treeObstacles();}catch(e){}},60000);
 setTimeout(()=>{try{Object.assign(window.__JOB,{treeObstacles,homeDoor});}catch(e){}},0);
 
