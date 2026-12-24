@@ -299,7 +299,7 @@ function jbKeeps(r,c,A){if(JB_FOOD.test(r))return A>=40&&c<=Math.ceil(A/9);if(r=
 /* the new trades are stricter still, at any size: a small village cannot spare its second gardener for a painter */
 function jbFloor(r,A){return JB_FOOD.test(r)?Math.max(2,Math.ceil(A/8)):r==='builder'?Math.max(2,Math.ceil(A/12)):Math.max(1,Math.ceil(A/14));}
 function jbWorking(){return people().filter(o=>!isKid(o)&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate&&!o.spec.storyTag&&o.spec.role&&o.spec.role!=='child'&&o.spec.role!=='baby'&&o.spec.role!=='villager');}
-function jbCanGive(o,cnt,A){const s=o.spec,r=s.role,c=cnt[r]||0;if(!r||JB[r]||lwIn(o)||o.__ev||(o.dying>0)||!o.life||o===KS.obj||s.incarnate||s.visitor||s.storyTag||o.held||o.air||o.__story)return false;try{if(snsYoung(o))return false;}catch(e){}
+function jbCanGive(o,cnt,A){const s=o.spec,r=s.role,c=cnt[r]||0;if(!r||JB[r]||lwIn(o)||o.__ev||(o.dying>0)||!o.life||o.move==='none'||o===KS.obj||s.incarnate||s.visitor||s.storyTag||o.held||o.air||o.__story)return false;try{if(snsYoung(o))return false;}catch(e){}
  if(r==='villager')return !s.ap&&s.age_stage!=='teen'&&!(s.nw&&NOW()-s.nw<864e5)&&!s.dream;
  if(JB_FOOD.test(r)||r==='builder'||r==='woodcutter')return c>jbFloor(r,A);
  if(r==='doctor'||r==='athlete')return c>Math.ceil(A/40)+1;if(r==='actor')return c>Math.ceil(A/50)+1;if(r==='merchant')return c>=2;return false;}
