@@ -106,7 +106,7 @@ function solBeasts(){if(RT<(SOL.t2||0)||SOL.off)return;SOL.t2=RT+.3;for(const o 
    const gx=fresh?c.x:c.__ox,gz=fresh?c.z:c.__oz;
    if(T>(c.__slT||0)&&RT>=PTH.t){c.__slT=T+.7;if(solCross(KS.pos.x,KS.pos.z,gx,gz,7,.18)){const L=gridPath(null,KS.pos.x,KS.pos.z,gx,gz,.26);PTH.t=RT+.1;if(L&&L.length){c.__path={L,i:0};c.__ox=gx;c.__oz=gz;c.__wx=c.x;c.__wz=c.z;c.bestD=null;SOL.path++;}else c.__slT=T+4;}}}return _bj.apply(this,arguments);};}
 /* the last word: after everybody has pushed everybody, nobody is left standing in a wall */
-function solKeep(dt){if(SOL.off||!SOL.g.size)return;for(const b of BDY.L){const o=b.o,p=b.p;if(b.fix||(o&&(o.__sea||o.hostile&&!o.person||o.__pair||o.__story==='hold')))continue;const A=SOL.g.get(solKey(p.x,p.z));if(!A)continue;const t=o?o.target:null,r=o?(o.person?.2:Math.min(.8,b.r*.9)):.22;let d=9;for(const e of A)if(e.f&&e.f.d&&solFor(e,p.x,p.z,t&&t.x,t&&t.z))d=Math.min(d,solD(e.f,p.x,p.z));if(d>=r)continue;
+function solKeep(dt){if(SOL.off||!SOL.g.size)return;for(const b of BDY.L){const o=b.o,p=b.p;if(!b.now||b.fix||(o&&(o.__sea||o.hostile&&!o.person||o.__pair||o.__story==='hold')))continue;const A=SOL.g.get(solKey(p.x,p.z));if(!A)continue;const t=o?o.target:null,r=o?(o.person?.2:Math.min(.8,b.r*.9)):.22;let d=9;for(const e of A)if(e.f&&e.f.d&&solFor(e,p.x,p.z,t&&t.x,t&&t.z))d=Math.min(d,solD(e.f,p.x,p.z));if(d>=r)continue;
   if(d<-.9){const q=solOpen(p.x,p.z,r+.08);if(q){p.x=q.x;p.z=q.z;SOL.out++;if(o){o.__px=null;o.__yv=null;o.__gT=-9;}else b.px=null;continue;}}   // something was put down on top of them: they step out from under it
   solPush(p,r,t&&t.x,t&&t.z,d<-.05?2.2*dt+.02:null);}}
 {const _bs=bdySolve;bdySolve=function(dt){const r=_bs.apply(this,arguments);solKeep(dt);return r;};}

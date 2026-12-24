@@ -212,11 +212,14 @@ function buildHome(o){const s=o.spec,h=s.home;const g=new THREE.Group();g.positi
  const rec={g,lampM,halo,pos:{x:h.x,z:h.z},lvl:s.homeLvl||0,owner:o,lit:0,ph:Math.random()*TAU};HOMES.set(o.id,rec);COL.t=-1;return rec;}
 function dropHome(id){const r=HOMES.get(id);if(!r)return;scene.remove(r.g);r.g.traverse(m=>{if(m.geometry)m.geometry.dispose();});HOMES.delete(id);COL.t=-1;}
 let homesT=0;
+let homesF=0;
 function updHomes(dt){if(RT>homesT){homesT=RT+2;const ps=people();const ids=new Set();
   for(const o of ps){npcInit(o);if(o.spec.homeShared||!o.spec.home||o.spec.role==='baby'||o.spec.visitor)continue;ids.add(o.id);const r=HOMES.get(o.id);if(r&&(r.pos.x!==o.spec.home.x||r.pos.z!==o.spec.home.z||r.lvl!==(o.spec.homeLvl||0)))dropHome(o.id);if(!HOMES.has(o.id))buildHome(o);}
   for(const id of [...HOMES.keys()])if(!ids.has(id))dropHome(id);}
  const night=W.night||0,dusk=W.dusk||0,dark=Math.max(night,dusk*.7);
- for(const r of HOMES.values()){const o=r.owner;const asleep=o.life&&o.life.act==='sleep'&&o.life.stage==='do';const want=dark>.25&&!(asleep&&Math.sin(o.id*1.7)>0)?1:0;r.lit+=(want-r.lit)*Math.min(1,dt*.8);
+ // (with hundreds of homes, a quarter of the lamps are seen to each frame)
+ const part=HOMES.size>240?4:1,turn=(homesF=(homesF+1)%4);let hi=0;if(part>1)dt*=4;
+ for(const r of HOMES.values()){if(part>1&&(hi++&3)!==turn)continue;const o=r.owner;const asleep=o.life&&o.life.act==='sleep'&&o.life.stage==='do';const want=dark>.25&&!(asleep&&Math.sin(o.id*1.7)>0)?1:0;r.lit+=(want-r.lit)*Math.min(1,dt*.8);
   const f=r.lit*(1+Math.sin(T*9+r.ph)*.06+Math.sin(T*23+r.ph)*.04);r.lampM.emissiveIntensity=f*2.2;if(r.g.userData.win)r.g.userData.win.material.emissiveIntensity=r.lit*(1+Math.sin(T*.9+r.ph)*.04)*1.6;r.halo.material.opacity=f*.85;r.halo.visible=r.lit>.02;}}
 /* ---------- worn paths: where people walk often, the grass wears down to dirt ---------- */
 const PATHS={c:1.3,m:new Map(),mesh:null,n:0,max:900,pend:[],t:0,saveT:0,TH:30,dirty:false};

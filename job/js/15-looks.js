@@ -160,10 +160,12 @@ function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec
  let shirt=linen;const lite=c=>c.clone().multiplyScalar(1.12);
   if(!fem&&!job){if(cut==='work'){if(r<.55){shirt=lite(main);vest=acc;sleeve=r<.3?shirt:linen;}else{vest=main;sleeve=linen;}}else{shirt=lite(main);if(sleeve!==linen)sleeve=shirt;vest=acc;}}
   return {cut,cape,pal:[main,sleeve,vest,tr,bt,le,gold,shirt,hand,skirt,acc],trim:acc};}
+// which of the four kinds of hair someone has
+function lookStyle(spec,fem,job){const st0=String(spec.hair_style||'long');return /bald/i.test(st0)?'bald':/bun|up|tied|pony/i.test(st0)&&fem?'buns':(!fem&&!job&&/long/i.test(st0)&&hashStr((spec.name||'')+'hr')%100<55)||/short|bob|crop/i.test(st0)||(!fem&&/bun|up|tied|pony/i.test(st0))?'short':'long';}
 // puts the better body on. false: nothing was changed
 function lookBody(scn,bones,spec,fem,o){if(!LOOK.on||!LOOK.F)return false;o=o||{};const s=fem?'f':'m';const P=lookParts(s);if(!P)return false;
  let body=null,eyes=null;const old=[];scn.traverse(m=>{if(!m.isSkinnedMesh)return;const n=m.material.name||'';if(/Superhero/.test(n))body=m;else if(/Eyes/.test(n))eyes=m;else old.push(m);});if(!body||!eyes)return false;
- const st0=String(spec.hair_style||'long'),style=/bald/i.test(st0)?'bald':/bun|up|tied|pony/i.test(st0)&&fem?'buns':(!fem&&!o.job&&/long/i.test(st0)&&hashStr((spec.name||'')+'hr')%100<55)||/short|bob|crop/i.test(st0)||(!fem&&/bun|up|tied|pony/i.test(st0))?'short':'long';
+ const style=lookStyle(spec,fem,o.job);
  const D=lookDress(spec,fem,o.job);const gS=lookSkinGeo(s),gE=lookEyeGeo(s),gH=lookHairGeo(s,style),gC=lookCloth(s,D.cut,D.cape),fc=P.face||(P.face=lookFace(s));
  const U={uEye:{value:fc.eye},uLip:{value:fc.lip},uBlink:{value:0},uJaw:{value:0},uSmile:{value:0},uBrow:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uBeard:{value:new THREE.Vector4(0,0,0,0)}};if(!fem&&spec.beard>0&&(spec.age_stage||'adult')==='adult'){const c=LC(spec.hair_color||'#5a3a22').multiplyScalar(.7);U.uBeard.value.set(c.r,c.g,c.b,Math.min(1,+spec.beard||0));}
  const sk=body.skeleton,parent=body.parent,bm=body.bindMatrix;for(const m of old)if(m.parent)m.parent.remove(m);

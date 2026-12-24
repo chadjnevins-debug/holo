@@ -164,7 +164,7 @@ async function spawnObject(spec,at,opts={}){if(/boat|raft|canoe/i.test(spec.name
  if(o.move==='fly'&&!opts.landed)o.g.position.y+=2.5;
  o.radius=Math.max(.3,Math.max(o.size.x,o.size.z)*.45);
  o.hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(o.size.x,.5),Math.max(o.size.y,.5),Math.max(o.size.z,.5)),new THREE.MeshBasicMaterial({visible:false}));o.hit.position.y=Math.max(o.size.y,.5)/2;o.g.add(o.hit);o.hit.userData.obj=o;
- OBJ.list.push(o);playObj(o,'idle');
+ OBJ.list.push(o);pplDirty();playObj(o,'idle');
  if(!opts.silent){poof(o.g.position.clone(),16,'#ffffff');sfx('magic');}
  saveWorldSoon();return o;
 }
@@ -181,6 +181,7 @@ function personLook(spec,fem){const r=seeded(hashStr((spec.name||'')+'|'+(spec.g
  if(!fem&&spec.beard==null)spec.beard=r()<.45?+(.3+r()*.7).toFixed(2):0;return spec;}
 function buildPersonModel(o,spec){
  const fem=/f/i.test(spec.gender||'')&&!/^m/i.test(spec.gender||'');personLook(spec,fem);
+ if(crwLazy(o,spec,fem))return;   // the village is big and there are bodies enough near the camera: this one starts as a stand-in (33-crowd.js)
  const base=fem?ASSETS.female:ASSETS.body;const scn=THREE.SkeletonUtils.clone(base.scene);
  const bones={};scn.traverse(b=>{if(b.isBone)bones[b.name]=b;});
  const hs=spec.hair_style;const hair=hs==='bald'?null:/bun|up|short|tied|bob|pony/i.test(hs)?ASSETS.buns:ASSETS.hair;
@@ -201,9 +202,9 @@ function buildPersonModel(o,spec){
 }
 function playObj(o,kind,once){if(!o.mixer||!o.clips)return;const name=(o.amap&&o.amap[kind])||(o.amap&&o.amap.idle);const c=name&&o.clips[name];if(!c)return;if(o.curA===name&&!once)return;
  const a=o.mixer.clipAction(c);a.reset();a.timeScale=1;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=!!once;a.play();if(o.act&&o.act!==a)o.act.crossFadeTo(a,.3,false);o.act=a;o.curA=name;}
-function removeObj(o,fx=true){o.alive=false;const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);if(fx)poof(o.g.position.clone().add(new THREE.Vector3(0,.4,0)),14,'#ffffff');scene.remove(o.g);saveWorldSoon();}
+function removeObj(o,fx=true){o.alive=false;pplDirty();const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);if(fx)poof(o.g.position.clone().add(new THREE.Vector3(0,.4,0)),14,'#ffffff');scene.remove(o.g);saveWorldSoon();}
 function damageObj(o,d,src){if(!o.alive)return;o.hp-=d;o.flash=.3;if(o.person||/animal|monster|creature|dino|enemy|beast/i.test((o.spec&&o.spec.category)||''))blood(o.g.position.clone().add(new THREE.Vector3(0,(o.size?o.size.y:1)*.6,0)),10);playObj(o,'hit',true);
- if(o.hp<=0){o.alive=false;o.dying=1.6;playObj(o,'death',true);sfx('thud',.6);if(o.person)try{scoreSting('death');}catch(e){}
+ if(o.hp<=0){o.alive=false;o.dying=1.6;pplDirty();playObj(o,'death',true);sfx('thud',.6);if(o.person)try{scoreSting('death');}catch(e){}
   const nm=o.spec.name||'it';
   if(src==='lightning'){addEvent('The visitor destroyed the '+nm+' with lightning.');try{if(o.person||(o.creature&&!o.hostile)){addGrudge('god','killed '+nm,o.person?6:3);addMajor('The god killed '+nm+' with lightning.');}}catch(e){}}
   else if(src==='storm')addEvent('The storm destroyed the '+nm+'.');
@@ -243,11 +244,13 @@ function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4()
   if(quiet)return;
   for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;};}
 // who stands where, in 1 m squares, written down once a frame: making room for each other is then a look at the squares around you, not at the whole village
-const NEARBY={head:null,next:new Int16Array(2048),who:[],used:[],out:[],kx:0,kz:0,kn:0,ok:0};
+const NEARBY={head:null,next:new Int16Array(8192),who:[],used:[],out:[],kx:0,kz:0,kn:0,ok:0};
 function nearFill(){const G=NEARBY,H=G.head||(G.head=new Int16Array(512*512).fill(-1)),U=G.used,W=G.who,L=OBJ.list;for(let i=0;i<U.length;i++)H[U[i]]=-1;U.length=0;W.length=0;G.ok=0;
  // last in the list first, so each square hands its people back in list order
- for(let i=L.length-1;i>=0;i--){const q=L[i];if(!q.person||!q.alive||q.dying>0||!q.g)continue;q._li=i;const p=q.g.position,cx=Math.floor(p.x)+256,cz=Math.floor(p.z)+256;if(!(cx>=0&&cx<512&&cz>=0&&cz<512)||W.length>=2048)continue;
-  const k=cx*512+cz,n=W.length;W.push(q);G.next[n]=H[k];if(H[k]<0)U.push(k);H[k]=n;}}
+ // (who there is, and the place each stands, come from a list kept ready in 33-crowd.js: with thousands of people, asking each one every frame is what cost the time)
+ const N=nearList(),Q=N.q,P=N.p;
+ for(let i=Q.length-1;i>=0;i--){const p=P[i],cx=Math.floor(p.x)+256,cz=Math.floor(p.z)+256;if(!(cx>=0&&cx<512&&cz>=0&&cz<512)||W.length>=8192)continue;
+  const k=cx*512+cz,n=W.length;W.push(Q[i]);G.next[n]=H[k];if(H[k]<0)U.push(k);H[k]=n;}}
 // the people around a spot, in the order they stand in the list (so the pushing comes out the same as going through everyone). n squares each way: 1 reaches a metre, 2 reaches two
 function nearPeople(x,z,n){const G=NEARBY,out=G.out,H=G.head,W=G.who,ix=Math.floor(x)+256,iz=Math.floor(z)+256;n=n||1;if(G.ok&&G.kx===ix&&G.kz===iz&&G.kn>=n)return out;   // asked a moment ago from the same square
  out.length=0;G.kx=ix;G.kz=iz;G.kn=n;G.ok=1;if(!H)return out;
@@ -258,7 +261,7 @@ function nearPeople(x,z,n){const G=NEARBY,out=G.out,H=G.head,W=G.who,ix=Math.flo
 function throngBones(o){o.g.updateWorldMatrix(true,false);if(!o.model)return;THRONG.read++;try{o.model.updateMatrixWorld(true);}finally{THRONG.read--;}}
 function updObjects(dt0){
  _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);THRONG.f++;if(RT>=THRONG.t||RT<THRONG.t-1)throngRank();nearFill();const TE=coolPaced()&&COOL.rate<=30?THRONG.ev30:THRONG.ev;
- for(const o of OBJ.list.slice()){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
+ for(const o of crwSteps(dt0)){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
   if(o.mixer){o._mt=(o._mt||0)+dt;const dc=camera.position.distanceTo(o.g.position);_osph.center.copy(o.g.position);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
    let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;   // nothing of them drawn: the animation only ticks over
    {const sl=THRONG.slow&&ev>=4&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
@@ -272,7 +275,9 @@ function updObjects(dt0){
   if(o.oheld||o.oair){objPhys(o,dt);continue;}
   if(o.held||o.air||o.downT){npcPhys(o,dt);continue;}if(o.person&&!o.carried&&(o.g.rotation.x||o.g.rotation.z)){const k39=Math.pow(.002,dt);o.g.rotation.x*=k39;o.g.rotation.z*=k39;if(Math.abs(o.g.rotation.x)<.004)o.g.rotation.x=0;if(Math.abs(o.g.rotation.z)<.004)o.g.rotation.z=0;}
   // out of sight, away from Job and minding their own business: they think and walk about fifteen times a second, in steps as long as the time that passed
-  if(o._slow){if((o._ld=(o._ld||0)+dt)<.06)continue;dt=Math.min(o._ld,.1);o._ld=0;}else if(o._ld){dt=Math.min(dt+o._ld,.1);o._ld=0;}
+  // ...and whoever is only a stand-in (33-crowd.js) in coarser steps still: five a second while walking, one a second while staying put. Their turns are
+  // handed out by crwSteps(), which leaves them out of this loop altogether on the frames in between
+  if(o._slow){if(o._crw){if(o._ld>0)dt=o._ld;o._ld=0;}else{if((o._ld=(o._ld||0)+dt)<.06)continue;dt=Math.min(o._ld,.1);o._ld=0;}}else if(o._ld){dt=Math.min(dt+o._ld,.1);o._ld=0;}
   o.t-=dt;const p=o.g.position;
   const toJob=new THREE.Vector3(KS.pos.x-p.x,0,KS.pos.z-p.z);const dJob=toJob.length();
   // procedural limb animation for primitive builds
@@ -306,7 +311,7 @@ function updObjects(dt0){
    if(o._tg!==o.target){o._tg=o.target;o._bd=dist;o._bt=T;}else if(dist<o._bd-.15){o._bd=dist;o._bt=T;}else if(T-o._bt>2.4){o.target=null;o.moving=false;o._tg=null;}
    if(o.target)
    if(dist<.3+o.radius*.5){o.target=null;o.moving=false;}
-   else{if(o.__via&&!o.person){const v=o.__via;if(T>v.t||Math.hypot(v.x-p.x,v.z-p.z)<.4)o.__via=v.nx||null;else{d.x=v.x-p.x;d.z=v.z-p.z;o._bt=T;}}d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,dt);}else{const v0=(o.run?o.speed*1.8:o.speed)*(o.hostile?1:o.__pace||1);let sp=Math.min(dist,v0*dt);if(o.__wait>T)sp=0;const hd=o.g.rotation.y,hx=Math.sin(hd),hz=Math.cos(hd),al=hx*d.x+hz*d.z;if(o.move!=='swim'&&o.move!=='fly'){sp*=clamp(.35+al,.15,1);const mx=hx+d.x*.8,mz=hz+d.z*.8,ml=Math.hypot(mx,mz)||1;p.x+=mx/ml*sp;p.z+=mz/ml*sp;}else{p.x+=d.x*sp;p.z+=d.z*sp;}   /* a body turns, then goes: it does not slide sideways */
+   else{if(o.__via&&!o.person){const v=o.__via;if(T>v.t||Math.hypot(v.x-p.x,v.z-p.z)<.4)o.__via=v.nx||null;else{d.x=v.x-p.x;d.z=v.z-p.z;o._bt=T;}}d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,o._crw&&dt>.25?.25:dt);}else{const v0=(o.run?o.speed*1.8:o.speed)*(o.hostile?1:o.__pace||1);let sp=Math.min(dist,v0*dt);if(o.__wait>T)sp=0;const hd=o.g.rotation.y,hx=Math.sin(hd),hz=Math.cos(hd),al=hx*d.x+hz*d.z;if(o.move!=='swim'&&o.move!=='fly'){sp*=clamp(.35+al,.15,1);const mx=hx+d.x*.8,mz=hz+d.z*.8,ml=Math.hypot(mx,mz)||1;p.x+=mx/ml*sp;p.z+=mz/ml*sp;}else{p.x+=d.x*sp;p.z+=d.z*sp;}   /* a body turns, then goes: it does not slide sideways */
     o.curSpeed=v0;const want=Math.atan2(d.x,d.z);o.g.rotation.y+=wrapA(want-o.g.rotation.y)*Math.min(1,dt*5);}o.moving=!(o.__wait>T);o._yawT=null;if(o.human&&o.act&&(o.curA==='Walk_Loop'||o.curA==='Jog_Fwd_Loop'))o.act.timeScale=clamp(o.curSpeed/(o.curA==='Jog_Fwd_Loop'?2.7:.9)/(o.model?o.model.scale.x:1),.5,1.7);}}
   else o.moving=false;
   if(!o.moving&&o.person&&!o.seated){if(!o._yawT&&o._yawT!==0&&dJob<2.6&&!o.talking&&T>(o._lookUntil||0)&&Math.sin(T*.23+o.id)>.2&&o.lifeAnim!=='lie'&&!(o.life&&/work|sleep/.test(o.life.act||''))){o._yawT=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);o._lookUntil=T+5;}
@@ -345,7 +350,8 @@ function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.
  if(!(skip&&!skip.person))solPush(p,Math.min(rad,.24),tx,tz,.09);}
 function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base==='lie'||KS.seat)return;const c=KS.cur;const tx=c&&c.t==='walk'?c.x:null,tz=c&&c.t==='walk'?c.z:null;const p=KS.pos;
  pushOut(p,.3,null,tx,tz);
- for(const o of OBJ.list){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0)continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
+ // (the people around him, from the squares of who stands where: not the whole village)
+ for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0)continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
   if(d<.6&&d>1e-4&&!(tx!=null&&Math.hypot(tx-op.x,tz-op.z)<1.2)){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
 function jobHit(o){if(KS.mode!=='normal')return;try{bodyAdd('dirt',.08);if(Math.random()<.12)addScar('a fight with '+((o&&o.spec&&o.spec.name)||'a beast'));}catch(e){}sfx('hit');if(!ARMOR.on||Math.random()<.3)blood(bodyCenter(),ARMOR.on?5:12);lockAnim('Hit_Chest',.45,{once:true,fade:.08});S.needs.comfort=Math.max(0,S.needs.comfort-(ARMOR.on?4:9));S.needs.energy=Math.max(0,S.needs.energy-2);stat('hitsTaken');
  KS.hurtCount=(KS.hurtCount||0)+1;if(!ARMOR.on)S.health=Math.max(0,(S.health||100)-6);else S.health=Math.max(0,(S.health||100)-2);
@@ -374,7 +380,7 @@ function useObject(o,how){if(how==='romance'){setTimeout(()=>openRomance(o),50);
  }
  return false;
 }
-function finishConsume(o,how){const c=KS.carry;if(c){if(c.m.parent)c.m.parent.remove(c.m);KS.carry=null;}if(!c||!c.temp){if(o.alive){o.alive=false;const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);scene.remove(o.g);saveWorldSoon();}}
+function finishConsume(o,how){const c=KS.carry;if(c){if(c.m.parent)c.m.parent.remove(c.m);KS.carry=null;}if(!c||!c.temp){if(o.alive){o.alive=false;pplDirty();const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);scene.remove(o.g);saveWorldSoon();}}
  const n=S.needs;if(how==='drink'){n.thirst=Math.min(100,n.thirst+35);if(o.spec.magic){n.energy=100;S.health=100;setEmotion('joyful',3,90);poof(headWorld(),10,'#b6a0ff');}}else{n.hunger=Math.min(100,n.hunger+(o.spec.nutrition||28));}
  n.comfort=Math.min(100,n.comfort+5);sfx(how==='drink'?'gulp':'crunch');if(emotion().name!=='joyful')setEmotion('happy',2,60);addEvent('Job '+(how==='drink'?'drank':'ate')+' the '+(o.spec.name||'food')+'.');}
 function startFight(o){if(!o||!o.alive||KS.mode!=='normal')return;if(KS.riding)dismount(true);KS.queue.length=0;KS.cur=null;KS.gesture=null;KS.walking=false;KS.sleeping=false;if(KS.base!=='stand')Q(A.base('stand'));

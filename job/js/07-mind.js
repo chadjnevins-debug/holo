@@ -111,12 +111,14 @@ function pdRank(text){const P=OBJ.list.filter(o=>o.person&&o.alive);const sc=new
   try{v+=Math.max(0,Math.abs(jfeel(o)-10)-25);}catch(e){}
   if(s.jobFeels)v+=15;if(o.hostile)v+=70;const d=pdDist(o);if(d<12)v+=8+(12-d)*4;sc.set(o,v);}
  P.sort((a,b)=>sc.get(b)-sc.get(a));P.sc=sc;return P;}
+/* the names of the rest: all of them in a village, the first eighty in a town (more would only make him slow to answer) */
+function pdNames(rest){const nm=o=>{const n=String(o.spec.name||'').trim(),f=n.split(' ')[0];return PD_TITLE.test(f.toLowerCase())||rest.length>80?n:f;};const cap=80;if(rest.length<=cap)return rest.map(nm).filter(Boolean).join(', ');return rest.slice(0,cap).map(nm).filter(Boolean).join(', ')+', and '+(rest.length-cap)+' others';}
 function pdPeople(R,lv){if(!R.length)return '';const cap=lv>2?24:lv>1?10:5,nS=lv>2?10:lv>1?6:0,nF=R.length<=cap?R.length:Math.min(cap,Math.max(lv>2?8:4,R.filter(o=>R.sc.get(o)>=60).length));
  const full=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.gender,ageWord(o),o.spec.personality,o.spec.role&&o.spec.role!=='baby'?'role: '+o.spec.role:'',o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id+(o.life&&o.life.label?' — right now: '+o.life.label:'');
  const more=(o,i)=>full(o)+(lv>2&&i<12||lv>1&&i<4?awPerson(o):'');
  const brief=o=>'- '+(o.spec.name||'someone')+' ('+[o.spec.relationship,o.spec.role&&o.spec.role!=='baby'?o.spec.role:ageWord(o),o.hostile?'hostile':''].filter(Boolean).join(', ')+') #'+o.id;
  const out=R.slice(0,nF).map(more).concat(R.slice(nF,nF+nS).map(brief));const rest=R.slice(nF+nS);
- if(rest.length)out.push(lv>2?'- And '+rest.length+' more live here. He knows every one of them by name: '+rest.map(o=>{const n=String(o.spec.name||'').trim(),f=n.split(' ')[0];return PD_TITLE.test(f.toLowerCase())?n:f;}).filter(Boolean).join(', ')+'.':'- And '+rest.length+' more people live here.');
+ if(rest.length)out.push(lv>2?'- And '+rest.length+' more live here. He knows every one of them by name: '+pdNames(rest)+'.':'- And '+rest.length+' more people live here.');
  return out.join('\n');}
 function pdThings(R,lv){const O=OBJ.list.filter(o=>o.alive&&!o.person),n=lv>2?14:lv>1?10:5;
  const L=(O.length>n?O.slice().sort((a,b)=>pdDist(a)-pdDist(b)).slice(0,n):O).map(objLine);if(O.length>n)L.push('(and '+(O.length-n)+' more things farther off)');

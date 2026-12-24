@@ -294,11 +294,12 @@ function renderVillage(){const el=villageSheet();el.querySelectorAll('[data-vt]'
    h+=`<div class="vbTip">${esc(growTip(nx,st))}</div><div class="vbTip">🎁 When it grows: ${esc(nx.msg)}</div>`;}
   else h+='<div class="vbTip">✨ The Holy City is complete. It will keep living and changing without you, and with you.</div>';
   const got=TOWN_LV.slice(1,t.lv+1);if(got.length)h+=`<div class="smSec">Built so far</div>`+got.map(x=>`<div class="vbTip">${x.i} ${esc(x.msg)}</div>`).join('');}
- else if(VB_TAB==='people'){const ps=people().slice().sort((a,b)=>(a.spec.visitor?1:0)-(b.spec.visitor?1:0));if(!ps.length)h='<div class="empty">Nobody lives here yet. People drift in over time, or you can create someone with ✨.</div>';
+ else if(VB_TAB==='people'){const all=people().slice().sort((a,b)=>(a.spec.visitor?1:0)-(b.spec.visitor?1:0)),ps=vbPage(all);   // (a big village is shown a page at a time: 33-crowd.js)
+  if(!all.length)h='<div class="empty">Nobody lives here yet. People drift in over time, or you can create someone with ✨.</div>';
   else h=ps.map(o=>{const s=o.spec,r=ROLE_NAME[s.role]||['🧑',s.role||'Villager'];const ties=tiesOf(o);const fa=villagerFaith(o);
    return `<div class="vbCard">${avatarHTML(o)}<div class="vbInfo"><div class="vbName">${esc(s.name||'Someone')}${s.visitor?' <span class="dim">(visiting)</span>':''}</div><div class="dim">${r[0]} ${esc(r[1])} · ${esc(ageLabel(o))} · ${esc(faithWord(fa))}</div>
     <div class="vbNow">Now: ${esc((o.life&&o.life.label)||'around')}</div><div class="vbNeeds">${needsMini(o)}</div>${ties.length?`<div class="vbTies">${ties.map(x=>'<div>'+x+'</div>').join('')}</div>`:''}
-    <div class="vbBtns"><button class="chip" data-vact="talk" data-id="${o.id}">💬 Speak</button><button class="chip glass" data-vact="show" data-id="${o.id}">📍 Show me</button></div></div></div>`;}).join('');}
+    <div class="vbBtns"><button class="chip" data-vact="talk" data-id="${o.id}">💬 Speak</button><button class="chip glass" data-vact="show" data-id="${o.id}">📍 Show me</button></div></div></div>`;}).join('')+vbMoreHTML();}
  else{const g=graves().slice().reverse();h=g.length?g.map(x=>`<div class="vbCard gone"><div class="vbAv" style="background:#3a3a40"><span>🕯️</span></div><div class="vbInfo"><div class="vbName">${esc(x.name||'Someone')}</div><div class="dim">${x.t?new Date(x.t).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''}${x.how?' · '+esc(x.how):''}</div>${x.epitaph?`<div class="vbNow"><i>“${esc(x.epitaph)}”</i></div>`:''}</div></div>`).join(''):'<div class="empty">No one has died. Long may it stay that way.</div>';}
  body.innerHTML=h;}
 function growTip(nx,st){const n=nx.need;if(st.pop<n.pop)return 'Newcomers drift in every so often while you are here. You can also create a person with ✨, and answering prayers makes the village more welcoming.';

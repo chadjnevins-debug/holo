@@ -836,7 +836,7 @@ async function incStart(name,fem){if(INC.on||S.dead)return;INC.name=name||(fem?'
  const k=KS.pos,a=Math.atan2(camera.position.x-k.x,camera.position.z-k.z);const at=new THREE.Vector3(k.x+Math.sin(a)*7,0,k.z+Math.cos(a)*7);const r=Math.hypot(at.x,at.z);if(r>WR-2){at.x*=(WR-2)/r;at.z*=(WR-2)/r;}
  for(let i=0;i<40;i++)emit('spark',new THREE.Vector3(at.x+Rn(-.4,.4),gY(at.x,at.z)+Rn(0,6),at.z+Rn(-.4,.4)),new THREE.Vector3(0,-Rn(1,3),0),Rn(1,2),.08,'#fff2c0',0,.97);
  try{await spawnObject({category:'person',name:INC.name,gender:fem?'female':'male',age_stage:'adult',personality:'a quiet traveler with kind, unsettling eyes; nobody knows where they came from',relationship:'stranger',description:'a traveler in a plain hooded cloak',outfit_color:'#d8cfbf'},at,{silent:true,landed:true});}catch(e){toast('Could not come down right now.');return;}
- const o=OBJ.list.filter(q=>q.person&&q.alive&&q.spec.name===INC.name).pop();if(!o)return;o.spec.incarnate=1;INC.o=o;INC.on=true;document.body.classList.add('incOn');try{document.body.classList.remove('pwOpen');}catch(e){}
+ const o=OBJ.list.filter(q=>q.person&&q.alive&&q.spec.name===INC.name).pop();if(!o)return;o.spec.incarnate=1;pplDirty();INC.o=o;INC.on=true;document.body.classList.add('incOn');try{document.body.classList.remove('pwOpen');}catch(e){}
  const m=$('#msg');if(m){INC.ph=m.placeholder;m.placeholder='Speak as '+INC.name+'…';}addEvent('A stranger called '+INC.name+' walked into the village.');
  toast('🚶 You walk among them as '+INC.name+'. Tap the ground to move. Speak to whoever is near.');stat('incarnations');
  setTimeout(()=>{reactAI('A stranger he has never seen just walked into the meadow: '+INC.name+', a quiet traveler in a plain cloak. Something about them is hard to place. React the way he would to any stranger.',.5,true);},1500);saveSoon();}
@@ -863,7 +863,7 @@ function incReveal(){if(!INC.on||INC.revealed)return;const o=INC.o;if(!o||!o.ali
  toast('✨ You revealed yourself.');reactAI('THE STRANGER '+INC.name.toUpperCase()+' JUST REVEALED THEMSELF: a pillar of light came down and it is the god, the voice from the sky, standing in front of him in a human body. '+(INC.miracles.length?'They had already '+INC.miracles.join(', ')+'. ':'')+'This is the most overwhelming moment of his life. React with everything he feels about the god.',.3,true);saveSoon();}
 function incEnd(how){const o=INC.o;if(!INC.on)return;INC.on=false;document.body.classList.remove('incOn');const m=$('#msg');if(m&&INC.ph)m.placeholder=INC.ph;const nm=INC.name;
  if(!o||!o.alive){INC.o=null;return;}
- if(how==='ascend'){const p=o.g.position;o.target=null;o.spec.incarnate=1;let t=0;const iv=setInterval(()=>{t+=.05;o.g.position.y+=.06+t*.05;if(Math.random()<.8)emit('spark',o.g.position.clone().add(new THREE.Vector3(Rn(-.3,.3),Rn(0,1.6),Rn(-.3,.3))),new THREE.Vector3(0,-.5,0),1.2,.08,'#fff2c0',0,.96);if(t>4){clearInterval(iv);removeObj(o,false);}},50);
+ if(how==='ascend'){const p=o.g.position;o.target=null;o.spec.incarnate=1;pplDirty();let t=0;const iv=setInterval(()=>{t+=.05;o.g.position.y+=.06+t*.05;if(Math.random()<.8)emit('spark',o.g.position.clone().add(new THREE.Vector3(Rn(-.3,.3),Rn(0,1.6),Rn(-.3,.3))),new THREE.Vector3(0,-.5,0),1.2,.08,'#fff2c0',0,.96);if(t>4){clearInterval(iv);removeObj(o,false);}},50);
   const ws=incWitness();addMajor('The stranger '+nm+' rose into the sky in front of everyone.');verse('And '+nm+' was taken up into the sky while they watched.','');
   if(!INC.revealed){try{loreAdd({kind:'myth',title:'The Stranger Who Rose',text:'A traveler called '+nm+' lived among us for a while, and then rose into the sky. Some say it was the god itself.',by:ws.length?ws[0].spec.name:heirName()},true);}catch(e){}}
   if(Math.hypot(KS.pos.x-p.x,KS.pos.z-p.z)<25)reactAI('The stranger '+nm+' just rose up into the sky, glowing, and vanished. '+(INC.revealed?'It was the god. It is leaving.':'He is starting to understand who that was.'),.3,true);}
@@ -978,7 +978,7 @@ function vPlaces(){const P=[];const add=(x,z,label,anim,face)=>P.push({x,z,label
  if(BENCH.pos)add(BENCH.pos.x+.7,BENCH.pos.z+.7,'by the bench','idle',BENCH.pos);if(SHRINE.pos)add(SHRINE.pos.x+1.3,SHRINE.pos.z+1.1,'looking at the shrine','idle',SHRINE.pos);
  const [ex,ez]=edgePoint();add(ex*.92,ez*.92,'gathering berries at the forest edge','pick',null);return P;}
 const VACTS=['errand','chores','alone','gossip','argue','steal','bully','help','fishing'];
-function vChoose(o){const s=o.spec,t=vtr(o),ph=routine().ph,ps=people().filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&!q.spec.visitor&&!q.held&&!q.air&&!isBaby(q));const w=[];const add=(a,x)=>{if(x>0)w.push([a,x]);};const day=ph==='morning'||ph==='work'||ph==='afternoon'||ph==='midday';
+function vChoose(o){const s=o.spec,t=vtr(o),ph=routine().ph,ps=vOthers(o);const w=[];const add=(a,x)=>{if(x>0)w.push([a,x]);};const day=ph==='morning'||ph==='work'||ph==='afternoon'||ph==='midday';
  if(day)add('errand',1.6+t.work*.6);if(s.home&&day)add('chores',1.2+t.work*1.2);add('alone',.5-t.social*.9+(ph==='evening'?.3:0));if(ps.length)add('gossip',(.4+t.social*.9)*(ph==='midday'||ph==='evening'?1.4:.8));
  const rivals=ps.filter(q=>bondOf(o,q)<=-20);if(rivals.length)add('argue',.35+t.temper*.6);if(t.temper>.55&&ps.length&&Math.random()<.25)add('argue',.3);
  if(t.honest<-.4&&(ph==='afternoon'||ph==='evening'))add('steal',(-t.honest-.3)*1.4);if(t.kind<-.4&&t.temper>-.2&&ps.some(q=>/child|teen/.test(q.spec.age_stage||'')||vtr(q).temper<-.3))add('bully',(-t.kind-.3)*1.1);
@@ -986,14 +986,14 @@ function vChoose(o){const s=o.spec,t=vtr(o),ph=routine().ph,ps=people().filter(q
  if(!w.length)return null;let tot=w.reduce((a,b)=>a+b[1],0),q=Math.random()*tot;for(const [a,x] of w){q-=x;if(q<=0)return a;}return w[0][0];}
 {const _np8=npcPlan;npcPlan=function(o){const forced=!!o.forcePlan;const a=_np8(o);if(forced)return a;try{const s=o.spec;if(!o.person||s.incarnate||s.role==='baby')return a;const adult=s.role!=='child';const ph=routine().ph;if(ph==='night'||a==='sleep'||a==='shelter'||o.forcePlan)return a;
   // don't let everyone pile up by the fire
-  if((a==='eat'||a==='rest'||a==='social'||a==='dance')&&people().filter(q=>q!==o&&q.life&&/eat|rest|social|dance/.test(q.life.act||'')&&Math.hypot(q.g.position.x-CAMP.pos.x,q.g.position.z-CAMP.pos.z)<4).length>=3&&Math.random()<.7)return (a==='eat'&&s.home)?'eathome':(vChoose(o)||'wander');
+  if((a==='eat'||a==='rest'||a==='social'||a==='dance')&&pixHere(CAMP.pos.x,CAMP.pos.z,4,q=>q!==o&&q.life&&/eat|rest|social|dance/.test(q.life.act||''))>=3&&Math.random()<.7)return (a==='eat'&&s.home)?'eathome':(vChoose(o)||'wander');
   if(a==='eat'&&s.home&&Math.random()<.45)return 'eathome';
   if(!adult){if(Math.random()<.25)return pick(['alone','errand']);return a;}
   if(s.visitor){return Math.random()<.3?'errand':a;}
   if(a==='work'&&vtr(o).work<-.4&&Math.random()<.4){o._why='lazy';return Math.random()<.6?'alone':'gossip';}
   if(Math.random()<.42){const v=vChoose(o);if(v)return v;}}catch(e){console.warn('vplan',e);}return a;};}
 function vSetGo(o,x,z,label,run){const l=o.life;l.label=label;npcGo(o,x,z,run);const p=o.g.position;const dd=Math.hypot(x-p.x,z-p.z);l.until=T+12+dd/Math.max(.5,o.speed)*1.7;}
-{const _ns8=npcStart;npcStart=function(o){_ns8(o);try{const l=o.life,s=o.spec;if(!l)return;const a=l.act;const ps=people().filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&!q.held&&!q.air&&!isBaby(q));const p=o.g.position;
+{const _ns8=npcStart;npcStart=function(o){_ns8(o);try{const l=o.life,s=o.spec;if(!l)return;const a=l.act;const ps=/^(gossip|argue|steal|bully|help)$/.test(a)?vOthers(o,1):[];const p=o.g.position;
  if(a==='errand'){const P=vPlaces();const pl=pick(P);l.place=pl;vSetGo(o,pl.x,pl.z,pl.label);}
  else if(a==='chores'){const h=homeAnchor(o);const a2=Math.random()*TAU;l.place={face:h};vSetGo(o,h.x+Math.sin(a2)*1.7,h.z+Math.cos(a2)*1.7,pick(['chopping firewood at home','sweeping the doorstep','mending the fence','patching the roof','hanging laundry']));}
  else if(a==='eathome'){const d=npcDoor(o);vSetGo(o,d.x+Rn(-.4,.4),d.z+Rn(-.4,.4),'eating at home');}
@@ -1286,7 +1286,7 @@ const BADOBS=new Set();
 {const _so2=solidObstacles;solidObstacles=function(){const L=_so2();if(L&&L.__chk!==COL.t){L.__chk=COL.t;for(let i=L.length-1;i>=0;i--){const c=L[i];if(!c||!(isFinite(c.x)&&isFinite(c.z)&&isFinite(c.r))){L.splice(i,1);const who=(()=>{try{const o=OBJ.list.find(o=>o._colR!=null&&!isFinite(o._colR)||(o.g&&!(isFinite(o.g.position.x)&&isFinite(o.g.position.z))));if(o){o._colR=.5;o._colT=RT+1e9;return o.spec&&o.spec.name||'an object';}}catch(e){}return 'something';})();if(!BADOBS.has(who)){BADOBS.add(who);softErr('obstacle','dropped a broken obstacle: '+who);}}else if(c.r>4)c.r=4;}}return L;};}
 {const _sa=steerAround;steerAround=function(p,d,rad,tgt){const x=d.x,z=d.z;const r=_sa(p,d,rad,tgt);if(!(isFinite(d.x)&&isFinite(d.z))){d.x=x;d.z=z;}return r||d;};}
 // if anything still produces a broken position, put that person back exactly where they just were, not at the camp
-{const _ng=nanGuard;nanGuard=function(){try{for(const o of OBJ.list){const p=o.g&&o.g.position;if(!p)continue;if(isFinite(p.x)&&isFinite(p.y)&&isFinite(p.z)){(o.__lp||(o.__lp=new THREE.Vector3())).copy(p);}else if(o.__lp){p.copy(o.__lp);o.target=null;o._v=0;if(o.vel&&o.vel.set)o.vel.set(0,0,0);const n=o.spec&&o.spec.name||'object';SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20||SAFE.nan%500===0)softErr('nan','held '+n+' in place');}}
+{const _ng=nanGuard;nanGuard=function(){try{for(const o of crwNow()){const p=o.g&&o.g.position;if(!p)continue;if(isFinite(p.x)&&isFinite(p.y)&&isFinite(p.z)){(o.__lp||(o.__lp=new THREE.Vector3())).copy(p);}else if(o.__lp){p.copy(o.__lp);o.target=null;o._v=0;if(o.vel&&o.vel.set)o.vel.set(0,0,0);const n=o.spec&&o.spec.name||'object';SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20||SAFE.nan%500===0)softErr('nan','held '+n+' in place');}}
  const k=KS.pos;if(isFinite(k.x)&&isFinite(k.y)&&isFinite(k.z))(KS.__lp||(KS.__lp=new THREE.Vector3())).copy(k);else if(KS.__lp){k.copy(KS.__lp);SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20)softErr('nan','held Job in place');}}catch(e){}_ng();};}
 /* ===== calmer camera: only real buildings pull it in, it never tilts by itself, and it eases back out slowly ===== */
 const CAMOC={v:null,t:0};
@@ -1502,7 +1502,7 @@ const THREADS={
    th=>{const v=pickOther([])||'One of the villagers';return {ic:'👁️',head:'Eyes past the firelight',text:`${v} swears ${sheHe(v)[0]} saw two eyes shining past the firelight. Nobody walks alone after dark now.`,knows:`${v} saw eyes shining in the dark beyond the fire. People are scared to walk alone at night.`};},
    th=>{const s=th.d.id==='stray';th.actors=[{tag:th.d.tag,spec:s?{category:'creature',model:'dog',name:'grey dog',temperament:'shy',storyTag:th.d.tag}:{category:'creature',model:'goblin',name:'goblin',temperament:'shy',storyTag:th.d.tag},at:edgePoint()}];
     return s?{ic:'🐕',head:'The beast',text:'The beast came back. It was a dog: grey, huge, and so thin you could count its ribs. It ran when it saw the fire.',knows:'The night beast was a starving grey dog. It is still out there, hungry and scared.'}:{ic:'👺',head:'The beast',text:'It was a goblin. It stole a whole basket of food and laughed at them from the trees.',knows:'The thing raiding the camp is a goblin. It stole food and laughed at the villagers.'};},
-   th=>{const J=heirName();if(th.d.id==='stray'){const o=SP(th.d.tag);if(o){o.spec.name='Ash';o.hostile=false;o.spec.temperament='friendly';}try{ownAdd('Ash, a big grey dog','🐕','pet','treasured','the woods',0);}catch(e){}return {ic:'🐕',head:'Ash',text:`${J} left scraps out every night. Now the grey dog sleeps by his fire. He named it Ash.`,knows:'Job tamed the starving grey dog. It sleeps by his fire now; he named it Ash.',end:1};}
+   th=>{const J=heirName();if(th.d.id==='stray'){const o=SP(th.d.tag);if(o){o.spec.name='Ash';o.hostile=false;pplDirty();o.spec.temperament='friendly';}try{ownAdd('Ash, a big grey dog','🐕','pet','treasured','the woods',0);}catch(e){}return {ic:'🐕',head:'Ash',text:`${J} left scraps out every night. Now the grey dog sleeps by his fire. He named it Ash.`,knows:'Job tamed the starving grey dog. It sleeps by his fire now; he named it Ash.',end:1};}
     th.removeTag=th.d.tag;try{ownAdd('a goblin\'s little knife','🗡️','trophy','showy','the goblin',6);}catch(e){}return {ic:'🗡️',head:'The goblin is gone',text:`The village set a trap. The goblin is gone, and its little knife hangs over ${J}'s fire.`,knows:'The village drove the goblin off. Its little knife hangs over Job\'s fire now.',end:1};}]},
  secret:{w:.9,need:()=>rtnOld().filter(o=>!kinRx.test(o.spec.relationship||'')&&!o.spec.partner).length>=2,init(th){const A=rtnOld().filter(o=>!kinRx.test(o.spec.relationship||'')&&!o.spec.partner);let p=null;for(let t=0;t<20&&!p;t++){const a=pick(A),b=pick(A);if(a!==b&&a.spec.gender!==b.spec.gender)p=[a,b];}if(!p){const a=A[0],b=A[1];p=[a,b];}th.d.a=p[0].spec.name;th.d.b=p[1].spec.name;th.d.c=pickOther([th.d.a,th.d.b]);},
   stages:[
@@ -1686,7 +1686,7 @@ function babyCry(){if(!here())return;const bs=people().filter(o=>isBaby(o)&&o.al
  try{if(window.TOUCH&&TOUCH.start)TOUCH.start('soothe',par,b);else{npcLeave(par);par.life.act='alone';par.life.stage='go';par.life.label='going to the crying baby';npcGo(par,b.g.position.x+.7,b.g.position.z+.4,true);}}catch(e){}}
 // elders say elder things now and then
 const ELDER_LINES=['These knees aren\'t what they used to be.','In my day we didn\'t have a god in the sky. We had weather.','Slow down, child. The day isn\'t going anywhere.','I\'ve buried better men than this winter.','Mark my words.','Sit with me a while.'];
-{const _uo24=updObjects;updObjects=function(dt){_uo24(dt);try{for(const o of OBJ.list){if(!o.person||!o.alive)continue;ageSpeed(o);if(isElder(o)&&o._pf!==0)elderPose(o);
+{const _uo24=updObjects;updObjects=function(dt){_uo24(dt);try{for(const o of crwNow()){if(!o.person||!o.alive)continue;ageSpeed(o);if(isElder(o)&&o._pf!==0)elderPose(o);
    if(o.__story&&AGE.story){if(o.lifeAnim)playObj(o,o.lifeAnim);}}
   for(const o of OBJ.list)if(o.person&&o.alive&&isBaby(o))babyTick(o);storyTick24();
   if(here()&&T>AGE.cryT){AGE.cryT=T+Rn(150,320);babyCry();}
@@ -1753,7 +1753,7 @@ function tDirect(){if(TOUCH.cur||T<TOUCH.nextT||!here())return;TOUCH.nextT=T+Rn(
  if(!opts.length)return;let tot=opts.reduce((s,x)=>s+x[3],0),q=Math.random()*tot;for(const x of opts){q-=x[3];if(q<=0){TOUCH.start(x[0],x[1],x[2]);return;}}}
 {const _nt25=npcTick;npcTick=function(o,dt){if(o&&o.__pair){if(o.__pair.phase==='do')o.target=null;return true;}return _nt25(o,dt);};}
 {const _sep=npcSeparate;npcSeparate=function(o){if(o&&(o.__pair||o.carried))return;return _sep(o);};}
-{const _uo25=updObjects;updObjects=function(dt){_uo25(dt);try{tTick();ROM.mem={};try{tDirect();}finally{ROM.mem=null;}for(const o of OBJ.list)if(o.vpose&&o.person&&o.alive){if(!o.__pair&&o.vpose!=='hugJob'){o.vpose=null;continue;}vPose(o);}}catch(e){softErr('touch',e);}};}
+{const _uo25=updObjects;updObjects=function(dt){_uo25(dt);try{tTick();ROM.mem={};try{tDirect();}finally{ROM.mem=null;}for(const o of crwNow())if(o.vpose&&o.person&&o.alive){if(!o.__pair&&o.vpose!=='hugJob'){o.vpose=null;continue;}vPose(o);}}catch(e){softErr('touch',e);}};}
 // when Job hugs someone, they hug him back
 {const _ov25=overlays;overlays=function(dt){_ov25(dt);try{const g=KS.gesture;if(g&&g.v==='hug'&&!g.__hb){g.__hb=1;const q=people().filter(o=>o.alive&&!o.held&&!o.air&&!isBaby(o)&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<1.6).sort((x,y)=>Math.hypot(x.g.position.x-KS.pos.x,x.g.position.z-KS.pos.z)-Math.hypot(y.g.position.x-KS.pos.x,y.g.position.z-KS.pos.z))[0];
   if(q&&!q.__pair){const P={k:'hug',a:q,b:q,phase:'do',t:T,job:1};q.__pair=P;q.vpose='hug';q.target=null;q._yawT=Math.atan2(KS.pos.x-q.g.position.x,KS.pos.z-q.g.position.z);setTimeout(()=>{if(q.__pair===P){q.__pair=null;q.vpose=null;if(q.life){q.life.stage='idle';q.life.act=null;}}},(g.dur||2.6)*1000);}}}catch(e){}};}
@@ -1810,7 +1810,7 @@ function poseEnd(o){const m=o.__pb;if(!m)return;const V=vBones(o);for(const n of
 function poseRelease(o){const m=o.__pb;if(!m)return;o.__pb=null;if(m.root!==o.model)return;const V=vBones(o);for(const n of POSE_BONES){const b=V.b[n],r=m.r[n];if(b&&r&&r.out&&b.quaternion.equals(r.out))b.quaternion.copy(r.base);}}
 elderPose=function(o){if(!o.model)return;if(o.held||o.air||o.carried||o.lifeAnim==='lie'||o.seated||o.dying>0){poseRelease(o);return;}poseBegin(o);try{const B=vBones(o).b;if(B.spine_02){const v=vFrame(o);rotWorld(B.spine_02,v.right,.2);if(B.neck_01)rotWorld(B.neck_01,v.right,-.12);}}finally{poseEnd(o);}};
 {const _vp29=vPose;vPose=function(o){if(!o.vpose||!o.model)return;poseBegin(o);try{_vp29(o);}finally{poseEnd(o);}};}
-{const _uo29=updObjects;updObjects=function(dt){_uo29(dt);try{for(const o of OBJ.list)if(o.__pb&&o.person&&!o.vpose&&!isElder(o)&&o._pf!==0)poseRelease(o);}catch(e){}};}
+{const _uo29=updObjects;updObjects=function(dt){_uo29(dt);try{for(const o of crwNow())if(o.__pb&&o.person&&!o.vpose&&!isElder(o)&&o._pf!==0)poseRelease(o);}catch(e){}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{poseBegin,poseEnd,poseRelease,gY});}catch(e){}},0);
 /* ---- the rim light is off: it made skin, cloth and hats sparkle on a phone screen ---- */
 rimPatch=function(m,skinned){if(!skinned||!m||RIM.seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial)||m.transparent||m.alphaTest>0||m.flatShading)return;RIM.seen.add(m);const prev=m.onBeforeCompile;
@@ -1818,7 +1818,7 @@ rimPatch=function(m,skinned){if(!skinned||!m||RIM.seen.has(m)||!(m.isMeshStandar
  const pk=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):null;const ph=prev?hashStr(prev.toString()):0;m.customProgramCacheKey=function(){return (pk?pk():'')+'|rim2|'+ph;};m.needsUpdate=true;};
 rimScan=function(){const roots=[K.anchor,...people().map(o=>o.g)];for(const r of roots){if(!r)continue;r.traverse(x=>{if(!x.isSkinnedMesh||!x.material)return;(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>rimPatch(m,true));});}const n=Math.min(1,Math.max(0,W.night||0));RIM.k.value=.3-.14*n;};
 /* ---- people lying down rest ON the ground, not half inside it ---- */
-{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{for(const o of OBJ.list){if(!o.person||!o.model||!o.human)continue;const k=o.model.scale.y||1;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried)?1:0;const cur=o.__lieY||0;if(cur===want)continue;const v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}}catch(e){}};}
+{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{for(const o of crwNow()){if(!o.person||!o.model||!o.human)continue;const k=o.model.scale.y||1;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried)?1:0;const cur=o.__lieY||0;if(cur===want)continue;const v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}}catch(e){}};}
 /* ---- a sense of space: when someone is walking but getting nowhere, they pick a way around instead of pushing into the thing ---- */
 {const _nw29=npcWalk;npcWalk=function(o,p,d,dist,dt){const N=o.__nav||(o.__nav={t:T,x:p.x,z:p.z,wp:null,until:0,n:0});
  if(N.wp){if(T>N.until||Math.hypot(N.wp.x-p.x,N.wp.z-p.z)<.35){N.wp=null;N.t=T;N.x=p.x;N.z=p.z;}else{const dx=N.wp.x-p.x,dz=N.wp.z-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}}
@@ -1949,8 +1949,10 @@ setInterval(()=>{try{if(!running||startOpen)return;tripCheck();FEEL.tick++;if(FE
 /* ---- 3. fate that follows cause and effect ---- */
 function fateContext(){const ps=people().filter(o=>o.alive);
  // in a big village the narrator gets the people nearest the heart of things in full, and everyone else by name and number
- const top=ps.length>40?new Set(pdRank('').filter(o=>ps.includes(o)).slice(0,30)):null;
- const pl=ps.map(o=>{const s=o.spec;if(top&&!top.has(o))return `#${o.id} ${s.name}`;const age=(isBaby(o)?'baby':isKid(o)?'child':isElder(o)?'elder':'adult')+', '+ageOf(o);return `#${o.id} ${s.name} (${age}${s.gender?', '+s.gender:''}${s.role&&s.role!=='baby'?', '+s.role:''}${s.relationship?', '+s.relationship+' to Job':''}; ${(()=>{try{return vWord(o).slice(0,3).join(', ')||'ordinary';}catch(e){return 'ordinary';}})()}; ${(()=>{try{return feelWord(jrep(o));}catch(e){return '';}})()}${s.sickUntil&&NOW()<s.sickUntil?'; SICK':''}${s.home||isBaby(o)||isKid(o)?'':'; no home yet'})`;}).join('\n')||'(nobody else lives here)';
+ const rk=ps.length>40?pdRank('').filter(o=>o.alive):null,top=rk?new Set(rk.slice(0,30)):null;
+ // and in a town, beyond the hundred and twenty who matter most, only how many more there are
+ const named=rk&&ps.length>120?new Set(rk.slice(0,120)):null,left=named?ps.filter(o=>!named.has(o)).length:0;
+ const pl=(named?ps.filter(o=>named.has(o)):ps).map(o=>{const s=o.spec;if(top&&!top.has(o))return `#${o.id} ${s.name}`;const age=(isBaby(o)?'baby':isKid(o)?'child':isElder(o)?'elder':'adult')+', '+ageOf(o);return `#${o.id} ${s.name} (${age}${s.gender?', '+s.gender:''}${s.role&&s.role!=='baby'?', '+s.role:''}${s.relationship?', '+s.relationship+' to Job':''}; ${(()=>{try{return vWord(o).slice(0,3).join(', ')||'ordinary';}catch(e){return 'ordinary';}})()}; ${(()=>{try{return feelWord(jrep(o));}catch(e){return '';}})()}${s.sickUntil&&NOW()<s.sickUntil?'; SICK':''}${s.home||isBaby(o)||isKid(o)?'':'; no home yet'})`;}).join('\n')+(left?'\n(and '+left+' more people live here, not listed: leave them out of it)':'')||'(nobody else lives here)';
  const ad=ps.filter(o=>!isBaby(o)&&(!top||top.has(o)));const pr=[];for(let i=0;i<ad.length;i++)for(let j=i+1;j<ad.length;j++){let v=0;try{v=Math.round((bondOf(ad[i],ad[j])+bondOf(ad[j],ad[i]))/2);}catch(e){}if(Math.abs(v)>=30)pr.push([v,`${ad[i].spec.name} & ${ad[j].spec.name}: ${bondWord(v)}`]);}pr.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]));
  const things=OBJ.list.filter(o=>o.alive&&!o.person).slice(0,25).map(objLine).join('\n')||'(nothing special)';let job='';
  try{const p=P4();const own=OWN().items.filter(i=>!i.lost).slice(-6).map(i=>i.name).join(', ');const c=romCrush();job=`${heirName()}: ${heroTitle()||'no trade yet'}; ${Math.round(p.purse)} coins (${wealthWord()})${own?'; owns '+own:''}${c&&love(c).stage!=='none'?'; '+love(c).stage+' with '+c.spec.name:''}.`;}catch(e){}
@@ -2733,7 +2735,7 @@ incStart=async function(name,fem,cover){if(INC.on||INC.starting||S.dead)return;c
  try{const at=incEntry();const r=await spawnObject({category:'person',name,gender:fem?'female':'male',age_stage:'adult',age:26+(hashStr(name)%18),personality:c.pers,relationship:'newcomer',role:c.word,description:c.desc,outfit_color:c.cols[hashStr(name+'c')%c.cols.length],acc:c.acc},at,{silent:true,landed:true});
   o=(r&&r.g&&r.person)?r:OBJ.list.filter(q=>q.person&&q.alive&&q.spec.name===name).pop();}catch(e){o=null;}
  INC.starting=false;if(!o){toast('Could not come down right now.');return;}
- o.spec.incarnate=1;INC.o=o;INC.on=true;document.body.classList.add('incOn');try{document.body.classList.remove('pwOpen');}catch(e){}
+ o.spec.incarnate=1;pplDirty();INC.o=o;INC.on=true;document.body.classList.add('incOn');try{document.body.classList.remove('pwOpen');}catch(e){}
  const m=$('#msg');if(m){INC.ph=m.placeholder;m.placeholder='Speak as '+INC.name+'…';}
  addEvent('A '+c.word+' called '+INC.name+' walked into the village.');
  toast(c.icon+' You arrive as '+INC.name+' the '+c.word+'. Tap the ground to walk. Nobody knows it is you.');stat('incarnations');
@@ -3237,7 +3239,7 @@ NR.merchant={go(o,l){const s=nrSpot('market',CAMP.pos.x+Rn(3.5,5.5)*(Math.random
   const p=o.g.position;const c=people().filter(q=>q!==o&&evFree(q)&&!isKid(q)&&(q.life.stage==='idle'||/^(wander|explore|errand)$/.test(q.life.act||''))&&Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<14);if(c.length&&Math.random()<.6){const q=pick(c);npcLeave(q);const ql=q.life;ql.act='listen';ql.stage='go';ql.with=o;ql.label='haggling with '+(o.spec.name||'the merchant');const f=vFrame(o).fwd;npcGo(q,p.x+f.x*1.2+Rn(-.3,.3),p.z+f.z*1.2+Rn(-.3,.3));ql.until=T+18;l.sold++;}},
  done(o,l){if(l.sold&&Math.random()<.6){try{campState().food+=1;}catch(e){}}}};
 // the per-frame part of work and play
-function vlLifeTick(dt){for(const o of people()){const l=o.life;if(!l||l.stage!=='do'||o.__ev||o.held||o.air)continue;
+function vlLifeTick(dt){for(const o of pplNow()){const l=o.life;if(!l||l.stage!=='do'||o.__ev||o.held||o.air)continue;
   if(l.act==='work'&&NR[o.spec.role]){const R=NR[o.spec.role];try{R.tick&&R.tick(o,l);}catch(e){softErr('vl work',e);}if(o.spec.role==='musician'&&o.__instr){vlPlay(o,o.__instr);vlListeners(o,l);}}
   else if(l.act==='music'&&o.__instr){vlPlay(o,o.__instr);vlListeners(o,l);}}}
 
@@ -3429,7 +3431,7 @@ function vlSweep(){for(const o of OBJ.list){if(o.rprop&&(!o.alive||!o.lpose)){vl
  try{let acc=null;for(const m of [...VLF.meshes]){if(m.userData&&m.userData.owner)continue;if(!(T-(m.userData.t0||0)>5))continue;if(!acc){acc=new Set();const all=[...VLF.games];if(VLF.ev)all.push(VLF.ev);for(const E of all){for(const x of E.meshes)acc.add(x);if(E.ball)acc.add(E.ball.m);if(E.optBall)acc.add(E.optBall.m);}if(JOBM.loose)acc.add(JOBM.loose.m);if(JOBM.m)acc.add(JOBM.m);}if(!acc.has(m)){VLF.swept=(VLF.swept||0)+1;vlDispose(m);}}}catch(e){}}
 /* a person who leaves the world takes their instrument and their work with them */
 {const _ro43=removeObj;removeObj=function(o,fx){try{if(o&&o.person)vlClean(o);}catch(e){}return _ro43.apply(this,arguments);};}
-{const _uo43=updObjects;updObjects=function(dt){_uo43(dt);try{evTick(dt);vlLifeTick(dt);looseTick(dt);for(const o of OBJ.list){if(o.lpose&&o.person&&o.alive&&!o.vpose&&!o.held&&!o.air){if(o._pf!==0)lpApply(o);}else if(o.rprop&&(!o.alive||!o.lpose)){vlDispose(o.rprop);o.rprop=null;}}}catch(e){softErr('vlife',e);}};}
+{const _uo43=updObjects;updObjects=function(dt){_uo43(dt);try{evTick(dt);vlLifeTick(dt);looseTick(dt);for(const o of crwNow()){if(o.lpose&&o.person&&o.alive&&!o.vpose&&!o.held&&!o.air){if(o._pf!==0)lpApply(o);}else if(o.rprop&&(!o.alive||!o.lpose)){vlDispose(o.rprop);o.rprop=null;}}}catch(e){softErr('vlife',e);}};}
 {const _uw43=updWorld;updWorld=function(dt){_uw43(dt);try{if(RT>VLF.t2){VLF.t2=RT+1;vlDirect();vlAuto();vlJobs();vlSweep();}}catch(e){softErr('vlife2',e);}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{npcLeave:(...a)=>npcLeave(...a),colonyInit:()=>colonyInit(),VLF,EVK,NR,NR_ALL,AMAP43,LP,PLAYS,JOBM,va,vAnim,lpSet,vlInstr,vlInstrOn,vlJobs,vlField,vlOpen,evStart,evEnd,evCall,evFree,vlDirect,vlAuto,makeProp:(...a)=>makeProp(...a),makeInstr,ballMake,doAct:(...a)=>doAct(...a),npcStart:(...a)=>npcStart(...a),ACTS,P4:()=>P4()});}catch(e){}},0);
 
@@ -3970,12 +3972,12 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 
 /* ---------- every frame, and once a second ---------- */
 function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
- for(const o of OBJ.list){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
+ for(const o of crwNow()){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
   if(o.__sy&&(o.held||o.air||o.carried||!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
    else if(l.act==='build'&&!l.ham&&T>l.hT){l.hT=T+Rn(1.6,2.6);try{const p=o.g.position;sfxAt('step',.3,p);emit('puff',new THREE.Vector3(p.x,p.y+.15,p.z),new THREE.Vector3(Rn(-.4,.4),Rn(.3,.7),Rn(-.4,.4)),.6,.05,'#a89878',0,.9);}catch(e){}const B=BLD.byId.get(l.b);if(!B||B.stage>=5)l.until=Math.min(l.until,T+.2);}
    else if(l.act==='bgo'){const B=BLD.byId.get(l.b);if(!B){l.until=Math.min(l.until,T);}else try{bldUseTick(o,l,B,dt);}catch(e){}}}
-  const k=o.model.scale.y||1;if(o.__sy){o.model.position.y=.03*k+(o.__lieY||0)*.12*k+o.__sy;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;}}BLD.syOn=any;}
+  const k=o.model.scale.y||1;if(o.__sy){o.model.position.y=.03*k+(o.__lieY||0)*.12*k+o.__sy;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;}}BLD.syOn=any||crwRest().length>0;}
 function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();const night=W.night||0,ph=routine().ph;
  for(const B of BLD.list)B.crew=0;for(const o of people()){const l=o.life;if(l&&l.act==='build'&&l.stage==='do'){const B=BLD.byId.get(l.b);if(B)B.crew++;}if(l&&l.bn&&l.act!=='sleep')l.bn=0;
   // someone with a home who nodded off on the way gets up and goes the rest of the way to bed
@@ -5143,7 +5145,7 @@ function ambWhy(o){try{const l=o.life,s=o.spec;if(!l)return '';const a=s.amb,K=a
   if(act==='work')return ambRoleName(o)?'it is '+ambHis(o)+' trade':'doing '+ambHis(o)+' share';if(act==='worship')return villagerFaith(o)>30?'out of faith':'out of habit';if(act==='rest')return 'catching '+ambHis(o)+' breath';
   return AMB_ACTWHY[act]||'';}catch(e){}return '';}
 /* the engine: a few villagers looked at every couple of seconds */
-function ambTick(dt){if(!running||S.dead)return;const ps=people();for(const o of ps)if(o.held&&o.spec.amb&&o.spec.amb.k==='sky')ambSky(o,dt);if(RT<AMBS.t)return;const step=RT-(AMBS.t-1.5);AMBS.t=RT+1.5;if(!ps.length)return;
+function ambTick(dt){if(!running||S.dead)return;const ps=people();for(const o of pplNow())if(o.held&&o.spec.amb&&o.spec.amb.k==='sky')ambSky(o,dt);if(RT<AMBS.t)return;const step=RT-(AMBS.t-1.5);AMBS.t=RT+1.5;if(!ps.length)return;
  for(let n=0;n<4;n++){const o=ps[(AMBS.i++)%ps.length];if(!ambCan(o)||o.held||o.air)continue;const s=o.spec;
   if(!s.amb){if(s.ambR&&NOW()<s.ambR)continue;if(s.ambR==null&&!s.ambD){/* first time: straight away */}const a=ambPick(o);if(a){s.amb=a;saveSoon();}else s.ambR=NOW()+6*36e5;continue;}
   const a=s.amb,K=AMBK[a.k];if(!K){s.amb=null;continue;}
@@ -5238,7 +5240,7 @@ function f57Tick(dt){if(!running||S.dead)return;
  const B=FAM57.busy;if(B){const o=B.o;if(!o.alive||o.held||o.air||o.carried||!o.life||o.life.act!=='birth'||T-B.t0>260)f57EndLabour(false);else if(B.t1&&T>=B.t1)f57EndLabour(true);
    else if(B.t1){for(const x of B.help)if(x.life&&x.life.act==='birthwait'&&x.life.stage==='do'&&T>(x.__f57p||0)){x.__f57p=T+Rn(4,8);if(x===B.q&&Math.random()<.5){const an=Math.random()*TAU;npcGo(x,B.d.x+Math.sin(an)*1.6,B.d.z+Math.cos(an)*1.6);x.life.stage='go';}}
      if(here()&&T>(B.cry||0)){B.cry=T+Rn(9,15);try{emit('puff',new THREE.Vector3(B.d.x,gY(B.d.x,B.d.z)+1.9,B.d.z),new THREE.Vector3(0,.5,0),1.2,.1,'#ffe9c4',.3,.95);}catch(e){}}}}
- for(const o of people()){const l=o.life;if(o.__f57in&&(!B||B.o!==o)){o.g.visible=true;o.__f57in=0;}
+ for(const o of pplNow()){const l=o.life;if(o.__f57in&&(!B||B.o!==o)){o.g.visible=true;o.__f57in=0;}
   if(l&&l.act==='cpl'&&l.stage==='do'){const q=l.with;if(!q||!q.alive||!q.life||q.life.act!=='cpl'||q.held||q.air){l.until=Math.min(l.until,T+1.5);continue;}
    if(T>(l.ct||0)){l.ct=T+Rn(6,11);try{bondAdd(o,q,.5);npcNeeds(o).social=Math.min(100,npcNeeds(o).social+8);}catch(e){}if(q.life.stage==='do'){o.lifeAnim=Math.random()<.5?(va(o,'talk')||'idle'):(va(o,'fold')||'idle');
      if(here()){if(Math.random()<.3)try{emit('heart',o.g.position.clone().add(new THREE.Vector3(0,1.75,0)),new THREE.Vector3(Rn(-.15,.15),Rn(.4,.7),Rn(-.15,.15)),Rn(1.3,1.9),Rn(.06,.1));}catch(e){}if(Math.random()<.22)try{npcSay(o,pick(F57_SAY),3);}catch(e){}}}}
@@ -5356,7 +5358,7 @@ function lwStart(o,cr){cr=cr||lwPick(o);if(!cr)return false;try{npcLeave(o);}cat
   cr.t1=T+(talk?Rn(5,8):cr.k==='murder'?Rn(1.6,2.4):Rn(3.5,6));l.until=cr.t1+20;
   if(talk&&tgt&&LAW.live&&here())try{npcSay(o,pick(cr.k==='threat'?['You saw nothing. Understand?','Be a shame if something happened to you.','Keep your mouth shut.']:cr.k==='con'?['Trust me. You\'ll double it by spring.','I only need it for a week.','Between friends. No need to tell anyone.']:['I shouldn\'t say, but you ought to know…','You didn\'t hear it from me.','Do you know what they said about you?']),3);}catch(e){}
  }catch(e){softErr('crime arrive',e);l.until=T+3;}};}
-function lwLive(){for(const o of people()){const l=o.life;if(!l)continue;
+function lwLive(){for(const o of pplNow()){const l=o.life;if(!l)continue;
   if(l.act==='crime'&&l.stage==='go'&&l.cr&&l.cr.follow&&T>(l.ft||0)){l.ft=T+1.2;const v=l.cr.v;if(!v||!v.alive){l.act='crimeflee';l.until=T;continue;}const vp=v.g.position;if(Math.hypot(vp.x-l.cr.x,vp.z-l.cr.z)>1.5){const an=Math.atan2(o.g.position.x-vp.x,o.g.position.z-vp.z);l.cr.x=vp.x+Math.sin(an)*.9;l.cr.z=vp.z+Math.cos(an)*.9;npcGo(o,l.cr.x,l.cr.z,false);}}
   if(l.act==='crime'&&l.stage==='do'&&l.cr&&l.cr.t1&&T>=l.cr.t1){const cr=l.cr;l.cr=null;o.lpose=null;let c=null;try{c=lwDo(o,cr);}catch(e){softErr('crime',e);}lwNext(o);
     // a guard close by takes them there and then
@@ -5524,7 +5526,7 @@ NR.jailer={go(o,l){const P=lwPrisoners();if(P.length&&Math.random()<.6){const q=
   else{vAnim(o,'fold','idle');l.label=lwPrisoners().length?'watching the prisoners':'keeping the lock-up';const B=lwJail();if(B)evFace(o,B.x,B.z);}},done(o,l){}};
 /* ---------- the engine ---------- */
 function lwTick(dt){if(!running||S.dead)return;LAW.live=true;try{lwLive();}catch(e){softErr('law live',e);}
- for(const o of people()){const I=lwIn(o),l=o.life;if(!I||!l)continue;if(o.__ev)continue;
+ for(const o of pplNow()){const I=lwIn(o),l=o.life;if(!I||!l)continue;if(o.__ev)continue;
   if(l.act==='jail'&&l.stage==='do'&&!o.held&&!o.air){const sp=lwSpot(o),night=routine().ph==='night',key=sp.k+(night?'n':'d');if(l.jk&&l.jk!==key){l.jk=key;lwHold(o);}else{l.jk=key;l.until=Math.max(l.until,T+12);if(lwDist(o,sp.x,sp.z)>1.4)lwHold(o);}
    if(sp.k==='rock'&&T>(l.jt||0)){l.jt=T+Rn(.9,1.5);if(here())try{sfxAt('clink',.2,o.g.position);}catch(e){}}}
   else if(l.act!=='jail'&&l.act!=='birth'&&l.stage!=='idle'&&!o.held&&!o.air){lwKick(o);}}
@@ -5841,7 +5843,7 @@ function ownHeldFit(t,role,tr,kid,job){let v=0;if(OWN_RX.weapon.test(t)){v+=role
  if(OWN_RX.magic.test(t)){v+=(tr.pious||0)*14+(role==='doctor'?18:0)+(kid?8:0);}
  if(OWN_RX.cook.test(t)){v+=role==='cook'?46:0;}return v;}
 function ownScore(o,q,kind){const s=o.spec,t=ownText(o),job=q==='job',nm=job?OWNS.JOB:q.spec.name,shown=job?ownJobName():nm;if(s.ownFor&&ownSame(s.ownFor,shown))return 1000;let v=0;if(ownNameHit(o,shown))v+=300;if(job&&/\b(Job|knight)\b/.test(t))v+=300;
- let tr={};if(!job)try{tr=vtr(q);}catch(e){}const role=job?'knight':q.spec.role,kid=!job&&isKid(q),teen=!job&&q.spec.age_stage==='teen',has=ownOf(nm).filter(x=>ownKind(x)===kind).length;v-=has*48;
+ let tr={};if(!job)try{tr=vtr(q);}catch(e){}const role=job?'knight':q.spec.role,kid=!job&&isKid(q),teen=!job&&q.spec.age_stage==='teen',has=OWNS.has?(OWNS.has.get(nm)||0):ownOf(nm).filter(x=>ownKind(x)===kind).length;v-=has*48;
  const qp=job?KS.pos:q.g.position,d=Math.hypot(qp.x-o.g.position.x,qp.z-o.g.position.z);v-=Math.min(26,d*.5);if(o.__heir&&!job){let par=[];try{par=famParents(q);}catch(e){}if(q.spec.partner===o.__heir||par.includes(o.__heir))v+=60;}v+=(hashStr(String(nm)+'|'+o.id)%100)/100*12;
  switch(kind){
   case 'home':if(job)return v>=300?v:-1e9;if(kid)return -1e9;if(ownHomeObj(q)&&ownHomeObj(q)!==o)return v>=300?v-200:-1e9;try{if(bldHoused(q))v-=55;else v+=24;}catch(e){}v+=(ownHousehold(q).length-1)*18;if(q.spec.elder)v+=8;break;
@@ -5851,7 +5853,8 @@ function ownScore(o,q,kind){const s=o.spec,t=ownText(o),job=q==='job',nm=job?OWN
   case 'pet':v+=(kid?28:0)+(tr.kind||0)*18+(!job&&!q.spec.partner?10:0)+(job?10:0);break;
   case 'seat':case 'bed':{const h=job?CAMP.pos:homeAnchor(q);v+=Math.max(0,40-Math.hypot(h.x-o.g.position.x,h.z-o.g.position.z)*4);if(kid)v-=20;break;}}
  return v;}
-function ownBest(o,kind,only){let best=null,bs=-1e8;const C=ownPeople();for(const q of C){if(only&&!only(q))continue;const v=ownScore(o,q,kind);if(v>bs){bs=v;best=q;}}if(!only||only('job')){try{if(!S.dead){const v=ownScore(o,'job',kind);if(v>bs){bs=v;best='job';}}}catch(e){}}return bs>-1e8?{q:best,v:bs}:null;}
+function ownBest(o,kind,only){let best=null,bs=-1e8;const C=ownPeople();const H=new Map();for(const x of ownThings()){const w=x.spec.own;if(w&&ownKind(x)===kind)H.set(w,(H.get(w)||0)+1);}OWNS.has=H;
+ try{for(const q of C){if(only&&!only(q))continue;const v=ownScore(o,q,kind);if(v>bs){bs=v;best=q;}}if(!only||only('job')){try{if(!S.dead){const v=ownScore(o,'job',kind);if(v>bs){bs=v;best='job';}}}catch(e){}}}finally{OWNS.has=null;}return bs>-1e8?{q:best,v:bs}:null;}
 /* ---------- taking it ---------- */
 function ownFront(o,out){const r=(o.size?o.size.z/2:.5)+(out==null?.9:out),y=o.g.rotation.y;return {x:o.g.position.x+Math.sin(y)*r,z:o.g.position.z+Math.cos(y)*r};}
 function ownApproach(o,q,gap){const p=ownPos(o),qp=q.g.position,an=Math.atan2(qp.x-p.x,qp.z-p.z),r=Math.min(3.2,o.radius||.4)+(gap==null?.55:gap);return {x:p.x+Math.sin(an)*r,z:p.z+Math.cos(an)*r};}

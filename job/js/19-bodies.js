@@ -15,11 +15,13 @@ function bdyIn(o){if(!o.alive||o.__sea||o.dying>0||o.held||o.air||o.oheld||o.oai
 /* two who are meant to be close: hugging, fighting, carrying, one bed */
 function bdyClose(a,b){if(a.__pair&&a.__pair===b.__pair)return true;if(OWNS.ride&&(OWNS.ride.has(a.id)||OWNS.ride.has(b.id)))return true;return (a.lifeAnim==='lie'&&b.lifeAnim==='lie')||(a.__hold===b||b.__hold===a);}
 const BDYJ={job:1,g:null,id:-7,x:0,z:0};
-function bdyFill(){const L=BDY.L;L.length=0;BDY.big.length=0;BDY.cell.clear();
- for(const o of OBJ.list){if(!bdyIn(o)){o.__px=null;continue;}const p=o.g.position;if(!isFinite(p.x+p.z))continue;const s=bdySize(o),b=o.__bd||(o.__bd={o});b.p=p;b.r=s.r;b.h=s.h;const ry=o.g.rotation.y;b.fx=Math.sin(ry);b.fz=Math.cos(ry);b.c=s.c;
+function bdyFill(){const L=BDY.L;L.length=0;BDY.big.length=0;{const U=BDY.used||(BDY.used=[]);for(let i=0;i<U.length;i++)U[i].length=0;U.length=0;if(BDY.cell.size>20000)BDY.cell.clear();}   // (the squares keep their lists; only what is in them is taken out)
+ // the stand-ins of 33-crowd.js that take no step this frame stand where they stood: their record is used as it is
+ for(const c of crwRest()){const b=c.bd;if(b&&c.on){b.dx=0;b.dz=0;b.now=0;L.push(b);}}
+ for(const o of crwNow()){const sc=o._c;if(!bdyIn(o)){o.__px=null;if(sc)sc.bd=null;continue;}const p=o.g.position;if(!isFinite(p.x+p.z))continue;const s=bdySize(o),b=o.__bd||(o.__bd={o});b.now=1;if(sc)sc.bd=b;b.p=p;b.r=s.r;b.h=s.h;const ry=o.g.rotation.y;b.fx=Math.sin(ry);b.fz=Math.cos(ry);b.c=s.c;
   b.fix=o.seated||o.lifeAnim==='lie'||(o.talking&&!o.moving);b.mv=o.moving?1:0;b.lie=o.lifeAnim==='lie';b.dx=o.__px==null?0:p.x-o.__px;b.dz=o.__px==null?0:p.z-o.__pz;if(b.dx*b.dx+b.dz*b.dz>1){b.dx=b.dz=0;}L.push(b);}
- if(KS.mode==='normal'&&!KS.riding&&!KS.swimming&&!CAVE.on&&!DRM.on&&K.anchor.parent===scene){const b=BDYJ;b.o=null;b.p=KS.pos;b.r=.27;b.h=0;b.c=0;b.fx=0;b.fz=1;b.fix=KS.base==='sit'||KS.base==='lie'||KS.sleeping||!!KS.seat;b.mv=KS.walking?1:0;b.lie=KS.base==='lie';b.dx=b.px==null?0:KS.pos.x-b.px;b.dz=b.px==null?0:KS.pos.z-b.pz;if(b.dx*b.dx+b.dz*b.dz>1)b.dx=b.dz=0;L.push(b);}else BDYJ.px=null;
- for(let i=0;i<L.length;i++){const b=L[i];b.i=i;b.hit=0;if(b.r+b.h>1.2){BDY.big.push(b);continue;}const k=(Math.floor(b.p.x/2)+4096)*8192+Math.floor(b.p.z/2)+4096;const q=BDY.cell.get(k);if(q)q.push(b);else BDY.cell.set(k,[b]);}}
+ if(KS.mode==='normal'&&!KS.riding&&!KS.swimming&&!CAVE.on&&!DRM.on&&K.anchor.parent===scene){const b=BDYJ;b.o=null;b.p=KS.pos;b.now=1;b.r=.27;b.h=0;b.c=0;b.fx=0;b.fz=1;b.fix=KS.base==='sit'||KS.base==='lie'||KS.sleeping||!!KS.seat;b.mv=KS.walking?1:0;b.lie=KS.base==='lie';b.dx=b.px==null?0:KS.pos.x-b.px;b.dz=b.px==null?0:KS.pos.z-b.pz;if(b.dx*b.dx+b.dz*b.dz>1)b.dx=b.dz=0;L.push(b);}else BDYJ.px=null;
+ for(let i=0;i<L.length;i++){const b=L[i];b.i=i;b.hit=0;if(b.r+b.h>1.2){BDY.big.push(b);continue;}const k=(Math.floor(b.p.x/2)+4096)*8192+Math.floor(b.p.z/2)+4096;let q=BDY.cell.get(k);if(!q){q=[];BDY.cell.set(k,q);}if(!q.length)BDY.used.push(q);q.push(b);}}
 /* how deep a and b are in each other; the way out for a in BDY.nx, nz */
 function bdyDeep(a,b){const R=a.r+b.r;let best=0;const test=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz,d2=dx*dx+dz*dz;if(d2>=R*R)return;const d=Math.sqrt(d2),pen=R-d;if(pen>best){best=pen;if(d>1e-4){BDY.nx=dx/d;BDY.nz=dz/d;}else{const s=(a.i%2?1:-1);BDY.nx=b.fz*s;BDY.nz=-b.fx*s;}}};
  const cx=b.p.x+b.fx*b.c,cz=b.p.z+b.fz*b.c,ex=a.p.x+a.fx*a.c,ez=a.p.z+a.fz*a.c;
@@ -44,8 +46,8 @@ function bdyThings(b){const o=b.o;if(!o||b.fix)return;if(o.person)return;const p
  const mx=p.x-x0,mz=p.z-z0,l=Math.hypot(mx,mz),lim=Math.hypot(b.dx,b.dz)+.05;if(l>lim){p.x=x0+mx/l*lim;p.z=z0+mz/l*lim;}if(l>.002&&b.mv)b.hit=Math.max(b.hit,1);}
 function bdySolve(dt){if(BDY.off||!OBJ.list.length)return;BDY.f++;bdyFill();const L=BDY.L;BDY.n=L.length;
  for(let pass=0;pass<2;pass++){for(const b of BDY.big)for(const q of L){if(q===b||(q.r+q.h>1.2&&q.i<b.i))continue;bdyPair(b,q,dt);}
-  for(const b of L){if(b.r+b.h>1.2)continue;const cx=Math.floor(b.p.x/2),cz=Math.floor(b.p.z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const q=BDY.cell.get((cx+i+4096)*8192+cz+j+4096);if(q)for(const c of q)if(c.i>b.i)bdyPair(b,c,dt);}}}
- for(const b of L){bdyThings(b);const o=b.o;if(o){if(o.move!=='none'&&(b.hit||b.h)){bchFix(b.p,!b.o);}bdyStuck(b,o,dt);o.__px=b.p.x;o.__pz=b.p.z;}else{b.px=b.p.x;b.pz=b.p.z;}}}
+  for(const b of L){if(!b.now||b.r+b.h>1.2)continue;const cx=Math.floor(b.p.x/2),cz=Math.floor(b.p.z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const q=BDY.cell.get((cx+i+4096)*8192+cz+j+4096);if(q)for(const c of q)if(c!==b&&(!c.now||c.i>b.i))bdyPair(b,c,dt);}}}
+ for(const b of L){if(!b.now)continue;bdyThings(b);const o=b.o;if(o){if(o.move!=='none'&&(b.hit||b.h)){bchFix(b.p,!b.o);}bdyStuck(b,o,dt);o.__px=b.p.x;o.__pz=b.p.z;}else{b.px=b.p.x;b.pz=b.p.z;}}}
 /* walking, and getting nowhere? then stop, and think again */
 function bdyStuck(b,o,dt){if(o._slow&&o._ld>0)return;if(!o.moving||!o.target||o.hostile||o.__ev&&o.__ev.crowd){o.__go=1;return;}const want=(o.curSpeed||0)*dt;if(want<.0015){return;}
  const gone=o.__px==null?want:Math.hypot(b.p.x-o.__px,b.p.z-o.__pz);o.__go=(o.__go==null?1:o.__go)+(Math.min(1.2,gone/want)-(o.__go==null?1:o.__go))*Math.min(1,dt*4);if(o.__go>.3)return;
