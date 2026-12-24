@@ -39,8 +39,12 @@ renderer.outputEncoding=THREE.sRGBEncoding;if(MOBILE){document.documentElement.c
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-// phones: 5 shadow samples a pixel instead of 17. At phone size the soft edge looks the same and every lit pixel gets cheaper.
-if(MOBILE){try{const c0=THREE.ShaderChunk.shadowmap_pars_fragment;THREE.ShaderChunk.shadowmap_pars_fragment=c0.replace(/shadow = \(\s*texture2DCompare\( shadowMap, shadowCoord\.xy \+ vec2\( dx0, dy0 \)[\s\S]*?\) \* \( 1\.0 \/ 17\.0 \);/,'shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx2, dy2 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx3, dy2 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx2, dy3 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx3, dy3 ), shadowCoord.z ) ) * 0.2;');}catch(e){}}
+// phones: 5 shadow samples a pixel instead of 17. Where all five agree (nearly everywhere) that is the answer. On the edge of a shadow four more are taken and weighed by how near they are:
+// each sample on its own only says yes or no, so an edge made of five of them was a staircase that ran along every shadow as the camera moved
+if(MOBILE){try{const c0=THREE.ShaderChunk.shadowmap_pars_fragment,c1=c0.replace(/shadow = \(\s*texture2DCompare\( shadowMap, shadowCoord\.xy \+ vec2\( dx0, dy0 \)[\s\S]*?\) \* \( 1\.0 \/ 17\.0 \);/,`vec2 sQ=shadowCoord.xy*shadowMapSize,sC=floor(sQ),sF=sQ-sC-.5,sU=(sC+.5)*texelSize,sT=texelSize;float sZ=shadowCoord.z;
+   float s0=texture2DCompare(shadowMap,sU,sZ),s1=texture2DCompare(shadowMap,sU-sT,sZ),s2=texture2DCompare(shadowMap,sU+vec2(sT.x,-sT.y),sZ),s3=texture2DCompare(shadowMap,sU+vec2(-sT.x,sT.y),sZ),s4=texture2DCompare(shadowMap,sU+sT,sZ),sS=s0+s1+s2+s3+s4;
+   if(sS<.5)shadow=0.;else if(sS>4.5)shadow=1.;else{vec2 wA=.5*(.5-sF)*(.5-sF),wB=.75-sF*sF,wC=.5*(.5+sF)*(.5+sF);
+    shadow=wB.y*(wB.x*s0+wA.x*texture2DCompare(shadowMap,sU-vec2(sT.x,0.),sZ)+wC.x*texture2DCompare(shadowMap,sU+vec2(sT.x,0.),sZ))+wA.y*(wA.x*s1+wC.x*s2+wB.x*texture2DCompare(shadowMap,sU-vec2(0.,sT.y),sZ))+wC.y*(wA.x*s3+wC.x*s4+wB.x*texture2DCompare(shadowMap,sU+vec2(0.,sT.y),sZ));}`);if(c1!==c0)THREE.ShaderChunk.shadowmap_pars_fragment=c1;}catch(e){}}
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(45,1,.05,900);
 scene.fog=new THREE.FogExp2(0x888888,.0065);

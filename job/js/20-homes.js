@@ -126,7 +126,7 @@ function ydFence(p,k,rad){const m=Math.min(.3,rad||.25)+.04;
   else if(gate){if(r<Y.r)k.__yi=mine=Y;}else{const s=(Y.r+m)/r;p.x=Y.x+dx*s;p.z=Y.z+dz*s;}}
  if(mine&&(p.x-mine.x)**2+(p.z-mine.z)**2>9)k.__yi=null;k.__yT=T;k.__yx=p.x;k.__yz=p.z;}
 /* and a wall is a wall: whatever pushed or carried them on, nobody comes out on the other side of one */
-function wallGuard(p,k){const a=bldNear(p.x,p.z),ox=k.__gx,oz=k.__gz;if(a&&T-k.__gT<.6&&(p.x-ox)**2+(p.z-oz)**2<1.6)for(const B of a){if(B.stage<3||B.K.open)continue;const m=1.4;if(Math.abs(B.x-p.x)>B.R+m||Math.abs(B.z-p.z)>B.R+m)continue;const [ax,az]=bldLocal(B,ox,oz),[bx,bz]=bldLocal(B,p.x,p.z);
+function wallGuard(p,k){const a=bldNear(p.x,p.z),ox=k.__gx,oz=k.__gz;if(a&&T-k.__gT<.6&&(p.x-ox)**2+(p.z-oz)**2<1.6)for(const B of a){if(bldBare(B)||B.K.open)continue;const m=1.4;if(Math.abs(B.x-p.x)>B.R+m||Math.abs(B.z-p.z)>B.R+m)continue;const [ax,az]=bldLocal(B,ox,oz),[bx,bz]=bldLocal(B,p.x,p.z);
   for(const w of bldWalls(B)){const wx=w[2]-w[0],wz=w[3]-w[1],d1=wx*(az-w[1])-wz*(ax-w[0]),d2=wx*(bz-w[1])-wz*(bx-w[0]);if(d1*d2>=0)continue;const ex=bx-ax,ez=bz-az,e1=ex*(w[1]-az)-ez*(w[0]-ax),e2=ex*(w[3]-az)-ez*(w[2]-ax);if(e1*e2>=0)continue;
    const L=Math.hypot(wx,wz)||1,t=((bx-ax)*wx+(bz-az)*wz)/L,q=bldWorld(B,ax+wx/L*t,az+wz/L*t);p.x=q.x;p.z=q.z;YD.wg=(YD.wg||0)+1;break;}}   // along the wall, not through it
  k.__gT=T;k.__gx=p.x;k.__gz=p.z;}
@@ -139,7 +139,7 @@ function ydBeast(p,o,rad){if(o.hostile||!o.__bs||o.__bs.r<.2)return;ydFence(p,o,
    Twelve metres round about in small squares: things, walls, fences and water are closed, doors and gates are open. Only for somebody who is stuck, one at a time. */
 const PTH={c:.4,h:30,n:61,st:null,g:null,f:null,t:0,cnt:0,none:0,ms:0};
 function pthShut(x,z,m,S,G,self){if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.2))||plcWet(x,z,.15))return true;for(const c of colNear(solidObstacles(),x,z)){if(c.o&&c.o===self)continue;const d2=(c.x-x)**2+(c.z-z)**2,k=c.r+m;if(d2>=k*k)continue;if((c.x-G.x)**2+(c.z-G.z)**2<k*k||(c.x-S.x)**2+(c.z-S.z)**2<(c.r-.05)**2)continue;return true;}
- const a=bldNear(x,z);if(a)for(const B of a){if(B.stage<3||B.K.open)continue;const [lx,lz]=bldLocal(B,x,z);if(Math.abs(lx)>B.hw+.4||Math.abs(lz)>B.hd+.4)continue;for(const w of bldWalls(B)){const ex=w[2]-w[0],ez=w[3]-w[1];let t=((lx-w[0])*ex+(lz-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((lx-w[0]-ex*t)**2+(lz-w[1]-ez*t)**2<.085)return true;}}
+ const a=bldNear(x,z);if(a)for(const B of a){if(bldBare(B)||B.K.open)continue;const [lx,lz]=bldLocal(B,x,z);if(Math.abs(lx)>B.hw+.4||Math.abs(lz)>B.hd+.4)continue;for(const w of bldWalls(B)){const ex=w[2]-w[0],ez=w[3]-w[1];let t=((lx-w[0])*ex+(lz-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((lx-w[0]-ex*t)**2+(lz-w[1]-ez*t)**2<.085)return true;}}
  for(const B of STG.bld){if(Math.abs(x-B.x)>6||Math.abs(z-B.z)>6||!stgIsStage(B))continue;const w=stgBack(B),ex=w[2]-w[0],ez=w[3]-w[1];let t=((x-w[0])*ex+(z-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((x-w[0]-ex*t)**2+(z-w[1]-ez*t)**2<.105)return true;}
  for(const Y of ydNear(x,z)){if(!Y.f)continue;const r=Math.hypot(x-Y.x,z-Y.z);if(Math.abs(r-Y.r)<.29){const [lx,lz]=ydLoc(Y,x,z);if(Math.abs(Math.atan2(lx,lz))>YD.gp-.06)return true;}}return false;}
 function gridPath(o,sx,sz,tx,tz,rad){const t0=performance.now(),C=PTH.c,H=PTH.h,N=PTH.n,NN=N*N,m=Math.max(.24,Math.min(.8,rad||.24))+.03;if(!PTH.st){PTH.st=new Uint8Array(NN);PTH.g=new Float32Array(NN);PTH.f=new Float32Array(NN);PTH.p=new Int16Array(NN);PTH.q=[];}

@@ -84,10 +84,26 @@ const MODEL_CACHE={};
 /* frost: leaves, bushes and rocks whiten as snow settles (one shared amount, FROST.k). The shader is given the frost when the material first arrives,
    so every tree is built with it from the start and nothing has to compile when the first snow falls. Works the same on standard and lambert materials. */
 const FROST={k:{value:0},c:{value:new THREE.Color(.8,.86,.95)}};
-function frostMat(m){if(!m||!m.isMaterial||m._frost)return;const nm=m.name||'',leaf=/^Leaves|^Flowers/.test(nm),rock=/^(Path)?Rocks$/.test(nm);if(!leaf&&!rock)return;m._frost=1;
+/* the edge of a leaf used to be in or out of a pixel, nothing between, so trees sparkled whenever the camera moved. Now a pixel that is half leaf is half leaf (the phone's own edge smoothing does the mixing) */
+/* the pictures of the leaves are one flat green, and black where there is no leaf. From further away that black bled into every edge, as a dark line that sparkled. So the colour is read once, when the picture
+   arrives, and the picture itself only says where there is leaf. (A picture of several colours, like the flowers, keeps them, and takes the middle one at its edges) */
+const LEAF_C=new Map();
+function leafCol(map){const im=map&&map.image;if(!im||!im.width)return null;if(LEAF_C.has(im))return LEAF_C.get(im);let r=null;try{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.drawImage(im,0,0,64,64);const D=x.getImageData(0,0,64,64).data,a=[0,0,0],b=[0,0,0];let n=0;
+  for(let i=0;i<D.length;i+=4)if(D[i+3]>250){n++;for(let k=0;k<3;k++){a[k]+=D[i+k];b[k]+=D[i+k]*D[i+k];}}if(n>60){let sd=0;for(let k=0;k<3;k++){a[k]/=n;sd=Math.max(sd,Math.sqrt(Math.max(0,b[k]/n-a[k]*a[k])));}const q=new THREE.Color(a[0]/255,a[1]/255,a[2]/255).convertSRGBToLinear();r=new THREE.Vector4(q.r,q.g,q.b,sd<9?1:.3);}}catch(e){}LEAF_C.set(im,r);return r;}
+const LEAF_T='#ifdef USE_MAP\nuniform vec4 uLeaf;float lfE=1.;vec4 leafTexel(vec4 t){if(uLeaf.a>.5){lfE=smoothstep(.2,.95,t.a);return vec4(uLeaf.rgb,t.a);}vec4 q=mapTexelToLinear(t);if(uLeaf.a>.1)q.rgb=mix(uLeaf.rgb,q.rgb,smoothstep(.35,.95,t.a));return q;}\n#endif\n';
+const LEAF_N='#include <normal_fragment_begin>\n#if defined(DOUBLE_SIDED) && !defined(FLAT_SHADED)\n normal=normalize(normalize(vNormal)+.3*(viewMatrix*vec4(0.,1.,0.,0.)).xyz);geometryNormal=normal;\n#endif\n';   // both faces of a leaf take the light of its side of the tree
+const LEAF_A=`#ifdef ALPHATEST
+ #if __VERSION__>=300
+ {float aW=max(fwidth(diffuseColor.a),.03);diffuseColor.a=clamp((diffuseColor.a-ALPHATEST)/aW+.5,0.,1.);if(diffuseColor.a<.02)discard;}
+ #else
+ if(diffuseColor.a<ALPHATEST)discard;
+ #endif
+#endif`;
+function frostMat(m){if(!m||!m.isMaterial||m._frost)return;const nm=m.name||'',leaf=/^Leaves|^Flowers/.test(nm),rock=/^(Path)?Rocks$/.test(nm);if(!leaf&&!rock)return;m._frost=1;if(leaf&&m.alphaTest>0)m.alphaToCoverage=true;
  const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():''),amt={value:/Pine/.test(nm)?.62:.85};   // needles hold less than broad leaves
  m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uFrost=FROST.k;sh.uniforms.uFrostC=FROST.c;sh.uniforms.uFrostA=amt;
-  if(leaf)sh.fragmentShader='uniform float uFrost,uFrostA;uniform vec3 uFrostC;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float fl=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uFrostC*(.5+fl*2.4),uFrost*uFrostA*smoothstep(.01,.16,fl));}');   // the lit side of each leaf takes the rime
+  if(leaf){const lc=leafCol(m.map);sh.uniforms.uLeaf={value:lc||new THREE.Vector4()};}
+  if(leaf)sh.fragmentShader='uniform float uFrost,uFrostA;uniform vec3 uFrostC;\n'+LEAF_T+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float fl=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uFrostC*(.5+fl*2.4),uFrost*uFrostA*smoothstep(.01,.16,fl));\n#ifdef USE_MAP\n diffuseColor.rgb*=mix(mix(.74,.93,uFrost),1.,lfE);\n#endif\n}').replace('#include <alphatest_fragment>',LEAF_A).replace('#include <normal_fragment_begin>',LEAF_N).replace('mapTexelToLinear(texture2D(map,vUv))','leafTexel(texture2D(map,vUv))').replace('#include <map_fragment>','#ifdef USE_MAP\n diffuseColor*=leafTexel(texture2D(map,vUv));\n#endif');   // the lit side of each leaf takes the rime
   else{sh.vertexShader='varying float vFrostUp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFrostUp=(modelMatrix*vec4(objectNormal,0.)).y/max(length(modelMatrix[1].xyz),1e-4);');
    sh.fragmentShader='uniform float uFrost;uniform vec3 uFrostC;varying float vFrostUp;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,uFrostC,uFrost*smoothstep(.35,.75,vFrostUp));');}};        // rocks: a white cap on whatever faces up
  m.customProgramCacheKey=()=>pk+(leaf?'|frostL':'|frostR');m.needsUpdate=true;}
@@ -643,7 +659,7 @@ function setWeather(w){if(!WEATHERS.includes(w))return;W.weather=w;W.rainT=(w===
 function updWorld(dt){
  const ss=sunState();W.hr=ss.hr;W.morning=ss.morning;const sd=sunDirFor(ss.t);W.e=sd.y;
  W.night=smooth(-.02,-.22,W.e);W.day=smooth(.06,.38,W.e);W.dusk=Math.max(0,1-W.night-W.day);
- W.rain+=(W.rainT-W.rain)*Math.min(1,dt*.35);W.flood=(W.flood||0)+((W.floodT||0)-(W.flood||0))*Math.min(1,dt*.05);{const k=1+W.flood*4.3;POND.m.scale.set(k,k,1);POND.m.position.y=POND.y0+W.flood*.14;POND.rEff=POND.r*k;}W.snow+=(W.snowT-W.snow)*Math.min(1,dt*.3);W.fog+=(W.fogT-W.fog)*Math.min(1,dt*.3);
+ W.rain+=(W.rainT-W.rain)*Math.min(1,dt*.35);W.flood=(W.flood||0)+((W.floodT||0)-(W.flood||0))*Math.min(1,dt*.05);{const k=(1+W.flood*4.3)*(POND.pf||1);POND.m.scale.set(k,k,1);POND.m.position.y=POND.y0+W.flood*.14;POND.rEff=POND.r*k;}W.snow+=(W.snowT-W.snow)*Math.min(1,dt*.3);W.fog+=(W.fogT-W.fog)*Math.min(1,dt*.3);
  snwTick(dt);const s=W.snow,cv=SNW.k,SP=snowPal();        // s: snow falling, cv: snow lying, SP: the snowy-weather colours for this hour
  const gray=Math.max(W.rain,W.fog*.7)*.8;                 // rain and fog grey the sky; snow has its own bright overcast, blended in by s
  mixC('top',SU.uTop.value).lerp(RL.top,gray*(1-W.night*.7)).lerp(SP.top,s);mixC('hor',SU.uHorizon.value).lerp(RL.hor,gray*(1-W.night*.7)).lerp(SP.hor,s);

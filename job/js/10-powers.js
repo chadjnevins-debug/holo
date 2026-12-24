@@ -227,7 +227,7 @@ function pondLifeBuild(){if(UW.life)return;const g=new THREE.Group();scene.add(g
  UW.fish=[];const cols=['#ff9a3c','#f2d14b','#9ad0ff','#ff6b6b','#c8c8c8'];for(let i=0;i<Math.round(R*3);i++){const f=new THREE.Group();const m=new THREE.MeshStandardMaterial({color:LC(pick(cols)),roughness:.4,metalness:.2});const b=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),m);b.scale.set(1.8,1,.7);f.add(b);const t=new THREE.Mesh(new THREE.ConeGeometry(.07,.13,4),m);t.rotation.z=Math.PI/2;t.position.x=-.2;f.add(t);
   f.userData={ph:Math.random()*TAU,r:Rn(.3,.85)*R,sp:Rn(.25,.6)*(Math.random()<.5?-1:1),d:Rn(.35,.85)};g.add(f);UW.fish.push(f);}
  UW.weeds=g.children.filter(c=>c.userData.ph!=null&&c.geometry&&c.geometry.type==='PlaneGeometry');}
-function pondLifeTick(dt){if(!UW.life)pondLifeBuild();const t=T;for(const w of UW.weeds)w.rotation.z=Math.sin(t*1.3+w.userData.ph)*.18;
+function pondLifeTick(dt){if(!UW.life)pondLifeBuild();if(!UW.life.visible)return;const t=T;for(const w of UW.weeds)w.rotation.z=Math.sin(t*1.3+w.userData.ph)*.18;
  for(const f of UW.fish){const u=f.userData;const a=u.ph+t*u.sp;const x=LAKE.pos.x+Math.cos(a)*u.r,z=LAKE.pos.z+Math.sin(a)*u.r;const by=gY(x,z),top=LAKE.m.position.y-.15;const y=Math.max(by+.15,lerp(top,by+.15,u.d));f.position.set(x,y+Math.sin(t*2+u.ph)*.05,z);f.rotation.y=-a+(u.sp>0?-Math.PI/2:Math.PI/2);f.visible=top-by>.3;}}
 function underwaterTick(){const c=camera.position;const under=inPond(c.x,c.z,.05)&&c.y<LAKE.m.position.y-.03;
  if(!UW.el){UW.el=document.createElement('div');UW.el.id='uwFx';document.body.appendChild(UW.el);}
@@ -263,7 +263,7 @@ function seasonApply(first){const si=seasonInfo();const nm=si.name;if(SEAS.cur==
  const tn=SEASON_TINT[nm];ground.material.color.setRGB(tn[0],tn[1],tn[2]);
  try{vegTint();}catch(e){}      // grass, flowers and lavender take the season's tint (and the snow's, if any is lying)
  if(nm==='winter'){            // the snow itself is not made here: it gathers in the ground's own shader (snwTick)
-  if(!SEAS.ice){const ice=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r+.05,56),new THREE.MeshStandardMaterial({color:0xcfe6f5,roughness:.18,metalness:.1,transparent:true,opacity:.93,envMapIntensity:1.4}));ice.rotation.x=-Math.PI/2;ice.position.copy(LAKE.m.position);ice.position.y+=.03;ice.receiveShadow=true;scene.add(ice);SEAS.ice=ice;}SEAS.ice.visible=true;LAKE.frozen=true;}
+  if(!SEAS.ice){const ice=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r+.05,56),lakeSkin(new THREE.MeshStandardMaterial({roughness:.28,metalness:.05,envMapIntensity:1.2}),true));ice.rotation.x=-Math.PI/2;ice.position.copy(LAKE.m.position);ice.position.y+=.03;ice.receiveShadow=true;scene.add(ice);SEAS.ice=ice;}SEAS.ice.visible=true;LAKE.frozen=true;}
  else{if(SEAS.ice)SEAS.ice.visible=false;LAKE.frozen=false;}
  if(!first&&was){note(SEASON_ICON[nm]+' '+nm[0].toUpperCase()+nm.slice(1)+' has come to the meadow.');addNews(SEASON_ICON[nm],nm[0].toUpperCase()+nm.slice(1)+' came to the meadow.');addEvent('The season turned. It is '+nm+' now.');}}
 function seasonTick(dt){if(RT>SEAS.t){SEAS.t=RT+20;seasonApply(false);const nm=SEAS.cur;
@@ -311,7 +311,12 @@ function miracle(k){const C=campState();
  else if(k==='calm'){setWeather('clear');endDisaster('calmed');mem.drought=0;sfx('magic',.6);addEvent('The god calmed the skies. The wind dropped and the sun came out.');miracleAftermath('calm');}
  else if(k==='part'){partLake();miracleAftermath('part',LAKE.pos);}}
 function partLake(){if(LAKE.parting)return;LAKE.parting=T;sfx('thunder',.6);addMajor('The god parted the deep lake.');addNews('🌊','A miracle: the deep lake parted and the lakebed lay open.');addEvent('The god parted the lake. The water drew back and the bottom lay open for a while.');setTimeout(()=>reactAI('The god just parted the deep lake. The water drew back into walls and the muddy bottom lies open. React.',.4,true),2500);}
-function lakeTick(dt){if(!LAKE.m)return;const base=LAKE.pos.y;let tgt=base;if(LAKE.parting){const e=T-LAKE.parting;tgt=e<45?base-3.1:base;if(e>52)LAKE.parting=0;}const dr=mem.drought&&NOW()<mem.drought?.6:0;if(!LAKE.parting&&dr)tgt=base-dr;LAKE.m.position.y+=(tgt-LAKE.m.position.y)*Math.min(1,dt*.8);
+const LAKE_REED={spring:'#a2c96a',summer:'#b9c86c',autumn:'#e8c878',winter:'#fff0d6'};
+/* the lake as the eye sees it: from near by you look into the water, from further away you see its surface. So the fish, weeds and stones (150 small things) are drawn only while you are near, and never under ice */
+function lakeLook(){const c=camera.position,d=Math.max(0,Math.hypot(c.x-LAKE.pos.x,c.z-LAKE.pos.z)-LAKE.r),h=Math.abs(c.y-LAKE.m.position.y),f=clamp((Math.hypot(d,h)-7)/9,0,1),bare=LAKE.parting>0;LAKE.m.material.opacity=.84+.16*f;LAKE.m.visible=!LAKE.frozen;LAKE.skT.value=RT%6000;
+ if(UW.life)UW.life.visible=bare||(!LAKE.frozen&&f<1);
+ const U=LAKE.reedU;if(U){U.uWat.value=LAKE.m.position.y+(LAKE.frozen?.03:0);U.uPxH.value=renderer.domElement.height||1000;if(LAKE.reeds.__s!==SEAS.cur){LAKE.reeds.__s=SEAS.cur;LAKE.reeds.material.color.copy(LC(LAKE_REED[SEAS.cur]||'#ffffff'));}}}
+function lakeTick(dt){if(!LAKE.m)return;try{lakeLook();}catch(e){}const base=LAKE.pos.y;let tgt=base;if(LAKE.parting){const e=T-LAKE.parting;tgt=e<45?base-3.1:base;if(e>52)LAKE.parting=0;}const dr=mem.drought&&NOW()<mem.drought?.6:0;if(!LAKE.parting&&dr)tgt=base-dr;LAKE.m.position.y+=(tgt-LAKE.m.position.y)*Math.min(1,dt*.8);
  const sc=dr?.82:1;LAKE.m.scale.x+=(sc-LAKE.m.scale.x)*dt*.3;LAKE.m.scale.y=LAKE.m.scale.x;}
 /* ---------- disasters ---------- */
 const DIS={on:null,t:0,fires:[],next:0,wolves:[]};

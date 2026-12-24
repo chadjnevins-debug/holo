@@ -47,7 +47,7 @@ if(window.visualViewport){const vv=window.visualViewport;const u=()=>{const kb=M
 resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
 /* how close to the lens things may come: with a hair's breadth for a camera that stands twenty metres back, two surfaces a finger apart could not be told apart across the village, and flickered */
-function camNear(){let n=.05;if(!INC.on&&!FREECAM.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>9?.4:d>5?.2:d>3?.1:.05;}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
+function camNear(){let n=.05;if(!INC.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>12?.3:d>7?.2:d>4?.1:.05;}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
 function render(){if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
@@ -172,7 +172,7 @@ function lifeTick(dt0){if(!running||startOpen||!memLoaded)return;const L=lifeIni
  if(prevSick<=35&&b.sick>35){note('🤒 Job caught a cold');addEvent('Job caught a cold from being cold and wet.');setEmotion('hurt',1,240);}
  if(prevSick>=15&&b.sick<15&&prevSick<60)addEvent('Job is over his cold.');
  // drought
- if(W.rain>.3)L.lastRain=NOW();const dry=(NOW()-L.lastRain)/864e5;const pf=clamp(1-(dry-3)*.07,.5,1);if(POND.m){POND.m.scale.setScalar(pf);POND.rEff=POND.r*pf;}
+ if(W.rain>.3)L.lastRain=NOW();const dry=(NOW()-L.lastRain)/864e5;const pf=clamp(1-(dry-3)*.07,.5,1);POND.pf=pf;
  if(dry>4&&!L.droughtNoted){L.droughtNoted=true;addEvent('No rain for days. The pond is shrinking.');if(!KS.sleeping)think('☀️','The pond\'s getting low. We need rain.');}if(dry<1)L.droughtNoted=false;
  // fires
  if(W.rain>.55)for(const o of fires())if(!o.spec.doused&&Math.random()<m*.05)douse(o);
