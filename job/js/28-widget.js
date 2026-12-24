@@ -21,15 +21,15 @@ function wgtCut(x,n){x=String(x||'').replace(/\s+/g,' ').replace(/\.\.$/,'.').tr
 const wgtSec=t=>Math.round((t-SKEW)/1000);
 const wgtDoing=()=>activity().replace(/ by the old oak| in the meadow/,'');
 function wgtJob(){const m=mem.mind||{},said=(mem.log||[]).filter(x=>x.r==='knight'&&x.text&&!x.w).slice(-1)[0],s=(v,n)=>cutNice(String(v||'').replace(/\s+/g,' '),n);
- return {name:s(heirName(),24),dead:!!S.dead,mood:s(S.moodWord||(EMO[emotion().name]||[emotion().name])[0],18),doing:s(wgtDoing(),60),said:s(said&&said.text,150),mind:s(m.on,170),want:s(m.want,140),bond:s(m.last,140),ask:(Array.isArray(m.open)?m.open:[]).slice(0,3).map(x=>s(x,110)),near:people().filter(o=>o.life&&pdDist(o)<12).slice(0,3).map(o=>s(o.spec.name,30)),bars:['hunger','thirst','energy','social'].map(k=>Math.round(S.needs[k]||0))};}
+ return {name:s(heirName(),24),dead:!!S.dead,mood:s(S.moodWord||(EMO[emotion().name]||[emotion().name])[0],18),doing:s(wgtDoing().replace(/^standing/,'taking a moment'),60),said:s(said&&said.text,150),mind:s(m.on,170),want:s(m.want,140),bond:s(m.last,140),ask:(Array.isArray(m.open)?m.open:[]).slice(0,3).map(x=>s(x,110)),near:people().filter(o=>o.life&&pdDist(o)<12).slice(0,3).map(o=>s(o.spec.name,30)),bars:['hunger','thirst','energy','social'].map(k=>Math.round(S.needs[k]||0))};}
 
 /* the photograph: always of Job. A second, small camera takes it into a picture of its own: the screen, the player's view and the shadows are not touched.
    The same view is taken once more without him, and what differs is Job. If too little of his head can be seen (a wall, a tree, somebody in front of him), the picture is thrown away and another angle is tried. */
-function wgtLook(){if(!CH.ready||!CH.bones.pelvis)return null;const h=headWorld().clone(),b=CH.bones.pelvis.getWorldPosition(new THREE.Vector3()),low=h.y-b.y<.34,full=!low&&WGT.n%3===2,s=WGT.n%2?-1:1,L=[],O=solidObstacles(),e=low?.75:.1,ce=Math.cos(e),want=low?2.5:full?3.8:3.1,B=BLD.list.filter(q=>q.stage>=2&&Math.hypot(q.x-h.x,q.z-h.z)<(q.R||6)+4);
+function wgtLook(){if(!CH.ready||!CH.bones.pelvis)return null;const h=headWorld().clone(),b=CH.bones.pelvis.getWorldPosition(new THREE.Vector3()),low=h.y-b.y<.34,full=!low&&WGT.n%3===2,s=WGT.n%2?-1:1,L=[],O=solidObstacles(),e=low?.75:.1,ce=Math.cos(e),want=low?2.5:full?3.1:2.7,B=BLD.list.filter(q=>q.stage>=2&&Math.hypot(q.x-h.x,q.z-h.z)<(q.R||6)+4);
  for(const d of [.45*s,-.45*s,.85*s,-.85*s,.1,1.3*s,-1.3*s,2*s,-2*s]){const az=KS.yaw+d,sx=Math.sin(az),sz=Math.cos(az);let R=want*ce;
   for(const q of B){const [ax,az2]=bldLocal(q,h.x,h.z),[bx,bz]=bldLocal(q,h.x+sx*R,h.z+sz*R),ex=bx-ax,ez=bz-az2;let k=1;for(const w of bldWalls(q)){const wx=w[2]-w[0],wz=w[3]-w[1],D=ex*wz-ez*wx;if(Math.abs(D)<1e-6)continue;const px=w[0]-ax,pz=w[1]-az2,t=(px*wz-pz*wx)/D,u=(px*ez-pz*ex)/D;if(t>0&&t<k&&u>-.03&&u<1.03)k=t;}if(k<1)R=Math.max(0,R*k-.22);}   // in a room he is taken from inside the room
   for(const q of O){if(q.r<.3||(q.o&&(q.o===KS.riding||(q.o._colH||2)<1.2)))continue;const x=q.x-h.x,z=q.z-h.z,al=x*sx+z*sz;if(al>.35&&al<R+q.r&&Math.hypot(x-sx*al,z-sz*al)<q.r+.1)R=Math.min(R,al-q.r-.2);}
-  const r=R/ce;if(r>1.15)L.push({r,az,e,low,full:full&&r>2.6,k:Math.min(r,3.1)*.6-Math.abs(d)*.5});}
+  const r=R/ce;if(r>1.15)L.push({r,az,e,low,full:full&&r>1.8,k:Math.min(r,3.1)*.6-Math.abs(d)*.5});}
  L.sort((x,y)=>y.k-x.k);return L.slice(0,7).concat(L.slice(0,3).map(v=>({...v,any:true})));}   // the last three: something may stand in front, if there is no better place
 /* people and animals that stand between the camera and him step aside for the moment of the picture. The rest that stands in front (a stall, a pillar, a big animal's stable) is measured: how much of the picture lies nearer than he does */
 function wgtAside(h,cam){const L=[],cx=cam.position.x,cz=cam.position.z,dx=h.x-cx,dz=h.z-cz,D=Math.hypot(dx,dz)||1,ux=dx/D,uz=dz/D,wide=Math.tan(cam.fov*Math.PI/360)*2;
@@ -44,14 +44,14 @@ function wgtShoot(v){
  if(!WGT.T){const P={encoding:R.outputEncoding,generateMipmaps:false,minFilter:THREE.LinearFilter};WGT.T=R.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget?new THREE.WebGLMultisampleRenderTarget(W2,H2,P):new THREE.WebGLRenderTarget(W2,H2,P);WGT.cam=new THREE.PerspectiveCamera(30,2,.1,camera.far);}
  const cam=WGT.cam,ic=[...VICO.list].filter(s=>s.visible),sk=sky.position.clone(),need=R.shadowMap.needsUpdate,was=R.getRenderTarget(),rv=K.root.visible;let away=[];
  try{for(const s of ic)s.visible=false;R.shadowMap.needsUpdate=false;   // no signs over their heads in a photograph
-  const h=headWorld().clone(),b=CH.bones.pelvis.getWorldPosition(new THREE.Vector3()),hh=v.full?1.22:.82,t=h.clone(),c=Math.cos(v.e);
-  if(v.low)t.lerp(b,.4);else{t.y-=v.full?.5:.2;const q=.3*hh;t.x+=Math.sin(KS.yaw)*q;t.z+=Math.cos(KS.yaw)*q;}   // a little room on the side he looks to
+  const h=headWorld().clone(),b=CH.bones.pelvis.getWorldPosition(new THREE.Vector3()),hh=v.low?.82:v.full?.72:.52,t=h.clone(),c=Math.cos(v.e);
+  if(v.low)t.lerp(b,.4);else{t.y-=v.full?.34:.22;const q=.3*hh;t.x+=Math.sin(KS.yaw)*q;t.z+=Math.cos(KS.yaw)*q;}   // a little room on the side he looks to
   cam.position.set(t.x+Math.sin(v.az)*c*v.r,t.y+Math.sin(v.e)*v.r,t.z+Math.cos(v.az)*c*v.r);const my=gY(cam.position.x,cam.position.z)+.3;if(cam.position.y<my)cam.position.y=my;
   cam.far=camera.far;cam.fov=clamp(2*Math.atan(hh/v.r)*180/Math.PI,16,70);cam.updateProjectionMatrix();cam.lookAt(t);cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();sky.position.copy(cam.position);
-  const A=WGT.A||(WGT.A=new Uint8Array(W2*H2*4)),B=WGT.B||(WGT.B=new Uint8Array(W2*H2*4));away=wgtAside(h,cam);K.root.visible=false;const front=wgtFront(Math.max(.5,cam.position.distanceTo(h)-.55),v.full?.5:.85);K.root.visible=rv;WGT.front=+front.toFixed(2);if(front>(v.any?.45:.1)){WGT.no++;return false;}wgtGrab(A);K.root.visible=false;wgtGrab(B);K.root.visible=rv;
+  const A=WGT.A||(WGT.A=new Uint8Array(W2*H2*4)),B=WGT.B||(WGT.B=new Uint8Array(W2*H2*4));away=wgtAside(h,cam);K.root.visible=false;const front=wgtFront(Math.max(.5,cam.position.distanceTo(h)-.55),.85);K.root.visible=rv;WGT.front=+front.toFixed(2);if(front>(v.any?.45:.1)){WGT.no++;return false;}wgtGrab(A);K.root.visible=false;wgtGrab(B);K.root.visible=rv;
   const p=h.clone().project(cam),hx=(p.x+1)*WGT.W,hy=(p.y+1)*WGT.H,hr=.085/(2*hh)*H2;let all=0,hd=0,hn=0;
   for(let y=0,i=0;y<H2;y++)for(let x=0;x<W2;x++,i+=4){const on=Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])>18;if(on)all++;if((x-hx)*(x-hx)+(y-hy)*(y-hy)<hr*hr){hn++;if(on)hd++;}}
-  WGT.see=[+(all/(W2*H2)).toFixed(3),hn?+(hd/hn).toFixed(2):0];if(all<W2*H2*(v.full?.022:.035)||!hn||hd<hn*.6){WGT.no++;return false;}
+  WGT.see=[+(all/(W2*H2)).toFixed(3),hn?+(hd/hn).toFixed(2):0];if(all<W2*H2*.035||!hn||hd<hn*.6){WGT.no++;return false;}
   const cv=document.createElement('canvas');cv.width=WGT.W;cv.height=WGT.H;const g=cv.getContext('2d'),im=g.createImageData(WGT.W,WGT.H),D=im.data;let sum=0;
   for(let y=0,k=0;y<WGT.H;y++)for(let x=0;x<WGT.W;x++,k+=4){const a=((H2-1-y*2)*W2+x*2)*4,z=a-W2*4;for(let q=0;q<3;q++)D[k+q]=(A[a+q]+A[a+4+q]+A[z+q]+A[z+4+q]+2)>>2;D[k+3]=255;sum+=D[k]*.3+D[k+1]*.59+D[k+2]*.11;}
   const mean=sum/(D.length/4);if(mean<3)return false;
@@ -59,7 +59,7 @@ function wgtShoot(v){
   g.putImageData(im,0,0);let u='';for(const q of [.76,.68,.6,.52,.44,.36,.28,.2]){u=cv.toDataURL('image/jpeg',q);if(u.length<8700)break;}
   if(!/^data:image\/jpeg;base64,/.test(u)||u.length>9400)return false;
   const doing=wgtDoing().replace(/^standing/,'taking a moment'),hr2=W.hr,part=hr2<5?'in the small hours':hr2<11?'this morning':hr2<17?'this afternoon':hr2<21?'this evening':'tonight';WGT.n++;WGT.act=activity();
-  WGT.shot={t:NOW(),cap:cutNice(heirName(),14)+', '+(doing.length<34?doing:part),w:WGT.W,h:WGT.H,jpg:u.slice(23),night:W.night>.5?1:0};return true;
+  WGT.shot={t:NOW(),cap:cutNice(heirName(),14)+', '+(doing.length<34?doing:part),w:WGT.W,h:WGT.H,y:clamp(Math.round((1-p.y)*WGT.H/2),0,WGT.H),jpg:u.slice(23),night:W.night>.5?1:0};return true;
  }catch(e){softErr('wgtShoot',e);WGT.off=true;return false;}   // whatever is wrong with it, it is not tried over and over
  finally{K.root.visible=rv;for(const s of away)s.visible=true;for(const s of ic)s.visible=true;sky.position.copy(sk);R.shadowMap.needsUpdate=need;R.setRenderTarget(was);}}
 const wgtPath=()=>SLOT===1?'widget/latest':'widget/slot'+SLOT;
@@ -68,7 +68,7 @@ async function wgtSend(){if(WGT.busy||!wgtSafe())return;WGT.busy=true;
  try{try{await saveChain;}catch(e){}if(!wgtSafe())return;
   const L=wgtNews(),sig=L.map(e=>e.t).join()+'|'+(WGT.shot?WGT.shot.t:0)+'|'+((mem.mind||{}).t||0)+'|'+(mem.log.length?mem.log[mem.log.length-1].t:0);if(sig===WGT.sig)return;
   const s=WGT.shot,d={v:1,at:new Date().toISOString().replace(/\.\d+Z$/,'Z'),job:wgtJob(),seen:((mem.wgt||{}).ids||[]).slice(-24),news:L.map(e=>({t:wgtSec(e.t),i:e.i,x:e.x}))};
-  if(s)d.photo={t:wgtSec(s.t),cap:s.cap,w:s.w,h:s.h,jpg:s.jpg,night:s.night};else{const o=await withTO(DBH.doc(wgtPath()).get(),8000),p=o&&o.exists&&o.data().photo;if(p)d.photo=JSON.parse(JSON.stringify(p));}
+  if(s)d.photo={t:wgtSec(s.t),cap:s.cap,w:s.w,h:s.h,y:s.y,jpg:s.jpg,night:s.night};else{const o=await withTO(DBH.doc(wgtPath()).get(),8000),p=o&&o.exists&&o.data().photo;if(p)d.photo=JSON.parse(JSON.stringify(p));}
   if(!wgtSafe())return;await withTO(DBH.doc(wgtPath()).set(d),30000);WGT.sig=sig;WGT.sentT=RT;}catch(e){WGT.sentT=RT+600;}finally{WGT.busy=false;}}
 /* a new photograph when he has begun something else, or after a few minutes; the file goes out soon after the game was opened, then every five minutes, and when the game is left */
 function wgtTick(){if(!running||startOpen||document.hidden)return;if(WGT.dirty&&WORLDOK.ready&&!WORLDOK.loading){WGT.dirty=false;saveSoon();}if(tryS().on||WGT.off)return;
