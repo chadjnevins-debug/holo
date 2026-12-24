@@ -280,7 +280,7 @@ function avatarHTML(o){const s=o.spec;const sk=s.skin_tone||'#c99a76',hr=s.hair_
 const ROLE_NAME={woodcutter:['🪓','Woodcutter'],gardener:['🌱','Gardener'],fisher:['🎣','Fisher'],cook:['🍲','Cook'],builder:['🔨','Builder'],forager:['🧺','Forager'],child:['🧒','Child'],baby:['👶','Baby']};
 function tiesOf(o){const ps=people().filter(q=>q!==o);const out=[];const s=o.spec;
  try{const lv=love(o);if(lv&&lv.stage&&lv.stage!=='none'&&lv.stage!=='broken'&&romEligible(o))out.push('❤️ '+(STAGE_TXT[lv.stage]?'Job '+(lv.stage==='crush'?'has a crush on her/him':STAGE_TXT[lv.stage].replace(/^is /,'is ')+' '+(s.name||'')):'with Job').replace(/her\/him/,s.gender==='female'?'her':'him'));}catch(e){}
- if(s.relationship&&!/friend|stranger|villager|neighbor/i.test(s.relationship))out.push('🏷️ Job\'s '+esc(s.relationship));
+ if(s.relationship&&!/friend|stranger|villager|neighbor/i.test(s.relationship))out.push('🏷️ '+esc(snsRel(o)));
  if(s.partner){const p=ps.find(q=>q.spec.name===s.partner);if(p)out.push('💞 with '+esc(p.spec.name));}
  const b=ps.map(q=>[q,bondOf(o,q)]).sort((x,y)=>y[1]-x[1]);const fr=b.filter(x=>x[1]>=30).slice(0,2);if(fr.length)out.push('🤝 '+fr.map(x=>esc(x[0].spec.name)).join(', ')+(fr.length>1?' are friends':' is a friend'));
  const rv=b.filter(x=>x[1]<=-25).slice(-1);if(rv.length)out.push('⚡ can\'t stand '+esc(rv[0][0].spec.name));

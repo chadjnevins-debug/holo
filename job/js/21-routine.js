@@ -165,7 +165,7 @@ function rtnOld(){return adults().filter(o=>!(o.spec.nw&&NOW()-o.spec.nw<3*864e5
 function rtnGrow(){if(RT<RTN.gT||!running)return;RTN.gT=RT+20;const P=people(),now=NOW(),n=P.length;
  for(const o of P){const s=o.spec;if(s.role==='baby'&&s.age_stage&&s.age_stage!=='baby'&&!o.held){s.role=s.age_stage==='child'?'child':'villager';if(o.life){o.life.stage='idle';o.life.act=null;}}
   const l=o.life;if(l&&l.act==='sleep'&&l.stage==='go'&&!o.held&&!o.__ev&&routine().ph!=='night'){o.target=null;l.stage='idle';l.act=null;l.wait=T+Rn(0,8);}}   /* it is morning: nobody still walks to bed */
- const L=P.filter(o=>o.spec.role==='villager'&&!isKid(o)&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate&&!lwIn(o));if(!L.length||window.__NOAUTO&&!RTN.test)return;
+ const L=P.filter(o=>o.spec.role==='villager'&&!isKid(o)&&!isBaby(o)&&!snsYoung(o)&&!o.spec.visitor&&!o.spec.incarnate&&!lwIn(o));if(!L.length||window.__NOAUTO&&!RTN.test)return;
  const o=L[Math.floor(Math.random()*L.length)],s=o.spec,h=(now-(s.nw||0))/36e5,slow=n<12?.35:n<40?3:12;
  if(!s.ap){if(h<slow*(.5+rtnH(o,'ap')))return;const cnt={};for(const q of P)cnt[q.spec.role]=(cnt[q.spec.role]||0)+1;
   const lack=n<40?['gardener','cook','fisher','forager','builder','woodcutter'].find(k=>!cnt[k]&&!P.some(q=>q.spec.ap&&q.spec.ap.r===k)):null;
