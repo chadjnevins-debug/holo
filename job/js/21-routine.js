@@ -11,7 +11,7 @@ function rtnHouse(){if(RT<RTN.hT)return RTN.hh;RTN.hT=RT+8;const M=new Map();for
 function rtnOf(o){const k=rtnKey(o);return k?(rtnHouse().get(k)||[o]).filter(q=>q.alive):[o];}
 function rtnFam(o){return rtnOf(o).filter(q=>q!==o&&!lwIn(q));}
 /* ---------- what part of the day it is for this one ---------- */
-const RTN_DUTY=/^(guard|doctor|healer|cook|baker|innkeeper|pastor|jailer|musician)$/;
+const RTN_DUTY=/^(guard|doctor|healer|cook|baker|innkeeper|pastor|jailer|musician|nurse|firefighter)$/;
 function rtnLate(o){return isKid(o)?0:rtnH(o,'bed')*(isElder(o)?.5:1.7);}
 function rtnBlock(o){const r=routine(),h=r.hr,s=o.spec,d=new Date(NOW()).getDay(),we=d===0||d===6,of=(rtnH(o,'hour')-.5)*.9;
  if(r.ph==='night')return h>12&&h<r.bed+rtnLate(o)?'late':'night';
@@ -21,7 +21,7 @@ function rtnBlock(o){const r=routine(),h=r.hr,s=o.spec,d=new Date(NOW()).getDay(
  if(h<r.wake+.8+of)return 'home';if(h<11.9+of*.4)return 'work';if(h<13+of*.4)return 'lunch';const end=(isElder(o)?14.8:16.7)+of;if(h<end)return 'work';if(h<end+.9)return 'free';return out&&h<21?'out':'home';}
 /* ---------- plans ---------- */
 const RTN_OPT=/^(wander|explore|errand|home|visit|social|stroll|rest|alone|lean|dance|firedance|gossip|music|fishing|chores|eathome|eat|work|play|kidplay|lantern|watch|garden|woodchop|worship|stretch|listen|fetch)$/;
-const RTN_TOIL=/^(cook|bakes|barn|flour2?|feed|eggs|milk|shear|sell|preach|teachc|drop|project|(sow|tend|reap)\d)$/;
+const RTN_TOIL=/^(cook|bakes|barn|flour2?|feed|eggs|milk|shear|sell|preach|teachc|drop|project|codet?|writet?|exper|(sow|tend|reap)\d)$/;
 function rtnFree(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&o.life&&!s.visitor&&!s.incarnate&&!s.storyTag&&!isBaby(o)&&s.role!=='baby'&&!o.__ev&&!o.__story&&!o.__pair&&!lwIn(o)&&!nrSick(o)&&!((s.woundedUntil||0)>NOW()));}
 function rtnTrade(o){const r=o.spec.role;return !!r&&!/^(villager|wanderer|none|child|baby)$/.test(r);}
 function rtnClear(o){o.__cpl=null;o.__own=null;o.__bp=null;o.__amb=null;o.__lz=null;o._why=null;}

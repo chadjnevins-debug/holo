@@ -3245,16 +3245,16 @@ function vlLifeTick(dt){for(const o of pplNow()){const l=o.life;if(!l||l.stage!=
 
 /* ---------- who does what: the village fills the new occupations by itself, a little at a time ---------- */
 function vlJobs(){if(T<VLF.jobsT)return;VLF.jobsT=T+Rn(150,240);const A=people().filter(o=>!isKid(o)&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate&&!(o.spec.storyTag)&&o.spec.role&&o.spec.role!=='child'&&o.spec.role!=='baby'&&o.spec.role!=='villager');if(A.length<3)return;
- const cnt={};for(const o of A)cnt[o.spec.role]=(cnt[o.spec.role]||0)+1;const newHeld=A.filter(o=>NR[o.spec.role]).length;if(newHeld>=Math.floor(A.length*.5))return;
+ const cnt={};for(const o of A)cnt[o.spec.role]=(cnt[o.spec.role]||0)+1;const newHeld=A.filter(o=>NR[o.spec.role]).length;if(newHeld>=Math.floor(A.length*jbShare(A.length)))return;
  // which new occupation the village most lacks, given its size
  const want=NR_ALL.filter((r,i)=>!cnt[r]&&A.length>=3+i).concat(lwWantRoles(cnt,A.length));const hasKids=people().some(isKid);const order=want.filter(r=>r!=='teacher'||hasKids);if(!order.length)return;const role=lwRolePick(order);
  // somebody whose own job is already well covered, and who suits the new one
- const spare=A.filter(o=>!NR[o.spec.role]&&(cnt[o.spec.role]||0)>=2&&o.life&&!o.__ev);if(!spare.length)return;
+ const spare=A.filter(o=>!NR[o.spec.role]&&(cnt[o.spec.role]||0)>=2&&!jbKeeps(o.spec.role,cnt[o.spec.role]||0,A.length)&&o.life&&!o.__ev);if(!spare.length)return;
  const fit=o=>{let t={};try{t=vtr(o);}catch(e){}const k=t.kind||0,so=t.social||0,w=t.work||0,te=t.temper||0,ho=t.honest||0;return ({doctor:k*1.5+w,athlete:w+te-(isElder(o)?3:0)+(o.spec.age_stage==='teen'?.5:0),musician:so*1.2+(vlInstr(o)?1.5:0),actor:so*1.4-ho*.3,guard:ho+te*.6-(isElder(o)?2:0),teacher:k+w+(isElder(o)?.8:0),smith:w*1.5-(isElder(o)?1:0),merchant:so-k*.4,judge:ho*1.4+(isElder(o)?1.5:0)-te*.5,jailer:te*.6+ho*.6+w*.4-(isElder(o)?1.5:0),advocate:so+ho*.8+k*.3,clerk:w*.8+ho*.6+(isElder(o)?.5:0),crier:so*1.3+te*.3-(isElder(o)?.6:0),innkeeper:so*1.3+k*.4,pastor:k*1.1+ho+(isElder(o)?.8:0),banker:ho*1.2+w*.5-te*.4,professor:k*.7+w*.6+(isElder(o)?1.1:0),projectionist:so*.6+w*.3,storekeeper:w*1.2+ho*.6-(isElder(o)?.8:0),worker:w*1.5-(isElder(o)?1.4:0),baker:w+k*.6}[role]||0)+vlRand(hashStr(o.spec.name||''),7)*.6;};
  spare.sort((a,b)=>fit(b)-fit(a));const o=spare[0];const was=o.spec.role;o.spec.role=role;try{if(o.life&&o.life.act==='work'){npcLeave(o);o.life.stage='idle';o.life.act=null;}}catch(e){}
  const nm=(o.spec.name||'Someone');drama(nm+', who was a '+was+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())note(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
 // people made from now on can be born into the new occupations too
-{const _ni43=npcInit;npcInit=function(o){const had=!!(o&&o.spec&&o.spec.role);const r=_ni43(o);try{const s=o.spec;if(!had&&s.role&&ROLES.includes(s.role)&&!s.visitor&&!s.incarnate){const h=hashStr((s.name||'')+'job43'+o.id);if(h%100<45)s.role=NR_ALL[(h>>4)%NR_ALL.length];}}catch(e){}return r;};}
+{const _ni43=npcInit;npcInit=function(o){const had=!!(o&&o.spec&&o.spec.role);const r=_ni43(o);try{const s=o.spec;if(!had&&s.role&&ROLES.includes(s.role)&&!s.visitor&&!s.incarnate){const h=hashStr((s.name||'')+'job43'+o.id);if(h%100<45)s.role=(h>>4)<0?'villager':NR_ALL[(h>>4)%NR_ALL.length];}}catch(e){}return r;};}   /* half of these used to come out with no trade at all, for good: they now start without one and find it in time */
 
 
 /* ================= village life, part two: the events the village puts on ================= */
@@ -3361,7 +3361,7 @@ function makeCamera(){const g=new THREE.Group();const wood=new THREE.MeshStandar
  const b=new THREE.Mesh(new THREE.BoxGeometry(.24,.26,.36),dark);b.position.y=1.38;b.castShadow=true;g.add(b);const ln=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.16,12),brass);ln.rotation.x=Math.PI/2;ln.position.set(0,1.38,.26);g.add(ln);
  for(const z of [-.06,.1]){const r=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.04,14),dark);r.rotation.z=Math.PI/2;r.position.set(0,1.62,z);g.add(r);}const cr=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.12,5),brass);cr.rotation.z=Math.PI/2;cr.position.set(.18,1.38,-.05);g.add(cr);return g;}
 EVK.film={label:'a film shoot',big:1,min:3,icon:'🎬',who:o=>!isKid(o),
- start(E,c,opts){const F=vlField(9,6)||vlField(8,5)||vlField(7,5);if(!F)return false;E.F=F;E.c=F.c;const soc=o=>{let s=0;try{s=vtr(o).social;}catch(e){}return (o.spec.role==='actor'?3:0)+s+Math.random();};const R=c.slice().sort((a,b)=>soc(b)-soc(a));const act=R.slice(0,c.length>=4?2:1),rest=R.filter(o=>!act.includes(o));E.dir=rest[0];E.cam=rest[1];E.act=act;
+ start(E,c,opts){const F=vlField(9,6)||vlField(8,5)||vlField(7,5);if(!F)return false;E.F=F;E.c=F.c;const soc=o=>{let s=0;try{s=vtr(o).social;}catch(e){}return (o.spec.role==='actor'?3:/^(director|photographer)$/.test(o.spec.role||'')?-9:0)+s+Math.random();};const R=c.slice().sort((a,b)=>soc(b)-soc(a));const act=R.slice(0,c.length>=4?2:1),rest=R.filter(o=>!act.includes(o));E.dir=rest.find(o=>o.spec.role==='director')||rest[0];E.cam=rest.find(o=>o!==E.dir&&o.spec.role==='photographer')||rest.find(o=>o!==E.dir);E.act=act;
   act.forEach((o,i)=>{evOwn(E,o,'acting in the film');o.__evS=fAt(F,-2,act.length>1?(i?.8:-.8):0);});evOwn(E,E.dir,'directing the film');E.dir.__evS=fAt(F,1.6,1.7);evOwn(E,E.cam,'working the camera');E.cam.__evS=fAt(F,2.0,0);
   for(const o of E.parts)evGo(o,o.__evS.x,o.__evS.z);const cp=fAt(F,1.25,0);const cm=makeCamera();cm.position.set(cp.x,gY(cp.x,cp.z),cp.z);cm.rotation.y=Math.atan2(-F.ax.x,-F.ax.z);E.meshes.push(vlMesh(cm));
   evCrowd(E,evRows(F,6,3.6),6);E.script=pick(PLAYS);E.title=pick(FILMS);E.ti=0;
@@ -3380,7 +3380,7 @@ function vlDirect(){if(T<VLF.dirT)return;VLF.dirT=T+Rn(40,80);if(!here()||vlBad(
  if(opts.length)evStart(vlPickW(opts),{});}
 function vlAuto(){if(!VLF.evT){VLF.evT=T+Rn(110,200);return;}if(T<VLF.evT)return;VLF.evT=T+Rn(240,420);if(VLF.ev||!here()||vlBad()||RT<(CROWD.until||0))return;const F=people().filter(evFree);if(F.length<4)return;const has=r=>F.some(o=>o.spec.role===r);let era=0;try{era=P4().era||0;}catch(e){}const opts=[];
  if(has('athlete')){opts.push(['race',1.4],['bout',.9]);if(F.length>=6)opts.push(['match',1.5]);}else{opts.push(['race',.5]);if(F.length>=7)opts.push(['match',.4]);}
- if(has('actor')&&F.length>=(era>=3?5:4))opts.push([era>=3?'film':'play',1.3]);if(F.filter(vlInstr).length>=2||has('musician'))opts.push(['concert',1.2]);
+ if(has('actor')&&F.length>=(era>=3?5:4)){if(era<3&&has('director')&&F.length>=5)opts.push(['film',.8],['play',.6]);else opts.push([era>=3?'film':'play',1.3]);}if(F.filter(vlInstr).length>=2||has('musician'))opts.push(['concert',1.2]);
  evStart(vlPickW(opts),{by:'village'});}
 
 /* ---------- the god can call for one ---------- */
@@ -3955,7 +3955,7 @@ function bldIdle(o){const l=o.life;try{npcLeave(o);}catch(e){}if(o.seated)o.seat
 /* work for the trades moves indoors once there is somewhere to do it */
 function bldRoleSpot(kind,i,lab,o,l){const B=bldOne(kind);if(!B)return false;const sp=B.K.spots.work[i||0];if(!sp)return false;const w=bldWorld(B,sp[0],sp[1]),f=bldWorld(B,sp[2],sp[3]);l.place={x:w.x,z:w.z,face:{x:f.x,z:f.z}};l.bw=B.id;vSetGo(o,w.x,w.z,lab);return true;}
 (function(){const wrap=(role,fn)=>{const R=NR[role];if(!R)return;const g=R.go;R.go=function(o,l){g.call(R,o,l);try{fn(o,l);}catch(e){softErr('bld role',e);}};};
- wrap('teacher',(o,l)=>bldRoleSpot('school',0,'going to the school to teach',o,l));wrap('smith',(o,l)=>bldRoleSpot('smith',0,'going to the smithy',o,l));wrap('merchant',(o,l)=>bldRoleSpot('shop',0,'going to open the shop',o,l));
+ wrap('teacher',(o,l)=>bldRoleSpot('school',0,'going to the school to teach',o,l));wrap('smith',(o,l)=>bldRoleSpot('smith',0,'going to the smithy',o,l));wrap('merchant',(o,l)=>{if(!people().some(q=>q.spec.role==='shopkeeper'))bldRoleSpot('shop',0,'going to open the shop',o,l);});
  wrap('doctor',(o,l)=>{if(l.ns==='herbs'&&bldOne('hosp')){if(bldRoleSpot('hosp',Math.floor(Math.random()*3),'going to the hospital',o,l))l.ns='ward';}});
  wrap('actor',(o,l)=>{const B=bldOne('stage');if(B&&!VLF.ev){const sp=pick(B.K.spots.perf);const w=bldWorld(B,sp[0],sp[1]);l.place={x:w.x,z:w.z,face:null};vSetGo(o,w.x,w.z,'going to the stage to rehearse');}});
  wrap('musician',(o,l)=>{const B=bldOne('stage');if(B&&!VLF.ev&&!(routine().ph==='evening'&&fires().length)){const sp=pick(B.K.spots.perf);const w=bldWorld(B,sp[0],sp[1]);const f=bldWorld(B,sp[0],sp[1]+4);l.place={x:w.x,z:w.z,face:f};vSetGo(o,w.x,w.z,'going to play at the stage');}});

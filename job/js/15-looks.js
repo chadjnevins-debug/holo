@@ -148,9 +148,9 @@ function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec
  const main=job?lkTone('#4a3026',.1,.5):lkTone(spec.outfit_color,.36,.66),acc=job?lkTone('#c79a4a',.4,.6):lkTone(spec.accC||spec.eye_color||'#c9822e',.42,.68),linen=job?lkTone('#d3c8a6',0,1,1).multiplyScalar(.6):lkTone(LK_LINEN[(h>>>7)%4],0,1,1).multiplyScalar(.6);
  const tr=lkTone(job?'#3b2822':P(LK_TROU),job?.1:.3,.6),bt=lkTone(job?'#64452a':LK_BOOT[(h>>>5)%4],.22,.5),le=lkTone(['#8a5a32','#6b452a','#5a3f30'][(h>>>9)%3],.26,.5),gold=lkTone('#d9b45a',.5,.7,1),hand=LC(spec.skin_tone||'#f0c3a0').multiply(LC('#cf9a74'));
  let cut,cape=0,sleeve=linen,vest=main,skirt=main;const r=(h%100)/100,lead=/leader|mayor|king|queen|elder|chief|priest|prophet/i.test(role)||spec.elder;
- if(fem){cut=age==='child'?(r<.75?'dress':'trousers'):lead?'robe':/guard|soldier|hunter|smith|builder|woodcutter|athlete/i.test(role)?'trousers':r<.55?'dress':r<.85?'skirt':'trousers';
+ if(fem){cut=age==='child'?(r<.75?'dress':'trousers'):lead?'robe':/guard|soldier|hunter|smith|builder|woodcutter|athlete|firefighter|engineer|courier/i.test(role)?'trousers':r<.55?'dress':r<.85?'skirt':'trousers';
   if(cut==='robe'){sleeve=main;}else if(r<.3){sleeve=main;}else if(r>.62&&cut!=='trousers'){skirt=lkTone(spec.outfit_color,.44,.72,.5);vest=lkTone(spec.accC||'#6b4a2a',.3,.5);}}
- else{cut=job?'work':lead||/doctor|healer|teacher|scholar|librarian|judge/i.test(role)?'robe':/merchant|musician|actor|baker|cook|trader|guard|soldier/i.test(role)?'tunic':r<.5?'tunic':'work';if(age==='child')cut=r<.6?'tunic':'work';
+ else{cut=job?'work':lead||/doctor|healer|teacher|scholar|librarian|judge|nurse|scientist/i.test(role)?'robe':/merchant|musician|actor|baker|cook|trader|guard|soldier|director|shopkeeper|tailor|painter|photographer|reporter|programmer|author/i.test(role)?'tunic':r<.5?'tunic':'work';if(age==='child')cut=r<.6?'tunic':'work';
   sleeve=job?main:cut==='work'?(r>.75?main:linen):r<.7?main:linen;if(cut!=='work')vest=r<.35?acc:main;if(cut==='tunic'&&r>.35)vest=main;}
  if(!job&&(lead||/guard|soldier|captain|merchant|traveler|traveller/i.test(role))&&age!=='child')cape=.55;
  if(spec.visitor&&!cape)cape=.6;
