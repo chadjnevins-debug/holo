@@ -30,3 +30,15 @@ setInterval(()=>{try{kpTick();}catch(e){}},7000);
 setInterval(()=>{try{if(!(SV.busy||SV.hold>0)||!SV.prog||RT-SV.prog<130)return;SV.prog=RT;svNote('unstuck',SV.busy?1:0,SV.hold);SV.busy=false;SV.hold=0;WX.writing=MX.writing=false;saveChain=Promise.resolve();saveNow();}catch(e){}},9000);
 {const _brK=bugReport;bugReport=function(){let s=_brK();try{const D=Object.values(KP.days||{}).map(d=>new Date(d.at).toLocaleDateString([],{month:'short',day:'numeric'})+' ('+d.ppl+')').join(', ');s+='\n— safety copies —\nwhole village '+(KP.full?Math.round((NOW()-KP.full.t)/6e4)+' min ago, '+KP.full.ppl+' people in '+KP.full.n+' files':'not yet')+' · days kept: '+(D||(KP.days?'none':'not read yet'));}catch(e){}return s;};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{KP,kpTick,kpGet,kpSlim});}catch(e){}},0);
+/* Job's death never costs the village by accident. The big button and "Watch" both lead to the people who can carry on (anyone from the village
+   when nobody was close to him), and a wholly new life says what it erases and waits for a second tap. */
+{const _ha=heirsAll;heirsAll=function(){const L=_ha();if(L.length||!S.dead)return L;return people().filter(o=>o.alive&&!o.spec.visitor&&o.move!=='none'&&!isElder(o)&&/teen|adult/.test(o.spec.age_stage||'adult')&&!/wife|husband|partner|lover/i.test(o.spec.relationship||'')).sort((a,b)=>jrep(b)-jrep(a)).slice(0,4);};}
+{const _hr=heirRel;heirRel=function(o){const r=_hr(o);return / friend$/.test(r)&&jrep(o)<40?'from the village':r;};}
+function lifeAfter(){if(!WORLDOK.ready||WORLDOK.loading)return;const hs=heirsAll();if(hs.length===1){continueAs(hs[0]);return;}if(!hs.length&&!people().length&&!BLD.list.length){lifeNew();return;}openHeirs();}
+{const _oh=openHeirs;openHeirs=function(){_oh();const b=document.querySelector('#heirPick #hpNew');if(!b)return;let t=0;b.onclick=()=>{const n=people().length,k=BLD.list.length;
+ if(!t){t=performance.now();b.style.cssText+=';background:#b3261e;color:#fff;white-space:normal;line-height:1.35;padding:12px 16px';b.textContent='This erases the whole village for good: '+n+(n===1?' person':' people')+' and '+k+(k===1?' building':' buildings')+'. Tap again to do it.';try{b.scrollIntoView({block:'nearest'});}catch(e){}return;}
+ if(performance.now()-t>900)lifeNew();};};}
+function lifeNew(){const b=$('#smGo'),el=document.getElementById('heirPick'),wasF=heroFem(),w0=SV.wrote,t0=performance.now();if(el)el.classList.remove('open');b.disabled=true;b.textContent='A new life begins…';
+ for(const B of BLD.list.slice()){try{bldDrop(B);}catch(e){}}newLife();
+ // the land is laid out afresh by a reload, but only once the new save is safely stored
+ const iv=setInterval(()=>{const late=performance.now()-t0>15e3,ok=SV.wrote>w0&&!SV.busy;if(!ok&&!late&&DBH&&sharedRef&&!SV.stop)return;clearInterval(iv);if(ok||wasF){location.reload();return;}b.disabled=false;$('#startMenu').classList.remove('open');startOpen=false;enterGame();},300);}

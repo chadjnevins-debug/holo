@@ -285,7 +285,7 @@ function updObjects(dt0){
    else if(/prop|rotor/i.test(k)){g.rotation.z=(g.rotation.z+dt*25)%6.2832;g.rotation.y=(g.rotation.y+dt*(/rotor/.test(k)?25:0))%6.2832;}
    else if(/head/i.test(k)){g.rotation.x=Math.sin(T*1.3+o.id)*.08;}}}
   if(KS.riding===o)continue;
-  if(o.move==='none'||o.spec.edible||o.spec.category==='structure'||o.spec.category==='item'){if(o.spec.category==='food'||o.spec.category==='item'){const gy=gY(p.x,p.z);if(p.y>gy+.01){o.vy=(o.vy||0)-9.8*dt;p.y=Math.max(gy,p.y+o.vy*dt);}}continue;}
+  if(o.move==='none'||o.spec.edible||o.spec.category==='structure'||o.spec.category==='item'){if(o.spec.category==='food'||o.spec.category==='item'){const gy=gY(p.x,p.z);if(p.y>gy+.01){o.vy=(o.vy||0)-9.8*dt;p.y=Math.max(gy,p.y+o.vy*dt);}}else if(o.person&&!o.seated&&!o.carried&&!isBaby(o)&&(p.x!==o._hx||p.z!==o._hz)){o._hx=p.x;o._hz=p.z;p.y=gY(p.x,p.z);}continue;}
   // AI behaviors
   if(o.talking){o.moving=false;o.g.rotation.y=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);playObj(o,T<(o.speakUntil||0)?'talk':'idle');continue;}
   if(o.hostile&&KS.mode==='normal'&&dJob<14){
@@ -311,14 +311,14 @@ function updObjects(dt0){
   else o.moving=false;
   if(!o.moving&&o.person&&!o.seated){if(!o._yawT&&o._yawT!==0&&dJob<2.6&&!o.talking&&T>(o._lookUntil||0)&&Math.sin(T*.23+o.id)>.2&&o.lifeAnim!=='lie'&&!(o.life&&/work|sleep/.test(o.life.act||''))){o._yawT=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);o._lookUntil=T+5;}
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
-  if(o.move!=='swim'&&o.move!=='fly'&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
+  if(o.move!=='swim'&&(o.move!=='fly'||o.person)&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
    if(!o.person)critApart(o,p);if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
    if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0)continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
   if(!o.__sea)bchFix(p);
   if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
-  else if(o.move==='fly'){p.y=lerp(p.y,gY(p.x,p.z)+(o.hostile&&dJob<3?1.4:2.6)+Math.sin(T*1.5+o.id)*.3,Math.min(1,dt*2));}
+  else if(o.move==='fly'){const u=flyUp(o,p,dJob);p.y=lerp(p.y,gY(p.x,p.z)+u+(u>1?Math.sin(T*1.5+o.id)*.3:0),Math.min(1,dt*(u?2:4)));}
   else p.y=(p.x===o._hx&&p.z===o._hz&&RT<o._ht)?o._hy:(o._hx=p.x,o._hz=p.z,o._ht=RT+.5,o._hy=gY(p.x,p.z));   // whoever has not stirred stands on the ground they stood on a moment ago
-  if(!o.flash||o.flash<=0){if(o.moving)playObj(o,(o.moveAnim&&o.amap&&o.amap[o.moveAnim]&&o.clips&&o.clips[o.amap[o.moveAnim]])?o.moveAnim:(o.run&&o.amap&&o.amap.run?'run':'walk'));else{let k=o.lifeAnim||'idle';if(k==='talk'&&T>(o.speakUntil||0)&&o.life&&(o.life.act==='social'||o.life.act==='visit'))k=Math.sin(T*.7+o.id)>.2?'talk':(Math.sin(T*.37+o.id*3)>0?'nod':'idle');if(k==='idle'&&o.amap&&o.amap.fold&&Math.sin(T*.05+o.id*2.3)>.55)k=(W.night>.5&&Math.sin(o.id*5.1)>0)?'lantern':'fold';if(k==='sit'&&o.speakUntil>T)k='sitTalk';const nm=o.amap&&o.amap[k];if(!(o.lifeOnce&&o.curA===nm))playObj(o,k,!!o.lifeOnce&&(k==='lie'||k==='getup'));}}
+  if(!o.flash||o.flash<=0){if(o.moving)playObj(o,flySoar(o,p)?'swim':(o.moveAnim&&o.amap&&o.amap[o.moveAnim]&&o.clips&&o.clips[o.amap[o.moveAnim]])?o.moveAnim:(o.run&&o.amap&&o.amap.run?'run':'walk'));else{let k=o.lifeAnim||'idle';if(k==='talk'&&T>(o.speakUntil||0)&&o.life&&(o.life.act==='social'||o.life.act==='visit'))k=Math.sin(T*.7+o.id)>.2?'talk':(Math.sin(T*.37+o.id*3)>0?'nod':'idle');if(k==='idle'&&o.amap&&o.amap.fold&&Math.sin(T*.05+o.id*2.3)>.55)k=(W.night>.5&&Math.sin(o.id*5.1)>0)?'lantern':'fold';if(k==='sit'&&o.speakUntil>T)k='sitTalk';const nm=o.amap&&o.amap[k];if(!(o.lifeOnce&&o.curA===nm))playObj(o,k,!!o.lifeOnce&&(k==='lie'||k==='getup'));}}
  }
 }
 /* ---------- collisions: people and creatures walk around solid things instead of through them ---------- */
@@ -616,26 +616,27 @@ const snowP=new THREE.Points(snowGeo,snowMat);snowP.frustumCulled=false;snowP.re
    threshold, so open lit ground whitens first (from a cover of about .1) and shaded hollows fill in last (by about .9). The same cover frosts trees and rocks
    (FROST) and turns the bounce light and the reflections in the armour from meadow green to snow. The meadow follows a little behind (SNW.v): a dusting leaves the
    grass green and most flowers out; only as the blanket closes does the grass shorten to pale straw and the flowers go under (vegSnow). */
-const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)},uP:{value:new THREE.Color(.5,.55,.63)},uTr:{value:null},uN:{value:null},uTs:{value:new THREE.Vector4(1/192,0,0,0)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
+const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)},uP:{value:new THREE.Color(.7,.77,.9)},uG:{value:new THREE.Color(.21,.24,.185)},uK:{value:new THREE.Vector4(.26,.49,.72,.78)},uTr:{value:null},uN:{value:null},uTs:{value:new THREE.Vector4(1/192,0,0,0)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
 function snwGround(m){if(!m||m._snw)return;m._snw=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
- m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;sh.uniforms.uSnowP=SNW.uP;sh.uniforms.uTrail=SNW.uTr;sh.uniforms.uSnowN=SNW.uN;sh.uniforms.uTrailS=SNW.uTs;
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;sh.uniforms.uSnowP=SNW.uP;sh.uniforms.uSnowG=SNW.uG;sh.uniforms.uSnowK=SNW.uK;sh.uniforms.uTrail=SNW.uTr;sh.uniforms.uSnowN=SNW.uN;sh.uniforms.uTrailS=SNW.uTs;
   sh.vertexShader='attribute vec2 aSnow;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSnow=aSnow;vSnW=(modelMatrix*vec4(transformed,1.)).xz;');
-  /* the snow is not one white sheet: it lies thin in soft patches where the winter grass shows through, it is packed grey where people walk and worn down to the earth
-     where they walk all day (uTrail: a small map of the land that every walker leaves a mark in), and its own colour runs from a warm lit white to a blue shade */
-  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP;uniform sampler2D uTrail,uSnowN;uniform vec4 uTrailS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  /* the snow is not one white sheet: here and there it lies thin, as a dusting over pale frosted grass (wide soft edges and one calm colour: the meadow's own dark flecks showing through
+     in sharp-edged patches looked like mould); it is a shade darker where people walk and worn down to the earth where they walk all day (uTrail: a small map of the land that every
+     walker leaves a mark in), and its own colour runs from a warm lit white to a blue shade */
+  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP,uSnowG;uniform vec4 uSnowK;uniform sampler2D uTrail,uSnowN;uniform vec4 uTrailS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 {float sg=.5;
 #ifdef USE_MAP
  sg=texelColor.g;
 #endif
- vec2 sq=vSnW*uTrailS.x+.5;float thin=texture2D(uSnowN,sq).r+(sg-.5)*.1,tr=uTrailS.y>.5?texture2D(uTrail,sq).r:0.;
+ vec2 sq=vSnW*uTrailS.x+.5;float thin=texture2D(uSnowN,sq).r,tr=uTrailS.y>.5?texture2D(uTrail,sq).r:0.;
  float st=clamp((uSnowC-.06-(1.-vSnow.y)*.72)*5.,0.,1.);float sk=smoothstep(.2,.45,vSnow.x*st+(sg-.5)*.12);
- float bare=(1.-smoothstep(.3,.42,thin))*.84;
+ float bare=(1.-smoothstep(uSnowK.x,uSnowK.y,thin))*uSnowK.z;
  float pack=smoothstep(.06,.5,tr),mud=smoothstep(.6,1.,tr);
- vec3 sn=mix(uSnowB,uSnowA,clamp(vSnow.y*.62+thin*.55-.08,0.,1.))*(.94+.12*sg);sn=mix(sn,uSnowP*(.9+.2*sg),pack*.85);
- float sk2=sk*(1.-bare)*(1.-mud*.78);
- vec3 gr=diffuseColor.rgb;float gl=dot(gr,vec3(.3,.59,.11));gr=mix(gr,vec3(gl*1.45,gl*1.3,gl*.86)+.02,sk*.72);gr=mix(gr,gr*vec3(.92,.74,.55),sk*max(mud,pack*.5));
+ vec3 sn=mix(uSnowB,uSnowA,clamp(vSnow.y*.62+thin*.55-.08,0.,1.))*(.97+.06*sg);sn*=mix(vec3(1.),uSnowP,pack*.85);
+ float sk2=sk*(1.-bare)*(1.-mud*.7);
+ vec3 gr=diffuseColor.rgb;gr=mix(gr,uSnowG*(.9+.2*sg),sk*uSnowK.w);gr=mix(gr,gr*vec3(.95,.8,.62),sk*max(mud,pack*.4));
  diffuseColor.rgb=mix(gr,sn,sk2);}`);};
- m.customProgramCacheKey=()=>pk+'|gsnow5';m.needsUpdate=true;}
+ m.customProgramCacheKey=()=>pk+'|gsnow6';m.needsUpdate=true;}
 snwGround(ground.material);
 function snwPaint(){const P=groundGeo.attributes.position,N=groundGeo.attributes.normal,n=P.count,a2=new Float32Array(n*2),cp=CAMP.pos;
  for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);
@@ -680,7 +681,7 @@ function updWorld(dt){
  const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);SU.uSunColor.value.lerp(SP.sun,s*.75);
  sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.94,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):W.night>.5?.04+.96*smooth(.5,.8,W.night):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
  const f=KS.pos;sun.position.set(f.x+lightDir.x*25,gY(f.x,f.z)+Math.max(lightDir.y,.12)*25,f.z+lightDir.z*25);sun.target.position.set(f.x,gY(f.x,f.z),f.z);
- mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0034+W.rain*.0121+W.snow*.0086+W.fog*.052;
+ mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0034+W.rain*.0121+W.snow*.0062+W.fog*.052;
  renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.05*W.day+.12*W.night+.04*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one
  glowMat.emissiveIntensity=mixN('glow')*1.7;ffMat.opacity=mixN('glow')*(1-W.rain)*(1-W.snow)*(1-cv)*.95;
  if(bloom){bloom.strength=.32+W.night*.42;bloom.threshold=.88-W.night*.2;}

@@ -587,7 +587,7 @@ function heroBio(){const H=mem.hero;const lin=(()=>{try{return soul().lineage;}c
 - Family history (${nm} knows these stories): ${p.gen.map(g=>g.name+', '+(g.title||'no trade')+(g.labels?' (remembered as '+g.labels+')':'')+', died at '+g.age).join('; ')}.`;}
 {const _sp2=soulPrompt;soulPrompt=function(){let s=_sp2();if(mem.hero&&mem.hero.of)s=s.replace(/IMPORTANT: Job has died\.[^\n]*/,'');return s;};}
 // a fresh life clears the old family's working history too
-{const _nl=newLife;newLife=function(){const wasF=heroFem();_nl();try{mem.hero=null;if(wasF){saveNow();setTimeout(()=>location.reload(),600);}}catch(e){}};}
+{const _nl=newLife;newLife=function(){_nl();try{mem.hero=null;saveNow();}catch(e){}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{P4,CALL,callDef,addCustom,pathCrossroads,pathChoose,pathDrop,pathWork,pathResult,pathAway,pathTick,pathDaily,pathFit,pathOptions,pathSuggest,stageShow,runElection,electTick,overthrow,dilemmaTick,dilemmaDecide,DIL,ELX,openLife,lifeHTML,heirsAll,openHeirs,heirLabel,charLabels,villageRep,chShift,repShift,familyDays,kids,wsBuild,wsBuildAll,WS,outlawSteal,conMark,invent,masterworkDone,rankUp,heroBio,heroTitle,pathPrompt,get continueAs(){return continueAs;},R_XP});}catch(e){}},0);
 /* ---------- the next hero's name (and pronouns) in new messages and on buttons ---------- */
 const NAMEFIX={off:false};
@@ -1765,7 +1765,7 @@ Object.assign(NEWG,{
  shoulders:(B,el,w,v)=>{for(const [u,l,sd] of [['upperarm_r','lowerarm_r',v.side],['upperarm_l','lowerarm_l',v.lside]]){aimBone(B[u],CH.axis[u],v.up.clone().multiplyScalar(.85).add(sd.clone().multiplyScalar(.45)).add(v.fwd.clone().multiplyScalar(.12)),w);aimBone(B[l],CH.axis[l],v.up.clone().multiplyScalar(.35).add(sd.clone().multiplyScalar(-.75)).add(v.fwd.clone().multiplyScalar(.3)),w);}},
  cradle:(B,el,w,v)=>{const r=Math.sin(el*1.4)*.05;aimBone(B.upperarm_r,CH.axis.upperarm_r,v.fwd.clone().multiplyScalar(.55).add(v.up.clone().multiplyScalar(-.75)).add(v.side.clone().multiplyScalar(.2)),w);aimBone(B.lowerarm_r,CH.axis.lowerarm_r,v.lside.clone().multiplyScalar(.85).add(v.fwd.clone().multiplyScalar(.35)).add(v.up.clone().multiplyScalar(.12+r)),w);
   aimBone(B.upperarm_l,CH.axis.upperarm_l,v.fwd.clone().multiplyScalar(.55).add(v.up.clone().multiplyScalar(-.7)).add(v.lside.clone().multiplyScalar(.25)),w);aimBone(B.lowerarm_l,CH.axis.lowerarm_l,v.side.clone().multiplyScalar(.85).add(v.fwd.clone().multiplyScalar(.4)).add(v.up.clone().multiplyScalar(.2-r)),w);rotWorld(B.Head,v.right,.35*w);}});
-function jcarryCands(){return people().filter(o=>(isKid(o)||isBaby(o))&&o.alive&&!o.held&&!o.air&&!o.__pair&&!o.__story&&!o.carried&&!o.__ev&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<20&&(()=>{try{return jfeel(o)>=0;}catch(e){return true;}})());}
+function jcarryCands(){return people().filter(o=>(isKid(o)||isBaby(o))&&o.alive&&!(o.life&&o.life.act==='sleep')&&!o.held&&!o.air&&!o.__pair&&!o.__story&&!o.carried&&!o.__ev&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<20&&(()=>{try{return jfeel(o)>=0;}catch(e){return true;}})());}
 function jcarryPick(){const c=jcarryCands();if(!c.length)return null;c.sort((a,b)=>{const own=o=>/son|daughter/i.test(o.spec.relationship||'')?40:0;return (jfeel(b)+own(b))-(jfeel(a)+own(a));});return c[0];}
 function jcarryAct(target){const o=target||jcarryPick();if(!o||JCARRY.o)return false;const baby=isBaby(o);const p=o.g.position;
  const away=()=>{const a=Math.random()*TAU,r=Rn(3,6);return [KS.pos.x+Math.sin(a)*r,KS.pos.z+Math.cos(a)*r];};const [x1,z1]=away(),[x2,z2]=away();
@@ -3858,12 +3858,12 @@ function bldFinish(B){const m=bldMem();m.fin=NOW();B.walls=null;const K=B.K;let 
 
 /* ---------- what the player can do ---------- */
 function bldTell(t){BLD.msg=t;const d=document.getElementById('bldPick');if(!(d&&d.classList.contains('open')))toast(t);}      // the answer is given inside the menu, where you are looking
-function bldAsk(kind){const K=BK[kind];if(!K)return false;const m=bldMem(),c=bldCtx(),nm=K.n.toLowerCase();if(!c.n){bldTell('There is nobody here to build it.');return false;}
+function bldAsk(kind){const K=BK[kind];if(!K)return false;const m=bldMem(),c=bldCtx(),nm=K.n.toLowerCase(),an=/^[aeiou]/.test(nm)?'an ':'a ';if(!c.n){bldTell('There is nobody here to build it.');return false;}
  if(!K.multi&&m.ask.includes(kind)){m.ask=m.ask.filter(x=>x!==kind);saveSoon();bldTell(K.i+' You took back the '+nm+'.');return true;}
- if(!bldCan(kind,c)){bldTell((c.has[kind]?'They already have a ':'They are already building a ')+nm+'.');return false;}
+ if(!bldCan(kind,c)){bldTell((c.has[kind]?'They already have ':'They are already building ')+an+nm+'.');return false;}
  if(kind==='home'&&(!bldFounder('home',c)||m.ask.filter(x=>x==='home').length>=c.tents.length)){bldTell('Everyone who needs a home already has one on the way.');return false;}
  if(m.ask.length>=20){bldTell('That is a long list already. Let them finish something first.');return false;}
- m.ask.push(kind);saveSoon();const n0=m.ask.length;if(bldActive().length<bldCapAsk(c)){const B=bldDecide(true);if(B&&B.k===kind){bldTell(K.i+' They marked out the ground for a '+nm+'.');return true;}if(!m.ask.includes(kind)&&n0===1){bldTell(bldNoRoom(kind));return false;}}
+ m.ask.push(kind);saveSoon();const n0=m.ask.length;if(bldActive().length<bldCapAsk(c)){const B=bldDecide(true);if(B&&B.k===kind){bldTell(K.i+' They marked out the ground for '+an+nm+'.');return true;}if(!m.ask.includes(kind)&&n0===1){bldTell(bldNoRoom(kind));return false;}}
  const at=m.ask.lastIndexOf(kind)+1;bldTell(K.i+' They heard you. The '+nm+' is '+bldNth(at)+'.');return true;}
 function bldNth(n){return n<=1?'next':n+(n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':n%10===1&&n!==11?'st':'th')+' in line';}
 function bldBless(B){if(B.stage>=5)return false;const now=NOW();if((B.rec[7]||0)>now){toast('Your blessing is still on it.');return false;}B.rec[7]=now+3*36e5;saveSoon();try{sfx('magic',.8);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<40;i++)emit('spark',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(.3,3),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-.5,.5),Rn(.6,1.8),Rn(-.5,.5)),Rn(1,2),Rn(.05,.09),'#ffe9a8',0,.97);}catch(e){}
@@ -4233,12 +4233,14 @@ function hxJoin(P){const p0=P[0];if(!p0||typeof p0!=='object')throw 0;if(P.lengt
  if(Array.isArray(p0.s)){let s='';for(const p of P){if(!p||!Array.isArray(p.s))throw 0;s+=p.s.join('');}return JSON.parse(s);}
  throw 0;}
 // one stored copy of one part: {ok,val,h,t,n}, or {gone} when it is not there or not whole, or {shaky} when the cloud did not answer
+// (When Job died and an heir took up his life, the save got a new birth stamp, and every part file written before that was refused as 'gone' at the next visit:
+//  the game reloaded, then said it was not saving, and in the end went on without those parts. A part is the right one when it is the file the save names, whenever it was written.)
 async function hxRead(k,set){try{const s0=await withTO(hxRef(k,set,0).get(),12000);if(!s0)return {shaky:true};const d0=s0.exists?s0.data():null;
   if(!d0||typeof d0!=='object'||d0.k!==k||!d0.hash||!(d0.n>=1&&d0.n<=HX.MAXP))return {gone:true};
-  if(d0.born&&mem.born&&d0.born!==mem.born)return {gone:true};
+  const alien=!!(d0.born&&mem.born&&d0.born!==mem.born);   // written in an earlier life of this save (before an heir took over): right if it is the very file the save points at, never as a stand-in
   const D=[d0];for(let i=1;i<d0.n;i++){const s=await withTO(hxRef(k,set,i).get(),12000);if(!s)return {shaky:true};const d=s.exists?s.data():null;if(!d||d.hash!==d0.hash||d.n!==d0.n||d.i!==i)return {gone:true};D.push(d);}
   let val;try{val=hxJoin(JSON.parse(JSON.stringify(D)));}catch(e){return {gone:true};}
-  return {ok:true,val,h:d0.hash,t:d0.t||0,n:d0.n};}catch(e){return {shaky:true};}}
+  return {ok:true,val,h:d0.hash,t:d0.t||0,n:d0.n,alien};}catch(e){return {shaky:true};}}
 // while the save is loading: fetch the parts of the memory that live in their own files. If one should be there and
 // cannot be read, this visit saves nothing (so nothing is overwritten) and the game loads once more by itself.
 async function memExtra(cm,applied){HX.cloud={};HX.cur=[];HX.fail=null;HX.fell=[];HX.heal={};
@@ -4251,7 +4253,7 @@ async function memExtra(cm,applied){HX.cloud={};HX.cur=[];HX.fail=null;HX.fell=[
  await Promise.all(keys.map(async k=>{const p=HX.cloud[k];let r=await hxRead(k,p.set);if(r.shaky)r=await hxRead(k,p.set);
   if(r.ok&&r.h===p.h){mem[k]=r.val;return;}
   if(r.shaky){shaky=true;bad.push(k);return;}
-  const r2=await hxRead(k,p.set==='A'?'B':'A');const c=[r,r2].filter(x=>x.ok).sort((a,b)=>b.t-a.t)[0];   // the copy the save points at is not the one stored: the newest whole copy will do
+  const r2=await hxRead(k,p.set==='A'?'B':'A');const c=[r,r2].filter(x=>x.ok&&!x.alien).sort((a,b)=>b.t-a.t)[0];   // the copy the save points at is not the one stored: the newest whole copy will do
   if(c){mem[k]=c.val;HX.heal[k]=p.set;HX.fell.push(k);svNote('hx other copy',k);return;}   // (and the next save stores it afresh, beside the copy that is not right)
   if(r2.shaky)shaky=true;bad.push(k);}));
  if(!bad.length){try{localStorage.removeItem(LS+'.xfail');}catch(e){}return;}
@@ -5264,7 +5266,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{FAM57,f57Partner,f57Loose,f57Eli
    front of everyone, and you are asked each time whether the verdict should stand. Punishments: the stocks, the cells, hard labour, and for
    murder the gallows (mature mode only; otherwise a long sentence). People come out with a record; some change and some do it again.
    Saved: mem.law (the cases) and, only on people who have been involved, spec.law. */
-const LAW={t:0,t2:0,share:1/12,min:7,rate:1,gap:{thief:[7,12],schemer:[10,18],brute:[14,26],killer:[16,30]},murder:[4,8],log:[],trialT:0,fire:null,card:null,live:true,arrestAt:4,coldDays:5};
+const LAW={t:0,t2:0,share:1/12,min:7,rate:1,quiet:1,gap:{thief:[7,12],schemer:[10,18],brute:[14,26],killer:[16,30]},murder:[4,8],log:[],trialT:0,fire:null,card:null,live:true,arrestAt:4,coldDays:5};
 const LWK={theft:{n:'theft',sev:1,pub:'the theft'},house:{n:'theft',sev:1,pub:'the break-in'},vandal:{n:'wrecking the garden',sev:1,pub:'the wrecked garden'},con:{n:'cheating a neighbour',sev:2,pub:'the swindle'},slander:{n:'spreading lies',sev:2,pub:'the lies'},
  threat:{n:'threats',sev:2,pub:'the threats'},assault:{n:'a beating',sev:3,pub:'the beating'},arson:{n:'arson',sev:4,pub:'the fire'},murder:{n:'murder',sev:5,pub:'the murder'}};
 function lwWhat(c){const v=c.v;switch(c.k){case 'house':return v?'theft from '+v+'\'s home':'theft';case 'con':return v?'cheating '+v:'cheating a neighbour';case 'slander':return v?'spreading lies about '+v:'spreading lies';case 'threat':return v?'threatening '+v:'threats';case 'assault':return v?'beating '+v:'a beating';case 'murder':return v?'the murder of '+v:'murder';}return (LWK[c.k]||{n:'something'}).n;}
@@ -5540,7 +5542,8 @@ function lwTick(dt){if(!running||S.dead)return;LAW.live=true;try{lwLive();}catch
  if(RT<LAW.t2)return;LAW.t2=RT+40;if(!here())return;lwEnsure();
  // with enough against someone and nobody to investigate, the neighbours act on what was seen
  for(const c of lwOpenCases()){if(c.k==='murder'&&c.found!==2)continue;if(c.w.length)lwTryArrest(c);if(NOW()-(c.pt||c.t)>LAW.coldDays*864e5){c.st='cold';lwNews('📜','Nobody was ever caught for '+LWK[c.k].pub+(c.v?' ('+c.v+')':'')+'. The village has stopped asking.');}}
- // and the hidden few get on with it
+ // and the hidden few get on with it, one at a time: a village has hours of peace between two crimes, and more of them while many already sit in jail
+ {let lt=0;for(const c of m.cases)if((c.t||0)>lt)lt=c.t;if(lt&&NOW()-lt<(lwPrisoners().length>5?9:4.5)*36e5*LAW.quiet/Math.max(.05,LAW.rate))return;}
  for(const o of people()){const b=lwBad(o);if(!b||lwIn(o))continue;const L=lwL(o);if(!L.nx){lwNext(o,Rn(.3,1));if(!m.seed&&!m.cases.length){m.seed=1;L.nx=NOW()+Rn(8,20)*6e4;}saveSoon();continue;}if(NOW()<L.nx)continue;const ph=routine().ph;   // the very first trouble a village sees comes within the first twenty minutes or so
  
   if(!lwLoose(o)&&!(o.life&&o.life.act==='sleep'&&lwAdult(o)&&!o.held&&!o.__ev))continue;if(ph!=='night'&&ph!=='evening'&&Math.random()<.7)continue;if(people().some(q=>q.life&&q.life.act==='crime'))break;
@@ -6697,7 +6700,7 @@ function startPiP(){PIP.okShown=false;if(!pipPrep())return pipFail({name:'NoStre
   else pipFail({name:'NoPiP'});}catch(e){pipFail(e);}}
 function stopPiP(fromEvent){if(!PIP.active)return;PIP.active=false;try{PIP.stream&&PIP.stream.getVideoTracks().forEach(t=>t.enabled=false);}catch(e){}try{if(!fromEvent){if(document.pictureInPictureElement)document.exitPictureInPicture();else if(PIP.video&&PIP.video.webkitSetPresentationMode)PIP.video.webkitSetPresentationMode('inline');}}catch(e){}dprCur=fitDpr(innerWidth,innerHeight);resize();}
 $('#watchBtn').addEventListener('click',()=>{audioInit();enterWatch();});
-$('#smWatch').addEventListener('click',()=>{audioInit();unlockVoice();sfx('magic');if(S.dead){newLife();}$('#startMenu').classList.remove('open');startOpen=false;enterGame();enterWatch();});
+$('#smWatch').addEventListener('click',()=>{audioInit();unlockVoice();sfx('magic');if(S.dead){lifeAfter();return;}$('#startMenu').classList.remove('open');startOpen=false;enterGame();enterWatch();});
 {let wd=null;const wl=$('#watchLayer');wl.addEventListener('pointerdown',e=>{WATCH.touch=RT;wd={x:e.clientX,y:e.clientY};watchBarShow();try{wl.setPointerCapture(e.pointerId);}catch(_){}});
  wl.addEventListener('pointermove',e=>{if(!wd)return;WATCH.touch=RT;controls.az-=(e.clientX-wd.x)*.006;controls.el=clamp(controls.el+(e.clientY-wd.y)*.004,.04,1.1);wd={x:e.clientX,y:e.clientY};});
  const up=()=>{wd=null;};wl.addEventListener('pointerup',up);wl.addEventListener('pointercancel',up);}

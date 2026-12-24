@@ -111,4 +111,10 @@ function solKeep(dt){if(SOL.off||!SOL.g.size)return;for(const b of BDY.L){const 
   solPush(p,r,t&&t.x,t&&t.z,d<-.05?2.2*dt+.02:null);}}
 {const _bs=bdySolve;bdySolve=function(dt){const r=_bs.apply(this,arguments);solKeep(dt);return r;};}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{solTick();solBeasts();}catch(e){softErr('solid tick',e);}return r;};}
+/* ---------- whoever can fly: a person takes to the air for a real way and stands on the ground for all the rest (sleep, meals, work, talk); a flying creature goes over a roof, not through it ---------- */
+function flyRoof(B){const k=B.stage+'/'+(B.g?B.g.uuid:'');if(B.__rk!==k){B.__rk=k;B.__ry=-1e9;try{if(B.g){const b=new THREE.Box3().setFromObject(B.g);if(isFinite(b.max.y))B.__ry=b.max.y;}}catch(e){}}return B.__ry;}
+function flyUp(o,p,dJob){if(o.hostile&&dJob<3)return 1.4;if(o.person){const t=o.target;if(!(o.moving&&t&&!o.seated&&Math.hypot(t.x-p.x,t.z-p.z)>3))return 0;if(!(o.__rfT>T)){o.__rfT=T+.3;o.__rfI=BLD.list.length&&bldAt(p.x,p.z,.7)?1:0;}return o.__rfI?0:2.6;}
+ let h=2.6;if(!BLD.list.length)return h;if(!(o.__rfT>T)){o.__rfT=T+.4;let y=-1e9;const B=bldAt(p.x,p.z,1.4)||(o.target?bldAt(p.x+clamp(o.target.x-p.x,-3,3),p.z+clamp(o.target.z-p.z,-3,3),1.4):null);if(B)y=flyRoof(B);o.__rf=y;}
+ if(o.__rf>-1e8)h=Math.max(h,o.__rf-gY(p.x,p.z)+.9);return h;}
+function flySoar(o,p){return o.move==='fly'&&!!o.person&&p.y-gY(p.x,p.z)>1.1&&!!va(o,'swim');}
 setTimeout(()=>{try{Object.assign(window.__JOB,{SOL,solD,solShut,solOpen,solAt});}catch(e){}},0);

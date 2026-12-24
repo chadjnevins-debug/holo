@@ -384,7 +384,7 @@ function renderStart(awayText){const n=S.needs;const e=emotion();const [lb,col,i
 let awaySummary='';
 function roman(n){n=Math.max(1,Math.min(3999,n|0));const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of m)while(n>=v){s+=r;n-=v;}return s;}
 function openStart(){startOpen=true;renderStart(awaySummary);try{const si=seasonInfo();$('#smCh').textContent=roman(mem.visits||1)+' · '+si.name.toUpperCase()+' '+SEASON_ICON[si.name]+(SLOT>1?' · SAVE '+SLOT:'');}catch(e){}$('#startMenu').classList.add('open');}
-$('#smGo').addEventListener('click',()=>{audioInit();unlockVoice();sfx('magic');if(S.dead){if(heirsAll().length>1){openHeirs();return;}const h=heir();if(h){continueAs(h);return;}newLife();}$('#startMenu').classList.remove('open');startOpen=false;enterGame();});
+$('#smGo').addEventListener('click',()=>{audioInit();unlockVoice();sfx('magic');if(S.dead){lifeAfter();return;}$('#startMenu').classList.remove('open');startOpen=false;enterGame();});
 
 /* ================= Job update ================= */
 let emitT=0;

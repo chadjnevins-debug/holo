@@ -67,5 +67,5 @@ function ltBlobs(){if(++LT.n%3)return;let m=LT.blob;if(!m){const g=new THREE.Cir
    m=LT.blob=new THREE.InstancedMesh(g,mt,96);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=1;m.userData.noGrass=1;m.count=0;scene.add(m);}
  let n=0;const cp=camera.position;for(const o of OBJ.list){if(n>=96)break;if(!o.alive||!o.g||!o.g.visible||o.air||o.held)continue;if(!o.person&&!o.life&&!o.animal)continue;const p=o.g.position,dx=p.x-cp.x,dz=p.z-cp.z;if(dx*dx+dz*dz>4900)continue;if(o.person&&o._far===false&&LT.ext>12)continue;
   const s=o.person?.42:clamp(o.size?Math.max(o.size.x,o.size.z)*.5:.4,.15,1.2);const y=heightAt(p.x,p.z);if(p.y-y>1.2)continue;LT.m.makeScale(s,1,s);LT.m.setPosition(p.x,Math.max(y,p.y)+.03,p.z);m.setMatrixAt(n++,LT.m);}
- m.count=n;m.instanceMatrix.needsUpdate=true;m.material.uniforms.k.value=(.42*W.day+.34*W.dusk+.3*W.night)*(1-SNW.k*.35);}
+ m.count=n;m.instanceMatrix.needsUpdate=true;m.material.uniforms.k.value=(.42*W.day+.34*W.dusk+.3*W.night)*(1-SNW.k*.5);}
 setTimeout(()=>{try{Object.assign(window.__JOB,{LT});}catch(e){}},0);

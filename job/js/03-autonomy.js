@@ -82,6 +82,7 @@ function decide(){
   case 'armorOff':doAct('take_off_armor');break;
   case 'project':{const has=re=>OBJ.list.some(o=>o.alive&&re.test(o.spec.name||''));const ideas=[];if(!has(/house|home|cabin|hut|cottage/i))ideas.push('he has no real home yet');if(!has(/garden/i))ideas.push('there is no garden');if(!has(/fish/i))ideas.push('he has never fished the pond');reactAI('He has some free time and feels '+(n.fun<50?'bored':'curious')+'. '+(ideas.length?'(He notices '+ideas.join(', ')+'.) ':'')+'Decide something a real person would want to do with an afternoon like this, maybe start a project and build it, or go do something. Say a short line about it.',0);break;}
  }
+ try{jobAim(ch);}catch(e){}
 }
 
 /* ================= apples ================= */

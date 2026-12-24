@@ -201,7 +201,17 @@ function rtnOut(){const j=RTN.jn;RTN.jn=null;if(j&&!KS.sleeping&&Math.hypot(KS.p
 {const _cj=collideJob;collideJob=function(){if(RTN.jn&&RTN.jn.in||RTN.jin)return;return _cj.apply(this,arguments);};}
 {const _cq=clearQ;clearQ=function(){const h=KS.cur&&KS.cur.home||KS.queue.some(a=>a.home);rtnOut();if(h)KS.lookAt=null;return _cq.apply(this,arguments);};}
 {const _sm=sendMsg;sendMsg=function(){try{if(!TALKTO.o&&!INC.on)rtnGiveWay();}catch(e){softErr('give way',e);}return _sm.apply(this,arguments);};}
-function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;const d=rtnJobDoor(H),b=rtnJobBed(H);KS.nextAuto=T+60;RTN.jn=null;const q0=KS.queue.length;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),A.walk(d.x,d.z,.25));
+/* the god has just spoken to him, or woken him: for two minutes his routine does not fetch him home or send him back to bed.
+   (He used to be marched home fourteen seconds after every word, and off again at the next: to and fro all evening.) */
+function rtnUp(){return RT-(TALK.chatT||-1e9)<120||RT<(RTN.upT||0);}
+{const _wk=wake;wake=function(){const r=_wk.apply(this,arguments);try{if(r)RTN.upT=RT+120;}catch(e){}return r;};}
+function rtnNearHome(H){return !!H&&Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)<=jhAt(H);}
+/* is he at his own bed already: under his own roof, or at the door of his tent */
+function rtnAtBed(H){if(!H)return false;if(H.k==='b')return bldAt(KS.pos.x,KS.pos.z,0)===H.B;if(RTN.jin)return true;const d=rtnJobDoor(H);return Math.hypot(KS.pos.x-d.x,KS.pos.z-d.z)<2.2;}
+function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;const q0=KS.queue.length;
+ /* woken where he lies (a dream, a word from the sky) and still lying there: he goes back to sleep. Every waking used to send him out to the door and back in again */
+ if(KS.base==='lie'&&!KS.riding&&((RTN.jin&&Math.hypot(KS.pos.x-RTN.jin.bx,KS.pos.z-RTN.jin.bz)<1)||(H.k==='b'&&(q=>!!q&&q.B===H.B)(jhBedOf(KS.pos.x,KS.pos.z,1.1))))){KS.nextAuto=T+60;Q(A.wait(1.2),A.fn(()=>{KS.sleeping=true;}));rtnMine(q0);rtnLog('job bed','again');return true;}
+ const d=rtnJobDoor(H),b=rtnJobBed(H);KS.nextAuto=T+60;RTN.jn=null;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}));if(!(H.k==='b'&&rtnAtBed(H)))Q(A.walk(d.x,d.z,.25));   // already indoors: straight to the bed
  const bb=b&&!b.hop&&jhBedOf(b.x,b.z),side=bb&&jhSide(bb);
  if(side){Q(A.walk(side.x,side.z,.2),A.wait(.5),A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.yaw=KS.yawT=b.yaw;JH.bed=bb;KS.slide={from:KS.pos.clone(),to:new THREE.Vector3(b.x,0,b.z),t:-.35,ok:1};}}));}   // he lies down over the edge of the bed
  else if(b){if(!b.hop)Q(A.walk(b.x,b.z,.2));Q(A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.pos.x=b.x;KS.pos.z=b.z;KS.yaw=KS.yawT=b.yaw;RTN.jn=b.hop?{x:d.x,z:d.z,bx:b.x,bz:b.z,in:1}:null;}}));}
@@ -217,9 +227,14 @@ const jfeelAdd=(o,v)=>{const s=o.spec;if(s.jlove!=null)s.jlove=Math.min(100,s.jl
 function rtnJobBlock(){const r=routine(),h=r.hr,d=new Date(NOW()).getDay(),we=d===0||d===6;if(r.ph==='night')return h>12&&h<r.bed+.7?'home':'night';if(h<r.wake+.7)return 'home';if(we)return h<11.8?'free':h<13.4?'meal':h<16.6?'family':'home';if(h<11.8)return 'work';if(h<12.9)return 'meal';if(h<16.7)return 'work';return h<17.5?'free':'home';}
 {const _d=decide;decide=function(){try{
    if(RTN.jin&&!KS.sleeping&&KS.base!=='lie'){const j=RTN.jin;RTN.jin=null;if(Math.hypot(KS.pos.x-j.bx,KS.pos.z-j.bz)<1){KS.pos.x=j.x;KS.pos.z=j.z;}}
+   if(T>=KS.nextAuto&&KS.mode==='normal'&&!KS.cur&&!KS.queue.length&&!KS.sleeping&&!KS.riding&&!KS.fight&&!KS.carry&&!(window.__NOAUTO&&!RTN.test)&&rtnUp()&&rtnJobBlock()==='night'){   // up with you at night: he stays where he is until you have been quiet for two minutes, then goes to bed once
+    const n=S.needs;if(n.hunger>25&&n.thirst>20&&!OBJ.list.some(o=>o.hostile&&o.alive)){KS.nextAuto=T+6;if(KS.base==='stand'&&T>KS.attendUntil&&Math.random()<.4&&rtnAtBed(rtnJobHome()))Q(A.base('sit'));return;}}
    if(T>=KS.nextAuto&&T-lastUser>14&&rtnJobCan()&&!(window.__NOAUTO&&!RTN.test)){const n=S.needs,b=rtnJobBlock(),wet=(W.rain||0)>.5||(W.snow||0)>.5,sick=lifeInit().body.sick>60;
-    if(b==='night'&&Math.random()<.9){if(rtnToBed())return;}
-    else if(!sick&&n.hunger>18&&T>(RTN.jF||0)&&(b==='home'||b==='meal'||b==='family')&&rtnJobHome()&&rtnJobHome().w&&!(wet&&rtnJobHome().k!=='b')){if(Math.random()<(b==='family'?.6:.78)){RTN.jF=T+(b==='meal'?240:b==='home'?Rn(18,50):Rn(60,140));if(rtnJobFam(b==='meal'?'meal':b))return;}else RTN.jF=T+Rn(20,60);}}}catch(e){softErr('Job at home',e);}return _d.apply(this,arguments);};}
+    if(b==='night'&&typeof HEART==='object'&&HEART.nm&&RT-HEART.nm.t<150){KS.nextAuto=T+4;return;}   // woken by a bad dream, he sits up and waits a while for an answer before he lies down again
+    const up=rtnUp(),fed=n.hunger>25&&n.thirst>20;
+    if(b==='night'&&up){}                                                                                       // up with you, out somewhere: he goes on as by day
+    else if(b==='night'&&(Math.random()<.9||(fed&&rtnAtBed(rtnJobHome())))){if(rtnToBed())return;}
+    else if(!sick&&n.hunger>18&&T>(RTN.jF||0)&&(b==='home'||b==='meal'||b==='family')&&rtnJobHome()&&rtnJobHome().w&&!(wet&&rtnJobHome().k!=='b')&&!(up&&!rtnNearHome(rtnJobHome()))){if(Math.random()<(b==='family'?.6:.78)){RTN.jF=T+(b==='meal'?240:b==='home'?Rn(18,50):Rn(60,140));if(rtnJobFam(b==='meal'?'meal':b))return;}else RTN.jF=T+Rn(20,60);}}}catch(e){softErr('Job at home',e);}return _d.apply(this,arguments);};}
 {const _da=doAct;doAct=function(n){try{rtnGiveWay(n);if(n==='sleep'&&!RTN.nb&&KS.mode==='normal'&&!DRM.on&&!KS.sleeping&&!KS.cur&&!KS.queue.length&&!KS.riding&&!eveHold()&&!(window.__NOAUTO&&!RTN.test)&&rtnToBed())return;}catch(e){softErr('Job to bed',e);}return _da.apply(this,arguments);};}
 /* on a working day he works, on the others he does what he likes */
 {const _rm=routineMods;routineMods=function(o){_rm.apply(this,arguments);try{const b=rtnJobBlock(),W1=/^(career|chop|fish|garden|prep|practice|project|pursue)$/,P1=/^(bench|stargaze|wander|flowers|pond|seat|toy|dance|explore|longwalk|swim|run|play)$/;if(b==='work')for(const x of o){if(W1.test(x[0]))x[1]*=1.8;else if(P1.test(x[0]))x[1]*=.55;}else if(b!=='free')for(const x of o)if(W1.test(x[0]))x[1]*=.35;}catch(e){}};}
