@@ -192,7 +192,7 @@ function rtnJobDoor(H){if(H.k==='h'){const l=Math.hypot(H.x,H.z)||1;return {x:H.
 function rtnJobBed(H){if(H.k==='h'){const n=homeFolk(H.h).length,s=HSLOT[Math.min(n,HSLOT.length-1)],a=Math.atan2(-H.x,-H.z),c=Math.cos(a),q=Math.sin(a),k=H.h.lvl>=3?1:.7;return {x:H.x+s[0]*k*c+s[1]*k*q,z:H.z-s[0]*k*q+s[1]*k*c,yaw:a,hop:1};}
  if(H.k==='b'){const L=H.B.K.spots&&H.B.K.spots.bed;if(!L)return null;const R=bldResidents(H.B);let b=null,bs=-1;for(const q of L){const w=bldWorld(H.B,q[0],q[1]);let d=9;for(const o of R){d=Math.min(d,Math.hypot(o.g.position.x-w.x,o.g.position.z-w.z));if(o.spec.home)d=Math.min(d,Math.hypot(o.spec.home.x-w.x,o.spec.home.z-w.z)+.2);}if(d>bs){bs=d;b=w;}}return b&&bs>.5?{x:b.x,z:b.z,yaw:H.B.rot,hop:0}:null;}
  return null;}
-function rtnJobCan(){return KS.mode==='normal'&&!KS.cur&&!KS.queue.length&&!KS.riding&&!KS.fight&&!KS.convo&&!KS.sleeping&&!KS.carry&&!KS.inCave&&!DRM.on&&!CAVE.on&&!SPACE.on&&(SPACE.alt||0)<2&&!eveWaiting()&&!playerChatting()&&!CONV.on&&!OBJ.list.some(o=>o.hostile&&o.alive);}
+function rtnJobCan(){return KS.mode==='normal'&&!KS.cur&&!KS.queue.length&&!KS.riding&&!KS.fight&&!KS.convo&&!KS.sleeping&&!KS.carry&&!KS.inCave&&!DRM.on&&!CAVE.on&&!SPACE.on&&(SPACE.alt||0)<2&&!eveHold()&&!playerChatting()&&!CONV.on&&!OBJ.list.some(o=>o.hostile&&o.alive);}
 /* what he does at home on his own is marked, so that it can give way at once when the player asks for something */
 function rtnMine(q0){for(let i=q0;i<KS.queue.length;i++)KS.queue[i].home=1;}
 function rtnGiveWay(n){const c=!!(KS.cur&&KS.cur.home);if(!c&&!KS.queue.some(a=>a.home))return false;const rest=KS.queue.filter(a=>!a.home);KS.queue.length=0;KS.queue.push(...rest);if(c)finishAction();KS.lookAt=null;rtnOut();if(KS.base==='kneel'&&n!=='sleep')KS.queue.unshift(A.base('stand'));KS.nextAuto=Math.max(KS.nextAuto||0,T+20);return true;}
@@ -202,8 +202,10 @@ function rtnOut(){const j=RTN.jn;RTN.jn=null;if(j&&!KS.sleeping&&Math.hypot(KS.p
 {const _cq=clearQ;clearQ=function(){const h=KS.cur&&KS.cur.home||KS.queue.some(a=>a.home);rtnOut();if(h)KS.lookAt=null;return _cq.apply(this,arguments);};}
 {const _sm=sendMsg;sendMsg=function(){try{if(!TALKTO.o&&!INC.on)rtnGiveWay();}catch(e){softErr('give way',e);}return _sm.apply(this,arguments);};}
 function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;const d=rtnJobDoor(H),b=rtnJobBed(H);KS.nextAuto=T+60;RTN.jn=null;const q0=KS.queue.length;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),A.walk(d.x,d.z,.25));
- if(b){if(!b.hop)Q(A.walk(b.x,b.z,.2));Q(A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.pos.x=b.x;KS.pos.z=b.z;KS.yaw=KS.yawT=b.yaw;RTN.jn=b.hop?{x:d.x,z:d.z,bx:b.x,bz:b.z,in:1}:null;}}));}
- Q(A.wait(.6),A.base('lie'),A.fn(()=>{KS.sleeping=true;RTN.jin=RTN.jn;RTN.jn=null;S.needs.comfort=Math.min(100,S.needs.comfort+12);}));rtnMine(q0);rtnLog('job bed',H.k);return true;}
+ const bb=b&&!b.hop&&jhBedOf(b.x,b.z),side=bb&&jhSide(bb);
+ if(side){Q(A.walk(side.x,side.z,.2),A.wait(.5),A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.yaw=KS.yawT=b.yaw;JH.bed=bb;KS.slide={from:KS.pos.clone(),to:new THREE.Vector3(b.x,0,b.z),t:-.35,ok:1};}}));}   // he lies down over the edge of the bed
+ else if(b){if(!b.hop)Q(A.walk(b.x,b.z,.2));Q(A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.pos.x=b.x;KS.pos.z=b.z;KS.yaw=KS.yawT=b.yaw;RTN.jn=b.hop?{x:d.x,z:d.z,bx:b.x,bz:b.z,in:1}:null;}}));}
+ if(!side)Q(A.wait(.6));Q(A.base('lie'),A.fn(()=>{KS.sleeping=true;RTN.jin=RTN.jn;RTN.jn=null;S.needs.comfort=Math.min(100,S.needs.comfort+12);}));rtnMine(q0);rtnLog('job bed',H.k);return true;}
 /* an evening, a meal or a Sunday with the people who are his */
 function rtnJobFam(why){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;let x,z,f;
  if(H.k==='h'){const Y=YD.L.find(q=>q.rec===H.h);if(!Y)return false;let a=null;for(const k of [.56,-.56,1.12,-1.12,1.68,-1.68]){const p=ydW(Y,Math.sin(k)*1.66,Math.cos(k)*1.66);if(!plcNear(p.x,p.z,.6,null)&&!plcSolid(p.x,p.z,.1)){a=p;break;}}if(!a)a=ydW(Y,0,1.7);x=a.x;z=a.z;f=ydW(Y,0,1.95);}
@@ -216,13 +218,14 @@ function rtnJobBlock(){const r=routine(),h=r.hr,d=new Date(NOW()).getDay(),we=d=
 {const _d=decide;decide=function(){try{
    if(RTN.jin&&!KS.sleeping&&KS.base!=='lie'){const j=RTN.jin;RTN.jin=null;if(Math.hypot(KS.pos.x-j.bx,KS.pos.z-j.bz)<1){KS.pos.x=j.x;KS.pos.z=j.z;}}
    if(T>=KS.nextAuto&&T-lastUser>14&&rtnJobCan()&&!(window.__NOAUTO&&!RTN.test)){const n=S.needs,b=rtnJobBlock(),wet=(W.rain||0)>.5||(W.snow||0)>.5,sick=lifeInit().body.sick>60;
-    if(b==='night'&&n.energy<96&&Math.random()<.9){if(rtnToBed())return;}
+    if(b==='night'&&Math.random()<.9){if(rtnToBed())return;}
     else if(!sick&&n.hunger>18&&T>(RTN.jF||0)&&(b==='home'||b==='meal'||b==='family')&&rtnJobHome()&&rtnJobHome().w&&!(wet&&rtnJobHome().k!=='b')){if(Math.random()<(b==='family'?.6:.78)){RTN.jF=T+(b==='meal'?240:b==='home'?Rn(18,50):Rn(60,140));if(rtnJobFam(b==='meal'?'meal':b))return;}else RTN.jF=T+Rn(20,60);}}}catch(e){softErr('Job at home',e);}return _d.apply(this,arguments);};}
-{const _da=doAct;doAct=function(n){try{rtnGiveWay(n);if(n==='sleep'&&!RTN.nb&&KS.mode==='normal'&&!DRM.on&&!KS.sleeping&&!KS.cur&&!KS.queue.length&&!KS.riding&&!eveWaiting()&&!(window.__NOAUTO&&!RTN.test)&&rtnToBed())return;}catch(e){softErr('Job to bed',e);}return _da.apply(this,arguments);};}
+{const _da=doAct;doAct=function(n){try{rtnGiveWay(n);if(n==='sleep'&&!RTN.nb&&KS.mode==='normal'&&!DRM.on&&!KS.sleeping&&!KS.cur&&!KS.queue.length&&!KS.riding&&!eveHold()&&!(window.__NOAUTO&&!RTN.test)&&rtnToBed())return;}catch(e){softErr('Job to bed',e);}return _da.apply(this,arguments);};}
 /* on a working day he works, on the others he does what he likes */
 {const _rm=routineMods;routineMods=function(o){_rm.apply(this,arguments);try{const b=rtnJobBlock(),W1=/^(career|chop|fish|garden|prep|practice|project|pursue)$/,P1=/^(bench|stargaze|wander|flowers|pond|seat|toy|dance|explore|longwalk|swim|run|play)$/;if(b==='work')for(const x of o){if(W1.test(x[0]))x[1]*=1.8;else if(P1.test(x[0]))x[1]*=.55;}else if(b!=='free')for(const x of o)if(W1.test(x[0]))x[1]*=.35;}catch(e){}};}
 /* his own children live where he lives, and so does his wife or her husband */
-function rtnJobKin(){if(RT<RTN.kT||!running)return;RTN.kT=RT+31;const w=rtnSpouse();if(!w||!w.spec.home)return;const k=rtnKey(w);if(!k||k[0]==='o')return;const s=w.spec;for(const o of people()){if(o===w||o.held||o.air||o.carried||!/^(son|daughter|child)$/i.test(o.spec.relationship||'')||!(isKid(o)||isBaby(o))||o.spec.own)continue;if(rtnKey(o)===k)continue;
+function rtnJobKin(){if(RT<RTN.kT||!running)return;RTN.kT=RT+31;const w=rtnSpouse();if(!w||!w.spec.home)return;const k=rtnKey(w);if(!k||k[0]==='o')return;const s=w.spec;for(const o of people()){if(o===w||o.held||o.air||o.carried||!/^(son|daughter|child)$/i.test(o.spec.relationship||'')||!(isKid(o)||isBaby(o)||(o.spec.age_stage==='teen'&&!o.spec.partner))||o.spec.own)continue;if(rtnKey(o)===k)continue;
+  {const r=HOMES.has(o.id)&&homeRec(o);if(r&&homeFolk(r).length>1||typeof o.spec.homeShared==='string'&&/^o/.test(o.spec.homeShared))continue;}   // somebody else lives in their tent: they keep it
   if(k[0]==='h'){const r=homeRec(w);if(!r||!r.owner)continue;homeJoin(o,r.owner);}else{o.spec.home={x:s.home.x+.4,z:s.home.z+.3};o.spec.homeShared=k;o.spec.homeV=2;o.__hrT=0;if(HOMES.has(o.id))dropHome(o.id);}RTN.hT=0;rtnLog('kin home');}}
 /* he knows what his own day looks like */
 function rtnBrief(){const H=rtnJobHome(),b=rtnJobBlock(),d=new Date(NOW()).getDay(),we=d===0||d===6;let s='HOW THE DAYS GO HERE: on working days people work until late afternoon, eat at midday and then go home to their families; Saturday and Sunday belong to the family. It is '+(we?'a day of rest':'a working day')+'.';

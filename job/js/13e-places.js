@@ -7,7 +7,7 @@ function plcMem(){return mem.hearths=Array.isArray(mem.hearths)?mem.hearths.filt
 /* where somebody is, or is on the way to */
 function plcAt(q){return q.target||q.g.position;}
 function plcNear(x,z,r,o,f){let n=0;for(const q of people()){if(q===o||!q.alive||q.held||q.air||q.carried||q.g.visible===false)continue;const p=plcAt(q);if((p.x-x)**2+(p.z-z)**2<r*r&&(!f||f(q)))n++;}return n;}
-function plcSolid(x,z,r){for(const c of solidObstacles())if((x-c.x)**2+(z-c.z)**2<(c.r+r)*(c.r+r))return true;try{if(bldAt(x,z,r+.1))return true;}catch(e){}for(const h of HOMES.values()){const dx=h.pos.x-x,dz=h.pos.z-z;if(dx*dx+dz*dz<(.95+r)*(.95+r))return true;}return false;}
+function plcSolid(x,z,r){if(solShut(x,z,r))return true;for(const c of solidObstacles())if(!c.f&&(x-c.x)**2+(z-c.z)**2<(c.r+r)*(c.r+r))return true;try{if(bldAt(x,z,r+.1))return true;}catch(e){}for(const h of HOMES.values()){const dx=h.pos.x-x,dz=h.pos.z-z;if(dx*dx+dz*dz<(.95+r)*(.95+r))return true;}return false;}
 function plcWet(x,z,r){return Math.hypot(x-POND.pos.x,z-POND.pos.z)<(POND.rEff||POND.r)+r||(LAKEC.ok&&Math.hypot(x-LAKE.pos.x,z-LAKE.pos.z)<LAKE.r+r);}
 /* the nearest free bit of ground: nobody on it or heading for it, nothing standing there */
 function plcSpot(o,x,z,gap,max){gap=gap||.85;for(let i=0;i<(max||46);i++){const a=i*2.39996+(o.id||0),r=i?.42*Math.sqrt(i)*gap*1.15:0,px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;if(Math.hypot(px,pz)>WR-1.2||plcWet(px,pz,.35)||plcSolid(px,pz,.22))continue;if(!plcNear(px,pz,gap,o))return [px,pz];}return null;}

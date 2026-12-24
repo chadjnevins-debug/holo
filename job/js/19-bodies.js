@@ -37,7 +37,8 @@ function bdyPair(a,b,dt){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+M
 /* things: the same list everyone steers by, but nobody gets deeper into a thing than the spot they are heading for, and long animals are kept out at both ends */
 function bdyThings(b){const o=b.o;if(!o||b.fix)return;if(o.person)return;const p=b.p,x0=p.x,z0=p.z;if(!b.h&&b.r<.3)return;const L=solidObstacles();
  for(let e=-1;e<=1;e+=b.h>.15?1:3){const v=BDY.v||(BDY.v={x:0,z:0});const ox=b.h>.15?b.fx*(b.c+b.h*e):0,oz=b.h>.15?b.fz*(b.c+b.h*e):0;v.x=p.x+ox;v.z=p.z+oz;const r=Math.min(b.r,.6);
-  for(const c of colNear(L,v.x,v.z)){if(c.o&&(c.o===o))continue;const dx=v.x-c.x,dz=v.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d>=m||d<1e-4)continue;v.x+=dx/d*(m-d);v.z+=dz/d*(m-d);b.wall=1;}
+  for(const c of colNear(L,v.x,v.z)){if(c.f||c.o&&(c.o===o))continue;const dx=v.x-c.x,dz=v.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d>=m||d<1e-4)continue;v.x+=dx/d*(m-d);v.z+=dz/d*(m-d);b.wall=1;}
+  if(solPush(v,Math.min(b.r,.9),o.target&&o.target.x,o.target&&o.target.z))b.wall=1;
   if(BLD.list.length&&!bldAt(p.x,p.z,-.2))try{bldPush(v,Math.min(.3,r));}catch(err){}
   p.x=v.x-ox;p.z=v.z-oz;}
  const mx=p.x-x0,mz=p.z-z0,l=Math.hypot(mx,mz),lim=Math.hypot(b.dx,b.dz)+.05;if(l>lim){p.x=x0+mx/l*lim;p.z=z0+mz/l*lim;}if(l>.002&&b.mv)b.hit=Math.max(b.hit,1);}
@@ -53,11 +54,11 @@ function bdyStuck(b,o,dt){if(o._slow&&o._ld>0)return;if(!o.moving||!o.target||o.
  if(!(b.hit&&q)||o.__tries>2){const w=pthFor(o,t.x,t.z);if(w>0)return;if(!w){o.__wait=T+.15;o.__tries--;return;}}
  if(b.hit&&q){// somebody is in the way: wait a moment for one who is walking, go round one who is not. Everyone passes on the same side
   const waits=q.mv&&o.__tries<2;o.__wait=T+(waits?Rn(.35,.9):.15);if(!waits)bdyRound(o,p,t,q.p.x,q.p.z,q.r+q.h+b.r+.45);}
- else{o.__wait=T+.2;let c=null,cd=1e9;for(const s of colNear(solidObstacles(),p.x,p.z)){const d=Math.hypot(s.x-p.x,s.z-p.z)-s.r;if(d<cd&&d<1.4){cd=d;c=s;}}if(c)bdyRound(o,p,t,c.x,c.z,c.r+b.r+.5);else if(o.person){const s=o.__tries%2?1:-1;const dx=t.x-p.x,dz=t.z-p.z,l=Math.hypot(dx,dz)||1;bdyVia(o,p.x-dz/l*1.4*s-dx/l*.4,p.z+dx/l*1.4*s-dz/l*.4,2.2);}}
+ else{o.__wait=T+.2;let c=null,cd=1e9;for(const s of colNear(solidObstacles(),p.x,p.z)){if(s.f)continue;const d=Math.hypot(s.x-p.x,s.z-p.z)-s.r;if(d<cd&&d<1.4){cd=d;c=s;}}if(c)bdyRound(o,p,t,c.x,c.z,c.r+b.r+.5);else if(o.person){const s=o.__tries%2?1:-1;const dx=t.x-p.x,dz=t.z-p.z,l=Math.hypot(dx,dz)||1;bdyVia(o,p.x-dz/l*1.4*s-dx/l*.4,p.z+dx/l*1.4*s-dz/l*.4,2.2);}}
 }
 function bdyVia(o,x,z,sec){BDY.stat.round++;if(o.person){const N=o.__nav||(o.__nav={t:T,x:0,z:0,wp:null,until:0,n:0});N.wp={x,z};N.until=T+sec;N.t=T;}else o.__via={x,z,t:T+sec};}
 function bdyRound(o,p,t,cx,cz,R){const a0=Math.atan2(p.x-cx,p.z-cz),at=Math.atan2(t.x-cx,t.z-cz),df=wrapA(at-a0);let s=Math.abs(df)>2.6?-1:Math.sign(df)||-1;if(o.__tries%3===2)s=-s;   // head on: keep to the right; otherwise the shorter way
- for(const k of [s,-s]){const a=a0+k*1.15,x=cx+Math.sin(a)*R,z=cz+Math.cos(a)*R;if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.25))||plcWet(x,z,.2))continue;let bad=false;for(const c of colNear(solidObstacles(),x,z))if((c.x-x)**2+(c.z-z)**2<(c.r+.2)**2){bad=true;break;}if(!bad){bdyVia(o,x,z,2.6);return;}}}
+ for(const k of [s,-s]){const a=a0+k*1.15,x=cx+Math.sin(a)*R,z=cz+Math.cos(a)*R;if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.25))||plcWet(x,z,.2))continue;let bad=solShut(x,z,.24);if(!bad)for(const c of colNear(solidObstacles(),x,z))if(!c.f&&(c.x-x)**2+(c.z-z)**2<(c.r+.2)**2){bad=true;break;}if(!bad){bdyVia(o,x,z,2.6);return;}}}
 {const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);try{bdySolve(Math.min(dt,.1));}catch(e){if(!BDY.bad){BDY.bad=1;softErr('bodies',e);}}return r;};}
 /* standing and looking for a moment instead of pushing: the legs stop too */
 {const _nw=npcWalk;npcWalk=function(o,p,d,dist,dt){if(o.__wait>T){o._v=0;const dy=wrapA(Math.atan2(d.x,d.z)-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*2.5);o._bt=T;return 0;}return _nw.apply(this,arguments);};}

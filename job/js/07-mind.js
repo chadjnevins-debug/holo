@@ -404,6 +404,7 @@ function updJob(dt){try{collideJob();}catch(e){}
  if(!CH.ready)return;
  if(KS.mode==='held')updHeld(dt);else if(KS.mode==='air')updAir(dt);else if(KS.mode==='fallen')updFallen();
  if(KS.mode==='normal'&&!S.dead&&!startOpen){if(KS.riding)updRide(dt);else{processQueue(dt);updFight(dt);}}
+ if(KS.slide&&!KS.slide.ok){const s=KS.slide;if((s.from.x-s.to.x)**2+(s.from.z-s.to.z)**2>6.3){KS.slide=null;KS.seat=null;KS.seatH=null;clearQ();KS.nextAuto=Math.min(KS.nextAuto||0,T+3);}else s.ok=1;}   // the walk to the seat was given up on the way: he does not fly there
  if(KS.slide){KS.slide.t+=dt*1.8;const t=smooth(0,1,KS.slide.t);KS.pos.lerpVectors(KS.slide.from,KS.slide.to,t);if(KS.slide.t>=1)KS.slide=null;}
  if(KS.lock&&T>=KS.lock.until)KS.lock=null;
  playAnim(S.dead?{n:'Death01',once:true,key:'dead',fade:.6}:desiredAnim());
@@ -415,6 +416,7 @@ function updJob(dt){try{collideJob();}catch(e){}
   {let wy=null;try{wy=jobWater(dt);}catch(e){}K.anchor.position.set(KS.pos.x,wy!=null?wy:gY(KS.pos.x,KS.pos.z),KS.pos.z);if(KS.swimming&&KS.swPitch){const q9=KS._swx||(KS._swx=new THREE.Vector3());q9.set(Math.cos(KS.yaw),0,-Math.sin(KS.yaw));K.swing.quaternion.setFromAxisAngle(q9,KS.swPitch);}else K.swing.rotation.set(KS.tx,0,KS.tz+dz);K.root.position.y=0;}}
  if(KS.riding)K.root.position.y=0;
  else if(KS.base==='sit'&&KS.seatH&&KS.mode==='normal')K.root.position.y=KS.seatH-BENCH.h;
+ else if(KS.bedY&&KS.mode==='normal')K.root.position.y=KS.bedY;   // in a bed he lies on it, not in it (30-hand)
  K.root.rotation.y=KS.yaw;
  overlays(dt);
  S.char=Math.max(0,S.char-dt*.018);

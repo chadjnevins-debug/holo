@@ -654,10 +654,10 @@ function wsObstacles(L){const add=(g,pts)=>{if(!g)return;const c=Math.cos(g.rota
  for(const k in TOWNG){const g=TOWNG[k];if(g&&g.position)add(g,TWC[k]||[[0,0,1]]);}
  if(SHRINE.pos)L.push({x:SHRINE.pos.x,z:SHRINE.pos.z,r:.8,s:1});
  try{if(PILE)L.push({x:PILE.position.x,z:PILE.position.z,r:.55,s:1});}catch(e){}
- try{for(const [,g] of EVG)if(g&&g.position)L.push({x:g.position.x,z:g.position.z,r:.5,s:1});}catch(e){}}
+ try{for(const [,g] of EVG)if(g&&g.position)L.push({x:g.position.x,z:g.position.z,r:.5,s:1,f:g.__sol?1:0});}catch(e){}}
 {const _so=solidObstacles;solidObstacles=function(){const fresh=RT>=COL.t;const L=_so();if(fresh){try{wsObstacles(L);}catch(e){}}return L;};}
 // look ahead and step around whatever is in the way, rather than walking into it and sliding
-function steerAround(p,d,rad,tgt){let ax=0,az=0;const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.r<.2)continue;const m=c.r+rad+.12;if(tgt&&Math.hypot(tgt.x-c.x,tgt.z-c.z)<m+.3)continue;const rx=c.x-p.x,rz=c.z-p.z;const proj=rx*d.x+rz*d.z;if(proj<-.05||proj>m+1.6)continue;
+function steerAround(p,d,rad,tgt){let ax=0,az=0;const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.r<.2||c.f)continue;const m=c.r+rad+.12;if(tgt&&Math.hypot(tgt.x-c.x,tgt.z-c.z)<m+.3)continue;const rx=c.x-p.x,rz=c.z-p.z;const proj=rx*d.x+rz*d.z;if(proj<-.05||proj>m+1.6)continue;
   const lx=rx-d.x*proj,lz=rz-d.z*proj;const ld=Math.hypot(lx,lz);if(ld>=m)continue;const k=(m-ld)/m*(1-Math.max(0,proj-m)/1.6*.5);
   if(ld<1e-3){ax+=-d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}
  if(ax||az){d.x+=ax*1.4;d.z+=az*1.4;const l=Math.hypot(d.x,d.z)||1;d.x/=l;d.z/=l;}return d;}
@@ -2033,7 +2033,7 @@ const CRADLE={m:new THREE.Matrix4(),x:new THREE.Vector3(),y:new THREE.Vector3(),
 /* ---- pick the weather (and the time of day) directly instead of cycling through every option ---- */
 setTimeout(()=>{try{const swap=id=>{const o=document.getElementById(id);if(!o)return null;const n=o.cloneNode(true);o.replaceWith(n);n.addEventListener('pointerdown',e=>e.stopPropagation());return n;};
  const wb=swap('pRain');if(wb)wb.addEventListener('click',e=>{e.stopPropagation();audioInit();userAct();const WN={clear:'Clear skies',rain:'Rain',storm:'Thunderstorm',snow:'Snow',fog:'Fog',flood:'Flood'};
-  choiceSheet('🌦️ Weather','It is '+(WN[W.weather]||W.weather).toLowerCase()+' now.',WEATHERS.map(w=>[w,WICON[w],WN[w]||w,w===W.weather?'now':'']),w=>{if(!WEATHERS.includes(w)||w===W.weather)return;setWeather(w);
+  choiceSheet('🌦️ Weather','It is '+(WN[W.weather]||W.weather).toLowerCase()+' now.',WEATHERS.map(w=>[w,WICON[w],WN[w]||w,w===W.weather?'now':w==='snow'&&mem.noSnow?'off until you tap it':'']),w=>{if(!WEATHERS.includes(w))return;snowHand(w);if(w===W.weather)return;setWeather(w);
    if(w!=='clear'){addEvent('The visitor changed the weather to '+w+'.');if(KS.mode==='normal'&&!KS.sleeping){attend(5);KS.nextAuto=Math.min(KS.nextAuto,T+3);setTimeout(()=>{if(!reactAI('The weather just turned to '+w+'. The visitor controls the weather.',.1))cannedThought(w==='snow'?'snow':'rain');},2500);}}});});
  const tb=swap('pTime');if(tb)tb.addEventListener('click',e=>{e.stopPropagation();audioInit();userAct();choiceSheet('🕰️ Time of day','',PLABEL.map((l,i)=>[String(i),PICON[i],l,i===presetIdx?'now':'']).filter(c=>+c[0]!==SKD.ix),k=>{const i=+k;if(!(i>=0&&i<PRESETS.length))return;presetIdx=i;const b=document.getElementById('pTime');if(b&&b.firstChild)b.firstChild.nodeValue=PICON[i];const lb=document.getElementById('pTimeLbl');if(lb)lb.textContent=PLABEL[i];envTimer=0;});});}catch(e){console.warn('pick',e);}},900);
 
@@ -2254,7 +2254,7 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
   if(vill&&voxOwn(obj)){await voxSay(text,obj);if(VOICE.tts&&APV.state!=='idle'){fin=true;res();}else done();return;}   // a villager, in a voice of their own (see "voices 51")
   if(VOICE.tts&&!vill&&!cont){try{if(JV.cur.length){JV.turn=(JV.turn||0)+1;jvStop();}}catch(e){}}                        // Job starts to speak through the app: a villager still talking stops
   if(VOICE.tts){await apvSpeak(text,altVoice,obj,cont);if(VOICE.tts&&APV.state!=='idle'){fin=true;res();}else done();return;}   // the app's voice, by the app's rules (see below); while it is still reading, the sound is not marked as over
-  if(vill&&apvHy()){await apvSpeak(text,altVoice,obj,0);fin=true;res();return;}   // his own voice is chosen and the villagers speak with the app's (see "his own voice, and theirs from the app")
+  if(vill&&apvHy()&&!hyBent(obj)){const a0=performance.now(),ok=await apvSpeak(text,altVoice,obj,0);if(ok||performance.now()-a0>1200||!hyCan(obj)){fin=true;res();return;}try{obj.__hyB=1;}catch(e){}}   // his own voice is chosen and the villagers speak with the app's (see "his own voice, and theirs from the app")
   // his built-in voice
   if(!APV.known){done();return;}                                // which voice is his is not known yet: nothing is fetched on a guess
   if(JV.state==='idle'){try{jvLoad();}catch(e){}}
@@ -2331,6 +2331,10 @@ const apvNow=()=>performance.now();
    the game's own sound on a device, this switches itself off there and says so. ---- */
 function apvHyCan(){return !VOICE.tts&&!!VOICE.tts0&&VOICE.mode!=='device'&&!VFIX.dev&&!APV.hyBad;}
 function apvHy(){const now=apvNow();if(now-APV.hyT<1500)return APV.hyV;APV.hyT=now;let v=false;try{v=apvHyCan()&&APV.hy!=='never'&&(APV.hy==='always'||!!voxHold()||!!VOX.crowdDown);}catch(e){}APV.hyV=v;return v;}
+/* The app reads only so much aloud, and it can be stopped or switched off. The villagers then went silent, all at once, although Job's own engine stood ready. Whoever the app does not
+   read is now read by that engine, bent well away from his sound (voxBend), and keeps that voice for the visit, so nobody changes voice from one line to the next. */
+function hyCan(o){try{const m=APV.vill.mode;return VOICE.on&&!VOICE.tts&&JV.state==='ready'&&o.alive!==false&&(m==='all'||(m==='talk'&&apvReal(o)));}catch(e){return false;}}
+function hyBent(o){if(!hyCan(o))return false;const now=apvNow();if(o.__hyB||APV.off||APV.need||now<APV.until||now<APV.rest){o.__hyB=1;return true;}return false;}
 function apvT(){return VOICE.tts||(apvHy()?VOICE.tts0:null);}        // the app's voice, where it is the one to read this line: everyone's, or only the villagers'
 function apvAfterJob(){return new Promise(r=>{const t0=apvNow();(function c(){if(!apvJobBusy())return r(true);if(apvNow()-t0>12000)return r(false);setTimeout(c,160);})();});}
 {const _js68=jvStop;jvStop=function(){try{if(!VOICE.tts&&VOICE.tts0&&APV.state!=='idle'){const q=VOICE.tts0.stop();if(q&&q.catch)q.catch(()=>{});}}catch(e){}return _js68.apply(this,arguments);};}   // when Job starts to speak in his own voice, a villager being read aloud by the app stops
@@ -2379,13 +2383,13 @@ function apvNeed(why,ms){const now=apvNow();ms=ms>0?ms:0;
  else if(!(APV.need&&APV.why==='limit'&&now<APV.until)){APV.why='stop';APV.until=Math.max(APV.until,now+ms);}   // a refusal while the allowance is used up changes nothing
  if(!APV.need){APV.need=1;APV.needT=now;apvLog(APV.why==='limit'?'the app\'s allowance is used up':'stopped in the app');}
  apvTell(APV.why);}
-function apvTell(why){if(!VOICE.on)return;const now=apvNow(),k=why==='limit'?'limit':'stop',hy=!VOICE.tts;if(now-(APV.told[k]||-1e9)<(k==='limit'?600000:45000))return;APV.told[k]=now;
+function apvTell(why){if(!VOICE.on||(!VOICE.tts&&JV.state==='ready'))return;const now=apvNow(),k=why==='limit'?'limit':'stop',hy=!VOICE.tts;if(now-(APV.told[k]||-1e9)<(k==='limit'?600000:45000))return;APV.told[k]=now;
  voiceNote(k==='limit'?(hy?'🔇 The Claude app has read aloud as much as it allows for now, so the villagers\' words show as text for a while. Job keeps his own voice.':'🔇 The Claude app has read aloud as much as it allows for now, so words show as text. Job\'s voice comes back when you write to him a little later.')
    :hy?(APV.armBad?'🔇 The villagers\' voices were stopped. The note above the message box turns them back on.':'🔇 The villagers\' voices were stopped. They speak again when you next write to Job.')
    :APV.armBad?'🔇 The voice was stopped. The note above the message box turns it back on.':'🔇 The voice was stopped. Job speaks again when you next write to him.');}
 function apvOff(){if(!APV.off){APV.off=true;APV.probeT=apvNow();APV.seen=0;apvLog('reading aloud is off in the app');try{fillVoiceSel();}catch(e){}}
  if(VOICE.on&&!APV.told.off){APV.told.off=1;voiceNote(VOICE.tts?'🔇 Reading aloud is switched off for this game in the Claude app, so words show as text. It is switched back on in the app, in this game\'s Permissions menu.':'🔇 Reading aloud is switched off for this game in the Claude app, so the villagers\' words show as text. Job keeps his own voice. It is switched back on in the app, in this game\'s Permissions menu.');}}
-function apvRest(ms){const now=apvNow();APV.rest=Math.max(APV.rest,now+ms);if(VOICE.on&&now-(APV.told.rest||-1e9)>600000){APV.told.rest=now;voiceNote(VOICE.tts?'🔇 The Claude app\'s voice is not answering just now, so words show as text for a few minutes.':'🔇 The Claude app\'s voices are not answering just now, so the villagers\' words show as text for a few minutes.');}}
+function apvRest(ms){const now=apvNow();APV.rest=Math.max(APV.rest,now+ms);if(VOICE.on&&(VOICE.tts||JV.state!=='ready')&&now-(APV.told.rest||-1e9)>600000){APV.told.rest=now;voiceNote(VOICE.tts?'🔇 The Claude app\'s voice is not answering just now, so words show as text for a few minutes.':'🔇 The Claude app\'s voices are not answering just now, so the villagers\' words show as text for a few minutes.');}}
 function apvArmed(){const was=APV.need||APV.off;APV.need=0;APV.why='';APV.until=0;APV.rest=0;APV.fails=0;if(APV.off){APV.off=false;APV.told.off=0;try{fillVoiceSel();}catch(e){}}if(was)apvLog('voice back on');apvChip();}
 function apvFail(e){const code=String((e&&e.code)||''),r=String((e&&e.reason)||''),ms=+(e&&e.retryAfterMs)||0;apvCount(code==='stopped'?'stopped '+(r||'?'):(code||'error'));
  if(code==='stopped'){APV.okN++;if(r==='viewer_stopped'){APV.stopN++;apvNeed('stop',6000);}else if(r==='rate_limited')apvNeed('limit',ms);else if(r==='not_granted')apvOff();else if(r==='unavailable')apvRest(120000);return;}   // replaced, the game's own stop, an interruption, a hidden page: nothing is wrong
@@ -2421,7 +2425,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)APV.seen=1
 // the note above the message box: only while the app is waiting for your press and the wait is over. It sits in the bottom bar's own flow, so it covers nothing
 (function(){const st=document.createElement('style');st.id='apv67css';st.textContent='#apvHint{display:none;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;border-radius:50%;border:none;background:rgba(22,50,74,.1);font-size:17px;line-height:1;-webkit-tap-highlight-color:transparent}';document.head.appendChild(st);})();
 function apvChip(){try{let el=document.getElementById('apvHint');const now=apvNow();
-  const show=!!(apvT()&&VOICE.on&&(APV.off||APV.need&&now>=APV.until)&&typeof running!=='undefined'&&running&&(APV.off||APV.armBad||now-Math.max(APV.needT,APV.until)<240000))&&!document.querySelector('#spaceDown.show');
+  const show=!!(apvT()&&(VOICE.tts||JV.state!=='ready')&&VOICE.on&&(APV.off||APV.need&&now>=APV.until)&&typeof running!=='undefined'&&running&&(APV.off||APV.armBad||now-Math.max(APV.needT,APV.until)<240000))&&!document.querySelector('#spaceDown.show');
   if(!show){if(el)el.style.display='none';return;}
   if(!el){const form=document.getElementById('form');if(!form)return;el=document.createElement('button');el.id='apvHint';el.type='button';
    el.addEventListener('click',e=>{e.stopPropagation();try{audioInit();}catch(_){}el.style.display='none';APV.needT=apvNow();(VOICE.tts?apvDirect("I'm here."):apvDirect('We are here.',apvList(false)[0])).then(r=>{if(r&&!r.ok)toast('🔇 '+r.why);});});form.insertBefore(el,document.getElementById('mic')||document.getElementById('send'));}
@@ -3977,7 +3981,7 @@ function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();cons
   // someone with a home who nodded off on the way gets up and goes the rest of the way to bed
   if(l&&l.act==='sleep'&&l.stage==='do'&&l.label==='asleep at home'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.__ev&&(l.bn||0)<3&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)>1.6){l.bn=(l.bn||0)+1;l.stage='go';o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;npcGo(o,o.spec.home.x,o.spec.home.z);l.until=T+50;}
   // asleep at home in a real bed
-  if(l&&l.stage==='do'&&o.lifeAnim==='lie'&&!o.__sy&&l.act!=='bgo'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)<1.6){const B=BLD.byId.get(+o.spec.homeShared.slice(1));if(B&&B.stage>=5&&bldAt(o.g.position.x,o.g.position.z,0)===B){o.g.position.x=o.spec.home.x;o.g.position.z=o.spec.home.z;o.target=null;o.__sy=isKid(o)?.3:.4;o.g.rotation.y=B.rot;o._yawT=null;}}}
+  if(l&&l.stage==='do'&&o.lifeAnim==='lie'&&!o.__sy&&l.act!=='bgo'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)<1.6){const B=BLD.byId.get(+o.spec.homeShared.slice(1));if(B&&B.stage>=5&&bldAt(o.g.position.x,o.g.position.z,0)===B){o.g.position.x=o.spec.home.x;o.g.position.z=o.spec.home.z;o.target=null;o.__sy=jhLieY(o,B);o.g.rotation.y=B.rot;o._yawT=null;}}}
  for(const B of BLD.list){if(!B.glass)continue;let want=0;                                                                                          // (the light itself follows in bldFrame)
   if(night>.45&&B.stage>=5){if(B.k==='home'){const r=bldResidents(B);want=r.some(o=>bldAt(o.g.position.x,o.g.position.z,0)===B)?(ph==='night'&&r.every(o=>o.life&&o.life.act==='sleep')?.25:.95):.0;}else want=ph==='night'?.3:.9;}if(want>=(B.gw||0))B.gT=RT+25;else if(RT<(B.gT||0)&&night>.45)want=B.gw;B.gw=want;}
  if(RT>BLD.decT){BLD.decT=RT+5;try{bldDecide(false);}catch(e){softErr('bld decide',e);}for(const B of bldDone('home'))if(!bldResidents(B).length&&RT>(B.__mv||0)){B.__mv=RT+30;try{const fam=bldMoveIn(B);if(fam.length&&here())drama(fam.filter(o=>!isKid(o)).map(o=>o.spec.name).join(' and ')+' moved into the empty home.',true,'🏠');}catch(e){}}}
@@ -4480,7 +4484,7 @@ function drVia(o,p){if(!BLD.list.length||DR48.off)return false;
   if(going)return true;return !!(drZone(p.x,p.z)&&o.__bw!=null&&T-o.__bw<.7);}
  if(!o&&p===KS.pos){const c=KS.cur;if(!c||c.t!=='walk')return false;const B=drZone(p.x,p.z,true);if(!B)return false;const tx=c.__ox!=null?c.__ox:c.x,tz=c.__oz!=null?c.__oz:c.z;return bldInside(B,p.x,p.z,0)||bldInside(B,tx,tz,0);}
  return false;}
-function drInside(p,rad){for(const c of solidObstacles())if(Math.hypot(p.x-c.x,p.z-c.z)<c.r+rad-.03)return true;return false;}
+function drInside(p,rad){if(solShut(p.x,p.z,rad-.05))return true;for(const c of solidObstacles())if(!c.f&&Math.hypot(p.x-c.x,p.z-c.z)<c.r+rad-.03)return true;return false;}
 {const _po48=pushOut;pushOut=function(p,rad,skip,tx,tz){let via=false;try{via=drVia(skip,p);}catch(e){}
   if(via){if(skip)skip.__drG=T+5;else DR48.jobG=T+5;try{bldPush(p,rad);}catch(e){}return;}
   // just through a doorway and still inside whatever stands in front of it: walk on out of it, do not get shoved back at the door
@@ -5994,10 +5998,8 @@ function ownTick(dt){if(!running||S.dead)return;try{ownFrame(dt);}catch(e){softE
   if(q.__sit60&&!((l.act==='own')&&l.stage==='do'))ownStop(q);}
  // pets keep near their people; things that move on their own stay put once they are somebody's
  for(const o of OBJ.list){if(!o.alive||o.person)continue;const s=o.spec;if(!s.own||s.own==='*'||OWNS.ride.has(o.id)||o.oheld||o.oair||KS.riding===o)continue;const k=s.use;
-  if(k==='pet'){const q=ownWho(s.own);o.t=8;const tp=q==='job'?KS.pos:q&&q.g.visible!==false&&!(q.life&&q.life.act==='sleep')?q.g.position:null;if(tp){const p=o.g.position,d=Math.hypot(p.x-tp.x,p.z-tp.z);if(d>3.4&&!o.target){const f=o.__pf||(o.__pf={x:1e9,z:1e9,t:-99,n:0}),stuck=T-f.t<6&&Math.hypot(p.x-f.x,p.z-f.z)<.6;f.x=p.x;f.z=p.z;f.t=T;
-     if(stuck){f.n++;const a=Math.atan2(tp.x-p.x,tp.z-p.z)+(f.n%4<2?1:-1)*Rn(1.15,1.6),r=Rn(3,5);o.target=new THREE.Vector3(p.x+Math.sin(a)*r,0,p.z+Math.cos(a)*r);o.run=true;}   // sent a moment ago and got nowhere: something is in the way, so go round it
-     else{const a=Math.random()*TAU;o.target=new THREE.Vector3(tp.x+Math.sin(a)*1.6,0,tp.z+Math.cos(a)*1.6);o.run=d>9;}}}else if(!o.target&&Math.random()<.02&&q&&q!=='job'){const h=homeAnchor(q);o.target=new THREE.Vector3(h.x+Rn(-2,2),0,h.z+Rn(-2,2));}}
-  else if((k==='vehicle'||k==='mount')&&o.move&&o.move!=='none'&&o.move!=='fly'&&o.move!=='swim'){o.t=8;if(k==='vehicle')o.target=null;else if(!o.target&&Math.random()<.01){const q=ownWho(s.own),h=q&&q!=='job'?ownPark(o,q):null;if(h)o.target=new THREE.Vector3(h.x+Rn(-1.5,1.5),0,h.z+Rn(-1.5,1.5));}}}
+  if(k==='pet'){if(!o.flk&&!o.wildZ&&!s.flk&&o.move!=='swim')petGo(o,ownWho(s.own));}      // fish keep to the water, the herd to its pasture
+  else if((k==='vehicle'||k==='mount')&&o.move&&o.move!=='none'&&o.move!=='fly'&&o.move!=='swim'){o.t=8;if(k==='vehicle')o.target=null;else mountGo(o,ownWho(s.own));}}
  if(RT<OWNS.t2)return;OWNS.t2=RT+2.5;
  // a house that has gone leaves its people in the open; a thing whose owner has gone finds another
  if(ownWorldIn()){for(const p of people()){const hs=p.spec.homeShared;if(typeof hs==='string'&&/^o\d+$/.test(hs)&&!ownHomeObj(p)){if((p.__noH=(p.__noH||0)+1)<4)continue;delete p.spec.home;p.spec.homeV=0;p.spec.homeShared=false;p.__noH=0;}else if(p.__noH)p.__noH=0;}ownSettle();}
@@ -6012,8 +6014,10 @@ function ownTick(dt){if(!running||S.dead)return;try{ownFrame(dt);}catch(e){softE
 {const _om60=openObjMenu;openObjMenu=function(o){const r=_om60.apply(this,arguments);try{if(!o||!ownIs(o)||!menuEl)return r;const kind=ownKind(o);if(kind==='food')return r;const b=document.createElement('button');b.className='mi glass ownMenu';b.innerHTML='🎁<small>Give</small>';
    b.addEventListener('click',ev=>{ev.stopPropagation();try{sfx('ui');}catch(e){}try{closeMenu();}catch(e){}ownGiveSheet(o);});menuEl.insertBefore(b,menuEl.lastChild);try{positionMenu();}catch(e){}
    const who=ownOwnerName(o);if(T>(OWNS.tipT||0)){OWNS.tipT=T+3;const The=ownThe(o).replace(/^./,m=>m.toUpperCase());toast(who?'🏷️ '+The+' belongs to '+who+(o.spec.ownTemp&&o.spec.ownFor?' for now. It was meant for '+o.spec.ownFor+'.':'.'):o.spec.own==='*'?'🏷️ '+The+' is for everyone.':'🏷️ Nobody has claimed '+ownThe(o)+' yet.');}}catch(e){}return r;};}
-function ownGiveSheet(o){const p=o.g.position,C=ownPeople().sort((a,b)=>Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z)-Math.hypot(b.g.position.x-p.x,b.g.position.z-p.z)).slice(0,9),cur=o.spec.own;
- const opts=[[OWNS.JOB,'🛡️',ownJobName(),cur===OWNS.JOB?'Has it now':'Your knight']].concat(C.map(q=>[q.spec.name,isKid(q)?'🧒':'🧑',q.spec.name,cur===q.spec.name?'Has it now':(ROLE_NAME[q.spec.role]?ROLE_NAME[q.spec.role][1]:(q.spec.role||''))]));
+function ownGiveSheet(o){const p=o.g.position,L=ownPeople().sort((a,b)=>Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z)-Math.hypot(b.g.position.x-p.x,b.g.position.z-p.z)),cur=o.spec.own,near=L.splice(0,10);
+ L.sort((a,b)=>String(a.spec.name).localeCompare(String(b.spec.name)));const has=L.findIndex(q=>q.spec.name===cur);if(has>=0)near.unshift(L.splice(has,1)[0]);
+ const row=q=>[q.spec.name,isKid(q)?'🧒':'🧑',esc(q.spec.name),cur===q.spec.name?'Has it now':(ROLE_NAME[q.spec.role]?ROLE_NAME[q.spec.role][1]:(q.spec.role||''))];
+ const opts=[[OWNS.JOB,'🛡️',ownJobName(),cur===OWNS.JOB?'Has it now':'Your knight']].concat(near.map(row),L.length?[[null,'','Everyone else, A to Z']]:[],L.map(row));   // whoever stands nearest first, then the whole village by name
  try{choiceSheet('🎁 Who should have '+esc(ownThe(o))+'?','They will come and take it, and use it as their own.',opts,k=>{ownGive(o,k);});}catch(e){softErr('give sheet',e);}}
 {const _to60=tiesOf;tiesOf=function(o){const out=_to60.apply(this,arguments);try{if(o&&o.spec&&Array.isArray(out)){const U=ownOf(o.spec.name);if(U.length)out.push('🏷️ Has '+U.slice(0,4).map(ownThe).join(', ')+(U.length>4?' and more':''));}}catch(e){}return out;};}
 function ownBrief(){const U=ownThings().filter(o=>o.spec.own&&o.spec.own!=='*');if(!U.length)return '';const mine=U.filter(o=>o.spec.own===OWNS.JOB),other=U.filter(o=>o.spec.own!==OWNS.JOB).slice(0,8);let s='';if(mine.length)s+='Things the visitor made that are YOURS: '+mine.slice(0,6).map(o=>'#'+o.id+' '+(o.spec.name||'thing')+(o.spec.useLine?' ('+o.spec.useLine+')':'')).join(', ')+'. ';
@@ -6069,7 +6073,8 @@ function qolFull(o){const b=qolBub(o);if(b){b.el.classList.remove('mini');b.full
 /* Will this line be spoken aloud so that you hear it? The same test the game makes, plus: the villager's voice has to be loaded. */
 function qolVoiced(o){try{if(typeof window.__qolVoice==='boolean')return window.__qolVoice;if(!VOICE.on||(WATCH.speed||1)!==1||document.hidden)return false;if(!npcHear(o)||T<=(KS.speakingUntil||0)||RT<=NBvoice)return false;
   if(VOICE.tts&&voxFind(voxKey(o)||'crowd')&&!apvVill())return APV.vill.mode==='all'&&!apvJobBusy();
-  if(apvT())return apvAmbOK(o,false);if(VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');return !!voxFind(k)||(JV.state==='ready'&&!!(voxHold()||VOX.bad.includes('crowd')));}catch(e){return false;}}
+  if(apvT())return apvAmbOK(o,false)||(!apvJobBusy()&&hyCan(o));if(VOICE.mode==='device')return true;const k=voxKey(o)||(VOX.mode==='all'&&!VOX.crowdDown?'crowd':o.fem?FEMV:'bryce');if(voxFind(k))return true;if(JV.state==='ready'&&!!(voxHold()||VOX.bad.includes('crowd')))return true;   // somebody has something to say and the voices were put away: they are fetched for it
+  if(!voxHold()&&JV.state==='ready'&&RT>=(VMEM.wT||0)){VMEM.wT=RT+20;voxWant(k,o.fem);}return false;}catch(e){return false;}}
 function qolHide(o){const b=qolBub(o);if(b){b.until=0;b.el.classList.remove('show','mini');b.full=null;}}
 function qolBudget(){const now=RT;QOL.amb=QOL.amb.filter(t=>now-t<QOL.win);return QOL.amb.length<QOL.max;}
 function qolMiniOK(o){const cur=qolBub(o);if(cur&&RT<cur.until&&!cur.el.classList.contains('mini'))return false;if(RT<QOL.miniT)return false;return !NB.some(b=>b.o!==o&&RT<b.until&&b.el.classList.contains('mini'));}

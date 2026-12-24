@@ -253,7 +253,7 @@ function onSummitCheck(){if(KS.inCave||CAVE.on){KS.onMtn=null;return;}const m=mo
 
 /* ================= the turning year, miracles, disasters, rituals, evening questions, chapters ================= */
 function choiceSheet(title,sub,opts,cb,cls){let el=$('#romSheet');if(!el){el=document.createElement('div');el.id='romSheet';document.body.appendChild(el);}
- el.innerHTML=`<div class="rsCard glass ${cls||''}"><div class="rsH">${title}</div>${sub?'<div class="rsS">'+sub+'</div>':''}${opts.map(([k,i,t,s])=>`<button data-c="${k}"><b>${i} ${t}</b>${s?'<span>'+s+'</span>':''}</button>`).join('')}<button data-c="x" class="rsX">Close</button></div>`;
+ el.innerHTML=`<div class="rsCard rsL glass ${cls||''}"><div class="rsH">${title}</div>${sub?'<div class="rsS">'+sub+'</div>':''}<div class="rsB">${opts.map(([k,i,t,s])=>k==null?`<div class="rsD">${t}</div>`:`<button data-c="${String(k).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><b>${i} ${t}</b>${s?'<span>'+s+'</span>':''}</button>`).join('')}</div><button data-c="x" class="rsX">Close</button></div>`;
  el.classList.add('open');el.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==el)return;el.classList.remove('open');if(!b||b.dataset.c==='x')return;userAct();cb(b.dataset.c);};}
 /* ---------- seasons ---------- */
 const SEASON_TINT={spring:[1,1.04,1],summer:[1.06,1.02,.88],autumn:[1.13,.97,.7],winter:[.86,.9,1]};
@@ -308,7 +308,7 @@ function miracle(k){const C=campState();
   spawnObject(spec,new THREE.Vector3(gv.x,0,gv.z),{silent:true,landed:true}).then(o=>{if(o){setTimeout(()=>npcSay(o,pick(['…It was so quiet there.','Why did you bring me back?','I can still hear it. The quiet.']),4,true),2500);}}).catch(()=>{});
   addMajor('The god raised '+gv.name+' from the dead.');addNews('✨','A miracle: '+gv.name+' rose from the grave.');addEvent('The god brought '+gv.name+' back from the dead. They climbed out of their grave. They are not quite the same.');miracleAftermath('raise',new THREE.Vector3(gv.x,0,gv.z));setTimeout(()=>reactAI('The god just raised '+gv.name+' from the dead in front of everyone. They climbed out of the grave, quiet and strange. React: this changes everything he thought about death and the god.',.4,true),3500);}
  else if(k==='harvest'){C.garden.growth=1;C.food=(C.food||0)+8;C.fish=(C.fish||0)+3;mem.drought=0;for(let i=0;i<30;i++)emit('spark',CAMP.garden.clone().add(new THREE.Vector3(Rn(-2,2),.2,Rn(-2,2))),new THREE.Vector3(0,Rn(.5,2),0),Rn(1,2),.1,'#ffe27a',.5,.98);sfx('magic',.8);addEvent('The god made the garden ripen overnight. Baskets of food appeared by the fire.');addNews('🌾','A miracle: the garden ripened all at once.');miracleAftermath('harvest',CAMP.garden);}
- else if(k==='calm'){setWeather('clear');endDisaster('calmed');mem.drought=0;sfx('magic',.6);addEvent('The god calmed the skies. The wind dropped and the sun came out.');miracleAftermath('calm');}
+ else if(k==='calm'){snowHand('clear');setWeather('clear');endDisaster('calmed');mem.drought=0;sfx('magic',.6);addEvent('The god calmed the skies. The wind dropped and the sun came out.');miracleAftermath('calm');}
  else if(k==='part'){partLake();miracleAftermath('part',LAKE.pos);}}
 function partLake(){if(LAKE.parting)return;LAKE.parting=T;sfx('thunder',.6);addMajor('The god parted the deep lake.');addNews('🌊','A miracle: the deep lake parted and the lakebed lay open.');addEvent('The god parted the lake. The water drew back and the bottom lay open for a while.');setTimeout(()=>reactAI('The god just parted the deep lake. The water drew back into walls and the muddy bottom lies open. React.',.4,true),2500);}
 const LAKE_REED={spring:'#a2c96a',summer:'#b9c86c',autumn:'#e8c878',winter:'#fff0d6'};
@@ -351,6 +351,8 @@ async function askEvening(){let r=null;if(AI.fn&&bgAIok()){try{const t=await wit
  setTimeout(()=>{if(r[0])say(r[0]);},1200);setTimeout(()=>{say(r[1]);lookUp&&lookUp(5);},Math.max(3500,r[0].length*75));addEvent('At sunset he asked the god: "'+r[1]+'"');saveSoon();}
 function eveAnswered(text){if(!S.eveQ||S.eveQ.answered)return;S.eveQ.answered=true;addEvent('The god answered his evening question ("'+S.eveQ.q+'") with: "'+text.slice(0,160)+'"');saveSoon();}
 function eveWaiting(){return S.eveQ&&!S.eveQ.answered&&NOW()-S.eveQ.t<3*36e5;}
+/* he sits and waits for the answer for a few minutes, not for the whole evening: after that he goes home to his family and to bed (an answer still counts, for three hours) */
+function eveHold(){return !!(eveWaiting()&&NOW()-S.eveQ.t<15e4);}
 /* ---------- snapshots and chapters ---------- */
 function snaps(){try{return JSON.parse(localStorage.getItem(SK('job.snaps'))||'[]');}catch(e){return [];}}
 function takeSnap(tag){if(DRM.on||CAVE.on)return;try{render();const src=renderer.domElement;const w=240,h=Math.round(240*src.height/src.width);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);const url=c.toDataURL('image/jpeg',.62);if(url.length<2000)return;const L=snaps();L.push({t:NOW(),tag:String(tag||'').slice(0,80),url});while(L.length>10)L.shift();localStorage.setItem(SK('job.snaps'),JSON.stringify(L));}catch(e){}}

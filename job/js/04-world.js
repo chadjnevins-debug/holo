@@ -297,6 +297,7 @@ function updObjects(dt0){
    o.t=Rn(4,9);o.run=false;
    if(o.move==='swim'){const a=Math.random()*TAU,r=Math.random()*POND.r*.7;o.target=new THREE.Vector3(POND.pos.x+Math.cos(a)*r,0,POND.pos.z+Math.sin(a)*r);}
    else if(o.person&&!o.hostile){const a=Math.random()*TAU;o.target=new THREE.Vector3(KS.pos.x+Math.cos(a)*Rn(1.6,3.5),0,KS.pos.z+Math.sin(a)*Rn(1.6,3.5));if(Math.random()<.35)o.target=null;}
+   else if(!o.person&&beastIdle(o,p,dJob)){}
    else if(o.spec.temperament==='friendly'&&Math.random()<.4){o.target=new THREE.Vector3(KS.pos.x+Rn(-2,2),0,KS.pos.z+Rn(-2,2));}
    else if(o.spec.temperament==='shy'&&dJob<4){o.target=p.clone().sub(toJob.clone().setLength(4));o.run=true;}
    else if(Math.random()<.65){const [x,z]=diskPointR(1,12);o.target=new THREE.Vector3(x,0,z);}else o.target=null;
@@ -305,8 +306,8 @@ function updObjects(dt0){
    if(o._tg!==o.target){o._tg=o.target;o._bd=dist;o._bt=T;}else if(dist<o._bd-.15){o._bd=dist;o._bt=T;}else if(T-o._bt>2.4){o.target=null;o.moving=false;o._tg=null;}
    if(o.target)
    if(dist<.3+o.radius*.5){o.target=null;o.moving=false;}
-   else{if(o.__via&&!o.person){const v=o.__via;if(T>v.t||Math.hypot(v.x-p.x,v.z-p.z)<.4)o.__via=v.nx||null;else{d.x=v.x-p.x;d.z=v.z-p.z;}}d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,dt);}else{let sp=Math.min(dist,(o.run?o.speed*1.8:o.speed)*dt);if(o.__wait>T)sp=0;const hd=o.g.rotation.y,hx=Math.sin(hd),hz=Math.cos(hd),al=hx*d.x+hz*d.z;if(o.move!=='swim'&&o.move!=='fly'){sp*=clamp(.35+al,.15,1);const mx=hx+d.x*.8,mz=hz+d.z*.8,ml=Math.hypot(mx,mz)||1;p.x+=mx/ml*sp;p.z+=mz/ml*sp;}else{p.x+=d.x*sp;p.z+=d.z*sp;}   /* a body turns, then goes: it does not slide sideways */
-    o.curSpeed=o.run?o.speed*1.8:o.speed;const want=Math.atan2(d.x,d.z);o.g.rotation.y+=wrapA(want-o.g.rotation.y)*Math.min(1,dt*5);}o.moving=!(o.__wait>T);o._yawT=null;if(o.human&&o.act&&(o.curA==='Walk_Loop'||o.curA==='Jog_Fwd_Loop'))o.act.timeScale=clamp(o.curSpeed/(o.curA==='Jog_Fwd_Loop'?2.7:.9)/(o.model?o.model.scale.x:1),.5,1.7);}}
+   else{if(o.__via&&!o.person){const v=o.__via;if(T>v.t||Math.hypot(v.x-p.x,v.z-p.z)<.4)o.__via=v.nx||null;else{d.x=v.x-p.x;d.z=v.z-p.z;o._bt=T;}}d.normalize();if(o.person||o.human||(o.move!=='swim'&&o.move!=='fly'))steerAround(p,d,Math.min(.45,(o.radius||.3)*.7),o.target);if(o.person){o.curSpeed=npcWalk(o,p,d,dist,dt);}else{const v0=(o.run?o.speed*1.8:o.speed)*(o.hostile?1:o.__pace||1);let sp=Math.min(dist,v0*dt);if(o.__wait>T)sp=0;const hd=o.g.rotation.y,hx=Math.sin(hd),hz=Math.cos(hd),al=hx*d.x+hz*d.z;if(o.move!=='swim'&&o.move!=='fly'){sp*=clamp(.35+al,.15,1);const mx=hx+d.x*.8,mz=hz+d.z*.8,ml=Math.hypot(mx,mz)||1;p.x+=mx/ml*sp;p.z+=mz/ml*sp;}else{p.x+=d.x*sp;p.z+=d.z*sp;}   /* a body turns, then goes: it does not slide sideways */
+    o.curSpeed=v0;const want=Math.atan2(d.x,d.z);o.g.rotation.y+=wrapA(want-o.g.rotation.y)*Math.min(1,dt*5);}o.moving=!(o.__wait>T);o._yawT=null;if(o.human&&o.act&&(o.curA==='Walk_Loop'||o.curA==='Jog_Fwd_Loop'))o.act.timeScale=clamp(o.curSpeed/(o.curA==='Jog_Fwd_Loop'?2.7:.9)/(o.model?o.model.scale.x:1),.5,1.7);}}
   else o.moving=false;
   if(!o.moving&&o.person&&!o.seated){if(!o._yawT&&o._yawT!==0&&dJob<2.6&&!o.talking&&T>(o._lookUntil||0)&&Math.sin(T*.23+o.id)>.2&&o.lifeAnim!=='lie'&&!(o.life&&/work|sleep/.test(o.life.act||''))){o._yawT=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);o._lookUntil=T+5;}
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
@@ -329,7 +330,7 @@ function solidObstacles(){if(RT<COL.t)return COL.list;COL.t=RT+.4;const L=[{x:OA
  for(const h of HOMES.values())L.push({x:h.pos.x,z:h.pos.z,r:h.lvl>=3?1.15:1,s:1});
  for(const o of OBJ.list){if(!o.alive||o.dying>0||o.person||KS.riding===o||(o.move&&o.move!=='none')||o.spec.edible||o.spec.holdable||o.spec.category==='food')continue;
   if(o._colR==null||RT>(o._colT||0)){o._colT=RT+8;const b=new THREE.Box3().setFromObject(o.g),sz=b.getSize(new THREE.Vector3());o._colH=sz.y;o._colR=Math.min(3,Math.max(sz.x,sz.z)*.42);}
-  if(o._colH<.45||o._colR<.18)continue;L.push({x:o.g.position.x,z:o.g.position.z,r:o._colR,o});}
+  if(o._colH<.45||o._colR<.18)continue;L.push({x:o.g.position.x,z:o.g.position.z,r:o._colR,o,f:o.__sol?1:0});}   // f: its real shape is known (29-solid.js), nobody is kept out by the round spot any more
  COL.list=L;return L;}
 // the same list sorted into 2 m squares, once per list: a walker looks at what stands near enough to matter, not at every wall in the village
 const _colNone=[];
@@ -337,10 +338,11 @@ function colNear(L,x,z){let G=L.__g;if(!G||G.n!==L.length){G=L.__g={n:L.length,m
    const R=Math.hypot(c.r+2.2,c.r+.6)+.1,x1=Math.floor((c.x+R)/2),z0=Math.floor((c.z-R)/2),z1=Math.floor((c.z+R)/2);
    for(let a=Math.floor((c.x-R)/2);a<=x1;a++)for(let b=z0;b<=z1;b++){const k=(a+4096)*8192+b+4096;let q=G.m.get(k);if(!q)G.m.set(k,q=[]);q.push(c);}}}
  return G.bad?L:G.m.get((Math.floor(x/2)+4096)*8192+Math.floor(z/2)+4096)||_colNone;}
-function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.o&&c.o===skip)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rad;if(d>=m)continue;
+function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.45?L:colNear(L,p.x,p.z)){if(c.f||c.o&&c.o===skip)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rad;if(d>=m)continue;
   let mm=m;if(tx!=null){const tg=Math.hypot(tx-c.x,tz-c.z);if(tg<m-.02){mm=tg-.03;if(d>=mm)continue;}}   // walking right up to it on purpose: as close as the spot itself, no deeper
   if(d<1e-4){p.x+=mm;continue;}const k=(mm-d)/d;p.x+=dx*k;p.z+=dz*k;
-  if(tx!=null){const tdx=tx-p.x,tdz=tz-p.z,side=Math.sign(-dz*tdx+dx*tdz)||1;p.x+=(-dz/d)*side*.015;p.z+=(dx/d)*side*.015;}}}
+  if(tx!=null){const tdx=tx-p.x,tdz=tz-p.z,side=Math.sign(-dz*tdx+dx*tdz)||1;p.x+=(-dz/d)*side*.015;p.z+=(dx/d)*side*.015;}}
+ if(!(skip&&!skip.person))solPush(p,Math.min(rad,.24),tx,tz,.09);}
 function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base==='lie'||KS.seat)return;const c=KS.cur;const tx=c&&c.t==='walk'?c.x:null,tz=c&&c.t==='walk'?c.z:null;const p=KS.pos;
  pushOut(p,.3,null,tx,tz);
  for(const o of OBJ.list){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0)continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
@@ -614,18 +616,26 @@ const snowP=new THREE.Points(snowGeo,snowMat);snowP.frustumCulled=false;snowP.re
    threshold, so open lit ground whitens first (from a cover of about .1) and shaded hollows fill in last (by about .9). The same cover frosts trees and rocks
    (FROST) and turns the bounce light and the reflections in the armour from meadow green to snow. The meadow follows a little behind (SNW.v): a dusting leaves the
    grass green and most flowers out; only as the blanket closes does the grass shorten to pale straw and the flowers go under (vegSnow). */
-const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
+const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)},uP:{value:new THREE.Color(.5,.55,.63)},uTr:{value:null},uN:{value:null},uTs:{value:new THREE.Vector4(1/192,0,0,0)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
 function snwGround(m){if(!m||m._snw)return;m._snw=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
- m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;
-  sh.vertexShader='attribute vec2 aSnow;varying vec2 vSnow;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSnow=aSnow;');
-  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB;varying vec2 vSnow;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;sh.uniforms.uSnowP=SNW.uP;sh.uniforms.uTrail=SNW.uTr;sh.uniforms.uSnowN=SNW.uN;sh.uniforms.uTrailS=SNW.uTs;
+  sh.vertexShader='attribute vec2 aSnow;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSnow=aSnow;vSnW=(modelMatrix*vec4(transformed,1.)).xz;');
+  /* the snow is not one white sheet: it lies thin in soft patches where the winter grass shows through, it is packed grey where people walk and worn down to the earth
+     where they walk all day (uTrail: a small map of the land that every walker leaves a mark in), and its own colour runs from a warm lit white to a blue shade */
+  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP;uniform sampler2D uTrail,uSnowN;uniform vec4 uTrailS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 {float sg=.5;
 #ifdef USE_MAP
  sg=texelColor.g;
 #endif
+ vec2 sq=vSnW*uTrailS.x+.5;float thin=texture2D(uSnowN,sq).r+(sg-.5)*.1,tr=uTrailS.y>.5?texture2D(uTrail,sq).r:0.;
  float st=clamp((uSnowC-.06-(1.-vSnow.y)*.72)*5.,0.,1.);float sk=smoothstep(.2,.45,vSnow.x*st+(sg-.5)*.12);
- diffuseColor.rgb=mix(diffuseColor.rgb,mix(uSnowB,uSnowA,vSnow.y)*(.94+.12*sg),sk);}`);};
- m.customProgramCacheKey=()=>pk+'|gsnow';m.needsUpdate=true;}
+ float bare=(1.-smoothstep(.3,.42,thin))*.84;
+ float pack=smoothstep(.06,.5,tr),mud=smoothstep(.6,1.,tr);
+ vec3 sn=mix(uSnowB,uSnowA,clamp(vSnow.y*.62+thin*.55-.08,0.,1.))*(.94+.12*sg);sn=mix(sn,uSnowP*(.9+.2*sg),pack*.85);
+ float sk2=sk*(1.-bare)*(1.-mud*.78);
+ vec3 gr=diffuseColor.rgb;float gl=dot(gr,vec3(.3,.59,.11));gr=mix(gr,vec3(gl*1.45,gl*1.3,gl*.86)+.02,sk*.72);gr=mix(gr,gr*vec3(.92,.74,.55),sk*max(mud,pack*.5));
+ diffuseColor.rgb=mix(gr,sn,sk2);}`);};
+ m.customProgramCacheKey=()=>pk+'|gsnow5';m.needsUpdate=true;}
 snwGround(ground.material);
 function snwPaint(){const P=groundGeo.attributes.position,N=groundGeo.attributes.normal,n=P.count,a2=new Float32Array(n*2),cp=CAMP.pos;
  for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);
@@ -668,10 +678,10 @@ function updWorld(dt){
  W.flash=Math.max(0,W.flash-dt*4.5);SU.uFlash.value=W.flash>.01?W.flash*(.6+.4*Math.sin(T*90)):0;
  mixC('hs',hemi.color).lerp(SP.hs,Math.max(s,cv*.5));mixC('hg',hemi.groundColor).lerp(SP.hg,cv);hemi.intensity=mixN('hI')*(1-gray*.2)*lerp(1,.9,Math.max(s,cv*.5))*styleHemi()+W.flash*.8;   // light bounced up off snow is pale blue, not meadow green
  const lightDir=W.night>.5?SU.uMoonDir.value:sd;if(W.night>.5)sun.color.set(PL.night.sun);else sun.color.copy(SU.uSunColor.value);SU.uSunColor.value.lerp(SP.sun,s*.75);
- sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.65,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):W.night>.5?.04+.96*smooth(.5,.8,W.night):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
+ sun.intensity=lerp(mixN('sunI')*(1-gray*.85)*lerp(1,.94,cv*W.day),lerp(1.4,.55,W.night),s)*(W.e<-.02&&W.night<.5?Math.max(0,1+W.e*8):W.night>.5?.04+.96*smooth(.5,.8,W.night):1);   // snowfall: a soft sun through thin cloud; a clear day on snow: less sun, or the white glares
  const f=KS.pos;sun.position.set(f.x+lightDir.x*25,gY(f.x,f.z)+Math.max(lightDir.y,.12)*25,f.z+lightDir.z*25);sun.target.position.set(f.x,gY(f.x,f.z),f.z);
  mixC('fog',scene.fog.color).lerp(RL.fog,gray*(1-W.night*.6)).lerp(SP.fog,s);scene.fog.density=.0034+W.rain*.0121+W.snow*.0086+W.fog*.052;
- renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.25*W.day+.38*W.night+.1*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one
+ renderer.toneMappingExposure=(mixN('exp')+W.flash*.5)*styleExp()*(1-cv*(.05*W.day+.12*W.night+.04*W.dusk)-.05*s*(1-W.night));   // white ground needs less exposure, most of all under the night's boosted one
  glowMat.emissiveIntensity=mixN('glow')*1.7;ffMat.opacity=mixN('glow')*(1-W.rain)*(1-W.snow)*(1-cv)*.95;
  if(bloom){bloom.strength=.32+W.night*.42;bloom.threshold=.88-W.night*.2;}
  boltLight.intensity=Math.max(0,boltLight.intensity-dt*200);

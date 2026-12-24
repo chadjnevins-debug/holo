@@ -4,11 +4,11 @@ function decide(){
  KS.nextAuto=T+Rn(14,28);
  const n=S.needs,night=W.night>.6,wet=W.rain>.5||W.snow>.5;
  const foe=OBJ.list.find(o=>o.hostile&&o.alive);if(foe){startFight(foe);return;}
- if(KS.sleeping){const rr=routine();if(n.energy>97||(rr.ph!=='night'&&n.energy>55)||(!night&&rr.ph!=='night'&&n.energy>70)){KS.sleeping=false;Q(A.base('stand'),A.g('shrug',1.4));setEmotion('sleepy',1,40);}return;}
+ if(KS.sleeping){const rr=routine();if((n.energy>97&&rr.ph!=='night')||(rr.ph!=='night'&&n.energy>55)||(!night&&rr.ph!=='night'&&n.energy>70)){KS.sleeping=false;Q(A.base('stand'),A.g('shrug',1.4));setEmotion('sleepy',1,40);}return;}
  const ap=apples.find(a=>a.rest&&!a.claimed);if(ap&&n.hunger<90){claimApple(ap);return;}
  const food=OBJ.list.find(o=>o.spec.edible&&o.alive&&!o.claimed);if(food&&n.hunger<70){useObject(food,'eat');return;}
- if(wet&&KS.loc!=='oak'){Q(...sitBench());cannedThought('rain');return;}
- if(eveWaiting()&&(night||routine().ph==='night')&&n.energy>12){if(KS.base!=='sit')Q(A.base('sit'));KS.nextAuto=T+40;if(Math.random()<.35&&chatterOK())think('🌙',pick(['I\'m still waiting for your answer.','I can\'t sleep until you answer me.','…Are you going to answer?']));return;}
+ if(W.rain>.5&&KS.loc!=='oak'){try{if(jhShelter())return;}catch(e){}Q(...sitBench());cannedThought('rain');return;}   // rain sends him under a roof: his own, if he has one. Falling snow does not: it snows all winter, and he sat under the oak all winter
+ if(eveHold()&&(night||routine().ph==='night')&&n.energy>12){if(KS.base!=='sit')Q(A.base('sit'));KS.nextAuto=T+40;if(Math.random()<.35&&chatterOK())think('🌙',pick(['I\'m still waiting for your answer.','I can\'t sleep until you answer me.','…Are you going to answer?']));return;}
  if(n.energy<20||(night&&n.energy<50&&Math.random()<.5)){doAct('sleep');return;}
  {const rr=routine();const wired=/anxious|overwhelmed|excited|angry|hateful/.test(emotion().name);if(rr.ph==='night'&&(!wet||KS.loc==='oak')&&Math.random()<(wired?.3:.8)){doAct('sleep');return;}}
  if(n.social<35&&T-lastUser>50){const p=OBJ.list.find(o=>o.person&&o.alive&&!o.hostile);if(p&&Math.random()<.6){useObject(p,'talk');return;}if(Math.random()<.5){attend(15);Q(...toStand(),A.g('wave'));cannedThought('lonely');return;}}

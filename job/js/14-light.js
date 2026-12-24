@@ -59,7 +59,7 @@ function ltShadow(){const cam=sun.shadow.camera,t=controls.target,jp=KS.pos,dist
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);if(!LT.on)return r;try{const day=W.day,dk=W.dusk,ng=W.night,gray=Math.max(W.rain,W.fog*.7,W.snow);
    LT.v[0]=(T*(W.storm?2.2:1))%5000;LT.v[1]=(.42*day+.3*dk+.14*ng)*(1-gray*.85)*(W.weather==='clear'?1:.7);LT.v[2]=1.15*day+1.3*dk+.9*ng;LT.v[3]=.5*day+.35*dk+.05*ng;if(SNW.k>0)LT.v[3]*=1-SNW.k*.4;
    const c=SU.uSunColor.value;LT.s[0]=.55+.45*Math.min(1,c.r);LT.s[1]=.42+.52*Math.min(1,c.g);LT.s[2]=.3+.55*Math.min(1,c.b);LT.s[3]=(.5*day+.75*dk)*(1-gray);
-   if(SNW.k>0){renderer.toneMappingExposure*=1-SNW.k*.17*day;LT.v[1]*=1-SNW.k*.35;hemi.intensity*=1-SNW.k*.12;}   // bright ground: keep the shape of the drifts
+   if(SNW.k>0){renderer.toneMappingExposure*=1-SNW.k*.04*day;LT.v[1]*=1-SNW.k*.2;hemi.intensity*=1-SNW.k*.12;}   // bright ground: keep the shape of the drifts
    if(!CAVE.on&&!DRM.on)ltShadow();ltBlobs();}catch(e){if(!LT.bad){LT.bad=1;softErr('light',e);}}return r;};}
 /* ---- a soft dark patch under everyone the sun's shadow does not reach (far off, or in a crowd): one drawing for all of them ---- */
 function ltBlobs(){if(++LT.n%3)return;let m=LT.blob;if(!m){const g=new THREE.CircleGeometry(1,18);g.rotateX(-Math.PI/2);const mt=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,uniforms:{k:{value:.4}},

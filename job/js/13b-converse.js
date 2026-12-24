@@ -70,7 +70,7 @@ function cvOwn(o){const s=o.spec,F=[],now=NOW(),nm=s.name,add=(k,w,x,d)=>F.push(
  return F;}
 /* Job can be stopped for a word in the middle of most things: not when he carries something, fights, sails, is on his way to bed or in the thick of a story */
 function cvJobFree(){if(KS.mode!=='normal'||KS.sleeping||KS.riding||KS.swimming||KS.convo||KS.base==='lie'||KS.inCave||KS.carry||KS.bundle||KS.practice||KS.fight||KS.thinking||S.dead)return false;if(!KS.cur&&!KS.queue.length)return true;
- if(KS.queue.some(a=>a.t==='base'&&a.v==='lie')||KS.cur&&KS.cur.t==='base'&&KS.cur.v==='lie')return false;try{if(ROM.busy||eveWaiting()||BCH.trip||BCH.boats.some(b=>b.job)||(WLD.E&&!WLD.E.opt.mini))return false;}catch(e){}return true;}
+ if(KS.queue.some(a=>a.t==='base'&&a.v==='lie')||KS.cur&&KS.cur.t==='base'&&KS.cur.v==='lie')return false;try{if(ROM.busy||eveHold()||BCH.trip||BCH.boats.some(b=>b.job)||(WLD.E&&!WLD.E.opt.mini))return false;}catch(e){}return true;}
 /* while somebody is talking with him he does not walk off; what he was doing goes on afterwards */
 {const _pq=processQueue;processQueue=function(){const c=CONV.on||CONV.plan;if(c&&!c.hold&&(c.b==='job'||c.a==='job')&&KS.mode==='normal'&&!KS.riding&&!KS.sleeping&&(c===CONV.on||c.met||cvDist(c.a,c.b)<6)){if(!KS.cur&&KS.queue.length)return;if(KS.cur&&KS.cur.t==='walk'){KS.walking=false;KS.run=false;KS.spdCur=0;return;}}return _pq.apply(this,arguments);};}
 const cvAbed=p=>!!(p.life&&p.life.act==='sleep'&&p.life.stage==='do'&&p.alive&&!p.held&&!p.air&&!p.__ev&&!p.__story&&!p.carried&&!p.talking&&!(p.dying>0)&&!isBaby(p)&&p.g.visible!==false);
@@ -135,6 +135,7 @@ function cvPlanTick(){const p=CONV.plan;if(!p)return;if(!cvReady()||(p.bed?!cvAb
  if(!p.met){const d=cvDist(p.a,p.b);if(d<1.5||(d<2.4&&!p.a.moving))p.met=true;}if(p.met&&p.a.life&&!p.bed){p.a.life.until=Math.max(p.a.life.until||0,T+3);}
  const age=RT-p.t;if(!p.met&&age>15&&cvDist(p.a,p.b)<4.5){p.met=true;p.a.target=null;}if(!p.met){if(p.a.run&&cvDist(p.a,p.b)<4)p.a.run=false;if(age>26){CONV.log.push([Math.round(RT),'apart',+cvDist(p.a,p.b).toFixed(1)]);cvClear();CONV.next=RT+8;}else if(p.go&&!p.a.target&&!p.a.moving){const B=cvP(p.b),A=cvP(p.a),n=Math.hypot(A.x-B.x,A.z-B.z)||1;p.a.life.stage='go';npcGo(p.a,B.x+(A.x-B.x)/n*1.15,B.z+(A.z-B.z)/n*1.15);}return;}
  if(!p.lines&&(!p.wr||age>16)){p.lines=cvCompose(p.a,p.b,p.f);if(!p.lines){const o=cvOther(p.a,p.b,p.f.key);if(o){p.f=o.f;p.lines=o.lines;}}if(!p.lines){cvClear();CONV.next=RT+15;return;}}
+ if(p.lines&&age<16&&VOICE.on&&!VOICE.tts&&VOX.X.state==='loading'&&!voxHold()&&!(cvJ(p.a)||voxFind(voxKey(p.a)))){if(p.met)return;}   // their voices were put away in a quiet spell and are on the way: the talk begins when they can be heard
  if(p.lines&&!cvVoice()&&!(CAP&&CAP.on)){CONV.plan=null;cvStart(p);}}
 function cvOther(a,b,not){const L=cvFacts().concat(cvOwn(a)).filter(f=>f.key!==not).map(f=>[cvScore(f,a,b),f]).filter(x=>x[0]>=24).sort((p,q)=>q[0]-p[0]).slice(0,10);for(const [,f] of L){const lines=cvCompose(a,b,f);if(lines)return {f,lines};}return null;}
 function cvFreeNow(p){if(cvJ(p))return KS.mode==='normal'&&!KS.sleeping&&!KS.convo;return !!(p.alive&&p.life&&!p.held&&!p.air&&!(p.downT>0)&&!(p.dying>0)&&!p.__ev&&!p.carried&&!p.talking&&!(p.life.act==='sleep'&&p.life.stage==='do')&&!lwIn(p));}
