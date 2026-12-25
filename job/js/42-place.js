@@ -42,7 +42,15 @@ function qbStart(k){const K=BK[k];if(!K)return false;const c=bldCtx(),why=qbMay(
  // where the eye rests; if it cannot stand there, the nearest ground where it can; and if there is none in sight, the place the village itself would choose
  let x=t.x,z=t.z;const p=qbNear(k,x,z,QB.rot,44,4);if(p){x=p[0];z=p[1];}
  else{let at=null;try{at=bldFindSite(k);}catch(e){at=null;}if(at&&qbClear(k,at.x,at.z,at.rot)){x=at.x;z=at.z;QB.rot=at.rot;try{setFreecam(true);t.set(x,gY(x,z)+1,z);controls.r=Math.max(controls.r,Math.min(60,Math.max(K.w,K.d)*2.2));FREECAM.pv.set(0,0,0);}catch(e){}}}
- qbGhostOn(K);QB.first=1;qbAim(x,z);qbBar().classList.add('show');try{setArmed('bplace');}catch(e){}return true;}
+ qbGhostOn(K);QB.first=1;qbAim(x,z);
+ // the plate has to be in sight: the nearest free ground can lie a little way off, and a large plate can be wider than the view. Then look at it
+ try{if(!qbSeen(K)){setFreecam(true);t.set(QB.x,gY(QB.x,QB.z)+1,QB.z);controls.r=Math.max(controls.r,Math.min(60,Math.hypot(K.w,K.d)*1.75));FREECAM.pv.set(0,0,0);}}catch(e){}
+ qbBar().classList.add('show');try{setArmed('bplace');}catch(e){}return true;}
+/* is the whole plate on the screen, clear of the bar at the bottom? */
+function qbSeen(K){const W=innerWidth,H=innerHeight,c=Math.cos(QB.rot),s=Math.sin(QB.rot),v=qbSeen.v||(qbSeen.v=new THREE.Vector3());camera.updateMatrixWorld(true);
+ for(const [a,b] of [[0,0],[-1,-1],[1,-1],[1,1],[-1,1]]){const lx=a*K.w/2,lz=b*K.d/2,x=QB.x+lx*c+lz*s,z=QB.z-lx*s+lz*c;v.set(x,gY(x,z),z).project(camera);
+  const px=(v.x+1)/2*W,py=(1-v.y)/2*H;if(!(v.z<1)||px<0||px>W||py<40||py>H-120)return false;}
+ return true;}
 function qbDone(){const k=QB.k;if(!k||!QB.ok)return false;const why=qbMay(k,bldCtx());if(why){try{toast('🏗️ '+why);}catch(e){}qbEnd();return false;}
  if(!qbClear(k,QB.x,QB.z,QB.rot)){QB.first=0;qbAim(QB.x,QB.z);return false;}   // the ground may have changed while the plate lay there
  const x=QB.x,z=QB.z,rot=QB.rot;qbEnd();let B=null;try{B=qbBuild(k,x,z,rot);}catch(e){softErr('place',e);}return !!B;}
@@ -60,9 +68,10 @@ function qbBuild(k,x,z,rot){const K=BK[k],m=bldMem();if(!K)return null;let fn=''
  saveSoon();return B;}
 // its card says whose work it was
 function qbMine(B){const q=bldMem().qb;return !!(B&&Array.isArray(q)&&q.includes(B.id));}
-{const _bi=bldInfo;bldInfo=function(B){const r=_bi.apply(this,arguments);try{if(r&&B&&B.stage>=5&&qbMine(B))r.s='Set down by your hand';}catch(e){}return r;};}
+function qbFin(B){const q=bldMem().qf;return !!(B&&Array.isArray(q)&&q.includes(B.id));}   // the village began it, your hand finished it
+{const _bi=bldInfo;bldInfo=function(B){const r=_bi.apply(this,arguments);try{if(r&&B&&B.stage>=5){if(qbMine(B))r.s='Set down by your hand';else if(qbFin(B))r.s='Begun by the village, finished by your hand';}}catch(e){}return r;};}
 function qbFinish(B){if(!B||!BLD.byId.has(B.id)||B.stage>=5)return false;if(B.stage<3)qbOut(B,true);QB.now=2;try{bldAdvance(B,B.need+1);}catch(e){softErr('finish now',e);}finally{QB.now=0;}
- QB.n++;BLD.log.push(['finish',B.k,B.id]);saveSoon();return B.stage>=5;}
+ QB.n++;BLD.log.push(['finish',B.k,B.id]);try{const m=bldMem();if(B.stage>=5&&!qbMine(B)){if(!Array.isArray(m.qf))m.qf=[];m.qf.push(B.id);if(m.qf.length>4000)m.qf.splice(0,m.qf.length-4000);}}catch(e){}saveSoon();return B.stage>=5;}
 
 /* ---------- what is said about it: the village did not build this, and nobody should say it did ---------- */
 function qbSay(t){const w=QB.now;if(!w||typeof t!=='string'||!t)return t;
@@ -107,7 +116,7 @@ function qbSheet(){const d=document.getElementById('bldPick');if(!d)return;const
 function qbUp(o){const l=o&&o.life;if(!l||l.act!=='sleep'||l.stage!=='do'||isBaby(o)||o.held||o.air||o.carried||o.__ev||o.__pair||o.__story)return false;o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;mvIdle(o);return true;}
 function qbToBed(B){let n=0;if(!B||B.stage<5)return n;for(const o of bldResidents(B)){const h=o.spec.home;if(!h||Math.hypot(o.g.position.x-h.x,o.g.position.z-h.z)<1.6)continue;if(qbUp(o))n++;}return n;}
 {const _bf=bldFinish;bldFinish=function(B){const r=_bf.apply(this,arguments);try{qbToBed(B);}catch(e){softErr('to bed',e);}return r;};}
-{const _bt=bldTear;bldTear=function(B){let R=[];try{R=B&&B.stage>=5?bldResidents(B):[];}catch(e){}const id=B&&B.id;const r=_bt.apply(this,arguments);try{for(const o of R)qbUp(o);const q=bldMem().qb;if(Array.isArray(q)&&id&&!BLD.byId.has(id)){const i=q.indexOf(id);if(i>=0)q.splice(i,1);}}catch(e){softErr('torn down',e);}return r;};}
+{const _bt=bldTear;bldTear=function(B){let R=[];try{R=B&&B.stage>=5?bldResidents(B):[];}catch(e){}const id=B&&B.id;const r=_bt.apply(this,arguments);try{for(const o of R)qbUp(o);if(id&&!BLD.byId.has(id))for(const q of [bldMem().qb,bldMem().qf]){if(!Array.isArray(q))continue;const i=q.indexOf(id);if(i>=0)q.splice(i,1);}}catch(e){softErr('torn down',e);}return r;};}
 /* the plate goes away with the world it lay on */
 {const _vt=vlLifeTick;vlLifeTick=function(dt){_vt.apply(this,arguments);try{if(QB.k&&!BK[QB.k])qbEnd();}catch(e){}};}
 
