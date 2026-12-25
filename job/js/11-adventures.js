@@ -89,14 +89,14 @@ function npcStart(o){npcStart0(o);const l=o.life,s=o.spec,p=o.g.position;l.haul=
  switch(l.act){
   case 'nap':{l.label='napping at home';const d=npcDoor(o);npcGo(o,d.x+Rn(-.3,.3),d.z+Rn(-.3,.3));break;}
   case 'wash':{l.label='washing up at the pond';const a=Math.atan2(p.x-POND.pos.x,p.z-POND.pos.z)+Rn(-.5,.5),r=(POND.rEff||POND.r)+.5;npcGo(o,POND.pos.x+Math.sin(a)*r,POND.pos.z+Math.cos(a)*r);break;}
-  case 'stroll':{const cand=people().filter(q=>q!==o&&q.life&&!q.held&&!q.air&&q.spec.role!=='baby'&&q.life.act!=='sleep'&&q.life.act!=='nap'&&q.life.act!=='follow'&&q.life.act!=='stroll'&&(q.life.stage==='idle'||['wander','home','rest','explore'].includes(q.life.act))&&!q.seated&&bondOf(o,q)>-10&&Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<WR*.6);
+  case 'stroll':{const cand=people().filter(q=>q!==o&&q.life&&!q.held&&!q.air&&q.spec.role!=='baby'&&q.life.act!=='sleep'&&q.life.act!=='nap'&&q.life.act!=='follow'&&q.life.act!=='stroll'&&(q.life.stage==='idle'||['wander','home','rest','explore'].includes(q.life.act))&&!q.seated&&bondOf(o,q)>-10&&Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<vilR()*.6);
    const f=cand.length?pickFriend(o,cand):null;if(!f){l.act='wander';l.label='wandering';break;}
-   const [a,b]=diskPointR(5,Math.max(8,WR*.55));l.with=f;l.label='going for a walk with '+(f.spec.name||'a friend');npcGo(o,a,b);o.run=false;
+   const [a,b]=diskPointR(5,Math.max(8,vilR()*.55),LBIG);l.with=f;l.label='going for a walk with '+(f.spec.name||'a friend');npcGo(o,a,b);o.run=false;
    npcLeave(f);if(f.seated)f.seated=false;const fl=f.life;fl.act='follow';fl.lead=o;fl.stage='go';fl.label='going for a walk with '+(s.name||'a friend');fl.until=T+90;fl.ft=0;f.run=false;
    if(Math.random()<.5)setTimeout(()=>{if(o.alive)npcSay(o,pick(['Walk with me?','Come on, let\'s get out of here a bit.','Got a minute? Walk with me.']),2.6);},400);
    l.until=T+90;break;}
   case 'work':{
-   if(s.role==='woodcutter'&&Math.random()<.5){l.sub='fell';l.label='felling a tree in the woods';const [a,b]=diskPointR(Math.min(14,WR*.4),WR*.7);npcGo(o,a,b);}
+   if(s.role==='woodcutter'&&Math.random()<.5){l.sub='fell';l.label='felling a tree in the woods';const [a,b]=diskPointR(Math.min(14,vilR()*.4),vilR()*.7,LBIG);npcGo(o,a,b);}
    else if(s.role==='gardener'&&Math.random()<.5){l.act='fetch';const [wx,wz,wp]=waterSpot(o);l.wp=wp;l.label=TOWNG.well?'drawing water at the well':'fetching water from the pond';npcGo(o,wx,wz);propOn(o.handR,'bucket',o);}
    else if(s.role==='forager'){l.label=pick(['gathering berries','foraging for mushrooms','picking wild greens']);propOn(o.handR,'basket',o);}
    else if(s.role==='builder'){propOn(o.handR,'plank',o);l.label='carrying planks to the building site';}

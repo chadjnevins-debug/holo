@@ -42,7 +42,7 @@ function homeClash(x,z,me,all){const no=k=>k;const r=Math.hypot(x,z);if(r>WR-3.6
 function homeSteep(x,z){const y=gY(x,z);let m=0;for(let i=0;i<6;i++){const a=i/6*TAU;m=Math.max(m,Math.abs(gY(x+Math.sin(a)*1.5,z+Math.cos(a)*1.5)-y));}return m>.55;}
 /* the nearest place with room, from here outwards */
 function homeFind(x0,z0,me,all,max){for(let i=0;i<(max||900);i++){const a=i*2.39996+x0,r=.95*Math.sqrt(i),x=x0+Math.sin(a)*r,z=z0+Math.cos(a)*r;if(!homeClash(x,z,me,all)&&!homeSteep(x,z))return {x:+x.toFixed(2),z:+z.toFixed(2)};}return null;}
-{const _hs=homeSpot;homeSpot=function(o){if(o.spec.homePin)delete o.spec.homePin;try{if(BLD.ready){let x,z;const kin=homeKin(o);if(kin){x=kin.x;z=kin.z;}else{const a=(hashStr((o.spec.name||'')+'home3'+o.id)%6283)/1000,r=WR*Rn(.24,.62);x=Math.sin(a)*r;z=Math.cos(a)*r;}const all=new Map(HOMES);for(const q of homeOwners())if(q!==o)all.set(q.id,{owner:q,pos:q.spec.home});const s=homeFind(x,z,o,all);if(s)return s;}}catch(e){softErr('home spot',e);}return _hs(o);};}
+{const _hs=homeSpot;homeSpot=function(o){if(o.spec.homePin)delete o.spec.homePin;try{if(BLD.ready){let x,z;const kin=homeKin(o);if(kin){x=kin.x;z=kin.z;}else{const a=(hashStr((o.spec.name||'')+'home3'+o.id)%6283)/1000,r=vilR()*Rn(.24,.62);x=Math.sin(a)*r;z=Math.cos(a)*r;}const all=new Map(HOMES);for(const q of homeOwners())if(q!==o)all.set(q.id,{owner:q,pos:q.spec.home});const s=homeFind(x,z,o,all);if(s)return s;}}catch(e){softErr('home spot',e);}return _hs(o);};}
 /* somebody new to a home of their own likes to live near the ones they come from */
 function homeKin(o){try{const n=famParents(o),q=people().find(p=>p!==o&&p.spec.home&&(n.includes(p.spec.name)||(o.spec.fam&&p.spec.fam===o.spec.fam)));return q?q.spec.home:null;}catch(e){return null;}}
 

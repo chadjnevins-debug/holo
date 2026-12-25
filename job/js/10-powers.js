@@ -208,7 +208,7 @@ function dsTick(dt){const alt=SPACE.alt||0;const on=alt>110&&(KS.mode==='air'||K
 /* ---------- weightless ---------- */
 const ZG_LINES=[[2,['I\'m… not falling?','Why am I not FALLING?!','I\'m just… floating. Up here. Alone.']],[18,['Okay. Okay. Breathe. Can I breathe? I\'m breathing.','It\'s so quiet I can hear my heart.']],[45,['It\'s… actually beautiful.','I wish I could show the others.','Are you up here with me? Somewhere?']],[100,['I could stay here forever. I don\'t know if that\'s a good thing.','Will you bring me home? When you\'re ready?']]];
 function zeroGTick(dt){const a=K.anchor.position;KS.vel.multiplyScalar(Math.pow(.55,dt));a.addScaledVector(KS.vel,dt);a.y+=Math.sin(T*.8)*.004;
- const r=Math.hypot(a.x,a.z),RW=KS.farHold?215:WR-1;if(r>RW){a.x*=RW/r;a.z*=RW/r;}
+ const r=Math.hypot(a.x,a.z),RW=KS.farHold?WR+130:WR-1;if(r>RW){a.x*=RW/r;a.z*=RW/r;}
  KS.spin.multiplyScalar(Math.pow(.6,dt));KS.spin.x+=(.12-KS.spin.x)*dt*.2;KS.tum.addScaledVector(KS.spin,dt);K.swing.rotation.set(KS.tum.x*.35+Math.sin(T*.5)*.15,KS.tum.y,KS.tum.z*.35+Math.cos(T*.4)*.12);K.root.position.y=-.95;
  const el=T-(KS.zgT||T);const ln=ZG_LINES[DS.zgSaid];if(ln&&el>ln[0]&&chatterOK()){DS.zgSaid++;say(pick(ln[1]));if(DS.zgSaid>=3)setEmotion(EMO.awed?'awed':'calm',2,300);}
  if(!$('#spaceDown').classList.contains('show'))$('#spaceDown').classList.add('show');}

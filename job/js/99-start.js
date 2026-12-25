@@ -23,7 +23,11 @@ async function boot(){
  if(CH.sitPelvis)setBenchHeightTo(CH.sitPelvis-.07);
  loadScenery().catch(e=>console.warn(e));addGrade();
  const cl=await memP;loaderBar.style.width='93%';
- try{if(!!(mem.hero&&mem.hero.fem)!==!!CH.fem&&!sessionStorage.getItem('job.heroFix')){sessionStorage.setItem('job.heroFix','1');location.reload();return;}sessionStorage.removeItem('job.heroFix');}catch(e){}try{$('#kname').textContent=heirName();}catch(e){}
+ try{if(!!(mem.hero&&mem.hero.fem)!==!!CH.fem&&!sessionStorage.getItem('job.heroFix')){sessionStorage.setItem('job.heroFix','1');location.reload();return;}sessionStorage.removeItem('job.heroFix');}catch(e){}
+ /* a village that has spread out onto the largest land is only ever opened there: on a smaller land its far homes would be moved and its far buildings left out in the wild.
+    Looked at before anything of the save is put back or changed */
+ try{if(!LBIG&&landFar()>LAND_SIZES.vast-1.5&&!sessionStorage.getItem('job.landFix')){sessionStorage.setItem('job.landFix','1');localStorage.setItem('job.land','gigantic');localStorage.setItem('job.land.g1','1');location.reload();return;}sessionStorage.removeItem('job.landFix');}catch(e){}
+ try{$('#kname').textContent=heirName();}catch(e){}
  S.needs.hunger=S.needs.hunger??85;S.needs.thirst=S.needs.thirst??90;
  if(mem.needs){if(typeof mem.needs.hunger==='number')S.needs.hunger=mem.needs.hunger;if(typeof mem.needs.thirst==='number')S.needs.thirst=mem.needs.thirst;}
  setArmorVisibleInstant(mem.armor!==false);

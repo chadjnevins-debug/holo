@@ -6,11 +6,11 @@
      snow is in a little (one fixed colour showed as black specks at night).
    - and the light: the snow is no longer so bright that everything else had to be dimmed for it. It is a warm white in the sun and blue in the shade, a pale moonlit grey at night.
    Nothing of it is saved; the ways are trodden again within minutes of opening the game. */
-const TRK={thin:98,n:512,R:96,d:null,tex:null,dirty:0,upT:0,row:0,pi:0,seed:0,on:0,N:MOBILE?2400:3600,i:0,lo:-1,hi:-1,pend:0,acc:0,g:null,m:null,aP:null,aB:null,add:0,bad:0,
+const TRK={thin:98,n:LBIG?1024:512,R:LBIG?WR+11:96,nn:LBIG?512:256,d:null,tex:null,dirty:0,upT:0,row:0,pi:0,seed:0,on:0,N:MOBILE?2400:3600,i:0,lo:-1,hi:-1,pend:0,acc:0,g:null,m:null,aP:null,aB:null,add:0,bad:0,
  fall:.3,day:{a:[.31,.305,.29],b:[.14,.18,.28]},dusk:{a:[.43,.39,.33],b:[.25,.24,.27]},night:{a:[.28,.25,.2],b:[.16,.155,.155]},nightC:{a:[.3,.265,.19],b:[.172,.165,.147]}};   // the snow's own colour by hour: lit (a) and in the hollows (b). The night's light is very blue already: a blue snow under it came out as blue paint, so at night the snow itself is a warm grey (nightC: a clear, moonlit night, bluer still)
 /* where the snow lies thin: soft patches a few steps across, worked out once for the whole land (the ground reads it with the same place it reads the trails with) */
-(function(){const n=256,d=new Uint8Array(n*n),k=2*TRK.R/n;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)*k-TRK.R,z=(j+.5)*k-TRK.R;d[j*n+i]=Math.round(255*clamp(vn(x*.13+11,z*.13+4)*.62+vn(x*.41+2,z*.41+17)*.38,0,1));}
- const t=new THREE.DataTexture(d,n,n,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.unpackAlignment=1;t.needsUpdate=true;SNW.uN.value=t;TRK.noise=d;})();
+(function(){const n=TRK.nn,d=new Uint8Array(n*n),k=2*TRK.R/n;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)*k-TRK.R,z=(j+.5)*k-TRK.R;d[j*n+i]=Math.round(255*clamp(vn(x*.13+11,z*.13+4)*.62+vn(x*.41+2,z*.41+17)*.38,0,1));}
+ const t=new THREE.DataTexture(d,n,n,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.unpackAlignment=1;t.needsUpdate=true;SNW.uN.value=t;TRK.noise=d;SNW.uTs.value.x=1/(2*TRK.R);})();
 function trkInit(){const n=TRK.n;TRK.d=new Uint8Array(n*n);const t=TRK.tex=new THREE.DataTexture(TRK.d,n,n,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.unpackAlignment=1;t.needsUpdate=true;
  SNW.uTr.value=t;SNW.uTs.value.set(1/(2*TRK.R),1,0,0);
  // the footprints: one drawing; every print is a place, a heading, a size and the moment it was made
@@ -26,7 +26,7 @@ void main(){float r=length(vU);float a=(1.-smoothstep(.45,1.,r))*vA*uOp;if(a<.01
 function trkStamp(x,z,a,to){const n=TRK.n,k=n/(2*TRK.R),fx=(x+TRK.R)*k-.5,fz=(z+TRK.R)*k-.5,ix=Math.floor(fx),iz=Math.floor(fz);if(ix<0||iz<0||ix>=n-1||iz>=n-1)return;
  const ux=fx-ix,uz=fz-iz,d=to||TRK.d,i=iz*n+ix;d[i]=Math.min(255,d[i]+a*(1-ux)*(1-uz));d[i+1]=Math.min(255,d[i+1]+a*ux*(1-uz));d[i+n]=Math.min(255,d[i+n]+a*(1-ux)*uz);d[i+n+1]=Math.min(255,d[i+n+1]+a*ux*uz);TRK.dirty=1;}
 function trkAt(x,z){const n=TRK.n,k=n/(2*TRK.R),ix=Math.round((x+TRK.R)*k-.5),iz=Math.round((z+TRK.R)*k-.5);return ix<0||iz<0||ix>=n||iz>=n?0:TRK.d[iz*n+ix];}
-function trkThin(x,z){const n=256,k=n/(2*TRK.R),ix=Math.round((x+TRK.R)*k-.5),iz=Math.round((z+TRK.R)*k-.5);return ix<0||iz<0||ix>=n||iz>=n?255:TRK.noise[iz*n+ix];}   // (under TRK.thin the frosted grass shows more than the snow, and grass takes no print; on a trodden way the snow is packed, and single prints would only be a rash of dots)
+function trkThin(x,z){const n=TRK.nn,k=n/(2*TRK.R),ix=Math.round((x+TRK.R)*k-.5),iz=Math.round((z+TRK.R)*k-.5);return ix<0||iz<0||ix>=n||iz>=n?255:TRK.noise[iz*n+ix];}   // (under TRK.thin the frosted grass shows more than the snow, and grass takes no print; on a trodden way the snow is packed, and single prints would only be a rash of dots)
 function trkLine(x0,z0,x1,z1,a,bend,to){const L=Math.hypot(x1-x0,z1-z0),k=Math.max(1,Math.ceil(L/.3)),nx=-(z1-z0)/(L||1),nz=(x1-x0)/(L||1);for(let i=0;i<=k;i++){const t=i/k,b=Math.sin(t*Math.PI)*bend;trkStamp(x0+(x1-x0)*t+nx*b,z0+(z1-z0)*t+nz*b,a,to);}}
 /* the ways people use every day are always there, snowfall or not: from each house to the fire and to the nearest places of work. They are kept apart (TRK.base) as the least
    the map falls back to, and worked out again every few minutes, since houses are built and move */

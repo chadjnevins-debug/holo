@@ -299,7 +299,11 @@ function makeBundle(kind){const g=new THREE.Group();
 function holdBundle(kind){dropBundle(true);const b=makeBundle(kind);const sp=CH.bones.spine_03;sp.updateWorldMatrix(true,false);const p=new THREE.Vector3();sp.getWorldPosition(p);
  const cq=charQuat();p.add(new THREE.Vector3(0,-.22,.3).applyQuaternion(cq));b.position.copy(p);b.quaternion.copy(cq);scene.add(b);sp.attach(b);KS.bundle=b;sfx('thud',.25);}
 function dropBundle(silent){const b=KS.bundle;KS.bundle=null;if(!b)return;const w=new THREE.Vector3();b.getWorldPosition(w);scene.attach(b);if(!silent){b.position.y=gY(w.x,w.z)+.06;dust(new THREE.Vector3(w.x,gY(w.x,w.z),w.z),6);sfx('thud',.4);setTimeout(()=>{if(b.parent)b.parent.remove(b);},2600);}else if(b.parent)b.parent.remove(b);}
-function gatherPoint(from){const a=Math.atan2(from.x,from.z)+Rn(-.9,.9);const aSet=Math.atan2(SET.x,SET.z);let ang=a;if(Math.abs(wrapA(ang-aSet))<.6)ang+=1.2;return [Math.sin(ang)*(WR-1.5),Math.cos(ang)*(WR-1.5)];}
+function gatherPoint(from){
+ /* the largest land: the woods at the old edge are gone, and wood comes from a grove: the nearest (now and then the next nearest), at its edge on the side he comes from */
+ if(LBIG&&GROVES.length){const L=GROVES.map(g=>[Math.hypot(g.x-from.x,g.z-from.z),g]).sort((p,q)=>p[0]-q[0]),[d,g]=L[L.length>1&&Math.random()<.3?1:0];
+  if(d<150){const k=(g.R+1.6)/Math.max(d,.5),t=Rn(-.5,.5),dx=(from.x-g.x)*k,dz=(from.z-g.z)*k;return [g.x+dx*Math.cos(t)-dz*Math.sin(t),g.z+dx*Math.sin(t)+dz*Math.cos(t)];}}
+ const a=Math.atan2(from.x,from.z)+Rn(-.9,.9);const aSet=Math.atan2(SET.x,SET.z);let ang=a;if(Math.abs(wrapA(ang-aSet))<.6)ang+=1.2;const R=vilR()-1.5;return [Math.sin(ang)*R,Math.cos(ang)*R];}
 function buildSequence(what,onDone){const home=KS.pos.clone();const bx=home.x+Math.sin(KS.yaw)*1.4,bz=home.z+Math.cos(KS.yaw)*1.4;const stone=/stone|rock|well|wall|oven|forge|fire ?pit/i.test(what||'');
  const [gx,gz]=gatherPoint(home);let trips=/house|home|cabin|hut|cottage|boat|raft|bridge|shelter|barn|shed|tower|wall/i.test(what||'')?2:1;const seq=[...toStand()];
  for(let t=0;t<trips;t++){seq.push(A.walk(gx+Rn(-1,1),gz+Rn(-1,1),.3),A.anim('PickUp_Table',.85,{once:true,fade:.2}),A.fn(()=>holdBundle(stone?'stones':'logs')),A.walk(home.x+Rn(-.4,.4),home.z+Rn(-.4,.4),.3),A.fn(()=>{facePoint(new THREE.Vector3(bx,0,bz));dropBundle(false);}),A.wait(.4));}
@@ -379,5 +383,5 @@ function doAct(n,arg){
   case 'pick_flowers':{const [x,z]=diskPointR(1,7);Q(...toStand(),A.walk(x,z),A.base('kneel'),A.wait(4),A.fn(()=>{S.needs.fun=Math.min(100,S.needs.fun+5);}),A.base('stand'),A.fn(faceCamera));break;}
  }
 }
-function diskPointR(r0,r1){if(r1>=10)r1=r1*WR/15;for(let k=0;k<20;k++){const u=Math.random();const r=Math.sqrt(r0*r0+u*(r1*r1-r0*r0));const a=Math.random()*TAU;const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)>POND.r+.6&&Math.hypot(x-OAK.x,z-OAK.z)>1)return [x,z];}return [0,1];}
+function diskPointR(r0,r1,m){if(r1>=10&&!m)r1=r1*vilR()/15;for(let k=0;k<20;k++){const u=Math.random();const r=Math.sqrt(r0*r0+u*(r1*r1-r0*r0));const a=Math.random()*TAU;const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)>POND.r+.6&&Math.hypot(x-OAK.x,z-OAK.z)>1)return [x,z];}return [0,1];}
 

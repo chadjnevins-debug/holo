@@ -178,7 +178,7 @@ const HOMES=new Map();
 const TENT_COLS=['#b89a6e','#8c7a52','#7d5a46','#6f7a5a','#a8865c','#8a6f5e','#9a8f7a','#6d6255'];
 function npcDoor(o){const h=o.spec.home;if(!h)return {x:o.g.position.x,z:o.g.position.z};if(o.spec.homeShared)return {x:h.x,z:h.z};const r=Math.hypot(h.x,h.z)||1;return {x:h.x-h.x/r*1.45,z:h.z-h.z/r*1.45};}
 function homeSpot(o){const others=people().filter(q=>q!==o&&q.spec.homeV===2&&q.spec.home&&!q.spec.homeShared).map(q=>q.spec.home);const h0=hashStr((o.spec.name||'')+'home2'+o.id);
- for(let t=0;t<80;t++){const h=hashStr(h0+':'+t);const a=(h%6283)/1000,u=((h>>>13)%1000)/1000;const r=WR*(.3+.6*Math.sqrt(u));const x=Math.sin(a)*r,z=Math.cos(a)*r;
+ for(let t=0;t<80;t++){const h=hashStr(h0+':'+t);const a=(h%6283)/1000,u=((h>>>13)%1000)/1000;const r=vilR()*(.3+.6*Math.sqrt(u));const x=Math.sin(a)*r,z=Math.cos(a)*r;
   if(Math.hypot(x-POND.pos.x,z-POND.pos.z)<POND.r+3.2)continue;if(Math.hypot(x-LAKE.pos.x,z-LAKE.pos.z)<LAKE.r+3.5)continue;if(Math.hypot(x-CAMP.pos.x,z-CAMP.pos.z)<6.5)continue;if(Math.hypot(x-CAMP.garden.x,z-CAMP.garden.z)<3.5)continue;if(Math.hypot(x-OAK.x,z-OAK.z)<3.2)continue;
   if(SHRINE.pos&&Math.hypot(x-SHRINE.pos.x,z-SHRINE.pos.z)<3.5)continue;if(others.some(p=>Math.hypot(p.x-x,p.z-z)<(t<40?6:3.5)))continue;
   if(OBJ.list.some(q=>q.alive&&!q.person&&q.move==='none'&&Math.hypot(q.g.position.x-x,q.g.position.z-z)<2.6))continue;
@@ -226,7 +226,7 @@ const PATHS={c:1.3,m:new Map(),mesh:null,n:0,max:900,pend:[],t:0,saveT:0,TH:30,d
 function pathsInit(){if(PATHS.mesh)return;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.55,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
  const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);const mat=new THREE.MeshLambertMaterial({color:LC('#6e5639'),map:new THREE.CanvasTexture(c),transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
  const m=new THREE.InstancedMesh(geo,mat,PATHS.max);m.count=0;m.receiveShadow=true;m.renderOrder=1;m.frustumCulled=false;m.userData.noGrass=1;scene.add(m);PATHS.mesh=m;
- try{const sv=JSON.parse(localStorage.getItem(SK('job.paths'))||'null');if(sv&&sv.wr===WR&&Array.isArray(sv.c))for(const [k,v] of sv.c){PATHS.m.set(k,{v,i:-1});}}catch(e){}
+ try{const sv=JSON.parse(localStorage.getItem(SK('job.paths'))||'null');if(sv&&(sv.wr===WR||(LBIG&&sv.wr===WC))&&Array.isArray(sv.c))for(const [k,v] of sv.c){PATHS.m.set(k,{v,i:-1});}}catch(e){}
  for(const [k,e] of PATHS.m)if(e.v>=PATHS.TH)pathShow(k,e);}
 function pathShow(k,e){if(PATHS.n>=PATHS.max)return;const [i,j]=k.split(',').map(Number);const h=hashStr(k);const x=i*PATHS.c+((h%100)/100-.5)*.5,z=j*PATHS.c+(((h>>>7)%100)/100-.5)*.5;
  e.i=PATHS.n++;e.x=x;e.z=z;pathSet(e);PATHS.mesh.count=PATHS.n;PATHS.pend.push([new THREE.Vector3(x,0,z),.75]);}
@@ -248,7 +248,7 @@ function bondWord(v){return v>=60?'close friends':v>=30?'friends':v>=8?'friendly
 function pickFriend(o,cands){if(!cands.length)return null;const w=cands.map(q=>Math.max(.15,1+bondOf(o,q)/25));let t=w.reduce((a,b)=>a+b,0),r=Math.random()*t;for(let i=0;i<cands.length;i++){r-=w[i];if(r<=0)return cands[i];}return cands[0];}
 function homeAnchor(o){const h=o.spec.home;return h?{x:h.x,z:h.z}:{x:o.g.position.x,z:o.g.position.z};}
 function nearHome(o,r0,r1){const h=homeAnchor(o);for(let t=0;t<12;t++){const a=Math.random()*TAU,r=Rn(r0,r1);const x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(Math.hypot(x,z)<WR-1&&Math.hypot(x-POND.pos.x,z-POND.pos.z)>POND.r+.6)return [x,z];}return [h.x*.95,h.z*.95];}
-function edgePoint(){for(let t=0;t<12;t++){const a=Math.random()*TAU,r=WR*Rn(.8,.94);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)>POND.r+1)return [x,z];}return [0,WR*.85];}
+function edgePoint(){for(let t=0;t<12;t++){const a=Math.random()*TAU,r=LBIG?Math.min(WR-6,vilR()*Rn(.9,1.06)):WR*Rn(.8,.94);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x-POND.pos.x,z-POND.pos.z)>POND.r+1)return [x,z];}return [0,vilR()*.85];}
 const EXPLORE_LABELS=['exploring the edge of the land','gathering berries out past the trees','hunting near the edge of the world','walking alone, far from camp','looking for herbs in the far meadow'];
 const EDGE_LINES=['The world just… ends out here. Like a wall nobody built.','Found berries. Not many.','It\'s so quiet out here.','Deer tracks. Fresh ones.','I could live out here, away from all of them.','Sometimes I wonder what\'s past the edge.'];
 const HOME_LINES=['Home sweet tent.','This roof leaks. Again.','Need to patch this canvas.','Finally, some quiet.','I should sweep… eh.'];

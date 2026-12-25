@@ -92,7 +92,7 @@ void main(){if(uEdge.z>.02&&vE>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;
 
 /* ---------- trees never stand between you and what you look at ----------
    A tree past the village edge that comes between the camera and the middle of the view turns to a fine sieve and lets you see through. */
-const CLR={u:{value:new THREE.Vector4(10,R0,1,0)}};
+const CLR={u:{value:new THREE.Vector4(10,RCORE,1,0)}};
 function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
  m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uClr=CLR.u;
   sh.vertexShader='uniform vec4 uClr;varying vec4 vClr;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -121,7 +121,23 @@ function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('
  const put=(g,L,wide)=>{const out=[];for(let k=0;k<4;k++){const S=L.filter(q=>(Math.floor((Math.atan2(q[0],q[2])-COAST.a+TAU*2)/TAU*4)%4)===k);if(!S.length)continue;   // four quarters: what is behind you is not drawn
    const g2=new THREE.BufferGeometry();for(const n in g.attributes)g2.setAttribute(n,g.attributes[n]);const im=new THREE.InstancedMesh(g2,mat,S.length),bx=new THREE.Box3();S.forEach((q,i)=>{dummy.position.set(q[0],q[1],q[2]);dummy.rotation.set(0,q[4],0);dummy.scale.set(q[3]*wide,q[3],q[3]*wide);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,new THREE.Color(1,1,1));bx.expandByPoint(dummy.position);});
    g2.boundingSphere=bx.getBoundingSphere(new THREE.Sphere());g2.boundingSphere.radius+=14;im.matrixAutoUpdate=false;im.userData.noGrass=1;im._L=S;scene.add(im);out.push(im);}return out;};
- LND.pines=put(pine,A,1);LND.leaves=put(leaf,B,1.12);LND.leavesN=put(leafN,BN,1.12);}
+ LND.pines=put(pine,A,1);LND.leaves=put(leaf,B,1.12);LND.leavesN=put(leafN,BN,1.12);
+ /* the groves of the largest land (01-core.js): the same two trees, with a trunk one can see from near by. Each grove is a drawing of its own, so only the groves in view are drawn,
+    and every tree in them is solid: nobody walks through one and nothing is built on one */
+ LND.grove=[];if(LBIG)try{grovesInit();
+  const pineG=mk((P,C)=>{for(const [y0,y1,r] of [[.13,.62,.27],[.38,1,.19]])for(let i=0;i<6;i++){const a=i/6*TAU,b=(i+1)/6*TAU,d=.5+y0*.3;tri(P,C,[Math.sin(a)*r,y0,Math.cos(a)*r],[Math.sin(b)*r,y0,Math.cos(b)*r],[0,y1,0],[d,d,d],[d,d,d],[1.1,1.1,1.1]);}});
+  pineG.computeVertexNormals();{const n=pineG.attributes.normal,p=pineG.attributes.position;for(let i=0;i<n.count;i++){const x=p.getX(i),z=p.getZ(i),l=Math.hypot(x,z);if(l>.01){const v=new THREE.Vector3(x/l,.45,z/l).normalize();n.setXYZ(i,v.x,v.y,v.z);}}}
+  const leafG=crown([[0,.66,0,.27,.31,1],[.2,.5,.08,.2,.2,0],[-.17,.52,-.12,.2,.21,0],[-.03,.45,.2,.18,.17,0]],true);for(const n of ['position','color','normal']){const a=leafG.attributes[n];leafG.setAttribute(n,new THREE.BufferAttribute(a.array.slice(0,(a.count-12)*3),3));}
+  // the trunks are a wood of their own: the leaves' colour follows the season and the frost, a trunk stays brown
+  const trunkG=mk((P,C)=>{const c=[1,1,1],r0=.036,r1=.017;for(let i=0;i<5;i++){const a=i/5*TAU,b=(i+1)/5*TAU,A0=[Math.sin(a)*r0,-.04,Math.cos(a)*r0],B0=[Math.sin(b)*r0,-.04,Math.cos(b)*r0],A1=[Math.sin(a)*r1,.5,Math.cos(a)*r1],B1=[Math.sin(b)*r1,.5,Math.cos(b)*r1];tri(P,C,A0,B0,B1,c,c,c);tri(P,C,A0,B1,A1,c,c,c);}});trunkG.computeVertexNormals();
+  const trunkM=clearMat(new THREE.MeshLambertMaterial({vertexColors:true,name:'GroveTrunk'})),TR=[];
+  for(const g of GROVES){const S=g.T.map(t=>{const pin=g.pine?t[3]<.82:t[3]<.1;return [t[0],heightAt(t[0],t[1])-.1,t[1],(pin?7.4:6.1)*(.7+t[2]*.55),t[4]*TAU,t[3],pin];});
+   for(const pin of [true,false]){const L=S.filter(q=>q[6]===pin);if(!L.length)continue;const G=pin?pineG:leafG,w=pin?1:1.12,g2=new THREE.BufferGeometry();for(const n in G.attributes)g2.setAttribute(n,G.attributes[n]);
+    const im=new THREE.InstancedMesh(g2,mat,L.length),bx=new THREE.Box3();L.forEach((q,i)=>{dummy.position.set(q[0],q[1],q[2]);dummy.rotation.set(0,q[4],0);dummy.scale.set(q[3]*w,q[3],q[3]*w);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,new THREE.Color(1,1,1));bx.expandByPoint(dummy.position);});
+    g2.boundingSphere=bx.getBoundingSphere(new THREE.Sphere());g2.boundingSphere.radius+=11;im.matrixAutoUpdate=false;im.userData.noGrass=1;im.castShadow=true;im._L=L;scene.add(im);LND.grove.push(im);(pin?LND.pines:LND.leavesN).push(im);}
+   for(const q of S){SCENCOL.push({x:q[0],z:q[2],r:.42,s:1,h:q[3],tree:1});TR.push(q);}}
+  if(TR.length){const im=new THREE.InstancedMesh(trunkG,trunkM,TR.length),c=new THREE.Color();TR.forEach((q,i)=>{dummy.position.set(q[0],q[1],q[2]);dummy.rotation.set(0,q[4],0);dummy.scale.set(q[3],q[3]*(q[6]?.62:1),q[3]);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);const k=.82+.36*((q[5]*5.7)%1);im.setColorAt(i,c.copy(LC(q[6]?'#5b4031':'#6f4d33')).multiplyScalar(k));});
+   im.frustumCulled=false;im.matrixAutoUpdate=false;im.userData.noGrass=1;im.castShadow=true;scene.add(im);LND.trunks=im;}}catch(e){softErr('groves',e);}}
 const LND_COL={spring:['#5d9438','#6fa544','#7db04c','#4f8434'],summer:['#4c8130','#5a8f38','#447a2e','#699a40'],autumn:['#c9772a','#d99a34','#b85a26','#8f9a3a','#cdb04a'],winter:['#7a7058','#6d6a56','#857a62','#6a7358']};
 function landSeason(){const s=SEAS.cur||SEASON0.name;if(LND.season===s)return;LND.season=s;const c=new THREE.Color(),pa=LND_COL[s]||LND_COL.summer;
  for(const M of LND.leaves.concat(LND.leavesN)){M._L.forEach((q,i)=>{const k=.8+.35*((q[5]*7.3)%1);c.copy(LC(pa[Math.floor(q[5]*pa.length)%pa.length])).multiplyScalar(k*.92);M.setColorAt(i,c);});M.instanceColor.needsUpdate=true;}for(const M of LND.pines){M._L.forEach((q,i)=>{const k=.85+.3*q[5];c.copy(LC(s==='winter'?'#3c5a48':'#3f6b3a')).multiplyScalar(k);M.setColorAt(i,c);});M.instanceColor.needsUpdate=true;}
@@ -166,10 +182,10 @@ function landTick(dt){const U=LND.u,cp=camera.position,gray=Math.max(W.rain*.8,W
  LND.sun.copy(sun.position).sub(sun.target.position).normalize();mix3(U.uSunC.value,LND_L.sd,LND_L.sk,LND_L.sn).multiplyScalar(1-gray*.8);mix3(U.uAmb.value,LND_L.ad,LND_L.ak,LND_L.an).multiplyScalar(1+gray*.25*W.day);
  const L=.85,F=FAR.g;F.visible=sp<.34;if(F.visible){F.matrix.makeTranslation(cp.x*L,cp.y*L,cp.z*L);F.matrixWorldNeedsUpdate=true;}
  const nl=LND.lights,on=smooth(.25,.8,W.night+W.dusk*.35)*(1-gray*.8);nl.visible=on>.02&&F.visible;if(nl.visible){nl.matrix.copy(F.matrix);nl.matrixWorldNeedsUpdate=true;nl.material.uniforms.uOn.value=on;nl.material.uniforms.uPx.value=Math.max(2,renderer.domElement.height/330);}
- const near=sp<.12;if(LND.near!==near){LND.near=near;for(const M of LND.pines.concat(LND.leaves,LND.leavesN))M.visible=near;}if(LND.house)LND.house.visible=near;LND.boatM.visible=near;
+ const near=sp<.12;if(LND.near!==near){LND.near=near;for(const M of LND.pines.concat(LND.leaves,LND.leavesN))M.visible=near;if(LND.trunks)LND.trunks.visible=near;}if(LND.house)LND.house.visible=near;LND.boatM.visible=near;
  {const nk=1-.6*W.night-.12*W.dusk;const wn=W.night;LND.wood.color.setRGB(nk*(1-.36*wn),nk*(1-.16*wn),nk*(1+.12*wn));const em=.12+.88*W.day;LND.boatM.material.emissive.setRGB(.16*em,.16*em,.19*em);LND.boatM.material.color.setScalar(nk);}
  if(LND.lamp){const lo=smooth(.3,.8,W.night+W.dusk*.3)*(near?1:0);LND.lamp.visible=LND.beam.visible=lo>.02;if(lo>.02){const a=T*.7;LND.beam.rotation.y=a;const v=LND_Q.p.copy(cp).sub(LND.lamp.position),al=Math.abs(Math.cos(a)*v.x-Math.sin(a)*v.z)/Math.max(1,Math.hypot(v.x,v.z)),fl=Math.pow(al,60);LND.lamp.material.opacity=lo*(.35+.65*fl);const s=7+fl*17;LND.lamp.scale.set(s,s,1);LND.beam.material.opacity=lo*(.1+W.fog*.12+W.rain*.05);}}
- const D=camera.position.distanceTo(controls.target);CLR.u.value.x=D;CLR.u.value.y=R0;camera.getWorldDirection(LND.v);
+ const D=camera.position.distanceTo(controls.target);CLR.u.value.x=D;CLR.u.value.y=RCORE;camera.getWorldDirection(LND.v);
  if(++LND.n%2===0)landBoats(dt*2);deepTick(dt);if(RT>LND.t){LND.t=RT+3;landSeason();}}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{landTick(dt);}catch(e){if(!LND.bad){LND.bad=1;softErr('land',e);}}return r;};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{LND,FAR,COAST,DEEP,EDGE});}catch(e){}},0);

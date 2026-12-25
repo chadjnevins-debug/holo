@@ -158,7 +158,7 @@ function jhEvening(){if(T<KS.nextAuto||T-lastUser<=14||(window.__NOAUTO&&!RTN.te
  if(!in1&&!rain&&jhVisit(H,b==='family'?Rn(70,120):Rn(150,260)))return true;                                             // nobody is at home: he goes to where they are
  if(!home)return rtnJobFam(b);return jhScene(H,b,F,true);}
 /* rain: under his own roof, if he has one within reach */
-function jhShelter(){if(!jhCan()||(window.__NOAUTO&&!RTN.test))return false;const H=rtnJobHome();if(!H||H.k!=='b')return false;const d=Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z);if(d>130)return false;if(d>jhAt(H))return rtnJobFam('home');return jhScene(H,'home',jhNear(H,10),true);}
+function jhShelter(){if(!jhCan()||(window.__NOAUTO&&!RTN.test))return false;const H=rtnJobHome();if(!H||H.k!=='b')return false;const d=Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z);if(d>FARHOME)return false;if(d>jhAt(H))return rtnJobFam('home');return jhScene(H,'home',jhNear(H,10),true);}
 /* while he sits and waits for the answer to his evening question he stays where he asked it (he used to get up and walk to a far seat to wait there) */
 {const _d=decide;decide=function(){try{if(eveHold()&&KS.mode==='normal'&&KS.base==='sit'&&!KS.cur&&!KS.queue.length&&!KS.riding&&!KS.fight&&S.needs.hunger>12&&!OBJ.list.some(o=>o.hostile&&o.alive)){if(T>=KS.nextAuto){KS.nextAuto=T+6;if(!JH.eq||JH.eq!==S.eveQ){JH.eq=S.eveQ;const H=rtnJobHome();if(H&&Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)<12){JH.cT=0;jhCall(H);}}}return;}
    if(jhEvening())return;}catch(e){if(!JH.bad2){JH.bad2=1;softErr('Job evening',e);}}return _d.apply(this,arguments);};}

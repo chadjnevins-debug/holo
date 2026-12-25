@@ -1621,7 +1621,7 @@ const VACT={woodchop:1,garden:1,firedance:1,kidplay:1,lantern:1};
   else if(a==='garden'){const h=homeAnchor(o);const an=Math.random()*TAU;vSetGo(o,h.x+Math.sin(an)*2,h.z+Math.cos(an)*2,pick(['tending the garden','watering the vegetables','pulling weeds']));}
   else if(a==='firedance'){const dancers=people().filter(q=>q!==o&&q.life&&q.life.act==='firedance').length;if(dancers>=4){l.act='alone';vSetGo(o,...nearHome(o,2,6),'watching the dancers');return;}const c=CAMP.pos,an=Math.random()*TAU;vSetGo(o,c.x+Math.sin(an)*2.4,c.z+Math.cos(an)*2.4,'dancing by the fire');l.place={face:c};}
   else if(a==='kidplay'){const kids=people().filter(q=>q!==o&&q.alive&&(q.spec.age_stage==='child'||q.spec.role==='child'));const tg=kids.length&&Math.random()<.7?pick(kids).g.position:{x:p.x+Rn(-6,6),z:p.z+Rn(-6,6)};vSetGo(o,tg.x+Rn(-.8,.8),tg.z+Rn(-.8,.8),pick(['playing tag','chasing butterflies','playing a made-up game']),true);}
-  else if(a==='lantern'){const an=Math.random()*TAU,r=Rn(4,WR*.55);vSetGo(o,Math.sin(an)*r,Math.cos(an)*r,'walking with a lantern');}}catch(e){console.warn('vact',e);l.act='alone';}};}
+  else if(a==='lantern'){const an=Math.random()*TAU,r=Rn(4,vilR()*.55);vSetGo(o,Math.sin(an)*r,Math.cos(an)*r,'walking with a lantern');}}catch(e){console.warn('vact',e);l.act='alone';}};}
 {const _na22=npcArrive;npcArrive=function(o){const l=o.life;if(!l||!VACT[l.act])return _na22(o);try{const p=o.g.position,a=l.act;l.stage='do';const face=v=>{if(v)o._yawT=Math.atan2(v.x-p.x,v.z-p.z);};
   if(a==='woodchop'){face(l.place&&l.place.face);o.lifeAnim=o.clips&&o.clips.TreeChopping_Loop?'chop2':'chop';try{propOn(o.handR,'axe',o);}catch(e){}l.until=T+Rn(16,30);}
   else if(a==='garden'){o.lifeAnim=pick(['water','harvest','plant']);l.until=T+Rn(14,26);}
@@ -3614,7 +3614,7 @@ function bldShiftTents(B){const moved=[];try{for(const h of [...HOMES.values()])
   for(const k of people()){if(isKid(k)&&k.spec.home&&!/^b\d+$/.test(String(k.spec.homeShared))&&bldInside(B,k.spec.home.x,k.spec.home.z,1.2)){delete k.spec.home;k.spec.homeV=0;}}}catch(e){}return moved;}
 const BLD_COR=[[-1,-1],[1,1],[1,-1],[-1,1]];
 function bldFindSite0(kind){BLD.way=bldWayList();try{return bldFindSite1(kind);}finally{BLD.way=null;}}
-function bldFindSite1(kind){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2;let best=null,bs=-1e9;const c=CAMP.pos;const rMax=WR-3-R;
+function bldFindSite1(kind){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2;let best=null,bs=-1e9;const c=CAMP.pos;const GR=LBIG?Math.min(WR,vilR()+48):WR,rMax=Math.min(WR-3-R,LBIG?vilR()+34:1e9);   // the largest land: sites are looked for in and around the village, not across all the empty country
  for(let t=0;t<260;t++){const u=t/260;const r=Math.min(rMax,8+R+u*(rMax-8-R)*Rn(.4,1.15));const a=Math.random()*TAU;const x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r;let rot=Math.atan2(c.x-x,c.z-z);rot=Math.round(rot/(Math.PI/8))*(Math.PI/8);
   if(!bldClear(kind,x,z,rot))continue;let s=-Math.hypot(x-c.x,z-c.z)*(K.far?-.35:1)+Rn(0,3);
   // neighbours make a street: a little credit for standing near another building, but not on top of it
@@ -3623,13 +3623,13 @@ function bldFindSite1(kind){const K=BK[kind];if(!K)return null;const R=Math.hypo
  if(best)return best;
  // nothing by chance: walk the whole land on a grid, every way round
  // the nearest first, so it can stop as soon as nothing further out could be better
- const st=K.w>9?2.5:2,near=[];for(let x=-WR;x<=WR;x+=st)for(let z=-WR;z<=WR;z+=st)if(Math.hypot(x,z)+R<=WR-2.5)near.push([Math.hypot(x-c.x,z-c.z),x,z]);near.sort((a,b)=>a[0]-b[0]);
+ const st=K.w>9?2.5:2,near=[];for(let x=-GR;x<=GR;x+=st)for(let z=-GR;z<=GR;z+=st)if(Math.hypot(x,z)+R<=GR-2.5)near.push([Math.hypot(x-c.x,z-c.z),x,z]);near.sort((a,b)=>a[0]-b[0]);
  for(const [far,x,z] of near){if(-far<=bs)break;const face=Math.round(Math.atan2(c.x-x,c.z-z)/(Math.PI/8))*(Math.PI/8);for(const dr of [0,Math.PI/2,Math.PI/4,-Math.PI/4]){const rot=face+dr;if(!bldClear(kind,x,z,rot))continue;const s=-Math.hypot(x-c.x,z-c.z)-Math.abs(dr)*2;if(s>bs){bs=s;best={x:+x.toFixed(1),z:+z.toFixed(1),rot:+rot.toFixed(3)};}break;}}
  return best;}
 
 /* bushes, rocks and flowers are scattered afresh each visit: they wait until the buildings are known, and keep off them */
 function bldWaitReady(){return new Promise(r=>{const t0=performance.now();const iv=setInterval(()=>{if(BLD.ready||performance.now()-t0>15000){clearInterval(iv);r();}},200);});}
-{const _dp44=diskPointR;diskPointR=function(r0,r1){let p=_dp44(r0,r1);try{if(BLD.list.length)for(let t=0;t<14&&bldAt(p[0],p[1],.9);t++)p=_dp44(r0,r1);}catch(e){}return p;};}
+{const _dp44=diskPointR;diskPointR=function(r0,r1,m){let p=_dp44(r0,r1,m);try{if(BLD.list.length)for(let t=0;t<14&&bldAt(p[0],p[1],.9);t++)p=_dp44(r0,r1,m);}catch(e){}return p;};}
 /* ---------- starting, working, finishing ---------- */
 function bldAdults(){return people().filter(o=>!o.spec.visitor&&!o.spec.incarnate&&!isKid(o)&&!isBaby(o));}
 function bldBegin(kind,founder,opts){opts=opts||{};const K=BK[kind];if(!K)return null;const at=opts.at||bldFindSite(kind);if(!at)return null;const m=bldMem();const rec=[m.n++,kind,at.x,at.z,at.rot,+(opts.done||0),founder?String(founder).slice(0,18):''];m.L.push(rec);m.last=NOW();
@@ -5221,7 +5221,7 @@ function f57Spot(o,q){const ph=routine().ph,h=homeAnchor(o);let cx,cz,r,lab,face
  if(ph==='evening'&&typeof CAMPFIRE!=='undefined'&&CAMPFIRE&&!campState().doused&&k<.5){cx=CAMP.pos.x;cz=CAMP.pos.z;r=3.1;lab='by the fire';face=[cx,cz];}
  else if(k<.4){cx=POND.pos.x;cz=POND.pos.z;r=(POND.rEff||POND.r)+1.0;lab='by the water';face=[cx,cz];}
  else if(k<.7){const [x,z]=nearHome(o,1.6,3.4);return {a:[x,z],b:[x+.75,z+.3],lab:'outside their door',face:null};}
- else{const [x,z]=diskPointR(4,Math.max(7,WR*.45));return {a:[x,z],b:[x+.75,z+.25],lab:'away from everyone',face:null};}
+ else{const [x,z]=diskPointR(4,Math.max(7,vilR()*.45),LBIG);return {a:[x,z],b:[x+.75,z+.25],lab:'away from everyone',face:null};}
  const an=Math.atan2(h.x-cx,h.z-cz)+Rn(-.5,.5),da=.42/r*2;return {a:[cx+Math.sin(an)*r,cz+Math.cos(an)*r],b:[cx+Math.sin(an+da)*r,cz+Math.cos(an+da)*r],lab,face};}
 function f57Together(o,q){const S=f57Spot(o,q);const set=(x,p,w)=>{const l=x.life;l.act='cpl';l.stage='go';l.with=w;l.cf=S.face;l.amb=null;vSetGo(x,p[0],p[1],'spending time with '+(w.spec.name||'someone')+' '+S.lab);x.run=false;x._why='love';};
  try{npcLeave(q);}catch(e){}if(q.seated)q.seated=false;set(o,S.a,q);set(q,S.b,o);const end=Math.max(o.life.until,q.life.until)+Rn(22,40);o.life.cu=q.life.cu=end;o.life.until=q.life.until=end+20;o.__cplT=q.__cplT=end+Rn(90,200);
@@ -6314,7 +6314,7 @@ const SITE={log:[],fail:null};
 function bldGy(B,lx,lz){try{const w=bldWorld(B,lx,lz);if(B.K.drape)return BLD.h0(w.x,w.z)-B.y;return clamp(BLD.h0(w.x,w.z)-B.y,-(B.dip||.4),0);}catch(e){return 0;}}
 /* the ground along the front, just outside the door wall, is about level with the floor */
 function bldFrontLevel(K,x,z,rot,hi){const c=Math.cos(rot),s=Math.sin(rot),hw=K.w/2,lz=K.d/2+.9;for(const fx of [-1,-.5,0,.5,1]){const lx=fx*hw,d=hi+.06-BLD.h0(x+lx*c+lz*s,z-lx*s+lz*c);if(d>.45||d<-.45)return false;}return true;}
-function bldSiteWide(kind,hill,tents,nofore){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2,lim=WR-2.6-R,c=CAMP.pos,E=Math.PI/8;let best=null,bs=-1e9;const kh=BLD.hill,kt=BLD.tentOk,ks=BLD.skip;
+function bldSiteWide(kind,hill,tents,nofore){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2,lim=(LBIG?Math.min(WR,vilR()+48):WR)-2.6-R,c=CAMP.pos,E=Math.PI/8;let best=null,bs=-1e9;const kh=BLD.hill,kt=BLD.tentOk,ks=BLD.skip;
  BLD.hill=hill||0;BLD.tentOk=!!tents;BLD.skip=nofore?{fore:1}:null;
  try{for(let x=-lim;x<=lim;x+=2)for(let z=-lim;z<=lim;z+=2){if(Math.hypot(x,z)>lim)continue;const face=Math.atan2(c.x-x,c.z-z);let rots;
    if(hill){const e=1.5,up=Math.atan2(BLD.h0(x+e,z)-BLD.h0(x-e,z),BLD.h0(x,z+e)-BLD.h0(x,z-e));rots=[up,up+E,up-E,up+2*E,up-2*E,face];}       // the door looks up the slope
@@ -6332,7 +6332,7 @@ function bldSitePlan(kind){const K=BK[kind],tn=HOMES.size>0;if(!(K&&K.hill&&(!K.
   for(const [h,t,nf] of bldSitePlan(kind)){try{at=bldSiteWide(kind,h,t,nf);}catch(e){at=null;}if(at){SITE.log.push([kind,h,t,nf,at.x,at.z,at.hill||0]);if(SITE.log.length>30)SITE.log.shift();return at;}}
   SITE.fail=[kind,T];return null;};}
 /* which rule stands in the way of most places, for the notice and for the tests */
-function bldWhy(kind,step){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2,lim=WR-2.5-R,out={kind,n:0,ok:0,first:{},only:{},pair:{},sl:[]};const keep=BLD.skip,kt=BLD.tentOk,kh=BLD.hill;step=step||2;
+function bldWhy(kind,step){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2,lim=(LBIG?Math.min(WR,vilR()+48):WR)-2.5-R,out={kind,n:0,ok:0,first:{},only:{},pair:{},sl:[]};const keep=BLD.skip,kt=BLD.tentOk,kh=BLD.hill;step=step||2;
  const add=(o,k)=>{o[k]=(o[k]||0)+1;};
  try{BLD.hill=K.hill?2.3:0;for(let x=-lim;x<=lim;x+=step)for(let z=-lim;z<=lim;z+=step){if(Math.hypot(x,z)>lim)continue;for(let i=0;i<8;i++){const rot=i*Math.PI/4;out.n++;const r=[],SK={};BLD.tentOk=false;
     for(let g=0;g<14;g++){BLD.skip=SK;BLD.why=null;if(bldClear(kind,x,z,rot))break;const w=BLD.why||'other';r.push(w);if(w==='edge'||w==='other'||SK[w])break;SK[w]=1;}

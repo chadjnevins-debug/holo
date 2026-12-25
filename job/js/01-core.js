@@ -24,7 +24,10 @@ const FPSM={on:false,el:null,n:0,t:0};
 const STYLES={classic:{n:'Classic',sat:1,lit:0,rough:null,exp:1,hemi:1,px:0},animated:{n:'Animated',sat:1.32,lit:.035,rough:.62,exp:1.14,hemi:1.25,px:0}};
 let STYLE='classic';try{const v=localStorage.getItem('job.style');if(STYLES[v])STYLE=v;else if(v)localStorage.setItem('job.style','classic');}catch(e){}
 let SET_ICONS=true;try{SET_ICONS=localStorage.getItem('job.icons')!=='0';}catch(e){}try{FPSM.on=localStorage.getItem('job.fps')==='1';}catch(e){}
-const LAND_SIZES={small:15,medium:24,large:36,huge:55,vast:85};let LAND='vast';try{LAND=localStorage.getItem('job.land')||'vast';if(!LAND_SIZES[LAND])LAND='vast';}catch(e){}const WR=LAND_SIZES[LAND];
+const LAND_SIZES={small:15,medium:24,large:36,huge:55,vast:85,gigantic:190};let LAND='gigantic';
+/* the land grew: a device that had the old largest land (or had never chosen one) moves to the new largest, once. Whoever then picks a smaller one in Settings keeps it */
+try{LAND=localStorage.getItem('job.land')||'gigantic';if(!LAND_SIZES[LAND])LAND='gigantic';if(LAND==='vast'&&!localStorage.getItem('job.land.g1')){LAND='gigantic';localStorage.setItem('job.land','gigantic');}localStorage.setItem('job.land.g1','1');}catch(e){}
+const WR=LAND_SIZES[LAND],WC=Math.min(WR,85),LBIG=WR>WC;   // WC: the old heart of the land. On the largest land all that always stood somewhere (the lake, the oak, every height inside the old rim) stays exactly there, and the new land lies around it
 const MOBILE=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/iPhone|iPad|Android/i.test(navigator.userAgent);
 /* pacing: a phone draws an even 30 frames a second, and it never slows down just because nobody is touching. "Keep cool" pins it to 30, and on a phone
    that is how it starts: 60 frames a second makes a phone hot, so it only steps up to 60 (once it has shown it can hold that) when the player turns
@@ -70,15 +73,15 @@ function h2(x,y){const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floo
 function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=h2(xi,yi),b=h2(xi+1,yi),c=h2(xi,yi+1),d=h2(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 const SET=new THREE.Vector3(.32,0,-1).normalize();
 const SOUTH=new THREE.Vector3().crossVectors(SET,UP).normalize();
-const PONDC={x:5.6,z:-2.2,r:2.6};const MTNS=[];const LAKEC={x:0,z:0,r:Math.min(10,Math.max(3.4,WR*.24)),ok:false,h:0};
-function lakeInit(){if(LAKEC.ok)return;LAKEC.ok=true;const aSet=Math.atan2(SET.x,SET.z);const d=WR*.68;let best=null,bs=-1e9;
- for(let a=0;a<TAU;a+=.15){const x=Math.sin(a)*d,z=Math.cos(a)*d;const camp=Math.hypot(x+1.3,z-3.7),pond=Math.hypot(x-5.6,z+2.2),oak=Math.hypot(x+.6*(WR+2),z+.8*(WR+2));const sc=Math.min(camp,pond)+Math.abs(wrapA(a-aSet))*4-(oak<LAKEC.r+6?40:0);if(sc>bs){bs=sc;best=[x,z];}}
+const PONDC={x:5.6,z:-2.2,r:2.6};const MTNS=[];const LAKEC={x:0,z:0,r:Math.min(10,Math.max(3.4,WC*.24)),ok:false,h:0};
+function lakeInit(){if(LAKEC.ok)return;LAKEC.ok=true;const aSet=Math.atan2(SET.x,SET.z);const d=WC*.68;let best=null,bs=-1e9;
+ for(let a=0;a<TAU;a+=.15){const x=Math.sin(a)*d,z=Math.cos(a)*d;const camp=Math.hypot(x+1.3,z-3.7),pond=Math.hypot(x-5.6,z+2.2),oak=Math.hypot(x+.6*(WC+2),z+.8*(WC+2));const sc=Math.min(camp,pond)+Math.abs(wrapA(a-aSet))*4-(oak<LAKEC.r+6?40:0);if(sc>bs){bs=sc;best=[x,z];}}
  LAKEC.x=best[0];LAKEC.z=best[1];LAKEC.h=heightRaw(LAKEC.x,LAKEC.z);}
 /* past the edge of the village (R0) the land no longer climbs like a bowl and has no cones on it. On three sides it rolls on as soft hills with woods; toward the sunset it
    falls away to the sea. MTNS are the few high hills one can be carried to: they stand well back, too low and too far off for the
    camera to run into. The real mountains are part of the sky (17-land.js) and can never be reached. Inside R0 every height is exactly as it always was. */
-const R0=WR+6,COAST={y:null,a:Math.atan2(SET.x,SET.z)};
-function coastInit(){if(COAST.y!=null)return;let m=1e9;for(let a=-.95;a<=.95;a+=.06)for(let r=WR*.8;r<=WR+9;r+=2)m=Math.min(m,heightBase(Math.sin(COAST.a+a)*r,Math.cos(COAST.a+a)*r));COAST.y=m-1.1;}
+const R0=WR+6,RCORE=WC+6,COAST={y:null,a:Math.atan2(SET.x,SET.z)};
+function coastInit(){if(COAST.y!=null)return;let m=1e9;for(let a=-.95;a<=.95;a+=.06)for(let r=WR*.8;r<=WR+9;r+=2)m=Math.min(m,heightBase(Math.sin(COAST.a+a)*r,Math.cos(COAST.a+a)*r));COAST.y=m-(LBIG?2.2:1.1);}
 function coastK(x,z,o){return smooth(1.42,.86,Math.abs(wrapA(Math.atan2(x,z)-COAST.a))+(vn(x*.021+40,z*.021)-.5)*.5-Math.min(.3,o*.0011));}   // 1 where the sea is, 0 on the land's side
 function mtnInit(){if(MTNS.length)return;const back=COAST.a+Math.PI,add=(a,d,R,H)=>MTNS.push({x:Math.sin(a)*d,z:Math.cos(a)*d,R,H,a});
  [[-1.12,98,42,11],[-.34,120,50,15],[.3,96,40,11],[1.1,114,46,13]].forEach(q=>add(back+q[0],WR+q[1],q[2],q[3]));}
@@ -88,15 +91,38 @@ function heightAt(x,z){if(COAST.y==null){mtnInit();coastInit();lakeInit();}let h
 function heightRaw(x,z){const h=heightBase(x,z),r=Math.hypot(x,z);if(r<=R0||COAST.y==null)return h;const o=r-R0,c=coastK(x,z,o);
   return lerp(h+smooth(4,64,o)*(vn(x*.017+5,z*.017)*8+vn(x*.047,z*.047+2)*3.4-3.4)-smooth(50,240,o)*9,COAST.y-8,c*smooth(5,44,o));}
 function heightBase(x,z){
-  let r=Math.hypot(x,z),k=1;if(r>R0){const e=R0+15*(1-Math.exp((R0-r)/15));k=e/r;r=e;}
+  /* past the old rim (RCORE) the bowl stops climbing. On the largest land a wide, gentle country lies there, out to the new rim: the small bumps of the old meadow fade out
+     over a few steps and long soft waves take their place, so there is room to build and to walk. Inside the old rim not one height has changed. */
+  let r=Math.hypot(x,z),k=1;const rr=r;if(r>RCORE){const e=RCORE+15*(1-Math.exp((RCORE-r)/15));k=e/r;r=e;}
   let h=(vn(x*.07+3,z*.07)-.5)*2.4+(vn(x*.22,z*.22+7)-.5)*.45;
   h*=smooth(5,17,r);
-  h+=Math.max(0,r-28)*.2*(.55+.45*vn(x*.04,z*.04));
+  const far=LBIG&&rr>RCORE;if(far)h*=1-smooth(RCORE,RCORE+12,rr);
+  if(far)h+=Math.max(0,r-28)*.2*(.55+.45*lerp(vn(x*.04,z*.04),.5+(vn(x*.012+7,z*.012+3)-.5)*.5,smooth(RCORE,RCORE+30,rr)));else h+=Math.max(0,r-28)*.2*(.55+.45*vn(x*.04,z*.04));
   const along=(x*SET.x+z*SET.z)*k;
   if(along>18)h-=(along-18)*.42*smooth(18,60,along);
   return h;
 }
 const gY=(x,z)=>heightAt(x,z);
+/* the largest land has small woods on its new ground: one can walk in under the trees, and every tree is solid. They are worked out once and are the same on every visit,
+   so whatever is built beside a wood stays beside it. The first steps past the old rim are left open: that is where the village grows first. */
+const GROVES=[];
+function grovesInit(){if(GROVES.ok)return;GROVES.ok=1;if(!LBIG)return;let sd=4129;const rs=()=>{sd=(sd*16807)%2147483647;return (sd-1)/2147483646;};
+ for(let t=0;t<900&&GROVES.length<18;t++){const a=rs()*TAU,r=lerp(WC+27,WR-17,Math.sqrt(rs())),x=Math.sin(a)*r,z=Math.cos(a)*r,R=7+rs()*8.5;
+  if(heightAt(x,z)<COAST.y+4.5||GROVES.some(g=>Math.hypot(g.x-x,g.z-z)<g.R+R+15))continue;
+  let st=0;for(let i=0;i<8;i++){const b=i/8*TAU;st=Math.max(st,Math.abs(heightAt(x+Math.sin(b)*R,z+Math.cos(b)*R)-heightAt(x,z))/R);}if(st>.24)continue;
+  GROVES.push({x,z,R,T:[],pine:rs()<.34});}
+ for(const g of GROVES){const n=Math.round(g.R*g.R*.1);for(let i=0;i<n*10&&g.T.length<n;i++){const a=rs()*TAU,d=g.R*Math.sqrt(rs()),x=g.x+Math.sin(a)*d,z=g.z+Math.cos(a)*d,s=rs(),w=rs(),k=rs();
+   if(g.T.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.7))continue;g.T.push([x,z,s,w,k]);}}}
+/* how far out the village is lived in. On the largest land the daily errands, strolls, new homes and new buildings keep to the village and a little way around it, and that
+   circle grows as homes and buildings are put up further out. On every other land it is simply the whole land, as it always was. */
+const VIL={r:WC,t:-1};
+function vilR(){if(!LBIG)return WR;try{if(RT<VIL.t)return VIL.r;VIL.t=RT+12;const D=[];for(const h of HOMES.values())D.push(Math.hypot(h.pos.x,h.pos.z));for(const B of BLD.list)D.push(Math.hypot(B.x,B.z)+(B.R||0)*.5);
+  D.sort((a,b)=>a-b);VIL.r=clamp((D.length?D[Math.max(0,Math.ceil(D.length*.94)-1)]:0)+10,WC,WR-4);}catch(e){}return VIL.r;}
+/* how far out the village reaches: its homes, its buildings and its graveyard. From the save as it was read (before anything is put back), or from the village as it stands now */
+function landFar(live){let r=0;const f=(x,z)=>{const d=Math.hypot(+x,+z);if(isFinite(d)&&d>r)r=d;};
+ try{if(live){for(const h of HOMES.values())f(h.pos.x,h.pos.z);for(const B of BLD.list)f(B.x,B.z);}else{for(const w of mem.world||[]){const h=w&&w.spec&&w.spec.home;if(h)f(h.x,h.z);}for(const b of (mem.bld&&mem.bld.L)||[])if(b)f(b[2],b[3]);}if(mem.cem)f(mem.cem.x,mem.cem.z);}catch(e){}return r;}
+const FARHOME=LBIG?420:130;   // from further off than this Job does not set out for home
+function groveK(x,z){let k=0;for(let i=0;i<GROVES.length;i++){const g=GROVES[i],dx=x-g.x,dz=z-g.z;if(Math.abs(dx)>g.R+4||Math.abs(dz)>g.R+4)continue;k=Math.max(k,smooth(g.R+3.5,g.R*.45,Math.hypot(dx,dz)));}return k;}
 
 /* ================= sky ================= */
 const SU={uTop:{value:new THREE.Color()},uHorizon:{value:new THREE.Color()},uCloudBase:{value:new THREE.Color()},uCloudLit:{value:new THREE.Color()},uSunColor:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},uMoonDir:{value:new THREE.Vector3(-.28,.42,-1).normalize()},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uCover:{value:.5},uFlash:{value:0},uRain:{value:0},uSnow:{value:0},uFogC:{value:scene.fog.color},uLs:{value:new Float32Array(4)},uSpace:{value:0}};
@@ -180,15 +206,19 @@ const boltLight=new THREE.PointLight(0xcfe0ff,0,30,2);scene.add(boltLight);
 const campLight=new THREE.PointLight(0xff8a3a,0,8,1.6);scene.add(campLight);   // the campfire's light exists from the first frame (dark until the fire is built), so the number of lights never changes during play
 
 /* ================= ground ================= */
-const EDGE={half:440,r0:235,r1:425,u:{value:new THREE.Vector4(235,425,0,255)}};      // the far land melts into the haze between r0 and r1. z: how far up in space we look from, w: the size of the globe below
-const groundGeo=(()=>{const st=440/(MOBILE?190:240),n0=Math.ceil((WR+18)/st),L=[0];let v=0,w=st;for(let i=1;v<EDGE.half;i++){if(i>n0)w*=1.13;v+=w;L.push(Math.min(v,EDGE.half));}
+const EDGE=LBIG?{half:545,r0:340,r1:530,u:{value:new THREE.Vector4(340,530,0,255)}}:{half:440,r0:235,r1:425,u:{value:new THREE.Vector4(235,425,0,255)}};      // the far land melts into the haze between r0 and r1. z: how far up in space we look from, w: the size of the globe below
+/* on the largest land the old heart keeps its fine lines exactly; the new country around it is gentle, so its lines stand twice as far apart, and only past the new rim do they grow */
+const groundGeo=(()=>{const st=440/(MOBILE?190:240),n0=Math.ceil((WC+18)/st),n1=LBIG?n0+Math.ceil((WR-WC)/(2*st)):n0,L=[0];let v=0,w=st;for(let i=1;v<EDGE.half;i++){if(i>n1)w*=1.13;else if(i>n0)w=2*st;v+=w;L.push(Math.min(v,EDGE.half));}
  const ax=L.slice(1).reverse().map(q=>-q).concat(L),n=ax.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1);g.rotateX(-Math.PI/2);
  const p=g.attributes.position,uv=g.attributes.uv;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i;p.setXYZ(k,ax[i],0,ax[j]);uv.setXY(k,ax[i]/440+.5,.5-ax[j]/440);}
  const ix=g.index.array,keep=[];for(let i=0;i<ix.length;i+=3){let far=true;for(let c=0;c<3;c++)if(Math.hypot(p.getX(ix[i+c]),p.getZ(ix[i+c]))<EDGE.r1+6)far=false;if(!far)keep.push(ix[i],ix[i+1],ix[i+2]);}g.setIndex(keep);return g;})();   // the same grid lines as ever inside, so every floor and foot stays where it was
 function woodsK(x,z){return smooth(.5,.64,vn(x*.026+11,z*.026+4)*.68+vn(x*.083,z*.083+8)*.32);}      // where the far woods stand
 {const p=groundGeo.attributes.position;const col=[];const a=LC('#3d7524'),b=LC('#5a9a30'),far=LC('#2e5a22'),dry=LC('#8a9c3c');const tmp=new THREE.Color();
 const rock=LC('#75706a'),sand=LC('#8f8366'),mud=LC('#4a4436'),beach=LC('#c9b483'),gold=LC('#a9a544'),lush=LC('#4c8a2e'),wood=LC('#24491f'),heath=LC('#7d6a8e');
+grovesInit();
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const hy=heightAt(x,z);p.setY(i,hy);const r=Math.hypot(x,z);tmp.copy(a).lerp(b,vn(x*.3,z*.3)).lerp(dry,vn(x*.08+9,z*.08)*.35).lerp(far,smooth(14,60,r));
+ if(LBIG&&r>RCORE-8){const k=smooth(RCORE-8,RCORE+22,r),m1=vn(x*.021+31,z*.021+6),m2=vn(x*.05+3,z*.05+17);   // the new country: lighter meadows, gold where it is dry, dark under the groves
+  tmp.lerp(lush,k*.62).lerp(gold,k*smooth(.5,.78,m1*.65+m2*.35)*.5).lerp(wood,groveK(x,z)*.62);}
  const o=r-R0;if(o>-8){const k=smooth(-8,26,o),m1=vn(x*.021+31,z*.021+6),m2=vn(x*.05+3,z*.05+17);
   tmp.lerp(lush,k*.75).lerp(gold,k*smooth(.5,.78,m1*.65+m2*.35)*.7).lerp(wood,smooth(0,30,o)*woodsK(x,z)*.78);
   for(let j=0;j<MTNS.length;j++){const m=MTNS[j],d=Math.hypot(x-m.x,z-m.z);if(d<m.R)tmp.lerp(heath,smooth(.25,.85,1-d/m.R)*(.35+.5*m2));}
@@ -238,7 +268,7 @@ ${soft?` vGr=vec2(clamp(position.y/.46,0.,1.),smoothstep(${soft==='grass'?'6.,24
 }
 
 /* ================= vegetation ================= */
-const OAK=new THREE.Vector3(-.6*(WR+2),0,-.8*(WR+2));OAK.y=gY(OAK.x,OAK.z);
+const OAK=new THREE.Vector3(-.6*(WC+2),0,-.8*(WC+2));OAK.y=gY(OAK.x,OAK.z);
 const month=new Date().getMonth();
 const SEASONS=['spring','summer','autumn','winter'];const SEASON_DAYS=3;
 function seasonInfo(t){const d=Math.floor(((t||Date.now())-Date.UTC(2026,0,1))/864e5);const idx=Math.floor(d/SEASON_DAYS);const i=((idx%4)+4)%4;return {idx,i,name:SEASONS[i],day:((d%SEASON_DAYS)+SEASON_DAYS)%SEASON_DAYS+1};}

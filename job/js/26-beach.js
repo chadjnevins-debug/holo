@@ -187,7 +187,7 @@ function bchJobOut(b){const went=b.out&&!S.dead;b.jOn=null;b.jo=null;if(KS.ridin
  addEvent('Job went out sailing'+(G.length?' with '+bchNames(G):' on his own')+' and came back.');BCH.jobT=T;KS.nextAuto=T+Rn(10,18);Q(A.wait(1.2),...bchBack());saveSoon();}
 /* a long way on foot, in stretches */
 function bchLegs(x,z,stop,from){const p=from||KS.pos,L=[],d=Math.hypot(x-p.x,z-p.z),n=Math.max(1,Math.ceil(d/38));for(let i=1;i<n;i++){let ax=p.x+(x-p.x)*i/n,az=p.z+(z-p.z)*i/n;const nx=-(z-p.z)/d,nz=(x-p.x)/d;for(const s of [0,2.5,-2.5,5,-5,8,-8])if(!plcSolid(ax+nx*s,az+nz*s,.7)&&!plcWet(ax+nx*s,az+nz*s,.8)){ax+=nx*s;az+=nz*s;break;}L.push(A.walk(ax,az,2.2,true));}L.push(A.walk(x,z,stop||.3,d>14));return L;}
-function bchBack(){const r=WR*.5,f=bchXZ(BCH.j0-.5,BCH.jv),x=BCH.ux*r,z=BCH.uz*r;return [A.walk(f.x,f.z,.8),...bchLegs(x,z,3,f)];}
+function bchBack(){const r=vilR()*.5,f=bchXZ(BCH.j0-.5,BCH.jv),x=BCH.ux*r,z=BCH.uz*r;return [A.walk(f.x,f.z,.8),...bchLegs(x,z,3,f)];}
 const bchJobCan=()=>BCH.ok&&KS.mode==='normal'&&!KS.riding&&!KS.fight&&!DRM.on&&!CAVE.on&&!SPACE.on&&!S.dead&&(SPACE.alt||0)<2;
 function bchMates(){const w=rtnSpouse(),F=people().filter(q=>q!==w&&/^(son|daughter|child)$/i.test(q.spec.relationship||'')&&!isBaby(q)),near=q=>bchFit(q)&&Math.hypot(q.g.position.x-KS.pos.x,q.g.position.z-KS.pos.z)<90,L=[];if(w&&near(w)&&Math.random()<.85)L.push(w);for(const q of F)if(near(q)&&L.length<3)L.push(q);
  if(L.length<2){const B=people().filter(q=>near(q)&&!L.includes(q)&&!isKid(q)&&/friend/i.test(q.spec.relationship||'')&&/^(free|family|out|sunday|home)$/.test(rtnBlock(q))).slice(0,6);if(B.length&&Math.random()<.7)L.push(pick(B));}return L;}

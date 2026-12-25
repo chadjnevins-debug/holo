@@ -10,7 +10,7 @@ function wzAhead(){const p=camera.position,t=controls.target;return Math.atan2(t
 function wzOpen(){return !(S.dead||DRM.on||CAVE.on||(SPACE.alt||0)>6);}
 
 /* ---------- one small map of the meadow: how scorched and how hot each square metre is. The ground, the grass and the trees read it ---------- */
-const WZF={N:192,S:2*(WR+15),L:[],B:[],bud:0,x:[],near:0,t:0,rt:0,trees:new Set(),homes:new Map(),dir:null,src:null,max:96,upd:false};
+const WZF={N:LBIG?384:192,S:2*(WR+15),L:[],B:[],bud:0,x:[],near:0,t:0,rt:0,trees:new Set(),homes:new Map(),dir:null,src:null,max:96,upd:false};
 WZF.st=new Uint8Array(WZF.N*WZF.N);WZF.t0=new Float32Array(WZF.N*WZF.N);WZF.te=new Float32Array(WZF.N*WZF.N);WZF.px=new Uint8Array(WZF.N*WZF.N*4);
 WZF.tex=new THREE.DataTexture(WZF.px,WZF.N,WZF.N,THREE.RGBAFormat,THREE.UnsignedByteType);WZF.tex.magFilter=WZF.tex.minFilter=THREE.LinearFilter;WZF.tex.generateMipmaps=false;WZF.tex.needsUpdate=true;
 const WZU={uWzT:{value:WZF.tex},uWzS:{value:1/WZF.S},uWzH:{value:0},uWzD:{value:0},uWzB:{value:new THREE.Vector4(0,0,0,0)}};   // map, its scale, hail lying, dryness, how far the trees bend (x,z), how fast they shake, time
@@ -341,8 +341,8 @@ function wzHomeAt(x,z,r){for(const h of HOMES.values())if(Math.abs(h.pos.x-x)<r&
 
 /* ---------- the big ones, each with its beginning, its middle and its end ---------- */
 const WZE={
- tor:{dur:70,start(E){if(E.x==null){const a=Math.random()*TAU;E.x=Math.cos(a)*WR*.8;E.z=Math.sin(a)*WR*.8;}E.tx=E.nat?CAMP.pos.x+Rn(-14,14):E.x;E.tz=E.nat?CAMP.pos.z+Rn(-14,14):E.z;E.vx=E.vz=0;E.names=[];E.torn=0;E.F=wzFunnel();WZD.u.uM.value=0;WZD.u.uW.value=0;wzDebris();wzFxBuild();wzIndoors();E.warn=0;},
-  tick(E,dt){E.s=Math.min(smooth(0,4.5,E.t),1-smooth(E.dur-4,E.dur,E.t));const st=T<(E.steer||0);if(!st){const d=Math.hypot(E.tx-E.x,E.tz-E.z);if(d<1.5||T>(E.wt||0)){E.wt=T+Rn(6,12);if(E.nat&&E.t>E.dur*.6){const a=Math.atan2(E.z,E.x);E.tx=Math.cos(a)*WR*.95;E.tz=Math.sin(a)*WR*.95;}else{E.tx=clamp(E.x+Rn(-15,15),-WR*.75,WR*.75);E.tz=clamp(E.z+Rn(-15,15),-WR*.75,WR*.75);}}}
+ tor:{dur:70,start(E){if(E.x==null){const a=Math.random()*TAU;E.x=Math.cos(a)*vilR()*.8;E.z=Math.sin(a)*vilR()*.8;}E.tx=E.nat?CAMP.pos.x+Rn(-14,14):E.x;E.tz=E.nat?CAMP.pos.z+Rn(-14,14):E.z;E.vx=E.vz=0;E.names=[];E.torn=0;E.F=wzFunnel();WZD.u.uM.value=0;WZD.u.uW.value=0;wzDebris();wzFxBuild();wzIndoors();E.warn=0;},
+  tick(E,dt){E.s=Math.min(smooth(0,4.5,E.t),1-smooth(E.dur-4,E.dur,E.t));const st=T<(E.steer||0);if(!st){const d=Math.hypot(E.tx-E.x,E.tz-E.z);if(d<1.5||T>(E.wt||0)){E.wt=T+Rn(6,12);if(E.nat&&E.t>E.dur*.6){const a=Math.atan2(E.z,E.x);E.tx=Math.cos(a)*vilR()*.95;E.tz=Math.sin(a)*vilR()*.95;}else{const q=(E.nat?vilR():WR)*.75;E.tx=clamp(E.x+Rn(-15,15),-q,q);E.tz=clamp(E.z+Rn(-15,15),-q,q);}}}
    const dx=E.tx-E.x,dz=E.tz-E.z,d=Math.hypot(dx,dz)||1,sp=Math.min(d*1.2,st?5.2:2.3)*E.s,wb=st?.25:.9;const k=Math.min(1,dt*1.8);E.vx+=(dx/d*sp+Math.sin(T*.9)*wb-E.vx)*k;E.vz+=(dz/d*sp+Math.cos(T*.7)*wb-E.vz)*k;E.x+=E.vx*dt;E.z+=E.vz*dt;
    const y=wzWet(E.x,E.z)?POND.pos.y:gY(E.x,E.z),u=E.F.material.uniforms;u.uC.value.set(E.x,y-.1,E.z);u.uK.value=E.s;u.uQ.value.set(-E.vx*.55,-E.vz*.55);WZT.uC.value.set(E.x,y,E.z);WZT.uK.value=E.s;WZD.u.uK.value=E.s;WZ.k.dT=.62*E.s;WZ.k.gT=.3*E.s;
    if(wzWet(E.x,E.z)&&Math.random()<dt*22*E.s)emit('drop',new THREE.Vector3(E.x+Rn(-.8,.8),y+.1,E.z+Rn(-.8,.8)),new THREE.Vector3(Rn(-2,2),Rn(3,6),Rn(-2,2)),Rn(.6,1.1),.12,'#cfe8ff',0,.98);

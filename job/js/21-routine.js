@@ -208,7 +208,7 @@ function rtnUp(){return RT-(TALK.chatT||-1e9)<120||RT<(RTN.upT||0);}
 function rtnNearHome(H){return !!H&&Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)<=jhAt(H);}
 /* is he at his own bed already: under his own roof, or at the door of his tent */
 function rtnAtBed(H){if(!H)return false;if(H.k==='b')return bldAt(KS.pos.x,KS.pos.z,0)===H.B;if(RTN.jin)return true;const d=rtnJobDoor(H);return Math.hypot(KS.pos.x-d.x,KS.pos.z-d.z)<2.2;}
-function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;const q0=KS.queue.length;
+function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>FARHOME)return false;const q0=KS.queue.length;
  /* woken where he lies (a dream, a word from the sky) and still lying there: he goes back to sleep. Every waking used to send him out to the door and back in again */
  if(KS.base==='lie'&&!KS.riding&&((RTN.jin&&Math.hypot(KS.pos.x-RTN.jin.bx,KS.pos.z-RTN.jin.bz)<1)||(H.k==='b'&&(q=>!!q&&q.B===H.B)(jhBedOf(KS.pos.x,KS.pos.z,1.1))))){KS.nextAuto=T+60;Q(A.wait(1.2),A.fn(()=>{KS.sleeping=true;}));rtnMine(q0);rtnLog('job bed','again');return true;}
  const d=rtnJobDoor(H),b=rtnJobBed(H);KS.nextAuto=T+60;RTN.jn=null;Q(...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}));if(!(H.k==='b'&&rtnAtBed(H)))Q(A.walk(d.x,d.z,.25));   // already indoors: straight to the bed
@@ -217,7 +217,7 @@ function rtnToBed(){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.p
  else if(b){if(!b.hop)Q(A.walk(b.x,b.z,.2));Q(A.fn(()=>{if(Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z)<2.6){KS.pos.x=b.x;KS.pos.z=b.z;KS.yaw=KS.yawT=b.yaw;RTN.jn=b.hop?{x:d.x,z:d.z,bx:b.x,bz:b.z,in:1}:null;}}));}
  if(!side)Q(A.wait(.6));Q(A.base('lie'),A.fn(()=>{KS.sleeping=true;RTN.jin=RTN.jn;RTN.jn=null;S.needs.comfort=Math.min(100,S.needs.comfort+12);}));rtnMine(q0);rtnLog('job bed',H.k);return true;}
 /* an evening, a meal or a Sunday with the people who are his */
-function rtnJobFam(why){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>130)return false;let x,z,f;
+function rtnJobFam(why){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z)>FARHOME)return false;let x,z,f;
  if(H.k==='h'){const Y=YD.L.find(q=>q.rec===H.h);if(!Y)return false;let a=null;for(const k of [.56,-.56,1.12,-1.12,1.68,-1.68]){const p=ydW(Y,Math.sin(k)*1.66,Math.cos(k)*1.66);if(!plcNear(p.x,p.z,.6,null)&&!plcSolid(p.x,p.z,.1)){a=p;break;}}if(!a)a=ydW(Y,0,1.7);x=a.x;z=a.z;f=ydW(Y,0,1.95);}
  else if(H.k==='b'){const w=bldWorld(H.B,1.3,1.35),g=bldWorld(H.B,1.3,.55);x=w.x;z=w.z;f=g;if(plcNear(x,z,.5,null)){const d=bldDoor(H.B,1.2);x=d.x;z=d.z;f={x:H.B.x,z:H.B.z};}}
  else{const c=ownFront(H.ob,1.4);x=c.x;z=c.z;f=ownFront(H.ob,3);}

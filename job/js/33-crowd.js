@@ -370,11 +370,11 @@ function hfxNear(x,z,me,one){const N=HFX.near,L=HFX.L,w=HFX.w,c=HFX.c,o=HFX.o,cn
   try{hfxFresh(all);const sp=me&&me.spec,mh=sp&&sp.home;hfxNear(x,z,me,!(mh&&mh.x===x&&mh.z===z));}catch(e){hfxErr(e);return _hc(x,z,me,all);}return _hc(x,z,me,HFX.box);};homeClash.old=_hc;}
 {const _hm=homeMove;homeMove=function(){HFX.ver++;return _hm.apply(this,arguments);};}
 /* the land is full: of many places, the one with the most room around it */
-function homTight(me,all){hfxBuild(all);let best=null,bd=0;const R0=7.6,R1=WR-4.2,old=homeClash.old;if(!(R1>R0))return null;
+function homTight(me,all){hfxBuild(all);let best=null,bd=0;const R0=7.6,R1=LBIG?Math.min(WR-4.2,vilR()+16):WR-4.2,old=homeClash.old;if(!(R1>R0))return null;
  for(let t=0;t<90;t++){const r=Math.sqrt(R0*R0+Math.random()*(R1*R1-R0*R0)),a=Math.random()*TAU,x=+(Math.sin(a)*r).toFixed(2),z=+(Math.cos(a)*r).toFixed(2);
   let d=28.2;for(const h of hfxNear(x,z,me,false)){if(h.owner===me||h===me)continue;const q=(h.pos.x-x)**2+(h.pos.z-z)**2;if(q<d)d=q;}if(d<=bd)continue;
   HFX.near.length=0;if(old(x,z,me,HFX.box)||homeSteep(x,z))continue;bd=d;best={x,z};}
- if(best)HFX.tight++;return best;}
+ if(best){HFX.tight++;if(LBIG&&Math.hypot(best.x,best.z)>VIL.r-6)VIL.t=Math.min(VIL.t,RT+1);}return best;}
 /* is a home in the way here? The very rule of homeClash for a place that is not their own home already, asked of the homes nearby only. */
 function hfxHit(x,z,me){const L=HFX.L,w=HFX.w,c=HFX.c,o=HFX.o,cnt=HFX.cnt,ix=HFX.ix;let a=Math.floor((x+o)/c),b=Math.floor((z+o)/c);a=a<0?0:a>=w?w-1:a;b=b<0?0:b>=w?w-1:b;
  for(let i=a>0?a-1:0,i1=a<w-1?a+1:w-1;i<=i1;i++)for(let j=b>0?b-1:0,j1=b<w-1?b+1:w-1;j<=j1;j++){const k=i*w+j;for(let q=cnt[k],e=cnt[k+1];q<e;q++){const h=L[ix[q]];if(h.owner===me||h===me)continue;const p=h.pos;if((p.x-x)**2+(p.z-z)**2<5.3*5.3)return true;}}
@@ -527,7 +527,7 @@ function manyFree(x,z){try{if(Math.hypot(x,z)>WR-4)return false;if(plcWet(x,z,1.
 /* places for n people around a spot: a loose round crowd, widest where there are most, with gaps wherever something stands */
 function manySpots(cx,cz,n){const out=[],sp=n>200?1.15:n>40?1.2:1.3;const cr=Math.hypot(cx,cz);if(cr>WR-6){const k=(WR-6)/cr;cx*=k;cz*=k;}
  for(let k=0;out.length<n&&k<n*8+60;k++){const r=sp*Math.sqrt(k+.6),a=k*2.39996323+ (k%7)*.02;const x=cx+Math.sin(a)*r+(Math.random()-.5)*.35,z=cz+Math.cos(a)*r+(Math.random()-.5)*.35;if(manyFree(x,z))out.push([x,z]);}
- for(let t=0;out.length<n&&t<n*6;t++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(WR-8);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(manyFree(x,z))out.push([x,z]);}
+ for(let t=0;out.length<n&&t<n*6;t++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(vilR()-8);const x=Math.sin(a)*r,z=Math.cos(a)*r;if(manyFree(x,z))out.push([x,z]);}
  while(out.length<n){const a=Math.random()*TAU,r=6+Math.random()*10;out.push([Math.sin(a)*r,Math.cos(a)*r]);}return out;}
 /* three shades of each colour, so a group belongs together without wearing a uniform */
 const manyShade=(hex,r)=>{try{const k=Math.floor(r()*3);if(k===1)return hex;const c=new THREE.Color(hex),h={h:0,s:0,l:0};c.getHSL(h);c.setHSL(h.h,clamp(h.s*(k?1.08:.9),0,1),clamp(h.l*(k?1.2:.82),.08,.9));return '#'+c.getHexString();}catch(e){return hex;}};
