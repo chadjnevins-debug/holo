@@ -269,7 +269,16 @@ function npcWitness(pos,kind){let spoke=0;const list=people().filter(o=>!o.held&
   if(spoke<(chatterOK()?2:1)&&Math.random()<(spoke?.35:.8)){spoke++;const who=o;setTimeout(()=>{if(who.alive)npcSay(who,pick(WITNESS[kind]),2.6);},400+spoke*900);villagerFaith(o);if(kind==='bolt')o.spec.faith=clamp(o.spec.faith-1.5,-100,100);}}}
 const GREET={friend:['Hey, you.','There you are!','Morning!','Walk with me later?'],ok:['Hello.','Morning.','Hey.','Nice day.'],cold:['…','Hmph.','Watch where you\'re going.','Oh. You.']};
 let greetT=0;
-function npcGreetings(){if(RT<greetT)return;greetT=RT+1.2;if(!chatterOK())return;const ps=people().filter(o=>o.moving&&!o.held&&!o.air);for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const a=ps[i],b=ps[j];if(Math.hypot(a.g.position.x-b.g.position.x,a.g.position.z-b.g.position.z)>1.8)continue;if(T<(a._gT||0)||T<(b._gT||0))continue;a._gT=b._gT=T+90;if(Math.random()>.55)continue;const bd=bondOf(a,b);npcSay(a,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);if(Math.random()<.6)setTimeout(()=>{if(b.alive)npcSay(b,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);},1300);}}
+function npcGreetings(){if(RT<greetT)return;greetT=RT+1.2;if(!chatterOK())return;
+ // only where a greeting can be heard: round where you are looking, and round Job. Who is within arm's reach of whom is looked up square by
+ // square (with thousands on the move, trying every pair of them was far too many), and a few greetings at a time are plenty
+ const cg=controls.target,cp=camera.position,jx=KS.pos.x,jz=KS.pos.z,ps=people().filter(o=>{if(!o.moving||o.held||o.air)return false;const p=o.g.position;return (Math.abs(p.x-cg.x)<45&&Math.abs(p.z-cg.z)<45)||(Math.abs(p.x-cp.x)<32&&Math.abs(p.z-cp.z)<32)||(Math.abs(p.x-jx)<14&&Math.abs(p.z-jz)<14);});
+ if(ps.length<2)return;const G=new Map(),key=(cx,cz)=>(cx+32768)*65536+cz+32768;
+ for(let i=0;i<ps.length;i++){const p=ps[i].g.position,k=key(Math.floor(p.x/1.8),Math.floor(p.z/1.8));let q=G.get(k);if(!q)G.set(k,q=[]);q.push(i);}
+ let said=0;
+ for(let i=0;i<ps.length&&said<8;i++){const a=ps[i],pa=a.g.position,cx=Math.floor(pa.x/1.8),cz=Math.floor(pa.z/1.8);
+  for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){const q=G.get(key(cx+u,cz+v));if(!q)continue;
+   for(const j of q){if(j<=i)continue;const b=ps[j];if(Math.hypot(pa.x-b.g.position.x,pa.z-b.g.position.z)>1.8)continue;if(T<(a._gT||0)||T<(b._gT||0))continue;a._gT=b._gT=T+90;if(Math.random()>.55)continue;said++;const bd=bondOf(a,b);npcSay(a,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);if(Math.random()<.6)setTimeout(()=>{if(b.alive)npcSay(b,pick(bd>25?GREET.friend:bd<-12?GREET.cold:GREET.ok),2.2);},1300);}}}}
 /* ---------- news: what happened while you were gone ---------- */
 function addNews(icon,text){mem.news=mem.news||[];mem.news.push({t:NOW(),icon,text:String(text).slice(0,220)});if(mem.news.length>100)mem.news=mem.news.slice(-100);}
 const NEWCOMERS={f:['Wren','Hazel','Marta','Junie','Ada','Sable','Elin','Rhea'],m:['Bram','Silas','Corin','Pell','Abel','Tobin','Rook','Dace']};
@@ -281,15 +290,19 @@ async function villageAway(h){if(h<.5||S.dead)return [];const out=[];const push=
  if(growers&&h>3){C.garden.growth=Math.min(1,C.garden.growth+h*.01*growers);}
  if(cutters||fishers||foragers){const bits=[];if(wood)bits.push(wood+' logs of firewood');if(fish)bits.push(fish+' fish');if(food)bits.push(food+' baskets of berries and roots');if(bits.length)push('🪓','The camp kept working: '+bits.join(', ')+'.');}
  // friendships drift, couples form, feuds start
- if(ps.length>1){const pairs=[];for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)pairs.push([ps[i],ps[j]]);pairs.sort(()=>Math.random()-.5);
-  for(const [a,b] of pairs.slice(0,Math.min(pairs.length,1+Math.round(days*3)))){const before=(bondOf(a,b)+bondOf(b,a))/2;const d=Math.round((Math.random()-.4)*Math.min(40,8+h*1.2));bondAdd(a,b,d);const now=(bondOf(a,b)+bondOf(b,a))/2;const A=a.spec.name||'Someone',B=b.spec.name||'someone';
+ if(ps.length>1){// a few pairs picked out of the hat (not every pair there is written out first: with two thousand people that is two million of them)
+  const N=ps.length,want=Math.min(N*(N-1)/2,1+Math.round(days*3)),pairs=[],seen=new Set();
+  for(let g=0;pairs.length<want&&g<want*30+60;g++){const i=Math.floor(Math.random()*N);let j=Math.floor(Math.random()*(N-1));if(j>=i)j++;const lo=Math.min(i,j),hi=Math.max(i,j),k=lo*N+hi;if(seen.has(k))continue;seen.add(k);pairs.push([ps[lo],ps[hi]]);}
+  for(const [a,b] of pairs){const before=(bondOf(a,b)+bondOf(b,a))/2;const d=Math.round((Math.random()-.4)*Math.min(40,8+h*1.2));bondAdd(a,b,d);const now=(bondOf(a,b)+bondOf(b,a))/2;const A=a.spec.name||'Someone',B=b.spec.name||'someone';
    const adult=x=>!/child|baby/.test(x.spec.role||'')&&!/child|baby|teen/.test(x.spec.age_stage||'');
    if(now>=62&&!a.spec.partner&&!b.spec.partner&&adult(a)&&adult(b)&&a.spec.gender!==b.spec.gender&&Math.random()<.5){a.spec.partner=B;b.spec.partner=A;a.spec.together=b.spec.together=NOW();push('💞',A+' and '+B+' are together now. Everyone saw it coming.');}
    else if(before<30&&now>=30)push('🤝',A+' and '+B+' became friends.');
    else if(before>-20&&now<=-20)push('😠',A+' and '+B+' had a falling out. They\'re not speaking.');
    else if(a.spec.partner===B&&now<15){a.spec.partner=b.spec.partner=null;push('💔',A+' and '+B+' split up.');}}}
  // homes get built up
- for(const o of ps){if(!o.spec.home||o.spec.homeShared)continue;const was=o.spec.homeLvl||0;const gain=Math.floor((o.spec.homeXp=(o.spec.homeXp||0)+h)/30);if(gain>0&&was<3){o.spec.homeXp-=gain*30;o.spec.homeLvl=Math.min(3,was+gain);push('🏠',(o.spec.name||'Someone')+(o.spec.homeLvl>=3?' built a real wooden hut where the tent used to be.':o.spec.homeLvl===2?' fenced in their home and planted flowers out front.':' stacked firewood and put up a drying rack by their tent.'));}}
+ {const hn=[];   // (a few are told by name; a whole village improving its homes is one line, not hundreds)
+  for(const o of ps){if(!o.spec.home||o.spec.homeShared)continue;const was=o.spec.homeLvl||0;const gain=Math.floor((o.spec.homeXp=(o.spec.homeXp||0)+h)/30);if(gain>0&&was<3){o.spec.homeXp-=gain*30;o.spec.homeLvl=Math.min(3,was+gain);hn.push((o.spec.name||'Someone')+(o.spec.homeLvl>=3?' built a real wooden hut where the tent used to be.':o.spec.homeLvl===2?' fenced in their home and planted flowers out front.':' stacked firewood and put up a drying rack by their tent.'));}}
+  const few=hn.length>3?2:hn.length;for(let i=0;i<few;i++)push('🏠',hn[i]);if(hn.length>few)push('🏠',(hn.length-few)+' other households improved their homes too: firewood stacked, fences and flowers, new wooden huts.');}
  // worn paths: everyday routes between homes and the camp
  try{const routes=ps.filter(o=>o.spec.home);for(const o of routes){const d=npcDoor(o);const n=Math.ceil(Math.hypot(d.x-CAMP.pos.x,d.z-CAMP.pos.z)/1.1);for(let i=0;i<=n;i++){const k=i/n;const x=lerp(d.x,CAMP.pos.x,k)+Math.sin(k*9+o.id)*.5,z=lerp(d.z,CAMP.pos.z,k)+Math.cos(k*7+o.id)*.5;pathStep(x,z,Math.min(40,h*.9));}}}catch(e){}
  // babies for couples who have been together a while

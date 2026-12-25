@@ -15,6 +15,7 @@
 const CRW={on:true,ph:0,now:[],rest:[],none:[],nowF:-1,nowP:[],npF:-1,npV:-1,lv:1,rv:0,recs:[],oth:[],oV:-1,oL:null,oN:-1,oC:-1,pk:null,cap:MOBILE?150:280,cell:.075,cell2:.15,far:MOBILE?30:44,vb:2,vk:new Map(),ok:false,bad:0,t:0,wq:[],wi:0,list:[],tmp:[],full:0,st:null,H:0,tex:null,data:null,free:[],top:0,dirty:0,rr:0,
  vars:new Map(),accs:new Map(),txc:new Map(),pose:{},mat:null,keep:null,uPal:{value:null},uPalH:{value:1},n:{wake:0,drop:0,lazy:0,inst:0,fail:0},fr:new THREE.Frustum(),pm:new THREE.Matrix4(),sp:new THREE.Sphere(new THREE.Vector3(),1.3)};
 try{const c=+localStorage.getItem('job.crowdCap');if(c>=8&&c<=5000)CRW.cap=c;if(localStorage.getItem('job.crowd')==='0')CRW.on=false;}catch(e){}
+CRW.budHi=MOBILE?120:160;CRW.budLo=40;CRW.bud=CRW.budHi;CRW.rs=0;CRW.over=0;   // how many far-off walkers may take a step in one frame (see crwSteps)
 const CRW_AMAP={idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',attack:'Punch_Jab',death:'Death01',hit:'Hit_Chest',talk:'Idle_Talking_Loop',dance:'Dance_Loop',sit:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',work:'Fixing_Kneeling',chop:'Sword_Attack',crouch:'Crouch_Idle_Loop',pick:'PickUp_Table',interact:'Interact',lie:'Death01',flail:'Jump_Loop',chop2:'TreeChopping_Loop',water:'Farm_Watering',harvest:'Farm_Harvest',plant:'Farm_PlantSeed',fold:'Idle_FoldArms_Loop',eat:'Consume',nod:'Yes',no:'Idle_No_Loop',getup:'LayToIdle',lantern:'Idle_Lantern_Loop'};
 function crwReady(){if(CRW.ok)return true;if(!CRW.on||CRW.bad)return false;try{if(!LOOK.on||!LOOK.F||!CH.clips||!CH.clips.Idle_Loop)return false;}catch(e){return false;}return CRW.ok=true;}
 // someone the game builds itself (not Job in another body, not a ready-made model)
@@ -203,10 +204,17 @@ function crwSteps(dt){const L=OBJ.list,out=CRW.now,rest=CRW.rest;out.length=0;re
  if(!CRW.on||!CRW.list.length){for(let i=0;i<L.length;i++)out.push(L[i]);return out;}
  // everything that is not a stand-in, from a list kept ready (made afresh whenever anything comes, goes, or changes between body and stand-in)
  crwSplit();const O=CRW.oth,R=CRW.recs;for(let i=0;i<O.length;i++)out.push(O[i]);
- for(let i=0;i<R.length;i++){const c=R[i];
+ // a very large village all on the move at once (everybody running in from the rain): only so many far-off walkers take their step in one
+ // frame. The others take theirs in the next, first in line (the round starts where the last one had to stop), and walk a little slower for it
+ const n=R.length,B=CRW.bud;let st=CRW.rs,used=0,first=-1;if(!(st<n))st=0;
+ for(let k=0;k<n;k++){let i=st+k;if(i>=n)i-=n;const c=R[i];
   if(c.due){c.due=0;c.th=(c.o.target?.2:1)*c.j;}
-  if(c.slow){c.ld+=dt;if(c.ld<c.th){rest.push(c);continue;}const lim=c.th*1.25;c.o._ld=c.ld>lim?lim:c.ld;c.ld=0;}   // (each keeps a pace a little their own, so they do not all step on the same frame)
+  if(c.slow){c.ld+=dt;if(c.ld<c.th){rest.push(c);continue;}
+   if(c.o.target){if(used>=B){if(first<0)first=i;rest.push(c);continue;}used++;}
+   const lim=c.th*1.25;c.o._ld=c.ld>lim?lim:c.ld;c.ld=0;}   // (each keeps a pace a little their own, so they do not all step on the same frame)
   c.due=1;out.push(c.o);}
+ CRW.rs=first<0?0:first;
+ if(first>=0){CRW.over++;const f=window.__fpsE||30;if(f<24){if(CRW.bud>CRW.budLo)CRW.bud-=2;}else if(f>28&&CRW.bud<CRW.budHi)CRW.bud++;}   // still too slow: fewer a frame; room to spare: more again
  return out;}
 // two lists kept ready: the stand-ins' records (CRW.recs), and everything else there is (CRW.oth)
 function crwSplit(){const L=OBJ.list;if(CRW.oV!==PPL.v||CRW.oL!==L||CRW.oN!==L.length||CRW.oC!==CRW.lv){CRW.oV=PPL.v;CRW.oL=L;CRW.oN=L.length;CRW.oC=CRW.lv;const O=CRW.oth,R=CRW.recs;O.length=0;R.length=0;for(let i=0;i<L.length;i++){const o=L[i],c=o._c;if(c)R.push(c);else O.push(o);}}}
