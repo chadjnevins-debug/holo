@@ -172,7 +172,7 @@ function lifeTick(dt0){if(!running||startOpen||!memLoaded)return;const L=lifeIni
  if(prevSick<=35&&b.sick>35){note('🤒 Job caught a cold');addEvent('Job caught a cold from being cold and wet.');setEmotion('hurt',1,240);}
  if(prevSick>=15&&b.sick<15&&prevSick<60)addEvent('Job is over his cold.');
  // drought
- if(W.rain>.3)L.lastRain=NOW();const dry=(NOW()-L.lastRain)/864e5;const pf=clamp(1-(dry-3)*.07,.5,1);POND.pf=pf;
+ if(W.rain>.3||W.snow>.3||POND.frozen)L.lastRain=NOW();const dry=(NOW()-L.lastRain)/864e5;const pf=clamp(1-(dry-3)*.07,.5,1);POND.pf=pf;   // snow fills the pond as rain does, and a frozen pond does not dry up: a winter without rain left a small disc of ice in a bare basin, too small to skate on
  if(dry>4&&!L.droughtNoted){L.droughtNoted=true;addEvent('No rain for days. The pond is shrinking.');if(!KS.sleeping)think('☀️','The pond\'s getting low. We need rain.');}if(dry<1)L.droughtNoted=false;
  // fires
  if(W.rain>.55)for(const o of fires())if(!o.spec.doused&&Math.random()<m*.05)douse(o);

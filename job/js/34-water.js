@@ -22,7 +22,7 @@ function wetClear(x,z){if(Math.hypot(x,z)>WR-1.2)return false;for(const c of col
 
 /* ---------- the pond freezes in winter, as the lake does ---------- */
 function wetFreeze(){const cold=SEAS.cur==='winter';if(!!POND.frozen===cold&&(!cold||WET.ice))return;
- if(cold){if(!WET.ice){const R=POND.r+.04,g=new THREE.RingGeometry(.02,R,44,4),P=g.attributes.position,C=new Float32Array(P.count*3),a=LC('#e6f0f9'),b=LC('#93c4e3');
+ if(cold){if(!WET.ice){const R=POND.r+.04,g=new THREE.RingGeometry(.02,R,44,4),P=g.attributes.position,C=new Float32Array(P.count*3),a=LC('#e6f0f9'),b=LC('#a9cfe6');
     for(let i=0;i<P.count;i++){const f=Math.hypot(P.getX(i),P.getY(i))/R,k=smooth(1,.5,f);C[i*3]=lerp(a.r,b.r,k);C[i*3+1]=lerp(a.g,b.g,k);C[i*3+2]=lerp(a.b,b.b,k);}
     g.setAttribute('color',new THREE.BufferAttribute(C,3));const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.05,envMapIntensity:1.2}));
     m.rotation.x=-Math.PI/2;m.position.copy(POND.m.position);m.position.y+=.03;m.receiveShadow=true;scene.add(m);WET.ice=m;}
@@ -159,6 +159,8 @@ function wetFrame(dt){const B=wetBodies();
  for(const o of WET.near){if(o.__wet||!o.alive||o.held||o.air||o.carried||!o.g)continue;const p=o.g.position;if(p.y<B.pond.ice&&Math.hypot(p.x-B.pond.x,p.z-B.pond.z)<B.pond.r-.04)p.y=B.pond.ice;}}
 {const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);if(!WET.dead)try{if(WET.list.length||POND.frozen||WET.near.length)wetFrame(Math.min(dt||0,.1));}catch(e){wetErr(e);}return r;};}
 {const _uw=updWorld;updWorld=function(dt){_uw(dt);if(WET.dead)return;try{const m=WET.ice;if(m&&m.visible){const k=(POND.rEff||POND.r)/POND.r;m.scale.set(k,k,1);m.position.y=POND.m.position.y+.03;}
+   // the ice takes the tone the snow round it has at this hour: it used to keep its full white through the night, and shone like a lamp in the dark
+   {const a=SNW.uA.value,tn=WET.tn||(WET.tn=new THREE.Color());tn.setRGB(Math.min(1,a.r*1.5),Math.min(1,a.g*1.5),Math.min(1,a.b*1.5));if(m&&m.visible)m.material.color.copy(tn);if(SEAS.ice&&SEAS.ice.visible)SEAS.ice.material.color.copy(tn);}
    if(RT<WET.t)return;WET.t=RT+.5;wetFreeze();WET.fowl.length=0;if(WET.list.some(o=>o.__wet&&o.__wet.w==='pond')){const r=(POND.rEff||POND.r)+.5;for(const q of OBJ.list)if(q.move==='swim'&&q.alive&&!q.person&&q.g&&Math.hypot(q.g.position.x-POND.pos.x,q.g.position.z-POND.pos.z)<r)WET.fowl.push(q);}for(let i=WET.go.length-1;i>=0;i--){const o=WET.go[i],l=o.life;if(!o.alive||!l||l.stage!=='go'||(l.act!=='dip'&&l.act!=='skate'))WET.go.splice(i,1);}if(running&&RT>=WET.ct){WET.ct=RT+7;wetCall();}}catch(e){wetErr(e);}};}
 
 /* ---------- Job: he swims across the pond rather than walk on its bed, and slides on its ice ---------- */

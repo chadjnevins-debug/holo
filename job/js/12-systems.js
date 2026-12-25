@@ -4070,27 +4070,33 @@ function ppGeo(shape,small){if(!small)return pgeo(shape);const k=shape==='ellips
  return PP.lo[k]=g||pgeo(shape);}
 // a colour the engine will accept without complaint
 function ppCol(c){c=typeof c==='string'?c.trim():'';if(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c))return c;try{if(c&&THREE.Color.NAMES&&THREE.Color.NAMES[c.toLowerCase()]!=null)return c.toLowerCase();}catch(e){}return '#cccccc';}
-function ppMat(metal,rough,glow,op,col){const k=[metal,rough,glow,op,glow?col:''].join('|');let m=PP.mats.get(k);if(m)return m;
+function ppMat(metal,rough,glow,op,col,skin){const k=[metal,rough,glow,op,glow?col:''].join('|')+(skin?'|s':'');let m=PP.mats.get(k);if(m)return m;
  m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:metal,roughness:rough,envMapIntensity:1.2});
+ if(skin){m.skinning=true;try{RIM.seen.add(m);}catch(e){}}   // the jointed piece of a built body: lit exactly as its separate pieces were (the edge light of the stock villagers is not for it)
  if(glow){const c=LC(ppCol(col));m.emissive=c.clone();m.emissiveIntensity=glow;}if(op<1){m.transparent=true;m.opacity=op;}PP.mats.set(k,m);return m;}
-// the body: one mesh per moving piece and kind of surface, instead of one mesh per part
-function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=[];const parts=(spec.parts||[]).filter(p=>p&&typeof p==='object').slice(0,90);
+// the body: ONE piece for each kind of surface, jointed where it moves (head, arms, legs, tail, wings), the way a stock villager's body is.
+// It used to be one piece for every moving part AND kind of surface: about eleven things to draw for each such villager, every frame, the largest share of what a phone drew of the people.
+// The moving parts are still there as they were (the pose is set on them, the head is found by them): they now bend the one piece instead of each carrying its own.
+function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=[],bones=[root],bi={};const parts=(spec.parts||[]).filter(p=>p&&typeof p==='object').slice(0,90);
  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=new THREE.Vector3(),Sc=new THREE.Vector3(),N=new THREE.Matrix3(),v=new THREE.Vector3();
  for(const p of parts){const s=(Array.isArray(p.size)?p.size:[.3,.3,.3]).map(x=>clamp(+x||.1,.005,20));const pos=(Array.isArray(p.pos)?p.pos:[0,0,0]).map(x=>clamp(+x||0,-30,30));const rot=(Array.isArray(p.rot)?p.rot:[0,0,0]).map(x=>(+x||0)*Math.PI/180);
-  const gname=p.group&&p.group!=='body'?String(p.group):null;let parent=root,ox=0,oy=0,oz=0;
-  if(gname){if(!groups[gname]){const gp=new THREE.Group();const pv=(spec.pivots&&Array.isArray(spec.pivots[gname])&&spec.pivots[gname])||pos;gp.position.set(+pv[0]||0,+pv[1]||0,+pv[2]||0);gp.userData.pivot=gp.position.clone();root.add(gp);groups[gname]=gp;}parent=groups[gname];ox=parent.position.x;oy=parent.position.y;oz=parent.position.z;}
+  const gname=p.group&&p.group!=='body'?String(p.group):null;let bone=0;
+  if(gname){if(!groups[gname]){const gp=new THREE.Group();const pv=(spec.pivots&&Array.isArray(spec.pivots[gname])&&spec.pivots[gname])||pos;gp.position.set(+pv[0]||0,+pv[1]||0,+pv[2]||0);gp.userData.pivot=gp.position.clone();root.add(gp);groups[gname]=gp;bi[gname]=bones.length;bones.push(gp);}bone=bi[gname];}
   const metal=Math.round(clamp(+p.metal||0,0,1)*5)/5,rough=Math.round(clamp(p.rough==null?.6:+p.rough,0,1)*5)/5,glow=p.glow?Math.round(clamp(+p.glow,0,3)*2)/2:0,op=p.opacity!=null&&+p.opacity<1?Math.round(clamp(+p.opacity,.1,1)*4)/4:1;
-  const pc=ppCol(p.color),col=LC(pc);const key=(gname||'')+'|'+metal+'|'+rough+'|'+glow+'|'+op+'|'+(glow?pc:'');
-  let b=bk.get(key);if(!b){b={parent,pos:[],nor:[],col:[],idx:[],mat:ppMat(metal,rough,glow,op,pc),sh:op>=1};bk.set(key,b);}
+  const pc=ppCol(p.color),col=LC(pc);const key=metal+'|'+rough+'|'+glow+'|'+op+'|'+(glow?pc:'');
+  let b=bk.get(key);if(!b){b={pos:[],nor:[],col:[],idx:[],si:[],mat:ppMat(metal,rough,glow,op,pc,true),sh:op>=1};bk.set(key,b);}
   const g=ppGeo(p.shape,Math.max(s[0],s[1],s[2])<.13);const ga=g.attributes.position,gn=g.attributes.normal,gi=g.index;
-  E.set(rot[0],rot[1],rot[2]);Q.setFromEuler(E);P.set(pos[0]-ox,pos[1]-oy,pos[2]-oz);Sc.set(s[0],s[1],s[2]);M.compose(P,Q,Sc);N.getNormalMatrix(M);
-  const base=b.pos.length/3;for(let i=0;i<ga.count;i++){v.fromBufferAttribute(ga,i).applyMatrix4(M);b.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(gn,i).applyMatrix3(N).normalize();b.nor.push(v.x,v.y,v.z);b.col.push(col.r,col.g,col.b);}
+  E.set(rot[0],rot[1],rot[2]);Q.setFromEuler(E);P.set(pos[0],pos[1],pos[2]);Sc.set(s[0],s[1],s[2]);M.compose(P,Q,Sc);N.getNormalMatrix(M);
+  const base=b.pos.length/3;for(let i=0;i<ga.count;i++){v.fromBufferAttribute(ga,i).applyMatrix4(M);b.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(gn,i).applyMatrix3(N).normalize();b.nor.push(v.x,v.y,v.z);b.col.push(col.r,col.g,col.b);b.si.push(bone);}
   if(gi)for(let i=0;i<gi.count;i++)b.idx.push(base+gi.getX(i));else for(let i=0;i<ga.count;i++)b.idx.push(base+i);}
- for(const b of bk.values()){if(!b.pos.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));
-  geo.setIndex(b.pos.length/3>65535?new THREE.Uint32BufferAttribute(b.idx,1):new THREE.Uint16BufferAttribute(b.idx,1));geo.computeBoundingSphere();geo.computeBoundingBox();
-  const m=new THREE.Mesh(geo,b.mat);m.castShadow=b.sh;m.receiveShadow=true;m.userData.pp=1;b.parent.add(m);geos.push(geo);}
- return {root,groups,geos,n:parts.length};}
-function ppDetach(o){const P=o&&o.pp;if(!P)return;try{if(P.H.parent)P.H.parent.remove(P.H);for(const g of P.geos)g.dispose();}catch(e){}PP.list.delete(o);o.pp=null;}
+ // the joints: every moving part turns about its own pivot; what belongs to no moving part goes with the body itself
+ const inv=bones.map((q,i)=>i?new THREE.Matrix4().makeTranslation(-q.position.x,-q.position.y,-q.position.z):new THREE.Matrix4()),sk=new THREE.Skeleton(bones,inv),I4=new THREE.Matrix4();
+ for(const b of bk.values()){if(!b.pos.length)continue;const n=b.pos.length/3,geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));
+  const si=new Uint16Array(n*4),sw=new Float32Array(n*4);for(let i=0;i<n;i++){si[i*4]=b.si[i];sw[i*4]=1;}geo.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
+  geo.setIndex(n>65535?new THREE.Uint32BufferAttribute(b.idx,1):new THREE.Uint16BufferAttribute(b.idx,1));geo.computeBoundingBox();geo.computeBoundingSphere();geo.boundingSphere.radius*=1.8;geo.userData.bigBS=1;   // (room for a raised arm: what is looked for when deciding whether it is in view)
+  const m=new THREE.SkinnedMesh(geo,b.mat);m.bind(sk,I4);m.castShadow=b.sh;m.receiveShadow=true;m.userData.pp=1;root.add(m);geos.push(geo);}
+ return {root,groups,geos,n:parts.length,sk};}
+function ppDetach(o){const P=o&&o.pp;if(!P)return;try{if(P.H.parent)P.H.parent.remove(P.H);for(const g of P.geos)g.dispose();if(P.sk)P.sk.dispose();}catch(e){}PP.list.delete(o);o.pp=null;}
 const PPB=['pelvis','Head','upperarm_l','hand_l','upperarm_r','hand_r','thigh_l','foot_l','thigh_r','foot_r'];
 const _ppM=new THREE.Matrix4(),_ppI=new THREE.Matrix4(),_ppS=new THREE.Vector3(),_ppV=new THREE.Vector3(),_ppQ1=new THREE.Quaternion(),_ppQ2=new THREE.Quaternion(),_ppQ3=new THREE.Quaternion();
 function ppPose(){return {pp:new THREE.Vector3(),pq:new THREE.Quaternion(),hq:new THREE.Quaternion(),aL:new THREE.Vector3(0,-1,0),aR:new THREE.Vector3(0,-1,0),lL:new THREE.Vector3(0,-1,0),lR:new THREE.Vector3(0,-1,0)};}
@@ -4134,7 +4140,7 @@ function ppAttach(o,spec){ppDetach(o);if(!o.model||!o.mixer)return false;const B
  if(o._acc){for(const m of o._acc){try{if(m.parent)m.parent.remove(m);}catch(e){}}o._acc=[];}
  const k=clamp(size.y/(quad?1.1:1.78),.3,2.6);o.model.scale.setScalar(k);o.model.position.y=.03*k;
  const H=new THREE.Group();H.name='ownLook';o.g.add(H);b.root.position.set(0,lift-hip,0);H.add(b.root);
- o.pp={H,root:b.root,groups:G,geos:b.geos,hip,hid,B,ref:null,ry:1,quad,map:[],wings:!!((G.wingL||G.wingR)&&(G.armL||G.armR)),n:b.n,meshes:b.geos.length};
+ o.pp={H,root:b.root,groups:G,geos:b.geos,sk:b.sk,hip,hid,B,ref:null,ry:1,quad,map:[],wings:!!((G.wingL||G.wingR)&&(G.armL||G.armR)),n:b.n,meshes:b.geos.length};
  o.size=new THREE.Vector3(clamp(size.x,.45,1.6),size.y,clamp(size.z,.35,1.6));o.human=true;
  try{if(o.clips===CH.clips){o.mixer.stopAllAction();o.act=null;o.curA=null;o.clips=ppClips(o,B);}}catch(e){softErr('ownlook clips',e);}
  // the pose to measure every later pose against: standing idle, arms down, as the parts were drawn
@@ -4611,26 +4617,26 @@ function mgMerge(root,opts){if(!MG.on||!root||!THREE.BufferGeometryUtils||!THREE
   for(const a of by.values()){if(a.length<2)continue;let geos=null,merged=null;try{geos=a.map(mgGeo);merged=THREE.BufferGeometryUtils.mergeBufferGeometries(geos,false);}catch(e){merged=null;}if(geos)for(const g of geos)g.dispose();if(!merged)continue;
    const M=new THREE.Mesh(merged,a[0].material);M.castShadow=a[0].castShadow;M.receiveShadow=a[0].receiveShadow;M.renderOrder=a[0].renderOrder;M.frustumCulled=a.every(c=>c.frustumCulled);M.userData.mg=a.length;for(const c of a)G.remove(c);G.add(M);saved+=a.length-1;}}
  MG.n++;MG.saved+=saved;return saved;}
-{const _bp49=buildPrimitive;buildPrimitive=function(spec){const b=_bp49(spec);try{mgMerge(b.root);}catch(e){softErr('merge',e);}return b;};}
+{const _bp49=buildPrimitive;buildPrimitive=function(spec){const b=_bp49(spec);try{mgParts(b.root);}catch(e){softErr('join parts',e);}try{mgMerge(b.root);}catch(e){softErr('merge',e);}return b;};}
 /* ---- a home's small things as a few pieces (70) ----
    A home was still some twenty separate pieces to draw, and in a village of a hundred and fifty homes that was the largest share of what the phone drew each frame.
    The fence, flowers, stones, logs, bed and table of a home are joined into a few pieces, one for each finish, with each thing's own colour kept on the piece itself, so nothing looks different.
    The tent, or the walls and roof, the door, the window and the lamps stay as they were: looking inside a home, its lights at night, a fire and moving a home work as before. */
-const MGH={on:true,mats:new Map(),n:0,saved:0,c:new THREE.Color(),hsl:{h:0,s:0,l:0}};
+const MGH={on:true,mats:new Map(),n:0,saved:0,c:new THREE.Color(),hsl:{h:0,s:0,l:0},soft:{roughness:.9,metalness:0}};
 try{if(localStorage.getItem('job.mgh')==='0')MGH.on=false;}catch(e){}
 // things of exactly the same finish (how rough, how metallic) share one material, in every home; a thing whose finish nothing else has stays itself
-function mghFin(m){return (typeof m.roughness==='number'?m.roughness:1).toFixed(3)+'/'+(m.metalness||0).toFixed(3);}
-function mghMat(k,m){let x=MGH.mats.get(k);if(!x){x=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:typeof m.roughness==='number'?m.roughness:1,metalness:m.metalness||0});x.userData.mgh=1;MGH.mats.set(k,x);}return x;}
+function mghFin(m){const b=m.userData&&m.userData.stBase,r=b&&typeof b.r==='number'?b.r:m.roughness;return (typeof r==='number'?r:1).toFixed(3)+'/'+(m.metalness||0).toFixed(3);}   // (a material shared by many made things may already wear the chosen art style: its own finish and colour are what count)
+function mghMat(k,m){let x=MGH.mats.get(k);if(!x){const b=m.userData&&m.userData.stBase,r=b&&typeof b.r==='number'?b.r:m.roughness;x=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:typeof r==='number'?r:1,metalness:m.metalness||0});if(typeof m.envMapIntensity==='number')x.envMapIntensity=m.envMapIntensity;x.userData.mgh=1;MGH.mats.set(k,x);}return x;}
 // the colour a thing has in the chosen art style, worked out the way styleMat works it out for a whole material
 function mghCol(r,g,b){const c=MGH.c.setRGB(r,g,b);if(STYLE!=='classic'){const s=styleCfg();if(s.sat!==1||s.lit){c.getHSL(MGH.hsl);c.setHSL(MGH.hsl.h,Math.min(1,MGH.hsl.s*s.sat),Math.min(.95,MGH.hsl.l*(1+s.lit*2)+s.lit*.4));}}return c;}
 function mghPaint(M){const R=M.userData.mgh,a=M.geometry&&M.geometry.attributes.color;if(!R||!a)return;const A=a.array;for(let i=0;i<R.length;i+=6){const c=mghCol(R[i+2],R[i+3],R[i+4]),k=R[i+5],r=c.r*k,g=c.g*k,b=c.b*k;for(let v=R[i],e=R[i]+R[i+1];v<e;v++){A[v*3]=r;A[v*3+1]=g;A[v*3+2]=b;}}a.needsUpdate=true;}
-function mghOk(o,g,win){if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.children.length||!o.visible||o.userData.keep||o.userData.mg||o===win||o.renderOrder!==0||!o.frustumCulled)return false;
- const m=o.material;if(!m||Array.isArray(m)||!m.isMeshStandardMaterial||m.transparent||m.opacity<1||m.vertexColors||m.map||m.alphaMap||m.aoMap||m.lightMap||m.bumpMap||m.normalMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||m.envMap||m.skinning||m.morphTargets||m.alphaTest>0||m.wireframe||(m.side!==THREE.FrontSide&&m.side!==THREE.DoubleSide))return false;
+function mghOk(o,g,win,any){if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.children.length||!o.visible||o.userData.keep||o.userData.mg||o.userData.soft||o===win||o.renderOrder!==0||!o.frustumCulled)return false;
+ const m=o.material;if(!m||Array.isArray(m)||!m.isMeshStandardMaterial||m.transparent||m.opacity<1||m.vertexColors||m.map||m.alphaMap||m.aoMap||m.lightMap||m.bumpMap||m.normalMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||m.envMap||m.skinning||m.morphTargets||m.alphaTest>0||m.wireframe||m.polygonOffset||m.depthWrite===false||m.depthTest===false||m.fog===false||m.blending!==THREE.NormalBlending||(m.side!==THREE.FrontSide&&m.side!==THREE.DoubleSide))return false;
  if(m.emissive&&m.emissive.getHex()!==0)return false;   // what glows keeps its own light
  const ge=o.geometry;if(!ge||!ge.attributes)return false;const P=ge.attributes.position,N=ge.attributes.normal;
  if(!P||!N||P.isInterleavedBufferAttribute||N.isInterleavedBufferAttribute||P.itemSize!==3||N.itemSize!==3||P.count!==N.count||!P.count||(ge.morphAttributes&&ge.morphAttributes.position)||(ge.drawRange&&(ge.drawRange.start!==0||ge.drawRange.count!==Infinity)))return false;
  for(let p=o.parent;p!==g;p=p.parent){if(!p||!p.visible||p.isMesh||p.isBone||p.isSprite||p.userData.keep)return false;}
- if(!ge.boundingSphere)ge.computeBoundingSphere();return !!ge.boundingSphere&&ge.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<=.75;}   // the tent, the walls and the roof stay themselves: they are what turns see-through
+ if(!ge.boundingSphere)ge.computeBoundingSphere();return !!ge.boundingSphere&&(!!any||ge.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<=.75);}   // the tent, the walls and the roof stay themselves: they are what turns see-through
 // one thing's shape, placed as it stands in the home
 function mghPiece(o,g){const m=o.material,src=o.geometry,M4=new THREE.Matrix4();o.updateMatrix();M4.copy(o.matrix);for(let p=o.parent;p&&p!==g;p=p.parent){p.updateMatrix();M4.premultiply(p.matrix);}
  if(!(M4.determinant()>1e-12))return null;
@@ -4639,21 +4645,76 @@ function mghPiece(o,g){const m=o.material,src=o.geometry,M4=new THREE.Matrix4();
  let P=ge.attributes.position.array,N=ge.attributes.normal.array,n=ge.attributes.position.count,I=ge.index?Array.from(ge.index.array):null;if(!I){I=new Array(n);for(let i=0;i<n;i++)I[i]=i;}
  for(let i=0;i<n*3;i++)if(!isFinite(P[i])||!isFinite(N[i]))return null;
  if(m.side===THREE.DoubleSide){const P2=new Float32Array(n*6),N2=new Float32Array(n*6);P2.set(P);P2.set(P,n*3);N2.set(N);for(let i=0;i<n*3;i++)N2[n*3+i]=-N[i];for(let i=0,L=I.length;i<L;i+=3)I.push(I[i+2]+n,I[i+1]+n,I[i]+n);P=P2;N=N2;n*=2;}   // a cloth seen from both sides: its back is a face of its own
- return {P,N,I,n,r:m.color.r,g:m.color.g,b:m.color.b,k:1};}
+ const bc=(m.userData&&m.userData.stBase&&m.userData.stBase.c)||m.color;return {P,N,I,n,r:bc.r,g:bc.g,b:bc.b,k:1};}
+// the dark doorway of a home: a flat, unlit, nearly black shape (joined with the small things it is lit as they are, and dark enough to look as it did)
+function mghDark(o,g){if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.children.length||!o.visible||o.userData.keep||o.userData.mg||o.renderOrder!==0||!o.frustumCulled||o.parent!==g)return false;
+ const m=o.material,ge=o.geometry;if(!m||Array.isArray(m)||!m.isMeshBasicMaterial||m.transparent||m.opacity<1||m.vertexColors||m.map||m.alphaMap||m.envMap||m.wireframe||m.side!==THREE.FrontSide||m.color.r+m.color.g+m.color.b>.3)return false;
+ if(!ge||!ge.attributes)return false;const P=ge.attributes.position,N=ge.attributes.normal;
+ if(!P||!N||P.isInterleavedBufferAttribute||N.isInterleavedBufferAttribute||P.itemSize!==3||N.itemSize!==3||P.count!==N.count||!P.count||(ge.morphAttributes&&ge.morphAttributes.position)||(ge.drawRange&&(ge.drawRange.start!==0||ge.drawRange.count!==Infinity)))return false;
+ if(!ge.boundingSphere)ge.computeBoundingSphere();return !!ge.boundingSphere&&ge.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<=.75;}
+// several things' shapes as one, each keeping its own colour on the piece itself
+function mghJoin(ps){let nv=0,ni=0;for(const e of ps){nv+=e[1].n;ni+=e[1].I.length;}
+ const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),I=nv>65535?new Uint32Array(ni):new Uint16Array(ni),R=[];let v=0,ii=0;
+ for(const e of ps){const p=e[1];P.set(p.P,v*3);N.set(p.N,v*3);for(let j=0;j<p.I.length;j++)I[ii++]=p.I[j]+v;R.push(v,p.n,p.r,p.g,p.b,p.k);v+=p.n;}
+ const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(P,3));ge.setAttribute('normal',new THREE.BufferAttribute(N,3));ge.setAttribute('color',new THREE.BufferAttribute(C,3));ge.setIndex(new THREE.BufferAttribute(I,1));return {ge,R};}
+/* A home's small things used to be one piece for each finish and shadow setting: six pieces to a house, the largest share of what a phone drew of a village.
+   Now: what casts a shadow (the stacked logs) is one piece as before, and EVERYTHING that casts none (fence, rack, flowers, stones, bedroll, pot, the things inside, the dark doorway)
+   is one piece more, in one matt finish. The piece remembers which stretch of it is which kind of thing (userData.parts), so that a far home of a very large village
+   can still hand each kind to the piece that draws all of its like (33-crowd.js: homFar). */
 function mgHome(rec){const g=rec&&rec.g;if(!MGH.on||!g)return 0;const win=g.userData.win,by=new Map();
- g.traverse(o=>{if(o===g||!mghOk(o,g,win))return;const k=(o.castShadow?'c':'-')+(o.receiveShadow?'r':'-')+mghFin(o.material);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(o);});
- const made=[];
- for(const [k,a] of by){if(a.length<2)continue;const ps=[];for(const o of a){const p=mghPiece(o,g);if(p)ps.push([o,p]);}if(ps.length<2)continue;
-  let nv=0,ni=0;for(const e of ps){nv+=e[1].n;ni+=e[1].I.length;}
-  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),I=nv>65535?new Uint32Array(ni):new Uint16Array(ni),R=[];let v=0,ii=0;
-  for(const e of ps){const p=e[1];P.set(p.P,v*3);N.set(p.N,v*3);for(let j=0;j<p.I.length;j++)I[ii++]=p.I[j]+v;R.push(v,p.n,p.r,p.g,p.b,p.k);v+=p.n;}
-  const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(P,3));ge.setAttribute('normal',new THREE.BufferAttribute(N,3));ge.setAttribute('color',new THREE.BufferAttribute(C,3));ge.setIndex(new THREE.BufferAttribute(I,1));
-  const M=new THREE.Mesh(ge,mghMat(k.slice(2),ps[0][0].material));M.castShadow=k[0]==='c';M.receiveShadow=k[1]==='r';M.userData.mg=ps.length;M.userData.mgh=R;mghPaint(M);made.push([M,ps]);}
+ g.traverse(o=>{if(o===g)return;const k=mghOk(o,g,win)?(o.castShadow?'c':'-')+(o.receiveShadow?'r':'-')+mghFin(o.material):mghDark(o,g)?'--dark':null;if(!k)return;let a=by.get(k);if(!a)by.set(k,a=[]);a.push(o);});
+ const made=[],soft=[];let ns=0;
+ for(const [k,a] of by){const ps=[];for(const o of a){const p=mghPiece(o,g);if(p)ps.push([o,p]);}if(!ps.length)continue;
+  if(k[0]==='c'){if(ps.length<2)continue;const J=mghJoin(ps),M=new THREE.Mesh(J.ge,mghMat(k.slice(2),ps[0][0].material));M.castShadow=true;M.receiveShadow=k[1]==='r';M.userData.mg=ps.length;M.userData.mgh=J.R;mghPaint(M);made.push([M,ps]);continue;}
+  // (in the one matt finish a metal pot keeps the darkness its metal gave it, and the unlit doorway the darkness it had)
+  for(const e of ps){const m=e[0].material;if(k==='--dark')e[1].k=.45;else if(m.metalness>.05)e[1].k=1-Math.min(.6,m.metalness);}
+  soft.push(ps);ns+=ps.length;}
+ if(ns>=2){const all=[],parts=[];let v=0,ii=0;for(const ps of soft){let n=0,ni=0;for(const e of ps){n+=e[1].n;ni+=e[1].I.length;all.push(e);}parts.push({v,n,i:ii,ni});v+=n;ii+=ni;}
+  const J=mghJoin(all),M=new THREE.Mesh(J.ge,mghMat('soft',MGH.soft));M.castShadow=false;M.receiveShadow=true;M.userData.mg=all.length;M.userData.mgh=J.R;M.userData.parts=parts;mghPaint(M);made.push([M,all]);}
  // only now is anything taken out of the home, so a failure above leaves it whole
  let saved=0;for(const [M,ps] of made){for(const e of ps){const o=e[0];let q=o.parent;if(q)q.remove(o);try{o.geometry.dispose();}catch(_){}while(q&&q!==g&&!q.children.length&&!q.isMesh){const up=q.parent;if(up)up.remove(q);q=up;}}g.add(M);saved+=ps.length-1;}
  MGH.n++;MGH.saved+=saved;return saved;}
+/* ---- a made thing (a statue, a cart, a bench: whatever the player or Job had made of parts) was one piece to draw for every colour of every finish in it: eighteen on average, thirty for a large one.
+   Its parts of one finish are now one piece that carries each part's own colour, exactly as a home's small things do; nothing looks different.
+   What glows, what is see-through, and what moves by itself (a wheel, a wing, a leg: each its own group) stays as it was. ---- */
+function mgParts(root,small){if(!MGH.on||!root)return 0;let saved=0;const nodes=[];root.traverse(n=>{if(!n.isMesh&&!n.isSprite&&!n.isBone)nodes.push(n);});
+ for(const G of nodes){const by=new Map();for(const c of G.children){if(!mghOk(c,G,null,!small))continue;const m=c.material,k=(c.castShadow?'c':'-')+(c.receiveShadow?'r':'-')+mghFin(m)+'e'+(typeof m.envMapIntensity==='number'?m.envMapIntensity:1).toFixed(2);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(c);}
+  for(const [k,a] of by){if(a.length<2)continue;const ps=[];for(const o of a){const p=mghPiece(o,G);if(p)ps.push([o,p]);}if(ps.length<2)continue;
+   const J=mghJoin(ps),M=new THREE.Mesh(J.ge,mghMat(k.slice(2),ps[0][0].material));M.castShadow=k[0]==='c';M.receiveShadow=k[1]==='r';M.userData.mg=ps.length;M.userData.mgh=J.R;mghPaint(M);
+   for(const e of ps)G.remove(e[0]);G.add(M);saved+=ps.length-1;}}   // (the parts' own shapes are shared by every made thing: they are not thrown away)
+ MGH.saved+=saved;return saved;}
+/* ---- what stands still at the heart of the village: the ring of stones round the fire, the log seats, the woodpile, the garden, the well, the market stalls, the statue, the work places.
+   Each was drawn piece by piece (every plant of the garden three pieces, every log of the woodpile one): well over a hundred pieces with the camp in view. Their parts are joined the same way.
+   What moves, glows, or is looked up again later by the game (the flames, a flag, the bell, the gears of the workshop, the crops of the field) stays itself;
+   of what turns see-through when the camera looks inside (the chapel, the stalls) only the small things are joined, as with a home. ---- */
+function mgStill(g,small){if(!g||!MGH.on)return 0;const kept=[],mark=o=>{if(o&&o.isObject3D&&!o.userData.keep){o.userData.keep=1;kept.push(o);}};let n=0;
+ try{const ud=g.userData;for(const k in ud){const v=ud[k];if(Array.isArray(v))v.forEach(mark);else mark(v);}g.traverse(c=>{if(c!==g&&(c.userData.spin||c.userData.ev))mark(c);});
+  n=mgParts(g,small)+mgMerge(g);}catch(e){softErr('join still',e);}
+ for(const o of kept)delete o.userData.keep;return n;}
+{const _tb71=townBuild;townBuild=function(kind){const had=!!TOWNG[kind],r=_tb71.apply(this,arguments);if(!had&&TOWNG[kind])mgStill(TOWNG[kind],kind!=='statue'&&kind!=='well');return r;};}
+{const _wb71=wsBuild;wsBuild=function(kind){const had=!!WS.g[kind],r=_wb71.apply(this,arguments);if(!had&&WS.g[kind])mgStill(WS.g[kind],false);return r;};}
+// the woodpile's logs as one piece, made again whenever the pile grows or shrinks; the leaves of all the garden's plants as one piece and their fruit as another, made again when they have grown
+function campJoin(){const st=CAMPV.stack;if(!st||!MGH.on)return;
+ if(CAMPV.stJ&&CAMPV.stJ.parent!==st){CAMPV.stJ.geometry.dispose();CAMPV.stJ=null;}
+ if(!CAMPV.stJ&&st.children.length>1){mgMerge(st);CAMPV.stJ=st.children.find(c=>c.userData.mg)||null;}
+ const pl=CAMPV.plants;if(!pl||!pl.length)return;const gg=pl[0].parent;if(!gg)return;const g=clamp(campState().garden.growth,0,1),k=(g>=1?1000:0)+Math.round(g*50);if(CAMPV.gk===k)return;CAMPV.gk=k;
+ const drop=()=>{for(const m of CAMPV.gJ||[]){gg.remove(m);m.geometry.dispose();}CAMPV.gJ=[];};drop();
+ const L=[],F=[];for(const p of pl)for(const c of p.children){if(!c.isMesh)continue;if(c===p.userData.fruit){if(g>=1)F.push(c);}else L.push(c);}
+ const mk=a=>{if(a.length<2)return false;const ps=[];for(const c of a){const q=mghPiece(c,gg);if(!q)return false;ps.push([c,q]);}const J=mghJoin(ps);J.ge.deleteAttribute('color');const M=new THREE.Mesh(J.ge,a[0].material);M.userData.mg=a.length;gg.add(M);CAMPV.gJ.push(M);return true;};
+ let ok=false;try{ok=mk(L)&&(g<1||mk(F));}catch(e){ok=false;softErr('join garden',e);}if(!ok)drop();for(const p of pl)p.visible=!ok;}
+{const _uc71=updCampVisuals;updCampVisuals=function(){const r=_uc71.apply(this,arguments);try{campJoin();}catch(e){softErr('join camp',e);}return r;};}
+{const _bc71=buildCamp;buildCamp=function(){const had=!!CAMPFIRE,n0=scene.children.length,r=_bc71.apply(this,arguments);
+  if(!had&&CAMPFIRE&&MGH.on)try{const gg=CAMPV.plants&&CAMPV.plants[0]&&CAMPV.plants[0].parent;for(const G of scene.children.slice(n0)){if(G.type!=='Group'||G===gg)continue;if(G===CAMPFIRE.g)mgStill(G,false);else mgMerge(G);}}catch(e){softErr('join camp',e);}return r;};}
+// a made thing that is gone gives back its joined pieces (the parts' own shapes are shared by all made things and stay)
+function mgFree(o){try{if(!o||o.alive||o.person)return;const r=o.model||o.g;if(r)r.traverse(m=>{if(m.isMesh&&m.userData.mg&&m.geometry)m.geometry.dispose();});}catch(e){}}
+{const _ro71=removeObj;removeObj=function(o){const r=_ro71.apply(this,arguments);mgFree(o);return r;};}
+{const _fc71=finishConsume;finishConsume=function(o){const r=_fc71.apply(this,arguments);mgFree(o);return r;};}
 {const _sm70=styleMat;styleMat=function(m,force){if(m&&m.userData&&m.userData.mgh)return;return _sm70(m,force);};}   // the shared piece carries its colours on itself: a change of art style repaints them instead
-{const _ss70=styleScene;styleScene=function(force){const r=_ss70(force);if(force)try{for(const h of HOMES.values())for(const c of h.g.children)if(c.userData.mgh)mghPaint(c);}catch(e){softErr('home colours',e);}return r;};}
+{const _ss70=styleScene;styleScene=function(force){const r=_ss70(force);if(force)try{for(const h of HOMES.values())for(const c of h.g.children)if(c.userData.mgh)mghPaint(c);
+   for(const o of OBJ.list)if(o.model&&!o.person&&!o.spec.model)o.model.traverse(c=>{if(c.isMesh&&c.userData.mgh)mghPaint(c);});
+   for(const k in TOWNG)if(TOWNG[k])TOWNG[k].traverse(c=>{if(c.isMesh&&c.userData.mgh)mghPaint(c);});for(const k in WS.g)if(WS.g[k])WS.g[k].traverse(c=>{if(c.isMesh&&c.userData.mgh)mghPaint(c);});if(CAMPFIRE&&CAMPFIRE.g)CAMPFIRE.g.traverse(c=>{if(c.isMesh&&c.userData.mgh)mghPaint(c);});}catch(e){softErr('home colours',e);}
+  // the joined pieces' finish follows the art style as every other material's does (styleMat)
+  try{const c=styleCfg();for(const x of MGH.mats.values()){const u=x.userData;if(u.r0==null)u.r0=x.roughness;const v=STYLE!=='classic'&&c.rough?Math.max(c.rough,u.r0):u.r0;if(x.roughness!==v)x.roughness=v;}}catch(e){}return r;};}
 {const _bh49=buildHome;buildHome=function(o){const rec=_bh49(o);try{if(rec&&rec.g){try{mgHome(rec);}catch(e){softErr('merge home parts',e);}mgMerge(rec.g);mgMerge(rec.g,{sig:1,noGlow:1});}}catch(e){softErr('merge home',e);}return rec;};}
 {const _cd49=cemDress;cemDress=function(){const g0=CEM.g;_cd49();try{if(CEM.g&&CEM.g!==g0)mgMerge(CEM.g);}catch(e){softErr('merge cemetery',e);}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{MG,MGH,mgHome,mgMerge,mgSig,buildPrimitive:s=>buildPrimitive(s),buildHome:o=>buildHome(o),dropHome:id=>dropHome(id)});}catch(e){}},0);

@@ -214,7 +214,7 @@ function crwSteps(dt){const L=OBJ.list,out=CRW.now,rest=CRW.rest;out.length=0;re
    const lim=c.th*1.25;c.o._ld=c.ld>lim?lim:c.ld;c.ld=0;}   // (each keeps a pace a little their own, so they do not all step on the same frame)
   c.due=1;out.push(c.o);}
  CRW.rs=first<0?0:first;
- if(first>=0){CRW.over++;const f=window.__fpsE||30;if(f<24){if(CRW.bud>CRW.budLo)CRW.bud-=2;}else if(f>28&&CRW.bud<CRW.budHi)CRW.bud++;}   // still too slow: fewer a frame; room to spare: more again
+ if(first>=0){CRW.over++;const f=window.__fpsE||30,tg=coolPaced()&&COOL.rate<30?COOL.rate:30;if(f<tg*.8){if(CRW.bud>CRW.budLo)CRW.bud-=2;}else if(f>tg*.93&&CRW.bud<CRW.budHi)CRW.bud++;}   // still too slow: fewer a frame; room to spare: more again (measured against the pace asked for: at an even 20 a second, 20 is on time, not slow)
  return out;}
 // two lists kept ready: the stand-ins' records (CRW.recs), and everything else there is (CRW.oth)
 function crwSplit(){const L=OBJ.list;if(CRW.oV!==PPL.v||CRW.oL!==L||CRW.oN!==L.length||CRW.oC!==CRW.lv){CRW.oV=PPL.v;CRW.oL=L;CRW.oN=L.length;CRW.oC=CRW.lv;const O=CRW.oth,R=CRW.recs;O.length=0;R.length=0;for(let i=0;i<L.length;i++){const o=L[i],c=o._c;if(c)R.push(c);else O.push(o);}}}
@@ -312,10 +312,21 @@ function homGlowSet(){let G=HOM.G;if(G)return G;const mat=new THREE.MeshBasicMat
  G=HOM.G={k:'glow',geo:new THREE.PlaneGeometry(1,1),mat,im:null,cap:0,n:0,own:[],cast:false,recv:false,glow:0,dirty:0,lit:false};homRoom(G,256);return G;}
 function homPut(S,e,M,c){if(S.n>=S.cap)homRoom(S,S.cap*2);const i=S.n++;M.toArray(S.im.instanceMatrix.array,i*16);const a=S.im.instanceColor.array;a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b;S.own[i]=e;S.dirty=1;e.sl.push(S,i);}
 function homTake(S,i){const l=--S.n;if(i!==l){S.im.instanceMatrix.array.copyWithin(i*16,l*16,l*16+16);S.im.instanceColor.array.copyWithin(i*3,l*3,l*3+3);const e=S.own[l];S.own[i]=e;const sl=e.sl;for(let j=0;j<sl.length;j+=2)if(sl[j]===S&&sl[j+1]===l){sl[j+1]=i;break;}}S.own.length=l;S.dirty=1;}
-function homAdd(e,c,K){const S=homSet(c,K);if(S)homPut(S,e,c.matrixWorld,S.own1?c.material.color:HOM.one);}
+function homAdd(e,c,K){if(c.part){const S=HOM.sets.get(K[0])||homSet(homSlice(c.src,c.part),K);if(S)homPut(S,e,c.src.matrixWorld,HOM.one);return;}const S=homSet(c,K);if(S)homPut(S,e,c.matrixWorld,S.own1?c.material.color:HOM.one);}
+// The small things of a home are one joined piece (12-systems.js: mgHome) that remembers which stretch of it is which kind of thing.
+// Far off, each stretch goes to the piece that draws all of its like, just as when each kind was a piece of its own: the mark of a stretch (its shape and its colours), and the stretch as a shape by itself
+function homPK(c,p){if(p.hk&&p.hs===STYLE)return p.hk;const A=c.geometry.attributes,P=A.position.array,C=A.color.array;let h=2166136261,h2=2166136261;
+ for(let i=p.v*3,e=(p.v+p.n)*3;i<e;i++){h=Math.imul(h^Math.round(P[i]*1000),16777619);h2=Math.imul(h2^Math.round(C[i]*255),16777619);}
+ p.hs=STYLE;return p.hk='p'+p.n+'.'+(h>>>0)+'.'+p.ni+'~'+(h2>>>0)+'|'+c.material.uuid;}
+function homSlice(c,p){const ge=c.geometry,A=ge.attributes,g2=new THREE.BufferGeometry(),s=p.v*3,e=(p.v+p.n)*3;
+ g2.setAttribute('position',new THREE.BufferAttribute(A.position.array.slice(s,e),3));g2.setAttribute('normal',new THREE.BufferAttribute(A.normal.array.slice(s,e),3));g2.setAttribute('color',new THREE.BufferAttribute(A.color.array.slice(s,e),3));
+ const I=ge.index.array,J=p.n>65535?new Uint32Array(p.ni):new Uint16Array(p.ni);for(let i=0;i<p.ni;i++)J[i]=I[p.i+i]-p.v;g2.setIndex(new THREE.BufferAttribute(J,1));
+ const m=new THREE.Mesh(g2,c.material);m.castShadow=c.castShadow;m.receiveShadow=c.receiveShadow;m.userData.mgh=1;return m;}
 // a far home: its parts go into the shared pieces. A part no other home has shown yet waits for a second home like it (a piece for one copy would be no saving)
 function homFar(r){const g=r.g;if(!g||g.parent!==scene||!r.owner)return false;const win=g.userData.win,P=[];
- for(const c of g.children){if(!c.isMesh||c.isInstancedMesh||c.isSkinnedMesh||!c.visible)continue;const K=homKind(c,win);if(!K){const m=c.material,ge=c.geometry;
+ for(const c of g.children){if(!c.isMesh||c.isInstancedMesh||c.isSkinnedMesh||!c.visible)continue;
+  {const m=c.material,U=c.userData;if(U.parts&&U.mgh&&m&&!Array.isArray(m)&&m.vertexColors&&m.isMeshStandardMaterial&&!m.transparent&&m.opacity>=1&&c.geometry&&c.geometry.index&&c.geometry.attributes.color){for(const p of U.parts)P.push({src:c,part:p},[homPK(c,p),false,false,true]);continue;}}
+  const K=homKind(c,win);if(!K){const m=c.material,ge=c.geometry;
     // a part that cannot be shared: small and it is left out; large (or see-through just now) and the home stays itself
     if(m&&!Array.isArray(m)&&(m.transparent||m.opacity<1))return false;if(ge&&ge.attributes&&ge.attributes.position){if(!ge.boundingSphere)ge.computeBoundingSphere();if(ge.boundingSphere.radius*Math.max(c.scale.x,c.scale.y,c.scale.z)>.75&&!c.userData.mgh)return false;}continue;}
   if(K[1]&&!HOM.sets.has(K[0])&&HOM.sets.size>=HOM.max)return false;P.push(c,K);}

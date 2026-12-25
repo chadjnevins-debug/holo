@@ -56,7 +56,7 @@ function alvBreath(){const c=controls.target,v=ALV.v;let n=0;
  for(const o of pplNow()){const p=o.g.position,dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>256)continue;if(o.__alb==null)o.__alb=RT+Math.random()*3.4;if(RT<o.__alb)continue;o.__alb=RT+(o.moving?(o.run?1.2:2.3):3.4)*(.85+Math.random()*.3);
   if(o.g.visible===false||o.held||o.air||bldAt(p.x,p.z,0))continue;alvMouth(o,v);const a=o.g.rotation.y,k=clamp((o.size?o.size.y:1.75)/1.75,.5,1.5),sx=Math.sin(a),cz=Math.cos(a);
   alvPuff(v.x+sx*.19*k,v.y,v.z+cz*.19*k,sx*.36,.1,cz*.36,Rn(1.1,1.5),.09,Rn(.4,.52)*Math.min(1.3,k+.2),.58,1);if(++n>=5)break;}
- try{if(KS.mode==='normal'&&RT>=ALV.jb&&K.anchor.visible!==false){const dx=KS.pos.x-c.x,dz=KS.pos.z-c.z;if(dx*dx+dz*dz<256&&!bldAt(KS.pos.x,KS.pos.z,0)){ALV.jb=RT+Rn(2.8,3.8);const h=headWorld(),a=KS.yaw||0,sx=Math.sin(a),cz=Math.cos(a);
+ try{if(KS.mode==='normal'&&!S.dead&&RT>=ALV.jb&&K.anchor.visible!==false){const dx=KS.pos.x-c.x,dz=KS.pos.z-c.z;if(dx*dx+dz*dz<256&&!bldAt(KS.pos.x,KS.pos.z,0)){ALV.jb=RT+Rn(2.8,3.8);const h=headWorld(),a=KS.yaw||0,sx=Math.sin(a),cz=Math.cos(a);
    if(isFinite(h.x+h.y+h.z))alvPuff(h.x+sx*.21,h.y-.05,h.z+cz*.21,sx*.36,.1,cz*.36,Rn(1.1,1.5),.09,Rn(.42,.54),.58,1);}}}catch(e){}}
 
 /* ---------- birds: a few that come down to peck near where you are looking and fly up when anybody comes close, and a skein that crosses high over ---------- */
@@ -141,15 +141,19 @@ function alsDone(J,o){if(J.done)return;J.done=1;const s=J.sm,M=alvMem();M.sm.pus
  try{const a=J.all.filter(q=>q&&q.alive);if(a.length)addEvent((a.length>1?a[0].spec.name+' and '+a[1].spec.name+' were':a[0].spec.name+' was')+' out playing a long while in the snow and built a snowman.');
   if(o&&o.alive&&npcHear(o)>0&&Math.random()<.45){let i=Math.floor(Math.random()*ALS.say.length);if(i===ALS.said)i=(i+1)%ALS.say.length;ALS.said=i;npcSay(o,ALS.say[i],3,true);}}catch(e){}saveSoon();}
 /* the days go on while nobody is watching: coming back after most of a day, there are snowmen by a few of the houses where children live */
-function alsAway(){const m=alvMem(),now=NOW();if(window.__NOAUTO||(SNW.k||0)<.75||now-(m.aw||0)<18*36e5)return 0;m.aw=now;
+function alsAway(){const m=alvMem(),now=NOW();if(window.__NOAUTO||(SNW.k||0)<.75||!((mem.awayHours||0)>=6)||now-(m.aw||0)<18*36e5)return 0;m.aw=now;   // (only after really having been away a good while: not on opening the game again a few minutes later)
  const K=people().filter(o=>o.alive&&isKid(o)&&!isBaby(o)&&o.spec.home);if(!K.length)return 0;let n=0;const want=clamp(Math.round(K.length/6),1,3);
  for(let i=0;i<9&&n<want&&m.sm.length<ALS.MAX-2;i++){const o=K[Math.floor(Math.random()*K.length)],h=o.spec.home,at=alsSpot(h,h);if(!at)continue;const a=Math.atan2(h.x-at.x,h.z-at.z)+Math.PI;
   m.sm.push({x:Math.round(at.x*100)/100,z:Math.round(at.z*100)/100,r:Math.round((a+Rn(-.6,.6))*100)/100,s:Math.round(Rn(.82,1.08)*100)/100,w:Math.random()<.6?Math.floor(Math.random()*ALS.W.length):-1,t:now-Math.floor(Rn(1,7)*36e5)});n++;
   try{addEvent(o.spec.name+' was out playing a long while in the snow and built a snowman.');}catch(e){}}
  if(n){ALS.dirty=true;saveSoon();}return n;}
+/* a home that was put up, or moved, onto the place of a snowman: the snowman is gone */
+function alsUnder(s){for(const h of HOMES.values())if(Math.abs(h.pos.x-s.x)<1.7&&Math.abs(h.pos.z-s.z)<1.7)return true;return false;}
 /* given up half way: what stands of it sinks back into the snow */
 function alsDrop(){const J=ALS.job;if(!J)return;ALS.job=null;ALS.dirty=true;if(J.sm.g>=1){const s=J.sm;alvMem().sm.push({x:s.x,z:s.z,r:s.r,s:s.s,w:-1,g:Math.round(s.g*100)/100,u:1,m:.02,t:NOW()});}}
 {const _na=npcArrive;npcArrive=function(o){const l=o&&o.life,J=ALS.job;if(!l||l.act!=='snowman')return _na.apply(this,arguments);if(!J||J.H.indexOf(o)<0){l.act='wander';return _na.apply(this,arguments);}
+  // the walk there ran out of time far from the place: that one is not building it (and does not crouch in the snow somewhere else)
+  {const p=o.g.position;if(Math.hypot(p.x-J.sm.x,p.z-J.sm.z)>2.6){J.H=J.H.filter(q=>q!==o);l.act='wander';return _na.apply(this,arguments);}}
   if(!J.end){J.end=T+J.dur;J.sm.g=.12;ALS.dirty=true;}l.stage='do';l.until=J.end+.5;l.label='building a snowman';o.target=null;try{evFace(o,J.sm.x,J.sm.z);}catch(e){}vAnim(o,'crouch','idle');};}
 {const _nf=npcFinish;npcFinish=function(o){const l=o&&o.life;try{if(l&&l.act==='snowman'){const J=ALS.job;l.act='wander';o.lpose=null;o.lifeAnim=null;if(J&&J.H.indexOf(o)>=0){J.H=J.H.filter(q=>q!==o);if(J.end&&T>=J.end-1.5)alsDone(J,o);else if(!J.H.length)alsDrop();}}}catch(e){softErr('snowman',e);}return _nf.apply(this,arguments);};}
 {const _so=solidObstacles;solidObstacles=function(){const fresh=RT>=COL.t,L=_so.apply(this,arguments);if(fresh)try{const M=mem.alv&&mem.alv.sm;if(M)for(const s of M)if(!(s.m>.6))L.push({x:s.x,z:s.z,r:.38*(s.s||1),s:1});const J=ALS.job&&ALS.job.sm;if(J&&J.g>.4)L.push({x:J.x,z:J.z,r:.34*(J.s||1),s:1});}catch(e){}return L;};}
@@ -162,7 +166,7 @@ function alsTick(dt){const M=alvMem(),J=ALS.job;if(!ALS.aw&&running&&SNW.first==
  if(RT>=ALS.ck){const e=Math.min(3,RT-(ALS.ckL||RT));ALS.ckL=RT;ALS.ck=RT+1;const set=SNW.first===false,thaw=set&&(SNW.k||0)<.3,now=NOW();
   for(let i=M.sm.length-1;i>=0;i--){const s=M.sm[i];let out=false;
    if(s.u||thaw||s.old){s.m=(s.m||0)+e/45;ALS.dirty=true;if(s.m>=1)out=true;}else if(s.m){s.m-=e/45;ALS.dirty=true;if(s.m<=0)delete s.m;}
-   if(!out&&(ALS.ck2||0)<=RT&&(bldAt(s.x,s.z,.1)||now-(s.t||0)>3*864e5))out=true;if(out){M.sm.splice(i,1);ALS.dirty=true;saveSoon();}}
+   if(!out&&(ALS.ck2||0)<=RT&&(bldAt(s.x,s.z,.1)||alsUnder(s)||now-(s.t||0)>3*864e5))out=true;if(out){M.sm.splice(i,1);ALS.dirty=true;saveSoon();}}
   if((ALS.ck2||0)<=RT)ALS.ck2=RT+10;}
  /* somebody starts a new one */
  if(RT>=ALS.t){ALS.t=RT+20;if(!ALS.job&&running&&!S.dead&&!window.__NOAUTO&&here()&&SNW.first===false&&(SNW.k||0)>.75&&(W.night||0)<.3&&routine().ph!=='night'){

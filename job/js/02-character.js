@@ -270,7 +270,7 @@ LAKE.skT={value:0};
 function lakeSkin(M,ice){const c=h=>{const q=LC(h);return 'vec3('+[q.r,q.g,q.b].map(v=>v.toFixed(4)).join(',')+')';};M.onBeforeCompile=sh=>{sh.uniforms.uSk=LAKE.skT;
   sh.vertexShader='varying vec2 vSk;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSk=position.xy;');
   sh.fragmentShader='varying vec2 vSk;uniform float uSk;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n {float r=length(vSk)/'+LAKE.r.toFixed(2)+';vec2 q=vSk+vec2(sin(vSk.y*.55+1.3),sin(vSk.x*.47))*.9;float a=sin(q.x*1.05+q.y*.62'+(ice?'':'+uSk*.42')+'),b=sin(q.y*1.7-q.x*.8'+(ice?'':'-uSk*.36')+'),w=a*.6+b*.4;'+
-   (ice?'float k=smoothstep(1.,.5,r+w*.13);diffuseColor.rgb=mix('+c('#eef4fb')+','+c('#a9cfe6')+',k);'
+   (ice?'float k=smoothstep(1.,.5,r+w*.13);diffuseColor.rgb*=mix('+c('#eef4fb')+','+c('#a9cfe6')+',k);'
        :'float k=smoothstep(1.03,.8,r+w*.03);diffuseColor.rgb=mix('+c('#4d98ad')+','+c('#1b5c9a')+',k)*(1.+w*.13*k);diffuseColor.a*=smoothstep(1.,.955,r);')+'}');};
  M.customProgramCacheKey=()=>'lake'+(ice?'I':'W');return M;}
 (function(){const m=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r,56),lakeSkin(new THREE.MeshStandardMaterial({roughness:.16,metalness:0,transparent:true,opacity:.84,envMapIntensity:1.15,side:THREE.DoubleSide,depthWrite:false})));m.rotation.x=-Math.PI/2;m.position.copy(LAKE.pos);m.renderOrder=2;scene.add(m);LAKE.m=m;
