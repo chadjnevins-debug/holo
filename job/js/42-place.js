@@ -55,7 +55,12 @@ function qbBuild(k,x,z,rot){const K=BK[k],m=bldMem();if(!K)return null;let fn=''
  if(!K.multi&&m.ask.includes(k))m.ask=m.ask.filter(q=>q!==k);qbOut(B);
  try{sfx('thud',.8);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<26;i++)emit('puff',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(.1,1.2),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-1.2,1.2),Rn(.4,1.5),Rn(-1.2,1.2)),1.2,.12,'#b8a888',0,.93);}catch(e){}
  QB.now=1;try{bldAdvance(B,B.need+1);}catch(e){softErr('place',e);}finally{QB.now=0;}
- QB.n++;QB.log.push([Math.round(T),k,B.id]);if(QB.log.length>40)QB.log.shift();BLD.log.push(['place',k,B.id]);saveSoon();return B;}
+ QB.n++;QB.log.push([Math.round(T),k,B.id]);if(QB.log.length>40)QB.log.shift();BLD.log.push(['place',k,B.id]);
+ try{if(!Array.isArray(m.qb))m.qb=[];m.qb.push(B.id);if(m.qb.length>4000)m.qb.splice(0,m.qb.length-4000);}catch(e){}
+ saveSoon();return B;}
+// its card says whose work it was
+function qbMine(B){const q=bldMem().qb;return !!(B&&Array.isArray(q)&&q.includes(B.id));}
+{const _bi=bldInfo;bldInfo=function(B){const r=_bi.apply(this,arguments);try{if(r&&B&&B.stage>=5&&qbMine(B))r.s='Set down by your hand';}catch(e){}return r;};}
 function qbFinish(B){if(!B||!BLD.byId.has(B.id)||B.stage>=5)return false;if(B.stage<3)qbOut(B,true);QB.now=2;try{bldAdvance(B,B.need+1);}catch(e){softErr('finish now',e);}finally{QB.now=0;}
  QB.n++;BLD.log.push(['finish',B.k,B.id]);saveSoon();return B.stage>=5;}
 
@@ -97,6 +102,12 @@ function qbSheet(){const d=document.getElementById('bldPick');if(!d)return;const
   if(!b){b=document.createElement('button');b.className='qbf';b.style.cssText='width:100%;height:auto;min-height:42px;border:none;border-radius:12px;padding:10px;background:rgba(240,200,110,.28);color:#fff;font:800 14px Nunito,system-ui;margin-top:7px';bb.parentNode.insertBefore(b,bb.nextSibling);
    b.addEventListener('click',ev=>{ev.stopPropagation();const X=BLD.card;d.classList.remove('open');try{audioInit();}catch(_){}if(X&&BLD.byId.has(X.id))try{qbFinish(X);}catch(err){softErr('finish now',err);}});}
   b.textContent='⚡ Finish it now';b.style.display=B.stage>=5?'none':'block';}catch(e){}};}
+/* ---------- a home that comes in the night, and one that goes ----------
+   Whoever was asleep in the tent when the new home came gets up and goes to the new bed; whoever was asleep in a home that is torn down gets up and finds a place for the night. */
+function qbUp(o){const l=o&&o.life;if(!l||l.act!=='sleep'||l.stage!=='do'||isBaby(o)||o.held||o.air||o.carried||o.__ev||o.__pair||o.__story)return false;o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;mvIdle(o);return true;}
+function qbToBed(B){let n=0;if(!B||B.stage<5)return n;for(const o of bldResidents(B)){const h=o.spec.home;if(!h||Math.hypot(o.g.position.x-h.x,o.g.position.z-h.z)<1.6)continue;if(qbUp(o))n++;}return n;}
+{const _bf=bldFinish;bldFinish=function(B){const r=_bf.apply(this,arguments);try{qbToBed(B);}catch(e){softErr('to bed',e);}return r;};}
+{const _bt=bldTear;bldTear=function(B){let R=[];try{R=B&&B.stage>=5?bldResidents(B):[];}catch(e){}const id=B&&B.id;const r=_bt.apply(this,arguments);try{for(const o of R)qbUp(o);const q=bldMem().qb;if(Array.isArray(q)&&id&&!BLD.byId.has(id)){const i=q.indexOf(id);if(i>=0)q.splice(i,1);}}catch(e){softErr('torn down',e);}return r;};}
 /* the plate goes away with the world it lay on */
 {const _vt=vlLifeTick;vlLifeTick=function(dt){_vt.apply(this,arguments);try{if(QB.k&&!BK[QB.k])qbEnd();}catch(e){}};}
 
@@ -104,4 +115,4 @@ function qbSheet(){const d=document.getElementById('bldPick');if(!d)return;const
    A holiday's fairground has no width of its own, and the sum that places Job at its edge came out as "not a number":
    he was sent there, and stood frozen until the order ran out. The sum is mended where it is made; this is the net under it. */
 {const _w=A.walk;A.walk=function(x,z){if(!isFinite(x+z)){try{softErr('walk','to nowhere');}catch(e){}arguments[0]=KS.pos.x;arguments[1]=KS.pos.z;}return _w.apply(this,arguments);};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{QB,qbOn,qbStart,qbAim,qbDone,qbEnd,qbBuild,qbFinish,qbClear,qbNear,qbMay,qbSheet,qbSay});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{QB,qbOn,qbStart,qbAim,qbDone,qbEnd,qbBuild,qbFinish,qbClear,qbNear,qbMay,qbSheet,qbSay,qbToBed,qbUp,qbMine});}catch(e){}},0);

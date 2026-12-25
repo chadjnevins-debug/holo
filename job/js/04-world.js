@@ -216,6 +216,8 @@ function damageObj(o,d,src){if(!o.alive)return;o.hp-=d;o.flash=.3;if(o.person||/
 }
 const RIDE_POS=new THREE.Vector3();
 const _ofr=new THREE.Frustum(),_ofm=new THREE.Matrix4(),_osph=new THREE.Sphere(new THREE.Vector3(),1.4);
+function floorsApart(a,b){const fa=a&&a.__rise?a.__rise.f:0,fb=b&&b.__rise?b.__rise.f:0;return fa!==fb;}   // on different floors of a tower (41-tower.js): they share a spot on the ground, not a room
+function objCamD2(o){const p=o.g.position,c=camera.position,dx=c.x-p.x,dy=c.y-p.y-o.model.position.y,dz=c.z-p.z;return dx*dx+dy*dy+dz*dz;}   // somebody drawn high above where they stand (on a floor of a tower)
 /* ---------- a crowd: whoever is nearest the eye gets the full treatment, the rest get by on less ----------
    A few times a second everyone who is animated is ranked by distance from the eye. Each then carries:
    _rk rank among all (0 = nearest), _cd squared distance to the eye, _tr tier among those on screen (0 every frame,
@@ -226,7 +228,7 @@ const THRONG={t:0,f:0,list:[],cast:MOBILE?14:48,tier:MOBILE?[30,70,120]:[60,120,
 // held, thrown, ridden, carried, hurt, dying, talking with Job or in someone's arms: always every frame
 function throngBusy(o){return !!(o.held||o.air||KS.riding===o||o.talking||o.carried||o.__pair||o.vpose||o.downT||o.dying>0||o.flash>0);}
 function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length=0;
- for(const o of OBJ.list){if(!o.mixer||!o.g)continue;if(o._ph==null)o._ph=(Math.random()*24)|0;o._cd=camera.position.distanceToSquared(o.g.position);L.push(o);if(o.model&&o._cm!==o.model)throngHook(o);
+ for(const o of OBJ.list){if(!o.mixer||!o.g)continue;if(o._ph==null)o._ph=(Math.random()*24)|0;o._cd=o.model&&o.model.position.y>1?objCamD2(o):camera.position.distanceToSquared(o.g.position);L.push(o);if(o.model&&o._cm!==o.model)throngHook(o);
   if(!o._fc){o._fc=1;o.g.traverse(m=>{if(m.isSkinnedMesh&&m.geometry){const gm=m.geometry;if(!gm.userData.bigBS){if(!gm.boundingSphere)gm.computeBoundingSphere();gm.boundingSphere.radius*=1.8;gm.userData.bigBS=1;}m.frustumCulled=true;}});}}
  L.sort((a,b)=>a._cd-b._cd);let seen=0;
  for(let i=0;i<L.length;i++){const o=L[i];o._rk=i;
@@ -262,7 +264,7 @@ function throngBones(o){o.g.updateWorldMatrix(true,false);if(!o.model)return;THR
 function updObjects(dt0){
  _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);THRONG.f++;if(RT>=THRONG.t||RT<THRONG.t-1)throngRank();nearFill();const TE=coolPaced()&&COOL.rate<=30?THRONG.ev30:THRONG.ev;
  for(const o of crwSteps(dt0)){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
-  if(o.mixer){o._mt=(o._mt||0)+dt;const dc=camera.position.distanceTo(o.g.position);_osph.center.copy(o.g.position);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
+  if(o.mixer){o._mt=(o._mt||0)+dt;_osph.center.copy(o.g.position);if(o.model&&o.model.position.y>1)_osph.center.y+=o.model.position.y;const dc=camera.position.distanceTo(_osph.center);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
    let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;   // nothing of them drawn: the animation only ticks over
    {const sl=THRONG.slow&&ev>=4&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
    // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
@@ -318,7 +320,7 @@ function updObjects(dt0){
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
   if(o.move!=='swim'&&(o.move!=='fly'||o.person)&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
    if(!o.person)critApart(o,p);if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
-   if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0)continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
+   if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0||floorsApart(o,q))continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
   if(!o.__sea)bchFix(p);
   if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.frozen?POND.m.position.y+.03:POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
   else if(o.move==='fly'){const u=flyUp(o,p,dJob);p.y=lerp(p.y,gY(p.x,p.z)+u+(u>1?Math.sin(T*1.5+o.id)*.3:0),Math.min(1,dt*(u?2:4)));}
@@ -351,7 +353,7 @@ function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.
 function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base==='lie'||KS.seat)return;const c=KS.cur;const tx=c&&c.t==='walk'?c.x:null,tz=c&&c.t==='walk'?c.z:null;const p=KS.pos;
  pushOut(p,.3,null,tx,tz);
  // (the people around him, from the squares of who stands where: not the whole village)
- for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0)continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
+ for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0||(o.__rise&&o.__rise.f))continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
   if(d<.6&&d>1e-4&&!(tx!=null&&Math.hypot(tx-op.x,tz-op.z)<1.2)){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
 function jobHit(o){if(KS.mode!=='normal')return;try{bodyAdd('dirt',.08);if(Math.random()<.12)addScar('a fight with '+((o&&o.spec&&o.spec.name)||'a beast'));}catch(e){}sfx('hit');if(!ARMOR.on||Math.random()<.3)blood(bodyCenter(),ARMOR.on?5:12);lockAnim('Hit_Chest',.45,{once:true,fade:.08});S.needs.comfort=Math.max(0,S.needs.comfort-(ARMOR.on?4:9));S.needs.energy=Math.max(0,S.needs.energy-2);stat('hitsTaken');
  KS.hurtCount=(KS.hurtCount||0)+1;if(!ARMOR.on)S.health=Math.max(0,(S.health||100)-6);else S.health=Math.max(0,(S.health||100)-2);

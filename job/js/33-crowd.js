@@ -185,7 +185,8 @@ function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D
 
 /* ---------- a made body with its skeleton put away: the poses of the shared model, at this body's size ---------- */
 const _cq1=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),_cq3=new THREE.Quaternion(),_cq4=new THREE.Quaternion(),_cv1=new THREE.Vector3(),_cv2=new THREE.Vector3();
-function crwPp(o,mode,ph,amp,ox,oy,oz){const P=o.pp,H=P.H;if(!H)return;const Z=crwPoser(o.fem?'f':'m'),R=Z.stand.C,k=o.model.scale.y,C=mode===2?Z.lie.C:mode===1?Z.sit.C:R;
+function crwPp(o,mode,ph,amp,ox,oy,oz){const P=o.pp,H=P.H;if(!H)return;if(o.__rise&&o.__rise.w)oy+=o.__rise.w;   // on a floor of a tower (41-tower.js)
+ const Z=crwPoser(o.fem?'f':'m'),R=Z.stand.C,k=o.model.scale.y,C=mode===2?Z.lie.C:mode===1?Z.sit.C:R;
  let w=0,W=null;if(!mode&&amp>.01){w=Math.sin(ph)*amp;W=w>0?Z.w1.C:Z.w2.C;w=Math.abs(w);}
  const yaw=o.g.rotation.y,cs=Math.cos(yaw),sn=Math.sin(yaw),lx=ox*cs-oz*sn,lz=ox*sn+oz*cs;
  const Dp=_cq1.copy(C.pq).multiply(_cq2.copy(R.pq).invert()),Di=_cq3.copy(Dp).invert(),lim=kk=>{_cv1.copy(C[kk]);if(W)_cv1.lerp(W[kk],w).normalize();return _cv1.applyQuaternion(Di);};
@@ -248,7 +249,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
  if(CRW.st!==STYLE){CRW.st=STYLE;for(const o of L)if(o._cv&&!o.pp)crwDress(o);}
  let inst=0;const k8=Math.min(1,dt*8),k6=Math.min(1,dt*6);
  const RC=crwRecs();for(let i=0;i<RC.length;i++){const c=RC[i],o=c.o;if(!c.on)continue;const st=c.st,g=c.g,p=c.p,k=st.scale.y*(g.scale.y||1);
-  S.center.set(p.x,p.y+.9*k,p.z);S.radius=k>1?1.3*k:1.3;
+  S.center.set(p.x,p.y+.9*k+(st.position.y>1?st.position.y:0),p.z);S.radius=k>1?1.3*k:1.3;
   if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
   if(!c.vis){c.vis=true;o._vis=true;}
   if(o.rprop&&o.rprop.visible)o.rprop.visible=false;if(o.wmesh&&o.wmesh.visible)o.wmesh.visible=false;
@@ -260,7 +261,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,c.wa,sx-p.x,sy-p.y,sz-p.z);continue;}
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y,row=o._crow,ph=c.wp,wa=c.wa;
-  const cd=(sx-cp.x)*(sx-cp.x)+(sy-cp.y)*(sy-cp.y)+(sz-cp.z)*(sz-cp.z);let lv=c.lv;if(lv?cd<F2*.8:cd>F2*1.2)c.lv=lv=1-lv;const CV=CVS[lv];
+  const cd=(sx-cp.x)*(sx-cp.x)+(y-cp.y)*(y-cp.y)+(sz-cp.z)*(sz-cp.z);let lv=c.lv;if(lv?cd<F2*.8:cd>F2*1.2)c.lv=lv=1-lv;const CV=CVS[lv];
   for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx;e[q+13]=y;e[q+14]=sz;e[q+15]=1;
    const a=V.iA.array,r=V.n*4;a[r]=row;a[r+1]=mode;a[r+2]=ph;a[r+3]=wa;V.n++;}
   inst++;}

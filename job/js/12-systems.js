@@ -1063,7 +1063,7 @@ function dramaPrompt(){const d=(mem.drama||[]).slice(-5);const rv=people().filte
 function npcWalk(o,p,d,dist,dt){return npcWalk0(o,p,d,dist,dt);}
 function npcWalk0(o,p,d,dist,dt){const vmax=o.run?o.speed*1.8:o.speed;
  // other people count as soft obstacles
- let ax=0,az=0;for(const q of nearPeople(p.x,p.z,2)){if(q===o||!q.alive||!q.person||q.held||q.air)continue;const rx=q.g.position.x-p.x,rz=q.g.position.z-p.z;const pr=rx*d.x+rz*d.z;if(pr<0||pr>1.8)continue;const lx=rx-d.x*pr,lz=rz-d.z*pr,ld=Math.hypot(lx,lz);if(ld>.75)continue;const k=(.75-ld)/.75*(1-pr/1.8);if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}
+ let ax=0,az=0;for(const q of nearPeople(p.x,p.z,2)){if(q===o||!q.alive||!q.person||q.held||q.air||floorsApart(o,q))continue;const rx=q.g.position.x-p.x,rz=q.g.position.z-p.z;const pr=rx*d.x+rz*d.z;if(pr<0||pr>1.8)continue;const lx=rx-d.x*pr,lz=rz-d.z*pr,ld=Math.hypot(lx,lz);if(ld>.75)continue;const k=(.75-ld)/.75*(1-pr/1.8);if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}
  {const jx=KS.pos.x-p.x,jz=KS.pos.z-p.z,pr=jx*d.x+jz*d.z;if(pr>0&&pr<1.8){const lx=jx-d.x*pr,lz=jz-d.z*pr,ld=Math.hypot(lx,lz);if(ld<.8){const k=(.8-ld)/.8;if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}}}
  if(ax||az){d.x+=ax;d.z+=az;const l=Math.hypot(d.x,d.z)||1;d.x/=l;d.z/=l;}
  const want=Math.atan2(d.x,d.z),dy=wrapA(want-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4.2);const ad=Math.abs(dy);const turnK=ad>1.5?.12:ad>.8?.5:1;const arrive=clamp(dist/1.1+.3,0,1);
@@ -4105,11 +4105,13 @@ function ppRead(o,C){const P=o.pp,B=P.B;
  const dn=_ppV.set(0,-1,0);dir(B.upperarm_l,B.hand_l,C.aL,dn);dir(B.upperarm_r,B.hand_r,C.aR,dn);dir(B.thigh_l,B.foot_l,C.lL,dn);dir(B.thigh_r,B.foot_r,C.lR,dn);return C;}
 const _ppC=ppPose();
 function ppSync(o){const P=o.pp;if(!P||!P.ref)return;const R=P.ref,C=ppRead(o,_ppC);
+ // drawn on a floor of a tower (41-tower.js): the hidden body is lifted there, and the height of the floor is no part of the pose
+ const rs=o.__rise,rw=rs&&rs.w?rs.w:0,py=rw&&rs.v!=null&&Math.abs(o.model.position.y-rs.v)<1e-5?C.pp.y-rw:C.pp.y;
  const Dp=_ppQ1.copy(C.pq).multiply(_ppQ2.copy(R.pq).invert());const Di=_ppQ3.copy(Dp).invert();
  if(P.quad){ // four legs: stays level, lies on its side to sleep, and trots on diagonal pairs
-  const lie=o.lifeAnim==='lie'||(!o.alive&&o.dying>0);P.lie=lerp(P.lie||0,lie?1:0,.12);P.H.position.set(C.pp.x,P.hip*(1-.55*P.lie)+(C.pp.y-R.pp.y)*P.ry*.25,C.pp.z);P.H.quaternion.setFromAxisAngle(_ppA.set(0,0,1),P.lie*1.45);
+  const lie=o.lifeAnim==='lie'||(!o.alive&&o.dying>0);P.lie=lerp(P.lie||0,lie?1:0,.12);P.H.position.set(C.pp.x,rw+P.hip*(1-.55*P.lie)+(py-R.pp.y)*P.ry*.25,C.pp.z);P.H.quaternion.setFromAxisAngle(_ppA.set(0,0,1),P.lie*1.45);
   const sw=(g,d,r)=>{if(g){_ppB.copy(d).applyQuaternion(Di);g.quaternion.setFromUnitVectors(r,_ppB);}};const G=P.groups;sw(G.legFL,C.lL,R.lL);sw(G.legBR,C.lL,R.lL);sw(G.legFR,C.lR,R.lR);sw(G.legBL,C.lR,R.lR);}
- else{P.H.position.set(C.pp.x,C.pp.y*P.ry,C.pp.z);P.H.quaternion.copy(Dp);
+ else{P.H.position.set(C.pp.x,rw+py*P.ry,C.pp.z);P.H.quaternion.copy(Dp);
   for(const [gn,k] of P.map){const g=P.groups[gn];if(!g)continue;_ppB.copy(C[k]).applyQuaternion(Di);g.quaternion.setFromUnitVectors(R[k],_ppB);}}
  const hd=P.groups.head;if(hd){_ppQ2.copy(C.hq).multiply(_ppQx.copy(R.hq).invert());hd.quaternion.copy(Di).multiply(_ppQ2);}
  const tl=P.groups.tail;if(tl)tl.rotation.y=Math.sin(T*4+o.id)*.3;

@@ -29,7 +29,7 @@ function bdyDeep(a,b){const R=a.r+b.r;let best=0;const test=(ax,az,bx,bz)=>{cons
  onB(ex,ez);if(a.h){onB(ex+a.fx*a.h,ez+a.fz*a.h);onB(ex-a.fx*a.h,ez-a.fz*a.h);
   const t=clamp((cx-ex)*a.fx+(cz-ez)*a.fz,-a.h,a.h);test(ex+a.fx*t,ez+a.fz*t,cx,cz);if(b.h)for(const s of [-1,1]){const bx=cx+b.fx*b.h*s,bz=cz+b.fz*b.h*s,u=clamp((bx-ex)*a.fx+(bz-ez)*a.fz,-a.h,a.h);test(ex+a.fx*u,ez+a.fz*u,bx,bz);}}
  return best;}
-function bdyPair(a,b,dt){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+Math.abs(a.c)+Math.abs(b.c);if(dx*dx+dz*dz>m*m||Math.abs(a.p.y-b.p.y)>1.6)return;if(a.fix&&b.fix)return;if(a.o&&b.o&&bdyClose(a.o,b.o))return;
+function bdyPair(a,b,dt){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+Math.abs(a.c)+Math.abs(b.c);if(dx*dx+dz*dz>m*m||Math.abs(a.p.y-b.p.y)>1.6||floorsApart(a.o,b.o))return;if(a.fix&&b.fix)return;if(a.o&&b.o&&bdyClose(a.o,b.o))return;
  if((a.job&&b.o&&b.o===KS.fight)||(b.job&&a.o&&a.o===KS.fight))return;const pen=bdyDeep(a,b);if(pen<=.004)return;const nx=BDY.nx,nz=BDY.nz;
  // whoever walked into the other gives way; two walkers share it; whoever stands about steps aside only when nobody walks
  let wa=a.fix?0:a.mv?1:.12,wb=b.fix?0:b.mv?1:.12;if(a.job&&!a.mv)wa*=.3;if(b.job&&!b.mv)wb*=.3;const am=-(a.dx*nx+a.dz*nz),bm=b.dx*nx+b.dz*nz;if(a.mv&&b.mv){wa=.15+Math.max(0,am)*40;wb=.15+Math.max(0,bm)*40;}
