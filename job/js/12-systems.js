@@ -114,7 +114,7 @@ function P4(){const p=mem.path=mem.path||{};if(!('cur' in p))p.cur=null;p.side=p
 function callDef(k){if(CALL[k])return CALL[k];const c=(P4().custom||{})[k];return c||null;}
 function addCustom(name,icon,ranks,desc){const p=P4();name=String(name||'').trim();if(name.length<3||/^(something|anything|nothing|none|job|work|stuff|a job|whatever|undefined|null)$/i.test(name))return null;p.custom=p.custom||{};const k='c_'+String(name).toLowerCase().replace(/[^a-z]+/g,'_').replace(/^_|_$/g,'').slice(0,24);if(!k||k==='c_')return null;
  if(!p.custom[k]){let rk=(Array.isArray(ranks)?ranks:[]).map(x=>String(x).slice(0,30)).filter(Boolean).slice(0,4);const nm=String(name).slice(0,28).replace(/^./,c=>c.toUpperCase());if(rk.length<4)rk=['Apprentice '+nm.toLowerCase(),nm,'Master '+nm.toLowerCase(),'Legendary '+nm.toLowerCase()];
-  p.custom[k]={n:nm,i:String(icon||'✨').slice(0,4),skill:'craft',ws:'shed',anim:['Interact','Fixing_Kneeling','PickUp_Table','Idle_Talking_Loop'],ranks:rk,d:String(desc||('works as a '+nm.toLowerCase())).slice(0,120),lbl:['working as a '+nm.toLowerCase()],tl:0,coin:1,side:1,custom:1};}
+  p.custom[k]={n:nm,i:String(icon||'✨').slice(0,4),skill:'craft',ws:'shed',anim:['Interact','Fixing_Kneeling','PickUp_Table','Idle_Talking_Loop'],ranks:rk,d:String(desc||('works as '+aAn(nm.toLowerCase()))).slice(0,120),lbl:['working as '+aAn(nm.toLowerCase())],tl:0,coin:1,side:1,custom:1};}
  return k;}
 function pathRole(k){const p=P4();if(p.cur&&p.cur.k===k)return p.cur;return p.side.find(s=>s.k===k)||null;}
 function pathRoles(){const p=P4();return [p.cur,...p.side].filter(r=>r&&r.k!=='none');}
@@ -269,7 +269,7 @@ function pathProducts(r,u,live){const p=P4(),C=campState();r.acc=r.acc||0;r.acc+
   case 'con':{if(ps.length&&Math.random()<.05*u*(1-(lifeInit().skills.deceit||0)/160))caught('con',live);break;}
   case 'outlaw':{if(Math.random()<.035*u*(1-(lifeInit().skills.stealth||0)/160))caught('outlaw',live);break;}}}
 function logWork(text,live,icon){const p=P4();p.log.push({t:NOW(),text:String(text).slice(0,200)});if(p.log.length>40)p.log.splice(0,p.log.length-40);addEvent(text);if(!live)addNews(icon||'🛠️',text);}
-function workEvent(r,live){const d=callDef(r.k);let evs=WEV[r.k];if(!evs){evs=[{t:'A good day as a '+d.n.toLowerCase()+'.',joy:4},{t:'Nothing went right at work today.',joy:-4},{t:'{v} said they admired his work.',rep:4,joy:3}];}
+function workEvent(r,live){const d=callDef(r.k);let evs=WEV[r.k];if(!evs){evs=[{t:'A good day as '+aAn(d.n.toLowerCase())+'.',joy:4},{t:'Nothing went right at work today.',joy:-4},{t:'{v} said they admired his work.',rep:4,joy:3}];}
  const ps=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby');const v=ps.length?pick(ps):null;let e=pick(evs);if(/\{v\}/.test(e.t)&&!v)e=evs.find(x=>!/\{v\}/.test(x.t))||e;if(/\{v\}/.test(e.t)&&!v)return;
  const p=P4();const text=e.t.replace(/\{v\}/g,v?v.spec.name:'someone');
  if(e.coin)p.purse=Math.max(0,p.purse+e.coin);if(e.joy)r.joy=clamp(r.joy+e.joy,0,100);if(e.fame)p.fame=clamp(p.fame+e.fame,0,100);if(e.xp)r.xp+=e.xp;if(e.food)campState().food=Math.max(0,campState().food+e.food);
@@ -1646,6 +1646,8 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{RIM,rimScan});}catch(e){}},0);
 const AGE={boot:RT,cryT:0,elderT:0,story:null};
 const ELDER_RX=/\b(old|elder|elderly|grand(ma|pa|mother|father)|granny|gran|crone|aged|ancient|gr[ae]y[- ]haired|white[- ]haired|widow(er)?)\b/i;
 function isElder(o){const s=o&&o.spec;return !!(s&&s.elder);}
+/* "a baker", "an engineer": the right little word in front of a name */
+function aAn(w,cap){w=String(w==null?'':w);const an=/^(?:[aeio]|u(?!ni|se|su|ti|tu|ro)|hour|honest|heir)/i.test(w.trim());return (cap?(an?'An ':'A '):(an?'an ':'a '))+w;}
 function isKid(o){const s=o&&o.spec;return !!s&&(s.age_stage==='child'||s.role==='child');}
 function isBaby(o){const s=o&&o.spec;return !!s&&(s.age_stage==='baby'||s.role==='baby');}
 const ELDER_HAIR=['#c9c5bd','#e3e0d8','#a9a49b','#d8d3c8'];
@@ -3252,7 +3254,7 @@ function vlJobs(){if(T<VLF.jobsT)return;VLF.jobsT=T+Rn(150,240);const A=people()
  const spare=A.filter(o=>!NR[o.spec.role]&&(cnt[o.spec.role]||0)>=2&&!jbKeeps(o.spec.role,cnt[o.spec.role]||0,A.length)&&o.life&&!o.__ev);if(!spare.length)return;
  const fit=o=>{let t={};try{t=vtr(o);}catch(e){}const k=t.kind||0,so=t.social||0,w=t.work||0,te=t.temper||0,ho=t.honest||0;return ({doctor:k*1.5+w,athlete:w+te-(isElder(o)?3:0)+(o.spec.age_stage==='teen'?.5:0),musician:so*1.2+(vlInstr(o)?1.5:0),actor:so*1.4-ho*.3,guard:ho+te*.6-(isElder(o)?2:0),teacher:k+w+(isElder(o)?.8:0),smith:w*1.5-(isElder(o)?1:0),merchant:so-k*.4,judge:ho*1.4+(isElder(o)?1.5:0)-te*.5,jailer:te*.6+ho*.6+w*.4-(isElder(o)?1.5:0),advocate:so+ho*.8+k*.3,clerk:w*.8+ho*.6+(isElder(o)?.5:0),crier:so*1.3+te*.3-(isElder(o)?.6:0),innkeeper:so*1.3+k*.4,pastor:k*1.1+ho+(isElder(o)?.8:0),banker:ho*1.2+w*.5-te*.4,professor:k*.7+w*.6+(isElder(o)?1.1:0),projectionist:so*.6+w*.3,storekeeper:w*1.2+ho*.6-(isElder(o)?.8:0),worker:w*1.5-(isElder(o)?1.4:0),baker:w+k*.6}[role]||0)+vlRand(hashStr(o.spec.name||''),7)*.6;};
  spare.sort((a,b)=>fit(b)-fit(a));const o=spare[0];const was=o.spec.role;o.spec.role=role;try{if(o.life&&o.life.act==='work'){npcLeave(o);o.life.stage='idle';o.life.act=null;}}catch(e){}
- const nm=(o.spec.name||'Someone');drama(nm+', who was a '+was+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())note(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
+ const nm=(o.spec.name||'Someone');drama(nm+', who was '+aAn(was)+', has become the village '+role+'.',true,NR_INFO[role][0]);try{if(here())note(NR_INFO[role][0]+' '+nm+' is now the village '+role+'.');}catch(e){}saveSoon();}
 // people made from now on can be born into the new occupations too
 {const _ni43=npcInit;npcInit=function(o){const had=!!(o&&o.spec&&o.spec.role);const r=_ni43(o);try{const s=o.spec;if(!had&&s.role&&ROLES.includes(s.role)&&!s.visitor&&!s.incarnate){const h=hashStr((s.name||'')+'job43'+o.id);if(h%100<45)s.role=(h>>4)<0?'villager':NR_ALL[(h>>4)%NR_ALL.length];}}catch(e){}return r;};}   /* half of these used to come out with no trade at all, for good: they now start without one and find it in time */
 
@@ -3821,10 +3823,10 @@ function bldFounder(kind,c){const free=c.ad.filter(o=>!(o.dying>0));if(!free.len
  const rs=BLD_FOUND[kind]||[];const m=free.filter(o=>rs.includes(o.spec.role));return m.length?pick(m):pick(free);}
 function bldStart(kind,asked){const c=bldCtx();if(!bldCan(kind,c))return null;const f=bldFounder(kind,c);if(!f&&kind==='home')return null;const fn=f?(f.spec.name||''):'';const B=bldBegin(kind,fn);if(!B)return null;const nm=B.K.n.toLowerCase();let text;
  if(kind==='home'){const p=f.spec.partner&&people().find(q=>q.spec.name===f.spec.partner&&!bldHoused(q));text=fn+(p?' and '+p.spec.name+' have':' has')+' marked out the ground for a real home of their own.';}
- else text=asked?'The village felt what you wanted. '+(fn||'Someone')+' has marked out the ground for a '+nm+'.':(fn||'Someone')+' wants the village to have a '+nm+', and the others agreed. They have marked out the ground.';
+ else text=asked?'The village felt what you wanted. '+(fn||'Someone')+' has marked out the ground for '+aAn(nm)+'.':(fn||'Someone')+' wants the village to have '+aAn(nm)+', and the others agreed. They have marked out the ground.';
  try{drama(text,true,'🏗️');}catch(e){}if(here())try{note('🏗️ '+text);}catch(e){}
  if(f)setTimeout(()=>{try{if(f.alive)npcSay(f,pick(kind==='home'?['A real roof. Imagine that.','No more tent. I mean it this time.','Right here. This is the spot.']:['Right here. This is the spot.','We can do this. All of us.','It\'ll take a while. Worth it.','Somebody fetch the string and the stakes.']),3.2,true);}catch(e){}},1500);
- try{reactAI('The villagers have just started building something new: '+(kind==='home'?'a real home for '+fn:'a '+nm+' for the village')+(fn&&kind!=='home'?', which was '+fn+'\'s idea':'')+'. It will take them days. He reacts the way he would: interested, doubtful, proud, wanting to help, whatever is true for him.',2.5,false);}catch(e){}
+ try{reactAI('The villagers have just started building something new: '+(kind==='home'?'a real home for '+fn:aAn(nm)+' for the village')+(fn&&kind!=='home'?', which was '+fn+'\'s idea':'')+'. It will take them days. He reacts the way he would: interested, doubtful, proud, wanting to help, whatever is true for him.',2.5,false);}catch(e){}
  // a few hands turn up straight away
  const hands=[f,...c.ad.filter(o=>o!==f)].filter(o=>o&&bldHand(o)).slice(0,3);for(const o of hands){try{npcLeave(o);if(o.seated)o.seated=false;o.__bp={a:'build',b:B.id};o.forcePlan='build';o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(.5,3);}catch(e){}}
  return B;}
@@ -3851,7 +3853,7 @@ function bldEvict(B){for(const o of bldResidents(B)){delete o.spec.home;o.spec.h
 function bldFinish(B){const m=bldMem();m.fin=NOW();B.walls=null;const K=B.K;let text;
  if(B.k==='home'){const fam=bldMoveIn(B);const ad=fam.filter(o=>!isKid(o)).map(o=>o.spec.name);text=ad.length?(ad.join(' and ')+' finished '+(ad.length>1?'their':'a')+' home and moved in'+(fam.length>ad.length?' with the children':'')+'. The tent came down.'):'A new home stands finished, waiting for someone to move in.';}
  else text='The village finished the '+K.n.toLowerCase()+'. '+K.about;
- try{drama(text,true,K.i);}catch(e){}try{addMajor&&B.k!=='home'&&addMajor('The village built a '+K.n.toLowerCase()+'.');}catch(e){}
+ try{drama(text,true,K.i);}catch(e){}try{addMajor&&B.k!=='home'&&addMajor('The village built '+aAn(K.n.toLowerCase())+'.');}catch(e){}
  if(!B.__quiet&&here()){try{note(K.i+' '+text);sfx('sparkle',.9);const c=new THREE.Vector3(B.x,B.y,B.z);for(let i=0;i<50;i++)emit('spark',c.clone().add(new THREE.Vector3(Rn(-B.hw,B.hw),Rn(1,4),Rn(-B.hd,B.hd))),new THREE.Vector3(Rn(-2,2),Rn(1,4),Rn(-2,2)),Rn(1,2),Rn(.05,.1),pick(['#ffd27a','#ff8fb0','#8fd3ff','#b7ff8f','#ffffff']),0,.96);}catch(e){}
   for(const o of people()){if(o.life&&o.life.act==='build'&&o.life.b===B.id){try{propOff(o);o.lifeAnim='idle';lpSet(o,'cheer');o.life.until=T+3.5;}catch(e){}}}
   try{reactAI('The villagers just finished building '+(B.k==='home'?'a real home ('+bldName(B)+')':'the '+K.n.toLowerCase())+' after days of work. '+K.about+' He reacts the way he would.',2,false);}catch(e){}}
@@ -4000,8 +4002,8 @@ function bldInit(){if(BLD.ready)return;BLD.ready=true;const m=bldMem();const now
 {const _uw44=updWorld;updWorld=function(dt){_uw44(dt);try{if(RT>BLD.T1){BLD.T1=RT+1;bldSecond();}}catch(e){softErr('bld tick',e);}};}
 
 /* ---------- Job knows what is going up ---------- */
-function bldLine(){if(!BLD.list.length)return '';const act=bldActive().map(B=>(B.k==='home'?'a home for '+(B.founder||'a family'):'a '+B.K.n.toLowerCase())+' ('+BLD_ST[B.stage]+', '+Math.round(B.done/B.need*100)+'% done'+(B.founder&&B.k!=='home'?', '+B.founder+'\'s idea':'')+')');const cnt={};for(const B of bldDone())cnt[B.K.n.toLowerCase()]=(cnt[B.K.n.toLowerCase()]||0)+1;
- const fin=Object.entries(cnt).map(([n,c])=>c>1?c+' '+n+'s':'a '+n);return ' THE VILLAGE BUILDS REAL BUILDINGS NOW (their own idea and their own work; each takes real days; he can help, visit and have opinions).'+(act.length?' Going up now: '+act.join('; ')+'.':'')+(fin.length?' Already standing: '+fin.join(', ')+'.':'');}
+function bldLine(){if(!BLD.list.length)return '';const act=bldActive().map(B=>(B.k==='home'?'a home for '+(B.founder||'a family'):aAn(B.K.n.toLowerCase()))+' ('+BLD_ST[B.stage]+', '+Math.round(B.done/B.need*100)+'% done'+(B.founder&&B.k!=='home'?', '+B.founder+'\'s idea':'')+')');const cnt={};for(const B of bldDone())cnt[B.K.n.toLowerCase()]=(cnt[B.K.n.toLowerCase()]||0)+1;
+ const fin=Object.entries(cnt).map(([n,c])=>c>1?c+' '+n+'s':aAn(n));return ' THE VILLAGE BUILDS REAL BUILDINGS NOW (their own idea and their own work; each takes real days; he can help, visit and have opinions).'+(act.length?' Going up now: '+act.join('; ')+'.':'')+(fin.length?' Already standing: '+fin.join(', ')+'.':'');}
 {const _bp44=buildPrompt;buildPrompt=function(kind,p){let s=_bp44(kind,p);try{if(BLD.list.length&&(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event'||kind==='thought'))s+=bldLine();}catch(e){}return s;};}
 
 /* ---------- tapping a building, and the sheet to ask for one ---------- */

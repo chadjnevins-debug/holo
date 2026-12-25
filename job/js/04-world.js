@@ -467,7 +467,7 @@ ${CREATE_SCHEMA}`;
  if(spec.category==='person'){mem.people=mem.people||[];mem.people.push({id:o.id,name:spec.name,rel:spec.relationship||'',personality:spec.personality||'',gender:spec.gender,age:spec.age_stage||'adult',since:NOW()});}
  // Job reacts
  setTimeout(()=>{if(KS.mode==='normal'){KS.sleeping=false;attend(4);KS.lookAt=o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.7)*.7,0));setTimeout(()=>{KS.lookAt=null;},4000);}
-  if(by==='visitor'){godShift(1.5,2);reactToCreation(o);try{bookVerse(null,'The god spoke, and '+(o.person?(o.spec.name||'a person'):'a '+(o.spec.name||'thing'))+' came to be.');if(o.person)addMajor((o.spec.name||'Someone')+' came into Job\'s life.');}catch(e){}}else if(by==='job'){try{skillUp('building',3);}catch(e){}};},600);
+  if(by==='visitor'){godShift(1.5,2);reactToCreation(o);try{bookVerse(null,'The god spoke, and '+(o.person?(o.spec.name||'a person'):aAn(o.spec.name||'thing'))+' came to be.');if(o.person)addMajor((o.spec.name||'Someone')+' came into Job\'s life.');}catch(e){}}else if(by==='job'){try{skillUp('building',3);}catch(e){}};},600);
  return o;
 }
 function useBuilt(o){setEmotion('proud',2,90);S.needs.fun=Math.min(100,S.needs.fun+8);const s=o.spec;
@@ -632,27 +632,28 @@ function snwGround(m){if(!m||m._snw)return;m._snw=1;const ob=m.hasOwnProperty('o
      in sharp-edged patches looked like mould); it is a shade darker where people walk and worn down to the earth where they walk all day (uTrail: a small map of the land that every
      walker leaves a mark in), and its own colour runs from a warm lit white to a blue shade */
   sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP,uSnowG;uniform vec4 uSnowK;uniform sampler2D uTrail,uSnowN;uniform vec4 uTrailS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-{float sg=.5;
+if(uSnowC>.003){float sg=.5;
 #ifdef USE_MAP
  sg=texelColor.g;
 #endif
- vec2 sq=vSnW*uTrailS.x+.5;float thin=texture2D(uSnowN,sq).r,tr=uTrailS.y>.5?texture2D(uTrail,sq).r:0.;
- float st=clamp((uSnowC-.06-(1.-vSnow.y)*.72)*5.,0.,1.);float sk=smoothstep(.2,.45,vSnow.x*st+(sg-.5)*.12);
+ vec2 sq=vSnW*uTrailS.x+.5;float thin=texture2D(uSnowN,vSnW*uTrailS.z).r,tr=uTrailS.y>.5?texture2D(uTrail,sq).r:0.;
+ float sy=clamp(vSnow.y+(texture2D(uSnowN,vSnW*uTrailS.z*.37+vec2(.31,.67)).r-.5)*.9,0.,1.);
+ float st=clamp((uSnowC-.06-(1.-sy)*.72)*5.,0.,1.);float sk=smoothstep(.2,.45,vSnow.x*st+(sg-.5)*.12);
  float bare=(1.-smoothstep(uSnowK.x,uSnowK.y,thin))*uSnowK.z;
  float pack=smoothstep(.06,.5,tr),mud=smoothstep(.6,1.,tr);
- vec3 sn=mix(uSnowB,uSnowA,clamp(vSnow.y*.62+thin*.55-.08,0.,1.))*(.97+.06*sg);sn*=mix(vec3(1.),uSnowP,pack*.85);
+ vec3 sn=mix(uSnowB,uSnowA,clamp(sy*.62+thin*.55-.08,0.,1.))*(.97+.06*sg);sn*=mix(vec3(1.),uSnowP,pack*.85);
  float sk2=sk*(1.-bare)*(1.-mud*.7);
  vec3 gr=diffuseColor.rgb;gr=mix(gr,uSnowG*(.9+.2*sg),sk*uSnowK.w);gr=mix(gr,gr*vec3(.95,.8,.62),sk*max(mud,pack*.4));
  diffuseColor.rgb=mix(gr,sn,sk2);}`);};
- m.customProgramCacheKey=()=>pk+'|gsnow6';m.needsUpdate=true;}
+ m.customProgramCacheKey=()=>pk+'|gsnow8';m.needsUpdate=true;}
 snwGround(ground.material);
 function snwPaint(){const P=groundGeo.attributes.position,N=groundGeo.attributes.normal,n=P.count,a2=new Float32Array(n*2),cp=CAMP.pos;
  for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);
   let a=1-smooth(.2,.5,1-ny)*.92;                                     // it does not lie on steep ground
   a*=.3+.7*smooth(.9,2.8,Math.hypot(x-cp.x,z-cp.z));                 // trodden thin round the fire
   a*=smooth(PONDC.r-2.4,PONDC.r-.8,Math.hypot(x-PONDC.x,z-PONDC.z));a*=smooth(LAKEC.r-3,LAKEC.r-1,Math.hypot(x-LAKEC.x,z-LAKEC.z));   // none on the pond and lake beds (the edge of it is hidden under the water)
-  const f=clamp((nx*.42+ny*.8+nz*.43-.62)/.3,0,1),dr=vn(x*.09+3,z*.09)*.65+vn(x*.31,z*.31+7)*.35;   // a soft light from the south-east, and long drifts with small ripples
-  a2[i*2]=a;a2[i*2+1]=clamp(.25+f*.45+(dr-.5)*.9,0,1);}
+  const f=clamp((nx*.42+ny*.8+nz*.43-.62)/.3,0,1);                   // a soft light from the south-east (the long drifts and their small ripples are drawn point by point now: kept here, one value for every two steps of ground, they showed as square blocks)
+  a2[i*2]=a;a2[i*2+1]=.25+f*.45;}
  groundGeo.setAttribute('aSnow',new THREE.BufferAttribute(a2,2));SNW.geo=groundGeo;}
 /* the look of snowy weather, as it should appear on screen: a bright soft overcast, never a dark lid. Day, dusk/dawn and night are blended like the main palette.
    The sky and the fog reach the screen as they are on a phone (no post pass) but go through the gamma pass on a desktop, so each colour is kept both ways. */

@@ -317,7 +317,7 @@ function jbFillOne(quiet){const W=jbWorking(),A=W.length;if(A<8)return null;cons
  for(const [r] of N.slice(0,4)){let b=null,bs=-1e9;for(const o of D){const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}if(!b||bs<-2.2)continue;const s=b.spec,was=s.role,first=!cnt[r];s.role=r;s.wk=0;b.__jb=null;
   try{if(b.life&&(b.life.act==='work'||b.life.act==='job')&&!b.held&&!b.air){npcLeave(b);b.life.stage='idle';b.life.act=null;b.life.wait=T+Rn(1,4);}}catch(e){}
   JBX.log.push([Math.round(RT),r,was]);if(JBX.log.length>80)JBX.log.splice(0,30);
-  if(!quiet){const nm=jbNm(b),ti=JB[r][1].toLowerCase();drama(was==='villager'?nm+' has found a trade: '+(first?'the village\'s first '+ti:ti)+'.':nm+', who was a '+was+', is now '+(first?'the village\'s first '+ti:(/^[aeiou]/.test(ti)?'an ':'a ')+ti)+'.',first,JB[r][0]);saveSoon();}
+  if(!quiet){const nm=jbNm(b),ti=JB[r][1].toLowerCase();drama(was==='villager'?nm+' has found a trade: '+(first?'the village\'s first '+ti:ti)+'.':nm+', who was '+aAn(was)+', is now '+(first?'the village\'s first '+ti:(/^[aeiou]/.test(ti)?'an ':'a ')+ti)+'.',first,JB[r][0]);saveSoon();}
   return [b,r,was];}return null;}
 /* the first time a grown village meets the new trades, a good many take them up at once, and it is said once */
 /* people's trades are kept in the big people files, which are rewritten only every few minutes: ask for it now, so that a short visit keeps them */

@@ -169,11 +169,11 @@ function rtnGrow(){if(RT<RTN.gT||!running)return;RTN.gT=RT+20;const P=people(),n
  const o=L[Math.floor(Math.random()*L.length)],s=o.spec,h=(now-(s.nw||0))/36e5,slow=n<12?.35:n<40?3:12;
  if(!s.ap){if(h<slow*(.5+rtnH(o,'ap')))return;const cnt={};for(const q of P)cnt[q.spec.role]=(cnt[q.spec.role]||0)+1;
   const lack=n<40?['gardener','cook','fisher','forager','builder','woodcutter'].find(k=>!cnt[k]&&!P.some(q=>q.spec.ap&&q.spec.ap.r===k)):null;
-  if(lack){s.role=lack;o.__jb=null;drama((s.name||'Someone')+' has taken up work as a '+lack+': there was nobody for it.',false,(ROLE_NAME[lack]||['🧑'])[0]);rtnLog('first',lack);saveSoon();return;}
+  if(lack){s.role=lack;o.__jb=null;drama((s.name||'Someone')+' has taken up work as '+aAn(lack)+': there was nobody for it.',false,(ROLE_NAME[lack]||['🧑'])[0]);rtnLog('first',lack);saveSoon();return;}
   const M=P.filter(q=>q!==o&&rtnTrade(q)&&JBS[q.spec.role]&&!lwIn(q)&&!isKid(q)&&!isBaby(q)&&!q.spec.incarnate);if(!M.length){if(n<12||h>slow*3){s.role=ROLES[hashStr((s.name||'')+o.id)%ROLES.length];}return;}
   const m=M.map(q=>[q,bondOf(o,q)*.8-(cnt[q.spec.role]||0)*(n<40?14:1.4)+rtnH(o,q.spec.role)*26]).sort((a,b)=>b[1]-a[1])[0][0];s.ap={n:m.spec.name,r:m.spec.role,t:now,d:0};drama((s.name||'Someone')+' has started learning a trade from '+rtnNm(m)+' the '+m.spec.role+'.',false,'🧑‍🏫');rtnLog('apprentice',m.spec.role);saveSoon();return;}
  if(!rtnMaster(o)){s.ap=null;return;}
- if((now-s.ap.t)/36e5>slow*2*(.6+rtnH(o,'learn'))||s.ap.d>=9){const r=s.ap.r,m=s.ap.n;s.role=r;s.ap=null;o.__jb=null;drama((s.name||'Someone')+' has learned enough from '+m+' to work as a '+r+'.',n<60,(ROLE_NAME[r]||NR_INFO[r]||['🧑'])[0]);rtnLog('trade',r);saveSoon();}}
+ if((now-s.ap.t)/36e5>slow*2*(.6+rtnH(o,'learn'))||s.ap.d>=9){const r=s.ap.r,m=s.ap.n;s.role=r;s.ap=null;o.__jb=null;drama((s.name||'Someone')+' has learned enough from '+m+' to work as '+aAn(r)+'.',n<60,(ROLE_NAME[r]||NR_INFO[r]||['🧑'])[0]);rtnLog('trade',r);saveSoon();}}
 
 /* people who have grown close find each other, a few at a time; not everybody, and nobody who is new */
 function rtnPairs(){if(RT<RTN.pT||!running)return;RTN.pT=RT+97;if(window.__NOAUTO&&!RTN.test)return;const m=mem.rtn||(mem.rtn={}),now=NOW(),A=people().filter(o=>{const s=o.spec;return s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!lwIn(o)&&!(s.nw&&now-s.nw<4*864e5)&&!(s.widow&&now-s.widow.t<21*864e5)&&!isBaby(o)&&!isKid(o);});if(A.length<8)return;
