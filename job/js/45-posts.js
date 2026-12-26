@@ -81,8 +81,9 @@ const PS_JOB={
   return P.map((s,i)=>psStop(B,s,L[i],{anim:kids&&i===1?'fold':'interact',dur:[10,16]}));}},
  butler:{go:'going to the big house',home:'pressing a shirt at home',stops(B,o){const P=psMix([[[-.3,-2.2,-.3,-3.08],'seeing to the fire'],[[-3.3,.1,-4,.1],'polishing the silver'],[[.95,2.6,0,3.5],'waiting by the door'],[[3.3,-.3,4.16,-.3],'dusting the books'],[[-1.5,.5,-2.3,1.3],'laying the table']]).slice(0,3);
   return P.map(q=>psStop(B,q[0],q[1],{anim:q[1]==='waiting by the door'?'fold':'interact',dur:[9,15]}));}},
- vendor:{go:'going to the stadium',home:'counting the takings at home',jp:'tray',stops(B,o){let w=null,lx=0;for(const x of psMix([2.7,-2.7,3.8,-3.8])){w=psOut(B,x,1.15,o);if(w){lx=x;break;}}if(!w)return null;let on=false;try{on=!!SPT.M;}catch(e){}
-  const f=bldWorld(B,lx,B.hd+6),L=psMix(on?['selling sausages by the gate','pouring drinks for the crowd','shouting what is left','giving somebody their change']:['scrubbing the grill','stacking cups for the next match','counting the takings','chalking up the prices']);
+ vendor:{go:'going to the stadium',home:'counting the takings at home',jp:'tray',stops(B,o){const mate=people().find(q=>q!==o&&q.spec.wb===B.id&&q.spec.role==='vendor'&&q.__vs),s0=mate?-mate.__vs:Math.random()<.5?1:-1;   // one of them at the grill, the other at the drinks
+  let w=null,lx=0;for(const x of [2.7*s0,3.8*s0,-2.7*s0,-3.8*s0]){w=psOut(B,x,1.15,o);if(w){lx=x;break;}}if(!w)return null;o.__vs=lx>0?1:-1;let on=false;try{on=!!SPT.M;}catch(e){}
+  const f=bldWorld(B,lx,B.hd+6),gr=lx>0,L=psMix(on?[gr?'selling sausages by the gate':'pouring drinks for the crowd','shouting what is left','giving somebody their change']:[gr?'scrubbing the grill':'stacking cups for the next match','counting the takings','chalking up the prices']);
   return L.slice(0,3).map(t=>({x:w.x,z:w.z,fx:f.x,fz:f.z,lab:t,anim:'interact',dur:[11,17]}));}},
  porter:{go:'going to the warehouse',home:'resting their back at home',jp:'crate',stops(B,o){const R=psMix([[-3,.6,-5,.6],[3,.6,5,.6],[-.9,-2.05,-.9,-4]]),w=psOut(B,2.75,1,o),c=bldWorld(B,3.7,B.hd+1);
   return [w?{x:w.x,z:w.z,fx:c.x,fz:c.z,lab:'loading up at the hand cart',anim:'pick',dur:[4,7]}:psStop(B,[0,2.4,0,4],'taking a crate in at the door',{anim:'pick',dur:[4,7]}),
