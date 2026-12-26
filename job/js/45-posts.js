@@ -25,11 +25,12 @@ const PS_NEW={
  porter:['🛒','Porter','carries the crates in and out of the warehouse','carrying crates',4,4],
  doorman:['🛎️','Doorman','minds the door of the tower','at the door of the tower',4.4,6],
  caretaker:['🧹','Caretaker','sweeps the tower and mends what breaks','sweeping',4.2,5],
- operator:['🖥️','Lab operator','keeps the little world running','minding the screens',6,12]};
+ operator:['🖥️','Lab operator','keeps the little world running','minding the screens',6,12],
+ midwife:['🍼','Midwife','sees the mothers through and brings the babies in','at the hospital',5.6,11]};
 for(const r in PS_NEW){const q=PS_NEW[r];ROLE_NAME[r]=[q[0],q[1]];NR_INFO[r]=[q[0],q[2]];ROLE_LABEL[r]=q[3];ROLE_ICON[r]=q[0];try{CLS_WAGE[r]=q[4];CLS_JOB[r]=q[5];}catch(e){}}
 try{for(const [r,w,j] of [['pastor',4.6,14],['banker',7.6,18],['professor',6.6,17],['projectionist',4.6,7],['storekeeper',4.6,7],['worker',4.4,5]])if(CLS_WAGE[r]==null){CLS_WAGE[r]=w;CLS_JOB[r]=j;}}catch(e){}
 /* building: the posts it keeps, each [trade, how many] */
-const PS_POST={bake:[['baker',2]],shop:[['shopkeeper',1]],lib:[['librarian',1]],smith:[['smith',1]],school:[['teacher',1]],hosp:[['doctor',1],['nurse',2]],eat:[['waiter',2]],tavern:[['innkeeper',2],['waiter',1]],church:[['pastor',1]],
+const PS_POST={bake:[['baker',2]],shop:[['shopkeeper',1]],lib:[['librarian',1]],smith:[['smith',1]],school:[['teacher',1]],hosp:[['doctor',1],['nurse',2],['midwife',1]],eat:[['waiter',2]],tavern:[['innkeeper',2],['waiter',1]],church:[['pastor',1]],
  bank:[['banker',1],['teller',1]],market:[['grocer',3]],ware:[['storekeeper',2],['porter',1]],gym:[['trainer',1]],cinema:[['projectionist',1],['usher',1]],college:[['professor',2]],hall:[['usher',1]],factory:[['worker',5],['foreman',1]],
  power:[['electrician',2]],elec:[['technician',1],['salesclerk',1]],office:[['accountant',1],['secretary',1]],play:[['childminder',1]],residence:[['butler',1]],stadium:[['vendor',2]],tower:[['doorman',1],['caretaker',1]],sim:[['operator',2]]};
 const PS_KINDS={};for(const k in PS_POST)for(const q of PS_POST[k])(PS_KINDS[q[0]]=PS_KINDS[q[0]]||[]).push(k);
@@ -95,6 +96,9 @@ const PS_JOB={
   for(const sx of [1,-1])for(const z of [2.5,-1.5]){const w=bldWorld(B,sx*(B.hw+1.25),z);if(psOk(w,o))C.push([w,bldWorld(B,0,z)]);}if(!C.length)return null;
   const L=psMix(['sweeping in front of the tower','washing the lobby windows','picking up what the wind brought','scrubbing a wall somebody drew on','mending a lamp']);
   return psMix(C).slice(0,3).map((c,i)=>({x:c[0].x,z:c[0].z,fx:c[1].x,fz:c[1].z,lab:L[i],anim:i%2?'interact':'work',dur:[9,14]}));}},
+ midwife:{go:'going to the hospital',home:'boiling linen at home',stops(B,o){const her=people().some(q=>q.spec.due&&q.life&&bldInside(B,q.g.position.x,q.g.position.z,.5)),F=psFreeOf(B,'work',o).filter(s=>s[1]<0),
+   P=psMix([[[.35,1.75,-.9,2.4],her?'asking how the nights have been':'writing in the birth book'],[[3.0,1.2,3.66,1.2],'counting the linen on the shelf'],[[2.2,2.2,.8,3.0],'looking out of the door for the next one'],...F.slice(0,1).map(s=>[s,her?'listening for a small heartbeat':'folding small blankets'])]).slice(0,3);
+  return P.map(q=>psStop(B,q[0],q[1],{dur:[10,17]}));}},
  operator:{go:'going to the simulation lab',home:'thinking about the little world at home',stops(B,o,l){const F=psFreeOf(B,'work',o);if(!F.length)return null;l.wi=Math.max(0,(B.K.spots.work||[]).indexOf(F[0]));const S=[];
   for(let j=0;j<3;j++){let t='minding the screens';try{t=lilWorkLab(l);}catch(e){}S.push(psStop(B,F[0],t,{dur:[12,18]}));}return S;}}};
 function psNR(r){const D=PS_JOB[r];return {
@@ -119,9 +123,10 @@ try{Object.assign(JB_MIND,{waiter:['Table two wants what table three is having. 
  porter:['It goes in. It comes out. I am the part in between.','Somebody stacked this wrong. It was me, yesterday.','Bend the knees, they say. The crates say nothing.'],
  doorman:['Good morning. Good morning. Good morning.','I know who comes home late. I say nothing.','A great many people live here and I hold the door for every one.'],
  caretaker:['Ten floors of stairs and they all end at my broom.','The lift is working. I will say it again tomorrow.','Somebody on the seventh floor owns a drum.'],
+ midwife:['They all arrive furious. I take it as a good sign.','Boil water, they say. Nobody ever says what for.','I have met half this village before it had a name.'],
  operator:['The little people are doing well. Better than us, on some days.','I only watch. Mostly.','One of the little people has started keeping a little world of their own. I have not told anyone.']});
  Object.assign(JB_DAY,{waiter:'carries plates from the counter to the tables',teller:'counts money at the bank',usher:'shows people to their seats',salesclerk:'minds the electronics store',foreman:'keeps the factory running',trainer:'works at the gym',grocer:'keeps a stall at the market',
-  accountant:'adds up at the office',secretary:'keeps the office in order',childminder:'watches the children at the playground',butler:'keeps the big house in order',vendor:'sells at the stadium',porter:'carries crates at the warehouse',doorman:'minds the door of the tower',caretaker:'keeps the tower swept',operator:'minds the screens at the simulation lab'});}catch(e){}
+  accountant:'adds up at the office',secretary:'keeps the office in order',childminder:'watches the children at the playground',butler:'keeps the big house in order',vendor:'sells at the stadium',porter:'carries crates at the warehouse',doorman:'minds the door of the tower',caretaker:'keeps the tower swept',operator:'minds the screens at the simulation lab',midwife:'looks after the mothers at the hospital'});}catch(e){}
 /* who works here, on the card of the building */
 {const _bi=bldInfo;bldInfo=function(B){const I=_bi.apply(this,arguments);try{if(B&&B.stage>=5&&I&&Array.isArray(I.l))for(const q of PS_POST[B.k]||[]){const r=q[0];if(!PS_NEW[r])continue;const L=people().filter(o=>o.spec.role===r&&o.spec.wb===B.id).map(jbNm);
    if(L.length)I.l.push((L.length>1?psPl(PS_NEW[r][1]):PS_NEW[r][1])+': '+L.slice(0,6).join(', ')+'.');}}catch(e){}return I;};}
@@ -138,10 +143,10 @@ function psCan(o,cnt,A){const s=o.spec;if(!s.role||s.wb||lwIn(o)||o.__ev||(o.dyi
  if(s.role==='villager')return s.age_stage==='teen'||(s.nw&&NOW()-s.nw<864e5)||s.dream?0:s.ap?1:2;
  if(s.role==='athlete'||PS_KINDS[s.role])return 0;try{return jbCanGive(o,cnt,A)?1:0;}catch(e){return 0;}}
 /* work an elder can still do */
-const PS_OLD=/^(teller|usher|grocer|accountant|secretary|childminder|butler|pastor|banker|professor|librarian|storekeeper|shopkeeper|teacher|projectionist|doorman)$/;
+const PS_OLD=/^(midwife|teller|usher|grocer|accountant|secretary|childminder|butler|pastor|banker|professor|librarian|storekeeper|shopkeeper|teacher|projectionist|doorman)$/;
 const PS_FIT={waiter:t=>t.social*.9+t.kind*.5+t.work*.4,teller:t=>t.honest*1.2+t.work*.4-t.temper*.3,usher:t=>t.kind*.6+t.social*.6,salesclerk:t=>t.social*1.1-t.honest*.2,foreman:t=>t.work*1.2+t.temper*.5,trainer:t=>t.work*.8+t.social*.5,grocer:t=>t.social*.8+t.honest*.4,
  accountant:t=>t.honest*.9+t.work*.6-t.social*.5,secretary:t=>t.work*.7+t.kind*.4,childminder:t=>t.kind*1.5-t.temper*.6,butler:t=>t.honest*.8+t.work*.5-t.temper*.5,vendor:t=>t.social+t.temper*.2,porter:t=>t.work*1.1,doorman:t=>t.honest*.6+t.work*.3-t.social*.2,
- caretaker:t=>t.work*.9+t.kind*.3,operator:t=>t.work*.6-t.social*.6-t.pious*.5,baker:t=>t.work*.8+t.kind*.3,innkeeper:t=>t.social*1.1,pastor:t=>t.pious*1.6+t.kind*.6,banker:t=>t.honest*.8+t.work*.5,professor:t=>t.work*.6-t.social*.3,projectionist:t=>t.work*.4-t.social*.5,
+ caretaker:t=>t.work*.9+t.kind*.3,midwife:t=>t.kind*1.3+t.work*.5-t.temper*.4,operator:t=>t.work*.6-t.social*.6-t.pious*.5,baker:t=>t.work*.8+t.kind*.3,innkeeper:t=>t.social*1.1,pastor:t=>t.pious*1.6+t.kind*.6,banker:t=>t.honest*.8+t.work*.5,professor:t=>t.work*.6-t.social*.3,projectionist:t=>t.work*.4-t.social*.5,
  storekeeper:t=>t.honest*.7+t.work*.6,worker:t=>t.work,electrician:t=>t.work*.9+t.honest*.3,technician:t=>t.work*.6+t.social*.4,shopkeeper:t=>t.social+t.honest*.6,librarian:t=>t.honest*.6-t.social*.6,nurse:t=>t.kind*1.5+t.work*.5,teacher:t=>t.kind*.8+t.work*.4,smith:t=>t.work,doctor:t=>t.kind+t.work*.5};
 function psFit(r,o,B,rank){let t={};try{t=vtr(o);}catch(e){}const T0={kind:t.kind||0,social:t.social||0,work:t.work||0,temper:t.temper||0,honest:t.honest||0,pious:t.pious||0},h=homeAnchor(o);
  return (PS_FIT[r]?PS_FIT[r](T0):0)+(isElder(o)?(PS_OLD.test(r)?.5:-3):0)+rank*1.4-Math.hypot(B.x-h.x,B.z-h.z)/45+vlRand(hashStr((o.spec.name||'')+r),11)*.6;}

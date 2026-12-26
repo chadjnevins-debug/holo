@@ -155,7 +155,7 @@ function cribGeo(seed,hood,cloth){const k=bldKit(seed||7),W='#b98d5a',D='#8f6a42
  if(hood){k.box(.52,.03,.26,0,.7,-.36,cloth,o);k.box(.52,.5,.03,0,.22,-.485,cloth,o);for(const x of [-.25,.25])k.box(.03,.44,.24,x,.27,-.36,cloth,o);}
  const b=k.bk.values().next().value,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.computeBoundingSphere();return g;}
 /* whose baby, under which roof, and so where the crib and the day blanket are (the family rules are those the homes already used) */
-function cribPlan(b,P,cnt){const n=famParents(b);let p=P.find(q=>q!==b&&!isBaby(q)&&!isKid(q)&&n.includes(q.spec.name)&&q.spec.home);
+function cribPlan(b,P,cnt){const n=famParents(b),par=q=>q!==b&&!isBaby(q)&&!isKid(q)&&n.includes(q.spec.name)&&q.spec.home;let p=P.find(q=>par(q)&&n.includes(q.spec.partner))||P.find(par);   // two people of one name: the one whose partner is the other parent
  if(!p&&!n.length&&/^(son|daughter|child)$/i.test(b.spec.relationship||'')){const w=rtnSpouse();if(!w||!w.spec.home)return null;p=w;}
  if(!p&&b.spec.fam)p=P.find(q=>!isBaby(q)&&!isKid(q)&&q.spec.fam===b.spec.fam&&q.spec.home);
  if(!p){let bd=30*30;for(const q of P){if(isBaby(q)||isKid(q)||!q.spec.home||q.spec.visitor)continue;const d=(q.spec.home.x-b.g.position.x)**2+(q.spec.home.z-b.g.position.z)**2;if(d<bd){bd=d;p=q;}}}if(!p)return null;
