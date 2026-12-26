@@ -295,10 +295,10 @@ async function villageAway(h){if(h<.5||S.dead)return [];const out=[];const push=
   for(let g=0;pairs.length<want&&g<want*30+60;g++){const i=Math.floor(Math.random()*N);let j=Math.floor(Math.random()*(N-1));if(j>=i)j++;const lo=Math.min(i,j),hi=Math.max(i,j),k=lo*N+hi;if(seen.has(k))continue;seen.add(k);pairs.push([ps[lo],ps[hi]]);}
   for(const [a,b] of pairs){const before=(bondOf(a,b)+bondOf(b,a))/2;const d=Math.round((Math.random()-.4)*Math.min(40,8+h*1.2));bondAdd(a,b,d);const now=(bondOf(a,b)+bondOf(b,a))/2;const A=a.spec.name||'Someone',B=b.spec.name||'someone';
    const adult=x=>!/child|baby/.test(x.spec.role||'')&&!/child|baby|teen/.test(x.spec.age_stage||'');
-   if(now>=62&&!a.spec.partner&&!b.spec.partner&&adult(a)&&adult(b)&&a.spec.gender!==b.spec.gender&&Math.random()<.5){a.spec.partner=B;b.spec.partner=A;a.spec.together=b.spec.together=NOW();push('💞',A+' and '+B+' are together now. Everyone saw it coming.');}
+   if(now>=62&&!a.spec.partner&&!b.spec.partner&&adult(a)&&adult(b)&&a.spec.gender!==b.spec.gender&&wdCan(a)&&wdCan(b)&&!wdKin(a,b)&&Math.abs((ageOf(a)||30)-(ageOf(b)||30))<=16&&Math.random()<.5){a.spec.partner=B;b.spec.partner=A;a.spec.together=b.spec.together=NOW();push('💞',A+' and '+B+' are together now. Everyone saw it coming.');}
    else if(before<30&&now>=30)push('🤝',A+' and '+B+' became friends.');
    else if(before>-20&&now<=-20)push('😠',A+' and '+B+' had a falling out. They\'re not speaking.');
-   else if(a.spec.partner===B&&now<15){a.spec.partner=b.spec.partner=null;push('💔',A+' and '+B+' split up.');}}}
+   else if(a.spec.partner===B&&b.spec.partner===A&&now<(a.spec.wed?-12:15)){const w=!!a.spec.wed;wdPart(a,b);push('💔',A+' and '+B+(w?' have divorced.':' split up.'));}}}
  // homes get built up
  {const hn=[];   // (a few are told by name; a whole village improving its homes is one line, not hundreds)
   for(const o of ps){if(!o.spec.home||o.spec.homeShared)continue;const was=o.spec.homeLvl||0;const gain=Math.floor((o.spec.homeXp=(o.spec.homeXp||0)+h)/30);if(gain>0&&was<3){o.spec.homeXp-=gain*30;o.spec.homeLvl=Math.min(3,was+gain);hn.push((o.spec.name||'Someone')+(o.spec.homeLvl>=3?' built a real wooden hut where the tent used to be.':o.spec.homeLvl===2?' fenced in their home and planted flowers out front.':' stacked firewood and put up a drying rack by their tent.'));}}
