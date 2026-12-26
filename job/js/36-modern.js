@@ -13,7 +13,7 @@ function mdHas(o,k){if(o&&o===KS.obj){try{return OWN().items.some(x=>!x.lost&&x.
 /* what people own is kept in the big people files. A large village has many of them, so ordinary shopping asks for a rewrite only now and then (the more files, the longer the wait);
    the first day, a wish and a homecoming ask at once. Leaving the game rewrites them anyway. */
 function mdGap(){let n=1;try{n=(MX.stored&&MX.stored.parts)||1;}catch(e){}return Math.min(600e3,45e3+15e3*(n-1));}
-function mdKeep(now){try{const t=NOW();if(MX.dirty){MD.kW=0;MD.kT=t;}else if(now||t-(MD.kT||0)>=mdGap()){MX.dirty=t;MD.kT=t;MD.kW=0;}else MD.kW=1;}catch(e){}try{saveSoon();}catch(e){}}
+function mdKeep(now){try{const t=NOW();if(MX.dirty){MD.kW=0;MD.kT=t;}else if(now||t-(MD.kT||0)>=mdGap()){MX.dirty=t;MD.kT=t;MD.kW=0;}else MD.kW=1;}catch(e){}try{if(now)svKeep();saveSoon();}catch(e){}}
 function mdKeepDue(){if(!MD.kW)return;try{if(NOW()-(MD.kT||0)>=mdGap())mdKeep();}catch(e){}}
 const mdNm=o=>(o&&o.spec&&o.spec.name)||'Someone';
 const mdH=(o,k)=>(hashStr((o.spec.name||'x')+'md'+k)%1000)/1000;

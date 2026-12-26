@@ -4215,8 +4215,30 @@ const SV_ROOM=36000,SV_BACK=30000;
 const svPtr=p=>p&&p.set&&p.parts>0?{set:p.set,chash:p.chash,parts:p.parts}:null;
 const svNote=(...a)=>{try{SV.log.push([Math.round(RT)].concat(a));if(SV.log.length>60)SV.log.shift();}catch(e){}};
 const WXS={by:{}};
-const MX={stored:null,ids:new Set(),want:[],dirty:0,freshT:0,writing:false,fail:false,failWant:null,errs:0,n:0};
-const MX_CHUNK=200000,MX_MAXPARTS=120;
+const MX={stored:null,ids:new Set(),want:[],dirty:0,freshT:0,writing:false,fail:false,failWant:null,errs:0,n:0,left:new Set()};
+const MX_CHUNK=200000,MX_MAXPARTS=120,MX_PEND=24000;
+/* The villagers who do not fit in the main file are stored together, and every change sent all of them again: well over a megabyte, each time one of them died or went back to the main file,
+   shortly after the game was opened, every five minutes while it ran and each time it was left. On a phone's connection that is what a save waited behind.
+   Now somebody new waits in the main file (where they are safe) until the next round or until the main file gets tight, nobody leaving is a reason to send it,
+   and a round comes every ten minutes for a big village (sooner for a small one, whose file is small). */
+const mxEvery=parts=>parts>8?Math.min(1800e3,600e3+45e3*(parts-8)):Math.min(600e3,90e3+75e3*Math.max(0,(parts||1)-1));
+/* The big people files are rewritten only now and then. What changes in steps for somebody kept there (a job, a home, a name, a guest who stays, an illness, a wedding, a new look,
+   something bought) is written into the main file as a small correction, and laid over their record when the game is opened: the main file is saved within seconds.
+   What only drifts (needs, feelings, standing, who knows whom) waits for the next rewrite. */
+const MX_DRIFT={nd:1,bonds:1,heard:1,tr:1,faith:1,jlove:1,jrep:1,homeXp:1,coin:1,clb:1,fit:1,gfl:1,grl:1,dk:1,awe:1,worshipJob:1,wk:1,hp:1},MX_ALL={home:1,parts:1,pivots:1,seat:1},MX_PATMAX=16000;
+function mxHv(v,h,d){const t=typeof v;      // (a running hash of the part of a value that changes in steps)
+ if(t==='string'){h=Math.imul(h^34,16777619);for(let i=0;i<v.length;i++)h=Math.imul(h^v.charCodeAt(i),16777619);return h;}
+ if(t==='number')return d&&Math.abs(v)<1e11?h:Math.imul(Math.imul(h^35,16777619)^(Math.abs(v)<1e11?Math.round(v*1000):Math.round(v/1000)),16777619);   // inside a record of its own, an amount drifts and only a moment in time counts
+ if(t==='boolean')return Math.imul(h^(v?36:37),16777619);
+ if(v==null)return Math.imul(h^38,16777619);
+ if(t!=='object'||d>4)return h;
+ if(Array.isArray(v)){h=Math.imul(h^(91+v.length),16777619);for(let i=0;i<v.length;i++)h=mxHv(v[i],h,d+1);return h;}
+ for(const k in v){if(v[k]===undefined)continue;h=mxHv(k,h,9);h=mxHv(v[k],h,d+1);}return Math.imul(h^125,16777619);}
+function mxF(k,v){if(MX_ALL[k]){let j='';try{j=JSON.stringify(v)||'';}catch(e){}return mxHv(j,2166136261,0);}return mxHv(v,2166136261,0);}
+function mxBase(w){const s=(w&&w.spec)||{},b={};for(const k in s){if(MX_DRIFT[k]||s[k]===undefined)continue;b[k]=mxF(k,s[k]);}return b;}
+function mxDiff(b,w){const s=(w&&w.spec)||{};let p=null;for(const k in s){if(MX_DRIFT[k]||s[k]===undefined)continue;if(b[k]!==mxF(k,s[k]))(p=p||{})[k]=s[k];}
+ for(const k in b)if(s[k]===undefined){p=p||{};(p._d=p._d||[]).push(k);}return p;}
+function mxLay(list,pat){let n=0;if(!pat)return n;for(const w of list){const q=w&&w.spec&&pat[w.id];if(!q)continue;try{for(const k in q){if(k==='_d'){for(const d of q._d)delete w.spec[d];}else w.spec[k]=JSON.parse(JSON.stringify(q[k]));}n++;}catch(e){}}return n;}
 const mxRef=(set,i)=>DBH.doc((SLOT===1?'game/main':'game/slot'+SLOT)+'-m'+set+i);
 /* ---- the memory, too, in files of its own ----
    The main file held every memory Job and the village have (the graves, the book, the court cases, everyone who
@@ -4225,7 +4247,7 @@ const mxRef=(set,i)=>DBH.doc((SLOT===1?'game/main':'game/slot'+SLOT)+'-m'+set+i)
    with two copies (A and B) exactly like the villagers: a new copy is written beside the one in use, and only then
    does the main file point at it. A part leaves the main file only once its own file is safely stored, and the
    save no longer thins anything to make room. ---- */
-const HX={cloud:{},spare:{},cur:[],sz:{},fail:null,fell:[],heal:{},bad:new Set(),err:{},wr:{},MIN:4000,BACK:2500,ROOM:48000,CH:180000,MAXP:120};
+const HX={cloud:{},spare:{},cur:[],sz:{},fail:null,fell:[],heal:{},bad:new Set(),err:{},wr:{},shp:{},MIN:4000,BACK:2500,ROOM:48000,CH:180000,MAXP:120,EVERY:180e3};
 const HX_HOT=new Set(['people','life2','path','log','diary','events','notes','news']);   // these change all the time: they stay in the main file while there is room
 const hxHot=k=>HX_HOT.has(k)||(HX.wr[k]||[]).length>=4;   // so does any part that turns out to be rewritten again and again
 const HX_STAY=new Set(['world','worldM','worldX','memX']);
@@ -4286,10 +4308,15 @@ function hxDecide(nObj,rest,pb){if(!hxOn()){HX.cur=[];return 0;}
  else if(room>=HX.ROOM+24000){for(const k of [...out].filter(hxHot).sort((a,b)=>Z[a]-Z[b])){if(room-Z[k]<HX.ROOM+12000)break;out.delete(k);sum-=Z[k]-80;room-=Z[k]-80;}}
  HX.cur=[...out];HX.sz=Z;return Math.max(0,sum);}
 // for one snapshot: the parts that go to their own files, the files already holding exactly that, and the ones to write
-function hxPlan(body){const hp={keys:[],ptr:{},will:{},todo:[]};if(!hxOn())return hp;
+/* what a part of the memory holds, without its values: how long its lists are and what their newest entry is. A part that only ticks keeps this; a part that has something new does not. */
+function hxShape(v){try{const L=a=>a.length+(a.length?'~'+wxHash(JSON.stringify(a[a.length-1])||''):'');if(Array.isArray(v))return 'a'+L(v);if(typeof v==='string')return 's'+v.length;if(!v||typeof v!=='object')return '';
+  let s='';for(const k in v){const x=v[k];s+=k+(Array.isArray(x)?':'+L(x):x&&typeof x==='object'?':'+Object.keys(x).length:'')+',';}return s;}catch(e){return '?'+Math.random();}}
+function hxPlan(body,leaving){const hp={keys:[],ptr:{},will:{},todo:[]};if(!hxOn())return hp;const now=NOW();
  for(const k of HX.cur){if(!hxOk(k)||body[k]==null)continue;let s;try{s=JSON.stringify(body[k]);}catch(e){continue;}if(s===undefined)continue;const h=wxHash(s),c=HX.cloud[k],sp=HX.spare[k];
+  const spOk=sp&&!(c&&c.set===sp.set),cOk=c&&HX.heal[k]!==c.set,w=HX.wr[k],recent=!!(w&&w.length&&now-w[w.length-1]<HX.EVERY),shp=hxShape(body[k]);
   if(c&&c.h===h&&HX.heal[k]!==c.set)hp.ptr[k]=c;else if(sp&&sp.h===h&&!(c&&c.set===sp.set))hp.ptr[k]=sp;   // already stored beside the copy in use: the main save did not go through last time
-  else{const set=c&&c.set==='A'?'B':'A';hp.todo.push({k,s,h,set});hp.will[k]={set,h,n:1};}
+  else if(!leaving&&recent&&HX.shp[k]===shp&&(spOk||cOk))hp.ptr[k]=spOk?sp:c;   // nothing new in it, only the everyday ticking, and its file went up a moment ago: that file will do for now (such a part was sent whole, again, with every single save)
+  else{const set=c&&c.set==='A'?'B':'A';hp.todo.push({k,s,h,set,shp});hp.will[k]={set,h,n:1};}
   hp.keys.push(k);}
  return hp;}
 // the main file's own memory: everything except the parts whose files are safely stored (all:true = as if every planned file were)
@@ -4297,13 +4324,13 @@ function hxLean(body,hp,all){const m=Object.assign({},body),kp={};for(const k of
 // write the files that changed, always to the copy the main file does NOT point at. A part whose file cannot be written stays in the main file.
 async function hxPut(body,hp){for(const u of hp.todo){try{const parts=hxSplit(body[u.k],u.s);if(parts.length>HX.MAXP)throw {code:'hx_big'};
    for(let i=0;i<parts.length;i++)await svSet(hxRef(u.k,u.set,i),Object.assign({born:body.born||null,k:u.k,hash:u.h,i,n:parts.length,t:NOW()},parts[i]));
-   const p={set:u.set,h:u.h,n:parts.length};HX.spare[u.k]=p;hp.ptr[u.k]=p;HX.err[u.k]=0;HX.wr[u.k]=(HX.wr[u.k]||[]).filter(t=>NOW()-t<240e3).concat(NOW());svNote('hx wrote',u.k,u.set,parts.length,Math.round(u.s.length/1024));}
+   const p={set:u.set,h:u.h,n:parts.length};HX.spare[u.k]=p;hp.ptr[u.k]=p;HX.err[u.k]=0;HX.shp[u.k]=u.shp;HX.wr[u.k]=(HX.wr[u.k]||[]).filter(t=>NOW()-t<240e3).concat(NOW());svNote('hx wrote',u.k,u.set,parts.length,Math.round(u.s.length/1024));}
   catch(e){const code=e&&e.code;svNote('hx err',u.k,String(code||(e&&e.message)||e));if(code==='revoked'||code==='not_granted')throw e;
    HX.err[u.k]=(HX.err[u.k]||0)+1;if(code==='invalid_argument'||code==='hx_big'||HX.err[u.k]>=3)HX.bad.add(u.k);}}}
 const hxPtrs=m=>{const c={};try{const K=m&&m.memX&&m.memX.k;if(K&&typeof K==='object')for(const k in K){const p=K[k];if(hxName(k)&&p&&(p.set==='A'||p.set==='B')&&p.h)c[k]={set:p.set,h:p.h,n:p.n||1};}}catch(e){}return c;};
 // the summary's own copy of the people list may not crowd the main file either
-function svPeople(P){try{if(!Array.isArray(P)||bytesOf(JSON.stringify(P))<=48000)return P;let L=P.map(p=>({id:p.id,name:p.name,rel:p.rel,age:p.age,gender:p.gender}));
-  while(L.length>40&&bytesOf(JSON.stringify(L))>48000)L=L.slice(Math.ceil(L.length*.1));return L;}catch(e){return [];}}
+function svPeople(P){try{if(!Array.isArray(P)||bytesOf(JSON.stringify(P))<=12000)return P;let L=P.map(p=>({id:p.id,name:p.name,rel:p.rel,age:p.age,gender:p.gender}));   // (the whole list is stored once already, as a part of the memory: this copy went up again with every single save)
+  while(L.length>40&&bytesOf(JSON.stringify(L))>12000)L=L.slice(Math.ceil(L.length*.1));return L;}catch(e){return [];}}
 function svStale(keep){SV.stop='stale';if(!keep){try{localStorage.removeItem(LS);}catch(e){}}
  let again=false;try{again=!!sessionStorage.getItem('job.staleReload');if(!again)sessionStorage.setItem('job.staleReload','1');}catch(e){again=true;}
  if(!again){window.__noSave=true;try{toast('☁️ Loading your latest save…');}catch(e){}setTimeout(()=>{try{location.reload();}catch(e){}},1800);}else svWarn(true);}
@@ -4324,7 +4351,13 @@ function svWarn(on){on=!!on;if(on===SV.warn)return;SV.warn=on;try{
      const st=document.createElement('style');st.textContent='#svChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 58px);z-index:70;border:0;border-radius:999px;padding:7px 14px;background:#b3261e;color:#fff;font:800 12.5px Nunito,system-ui;box-shadow:0 4px 14px rgba(0,0,0,.35)}';document.head.appendChild(st);}
    document.body.appendChild(c);svNote('warn on',SV.stop||'');}
   else{if(SV.chip&&SV.chip.parentNode)SV.chip.parentNode.removeChild(SV.chip);try{svNote('saving again');}catch(e){}svNote('warn off');}}catch(e){}}
-setInterval(()=>{try{if(!memLoaded)return;if(SV.stop){svWarn(true);return;}if(!sharedRef){return;}if(SV.needT&&NOW()-SV.needT>75e3)svWarn(true);else if(!SV.needT)svWarn(false);
+/* "Not saving" is for saving that does not work: nothing at all has gone up for over a minute, the main file has been refused again and again, or it has not landed for five minutes.
+   A save that is on its way, file after file, over a slow connection is not that; neither is the moment the game is come back to from another app. */
+function svLate(){if(!SV.needT||document.hidden)return false;const now=NOW(),back=SV.backT||0,need=now-Math.max(SV.needT,back);if(need<=75e3)return false;return now-Math.max(SV.okT||0,SV.progT||0,back)>75e3||SV.fails>=3||need>300e3;}
+function svBack(){SV.backT=NOW();try{if(!SV.stop)svWarn(false);}catch(e){}}   // back in the game: the time away does not count, and the clock starts afresh
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)svBack();});addEventListener('pageshow',svBack);
+setInterval(()=>{try{{const now=NOW();if(SV.tickT&&now-SV.tickT>20e3)svBack();SV.tickT=now;}   // (the phone had put the game to sleep)
+  if(!memLoaded)return;if(SV.stop){svWarn(true);return;}if(!sharedRef){return;}if(svLate())svWarn(true);else if(!SV.needT)svWarn(false);
   if((SV.peek==='fail'||SV.peek==null)&&WORLDOK.ready&&NOW()-SV.peekT>15e3)svPeek().then(()=>{if(SV.peek==='ok'||SV.peek==='none')saveSoon();}).catch(()=>{});}catch(e){}},5000);
 // history that can be thinned when the save itself (not the world) grows too big
 function svDiet(m,over){let freed=0;try{freed=saveDiet(m,over)||0;}catch(e){}if(freed>=over)return freed;
@@ -4338,12 +4371,16 @@ function svPrio(w){const s=w.spec||{};if(s.category!=='person')return 10;if(s.vi
 function svPick(L,budget,B){const order=L.map((w,i)=>[worldPrio(w),i,w]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]);const out=[];let used=0;for(const [,,w] of order){const b=B(w);if(used+b>budget)continue;out.push(w);used+=b;}return out;}
 function mxPlan(spill,live,maxId){
  if(MX.fail){mem.worldM=Object.assign({},MX.failWant||{},{maxId:Math.max(maxId,(MX.failWant&&MX.failWant.maxId)||0)});return;}
- MX.want=spill;MX.ids=new Set(spill.map(w=>w.id));const st=MX.stored;
- let same=st?st.ids.size===MX.ids.size:!spill.length;if(same&&st)for(const id of MX.ids)if(!st.ids.has(id)){same=false;break;}
- const now=NOW();if(!same){if(!MX.dirty)MX.dirty=now;}
- else if(st&&spill.length&&!MX.dirty&&!document.hidden&&now-MX.freshT>Math.min(300e3,90e3+60e3*Math.max(0,st.parts-1)))MX.dirty=now-6000;   // nobody moved in or out: refresh what is stored now and then
+ MX.want=spill;MX.ids=new Set(spill.map(w=>w.id));const st=MX.stored,L=MX.left;
+ if(st)for(const id of st.ids)if(!MX.ids.has(id)&&live.has(id))L.add(id);   // lives in the main file again: the copy of them in the extra files grows old, and counts for nothing if they come back here
+ let pat=null,pn=0;if(st&&st.base)for(const w of spill){if(L.has(w.id))continue;const b=st.base.get(w.id);if(!b)continue;const q=mxDiff(b,w);if(q){(pat=pat||{})[w.id]=q;pn++;}}   // what has changed in steps for those kept in the extra files
+ const now=NOW(),hard=st?!(spill.length>0&&L.size<=Math.max(8,st.ids.size*.1)):spill.length>0;   // nothing stored yet, nobody left to store, or the file has become mostly leftovers
+ let soft=false;if(!hard&&st)for(const id of MX.ids)if(!st.ids.has(id)||L.has(id)){soft=true;break;}   // somebody new to store: they wait in the main file (worldForSave) for the next round
+ if(hard){if(!MX.dirty)MX.dirty=now;}else if(soft&&!MX.soft)MX.soft=now;
+ if(!hard&&st&&spill.length&&!MX.dirty&&!document.hidden&&now-MX.freshT>mxEvery(st.parts))MX.dirty=now-6000;   // the round: refresh what is stored now and then
  const gone=st?[...st.ids].filter(id=>!live.has(id)):[];
- mem.worldM={v:1,n:st?st.ids.size:0,set:st?st.set:null,parts:st?st.parts:0,chash:st?st.chash:null,gone:gone.slice(0,2500),maxId};}
+ mem.worldM={v:1,n:st?st.ids.size:0,set:st?st.set:null,parts:st?st.parts:0,chash:st?st.chash:null,gone:gone.slice(0,2500),maxId};
+ MX.patN=pn;MX.patB=0;if(pat){let j='';try{j=JSON.stringify(pat);}catch(e){}MX.patB=j.length;if(j)mem.worldM.pat=pat;}}
 worldForSave=function(){if(!WORLDOK.ready){try{hxDecide(0);}catch(e){softErr('hx',e);}return mem.world||[];}
  OBJB=new WeakMap();const all=worldKeep(worldLive());const B=w=>{const b=objB(w);return b<0?6000:b;};
  let maxId=0;const live=new Set();for(const w of all){maxId=Math.max(maxId,w.id||0);live.add(w.id);}
@@ -4370,16 +4407,16 @@ worldForSave=function(){if(!WORLDOK.ready){try{hxDecide(0);}catch(e){softErr('hx
  const wxHas=(!WX.fail&&WX.parts>0&&WX.chash&&WXS.by[WX.chash])||null;
  try{if(mem.worldX&&!WX.fail)mem.worldX.gone=wxHas?[...wxHas].filter(id=>!live.has(id)).slice(0,2500):[];}catch(e){}
  mxPlan(spill,live,maxId);
- const mainSet=new Set(mainS),mxHas=MX.stored&&!MX.fail?MX.stored.ids:null;const main=[];let pend=0,wb=0;
+ const mainSet=new Set(mainS),mxHas=MX.stored&&!MX.fail?MX.stored.ids:null;const main=[];let pend=0,wb=0,pm=0,pmb=0,ps=0;
  for(const w of all){let keep=inMain.has(w)||mainSet.has(w);
-  if(!keep){if(worldMover(w)){if(!(mxHas&&mxHas.has(w.id))){keep=true;pend++;}}else if(!WX.fail&&!(wxHas&&wxHas.has(w.id))){keep=true;pend++;}}
+  if(!keep){if(worldMover(w)){if(!(mxHas&&mxHas.has(w.id)&&!MX.left.has(w.id))){keep=true;pend++;pm++;pmb+=B(w);}}else if(!WX.fail&&!(wxHas&&wxHas.has(w.id))){keep=true;pend++;ps++;}}
   if(keep){main.push(w);wb+=B(w);}}
- SV.pend=pend;if(pend)svKick();
+ SV.pend=pend;SV.pendS=ps;{const km=(pm>0&&(pmb>MX_PEND||pm>=16))||MX.patB>MX_PATMAX;if(km&&!MX.dirty)MX.dirty=NOW()-6000;if(ps||km)svKick(km,ps>0);}   // a few newcomers wait in the main file for the next round; many at once are stored now
  SAVEFIT.last={had:all.length,kept:main.length,worldKB:Math.round(wb/1024),budgetKB:Math.round(room/1024),restKB:Math.round(rest/1024),limKB:Math.round(SAVE_LIM/1024),spill:spill.length,pend};
  return main;};
-function svKick(){if(SV.kickT&&RT-SV.kickT<1.5)return;SV.kickT=RT;setTimeout(()=>{try{if(MX.dirty)mxWrite(true);}catch(e){}try{if(WX.cur&&WX.cur.n&&WX.cur.h!==WX.chash){WX.curT=Math.min(WX.curT,NOW()-7000);wxWrite();}}catch(e){}},60);}
+function svKick(m,w){if(SV.kickT&&RT-SV.kickT<1.5)return;SV.kickT=RT;const all=m===undefined;setTimeout(()=>{try{if(MX.dirty&&(all||m))mxWrite(true);}catch(e){}try{if((all||w)&&WX.cur&&WX.cur.n&&WX.cur.h!==WX.chash){WX.curT=Math.min(WX.curT,NOW()-7000);wxWrite();}}catch(e){}},60);}
 async function mxRead(w){if(!DBH)return {shaky:true};try{const got=[];for(let i=0;i<w.parts;i++){const snap=await withTO(mxRef(w.set,i).get(),12000);if(!snap)return {shaky:true};const d=snap.exists?snap.data():null;if(!d||d.hash!==w.chash||!Array.isArray(d.world))return {gone:true};for(const x of JSON.parse(JSON.stringify(d.world)))got.push(x);}return {list:got};}catch(e){return {shaky:true};}}
-async function mxLoad(cm){const want=mem.worldM;MX.stored=null;MX.ids=new Set();MX.freshT=NOW();MX.fail=false;
+async function mxLoad(cm){const want=mem.worldM;MX.stored=null;MX.ids=new Set();MX.left=new Set();MX.freshT=NOW();MX.fail=false;
  if(want&&want.maxId)OBJ.seq=Math.max(OBJ.seq,want.maxId+1);
  const cands=[];if(want&&want.set&&want.parts>0)cands.push(want);if(!cands.length)return;
  const cw=cm&&cm.born===mem.born?cm.worldM:null;if(cw&&cw.set&&cw.parts>0&&!(cw.set===cands[0].set&&cw.chash===cands[0].chash))cands.push(cw);
@@ -4389,19 +4426,21 @@ async function mxLoad(cm){const want=mem.worldM;MX.stored=null;MX.ids=new Set();
  if(!list){MX.fail=true;MX.failWant=want||cw;svNote('mx FAIL');setTimeout(()=>{try{toast('⚠️ Some of your villagers could not be loaded. Nobody is lost: close and reopen the game to try again.');}catch(e){}},5000);return;}
  const gone=new Set([].concat((want&&want.gone)||[],(used&&used.gone)||[]));const have=new Set(OBJ.list.map(o=>o.id));for(const w of WORLDOK.pending||[])if(w&&w.id)have.add(w.id);
  let maxId=0;for(const w of list)if(w)maxId=Math.max(maxId,w.id||0);OBJ.seq=Math.max(OBJ.seq,maxId+1);
+ const base=new Map();try{for(const w of list)if(w&&w.id)base.set(w.id,mxBase(w));}catch(e){softErr('mx base',e);}   // (what the files themselves say, before the corrections)
+ try{if(want&&want.pat&&want.chash===used.chash){const n=mxLay(list,want.pat);if(n)svNote('mx pat',n);}}catch(e){softErr('mx pat',e);}
  const add=list.filter(w=>w&&w.spec&&!have.has(w.id)&&!gone.has(w.id));await worldSpawnList(add);OBJ.seq=Math.max(OBJ.seq,maxId+1);
- if(fromCloud)MX.stored={set:used.set,parts:used.parts,chash:used.chash,ids:new Set(list.filter(w=>w&&w.id).map(w=>w.id))};
+ if(fromCloud)MX.stored={set:used.set,parts:used.parts,chash:used.chash,ids:new Set(list.filter(w=>w&&w.id).map(w=>w.id)),base};
  MX.ids=new Set(add.map(w=>w.id));MX.n=add.length;}
-async function mxWrite(now){if(MX.writing||MX.fail||!WORLDOK.ready||!DBH||!sharedRef||SV.stop||!MX.dirty)return;if(SV.peek!=='ok'&&SV.peek!=='none')return;if(!now&&NOW()-MX.dirty<6000)return;
+async function mxWrite(now){if(MX.writing||MX.fail||!WORLDOK.ready||!DBH||!sharedRef||SV.stop||!MX.dirty)return;if(SV.peek!=='ok'&&SV.peek!=='none')return;if(!now&&(NOW()-MX.dirty<6000||(MX.stored&&MX.want&&MX.want.length&&NOW()-MX.freshT<mxEvery(MX.stored.parts))))return;   // (not before its round is due, unless it is asked for: what cannot wait is in the main file meanwhile)
  MX.writing=true;SV.hold++;const d0=MX.dirty;
  try{try{await saveChain;}catch(e){}   // a save already on its way lands first, so we know which copy the cloud points at
   const list=(MX.want||[]).slice();
-  if(!list.length){MX.stored=null;MX.dirty=0;MX.freshT=NOW();try{localStorage.removeItem(LS+'.m');}catch(e){}}
-  else{const chunks=[],ids=[];let c=[],b=0;for(const w of list){let s;try{s=JSON.stringify(w);if(s.length>60000)s=kpSlim(w,s);}catch(e){continue;}const n=bytesOf(s)+2;if(c.length&&b+n>MX_CHUNK){chunks.push(c);c=[];b=0;}c.push(s);b+=n;ids.push(w.id);}if(c.length)chunks.push(c);
+  if(!list.length){MX.stored=null;MX.left=new Set();MX.dirty=0;MX.freshT=NOW();try{localStorage.removeItem(LS+'.m');}catch(e){}}
+  else{const chunks=[],ids=[],base=new Map();let c=[],b=0;for(const w of list){let s;try{s=JSON.stringify(w);if(s.length>60000)s=kpSlim(w,s);}catch(e){continue;}const n=bytesOf(s)+2;if(c.length&&b+n>MX_CHUNK){chunks.push(c);c=[];b=0;}c.push(s);b+=n;ids.push(w.id);base.set(w.id,mxBase(w));}if(c.length)chunks.push(c);
    if(chunks.length>MX_MAXPARTS)throw new Error('too many villagers for the extra files');
    const h=wxHash(chunks.map(x=>x.join('\n')).join('\n'));const cm=SV.cloud.mx;const set=cm&&cm.set==='A'?'B':'A';
    for(let i=0;i<chunks.length;i++)await svSet(mxRef(set,i),{born:mem.born,hash:h,i,n:chunks.length,t:NOW(),world:chunks[i].map(s=>JSON.parse(s))});
-   MX.stored={set,parts:chunks.length,chash:h,ids:new Set(ids)};MX.errs=0;MX.freshT=NOW();MX.dirty=MX.dirty===d0?0:NOW();svNote('mx wrote',set,chunks.length,ids.length);
+   MX.stored={set,parts:chunks.length,chash:h,ids:new Set(ids),base};MX.left=new Set();MX.soft=0;MX.errs=0;MX.freshT=NOW();MX.dirty=MX.dirty===d0?0:NOW();svNote('mx wrote',set,chunks.length,ids.length);
    try{localStorage.setItem(LS+'.m',JSON.stringify({hash:h,world:chunks.flat().map(s=>JSON.parse(s))}));}catch(e){try{localStorage.removeItem(LS+'.m');}catch(_){}}}
  }catch(e){MX.errs++;svNote('mx err',String(e&&(e.code||e.message)||e));if(e&&(e.code==='revoked'||e.code==='not_granted'))MX.errs=99;}
  finally{MX.writing=false;SV.hold=Math.max(0,SV.hold-1);}
@@ -4410,7 +4449,7 @@ setInterval(()=>{try{if(MX.errs<8||RT%60<5)mxWrite();}catch(e){}},5000);
 // the built-things files: the same two rules (never over the copy in use, the main save waits while a copy is being replaced)
 {const _ww47=wxWrite;wxWrite=async function(){if(WX.writing||WX.fail||SV.stop||!WORLDOK.ready||!DBH||!sharedRef)return;if(SV.peek!=='ok'&&SV.peek!=='none')return;
   const cur=WX.cur;if(!cur||!cur.n||cur.h===WX.chash){WX.dT=0;return;}if(!WX.dT)WX.dT=NOW();
-  if(!SV.pend&&WX.wT&&NOW()-WX.wT<60000)return;   // something carried about or used changes it all the time: the whole file goes up once a minute at most (at once when the game is left, or when something new was built)
+  if(!SV.pendS&&WX.wT&&NOW()-WX.wT<60000)return;   // something carried about or used changes it all the time: the whole file goes up once a minute at most (at once when the game is left, or when something new was built)
   if(NOW()-WX.curT<6000){if(NOW()-WX.dT<90000)return;WX.curT=NOW()-7000;}   // still changing: wait for it to settle, but not for ever
   SV.hold++;try{try{await saveChain;}catch(e){}
    const c=SV.cloud.wx;if(c&&!(WX.set===c.set&&WX.chash===c.chash)){WX.set=c.set;WX.parts=c.parts;WX.chash=c.chash;svNote('wx back to cloud copy',c.set);}
@@ -4418,7 +4457,7 @@ setInterval(()=>{try{if(MX.errs<8||RT%60<5)mxWrite();}catch(e){}},5000);
    try{if(c2&&c2.n&&WX.chash===c2.h){WXS.by[c2.h]=new Set(c2.list.map(w=>w.id));WX.dT=0;WX.wT=NOW();}}catch(e){}
   }finally{SV.hold=Math.max(0,SV.hold-1);}
   SV.again=false;saveNow();};}
-document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&WX.cur&&WX.cur.n&&WX.cur.h!==WX.chash){WX.curT=Math.min(WX.curT,NOW()-7000);WX.wT=0;wxWrite();}}catch(e){}});
+function wxLeave(){try{if(document.hidden&&WX.cur&&WX.cur.n&&WX.cur.h!==WX.chash){WX.curT=Math.min(WX.curT,NOW()-7000);WX.wT=0;wxWrite();}}catch(e){}}
 {const _wl47=wxLoad;wxLoad=async function(){const want=mem.worldX;const before=new Set(OBJ.list.map(o=>o.id));
   let cm=null;try{cm=await svPeek();}catch(e){}
   await _wl47.apply(this,arguments);
@@ -4427,7 +4466,7 @@ document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&WX.cur
     const gone=new Set(want.gone||[]);if(gone.size)for(const o of got)if(gone.has(o.id)){try{removeObj(o,false);}catch(e){}}}}catch(e){softErr('wx after',e);}
   try{await mxLoad(cm);}catch(e){softErr('mxload',e);if(mem.worldM&&mem.worldM.parts>0){MX.fail=true;MX.failWant=mem.worldM;}}
   try{saveSoon();}catch(e){}};}
-const svSet=(ref,doc)=>{SV.prog=RT;return Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]).then(v=>{SV.prog=RT;return v;},e=>{SV.prog=RT;throw e;});};
+const svSet=(ref,doc)=>{SV.prog=RT;return Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]).then(v=>{SV.prog=RT;SV.progT=NOW();return v;},e=>{SV.prog=RT;throw e;});};
 /* before the first save of a visit: a village that is suddenly half empty is not written over the full one that the cloud holds */
 const svFar=w=>{const g=w&&Array.isArray(w.gone)?w.gone.length:0;return !w||g>=500?0:Math.max(0,(w.n||0)-g);};
 function svSame(){try{if(SV.fresh||S.dead||MX.fail||WX.fail||!(SV.had>=12))return true;const n=WORLDOK.ready&&!WORLDOK.loading?pplIn(worldLive()):pplIn(mem.world)+svFar(mem.worldM);if(n>=SV.had*.5)return true;
@@ -4439,16 +4478,18 @@ function svRetry(ms){clearTimeout(SV.timer);SV.timer=setTimeout(()=>{try{saveNow
    main file again: several times a minute, for as long as the game is open. What matters (a line of talk, a diary
    page, a note, a grave, someone or something new) is still saved three seconds later. The everyday ticking is
    gathered and saved about twice a minute, and at once when the game is left. ---- */
-const SVT={gap:36000,last:0,full:0,leave:0,sig:'',at:0,timer:null};
+const SVT={gap:36000,soon:10000,last:0,full:0,leave:0,sig:'',at:0,timer:null};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)SVT.leave=NOW();});addEventListener('pagehide',()=>{SVT.leave=NOW();});   // leaving: that save is always a whole one
-function svSig(){try{const e=a=>{a=a||[];const x=a[a.length-1];return a.length+':'+((x&&x.t)||0);};let n=0;for(const o of OBJ.list)if(o.alive)n++;
-  return [e(mem.log),e(mem.diary),e(mem.notes),(mem.graves||[]).length,(mem.people||[]).length,(mem.big||[]).length,mem.dead?1:0,n].join('|');}catch(e){return '';}}
-saveSoon=function(){const now=NOW(),at=svSig()!==SVT.sig?now+3000:Math.max(now+3000,SVT.last+SVT.gap);
+function svSig(){try{const e=a=>{a=a||[];const x=a[a.length-1];return a.length+':'+((x&&x.t)||0);};let n=0;for(const o of OBJ.list)if(o.alive&&!(o.spec&&o.spec.flk))n++;   // (herd and zoo animals are not in the save)
+  return [e(mem.log),e(mem.diary),e(mem.notes),(mem.graves||[]).length,(mem.people||[]).length,(mem.big||[]).length,mem.dead?1:0,n,SVT.keep|0].join('|');}catch(e){return '';}}
+function svKeep(){SVT.keep=(SVT.keep|0)+1;}   // something the game wants kept (a job given, a household moved, a wish granted): the next saveSoon() counts as what matters
+saveSoon=function(){const now=NOW(),at=svSig()!==SVT.sig?Math.max(now+3000,SVT.last+SVT.soon):Math.max(now+3000,SVT.last+SVT.gap);   // (what matters: three seconds later, and ten after the save before it; when a lot happens at once, one save takes it all)
  if(SVT.at>now&&SVT.at<=at)return;clearTimeout(SVT.timer);SVT.at=at;
  SVT.timer=setTimeout(()=>{SVT.at=0;if(NOW()-SVT.last<SVT.gap-500&&svSig()===SVT.sig){saveSoon();return;}saveNow();},Math.max(0,at-now));};   // (a save that ran in between, when the game was left for instance, counts)
 saveNow=function(){if(!memLoaded||window.__noSave)return;
  if(sharedRef&&!SV.stop&&(SV.hold||SV.busy)&&NOW()-SVT.leave>1500&&NOW()-SVT.full<20000){SV.again=true;if(!SV.needT)SV.needT=NOW();return;}   // a save is on its way and another follows it: the village is not taken apart for this one too
- SVT.last=SVT.full=NOW();SVT.sig=svSig();let body;try{body=snapshot();}catch(e){console.warn('save',e);return;}if(!body||typeof body!=='object')return;
+ SVT.last=SVT.full=NOW();SVT.sig=svSig();const leaving=document.hidden||NOW()-SVT.leave<=4000;   // leaving: everything goes up
+ let body;try{body=snapshot();}catch(e){console.warn('save',e);return;}if(!body||typeof body!=='object')return;
  if(SV.stop==='stale')return;
  let js='';try{js=JSON.stringify(body);if(!(sharedRef&&SV.peek==null))localStorage.setItem(LS,js);}catch(e){}
  if(!sharedRef||SV.stop)return;
@@ -4458,7 +4499,7 @@ saveNow=function(){if(!memLoaded||window.__noSave)return;
  if(!SV.wrote&&!svSame())return;
  if(NOW()<SV.nextTry){svRetry(SV.nextTry-NOW()+50);return;}
  const summary={updated:Date.now(),skew:SKEW,prayer:(()=>{try{const p=openPrayer();return p?{text:p.text,kind:p.kind,t:p.t}:null;}catch(e){return null;}})(),name:'Job',needs:body.needs,health:body.health,dead:body.dead,emotion:emotion().name,friendship:body.friendship,lastVisit:(body.lastVisit||0)-SKEW,born:body.born,people:svPeople(body.people),notified:mem.notified||{},recent:(body.events||[]).slice(-5),world:(body.world||[]).map(w=>({name:w.spec.name,category:w.spec.category,edible:!!w.spec.edible,servings:w.spec.servings||1}))};
- const hp=hxPlan(body),sb=bytesOf(JSON.stringify(summary))+24;let lean=hxLean(body,hp,true);
+ const hp=hxPlan(body,leaving),sb=bytesOf(JSON.stringify(summary))+24;let lean=hxLean(body,hp,true);
  let n=0;try{n=bytesOf(JSON.stringify(lean))+sb;}catch(e){}SV.bytes=n;
  if(n>SV.HARD){SV.blocked++;if(SV.pend)svKick();else svShrink(n);svRetry(Math.min(30000,(SV.pend?2500:400)*Math.pow(2,Math.min(7,SV.blocked-1))));return;}   // never send what would be refused (and do not take the village apart again every half second while that lasts)
  SV.busy=true;const ptr={wx:svPtr(body.worldX),mx:svPtr(body.worldM)},born=body.born,t=body.lastVisit;
@@ -4479,7 +4520,7 @@ worldBakSave=function(force){try{if(!WORLDOK.ready||S.dead||WX.fail||MX.fail||SV
   WORLDOK.bak={t:body.t,n:body.c,ppl:body.ppl};
   try{localStorage.setItem(LS+'.bak',JSON.stringify(body));}catch(e){}
   const r=bakRef();if(r)svSet(r,body).catch(()=>{});}catch(e){softErr('baksave',e);}};
-document.addEventListener('visibilitychange',()=>{try{if(document.hidden&&MX.stored&&MX.want&&MX.want.length&&!MX.dirty&&NOW()-MX.freshT>20e3){MX.dirty=NOW();mxWrite(true);}}catch(e){}});
+function mxLeave(){try{if(document.hidden&&MX.stored&&MX.want&&MX.want.length&&NOW()-MX.freshT>240e3){if(!MX.dirty)MX.dirty=NOW();mxWrite(true);}}catch(e){}}
 setTimeout(()=>{try{Object.assign(window.__JOB,{SV,MX,HX,WXS,svPeek,mxWrite,mxLoad,svDiet,svPrio,svWarn,saveNow:()=>saveNow(),worldForSave:()=>worldForSave(),NOW:()=>NOW()});}catch(e){}},0);
 {const _brS=bugReport;bugReport=function(){let s=_brS();try{const ago=t=>t?Math.round((NOW()-t)/1000)+'s ago':'never';
   s+='\n— saving —\nmain file '+Math.round(SV.bytes/1024)+'KB of '+Math.round(SV.HARD/1024)+' · last saved '+ago(SV.okT)+' · waiting '+(SV.needT?Math.round((NOW()-SV.needT)/1000)+'s':'no')+' · saved '+SV.wrote+'× this visit · held back '+SV.blocked+' · errors '+SV.fails+(SV.stop?' · STOPPED: '+SV.stop:'')+' · room '+Math.round(SAVE_LIM/1024)+'KB'+
@@ -5927,7 +5968,7 @@ function ownFront(o,out){const r=(o.size?o.size.z/2:.5)+(out==null?.9:out),y=o.g
 function ownApproach(o,q,gap){const p=ownPos(o),qp=q.g.position,an=Math.atan2(qp.x-p.x,qp.z-p.z),r=Math.min(3.2,o.radius||.4)+(gap==null?.55:gap);return {x:p.x+Math.sin(an)*r,z:p.z+Math.cos(an)*r};}
 function ownKeep(o,q){const h=homeAnchor(q),k=(hashStr(String(o.id))%5)-2;const d=npcDoor(q),ax=d.x-h.x,az=d.z-h.z,l=Math.hypot(ax,az)||1,sx=-az/l,sz=ax/l;if(l<.2){const a=(o.id*1.7)%TAU;return {x:h.x+Math.sin(a)*1.3,z:h.z+Math.cos(a)*1.3};}return {x:d.x+sx*(.7+Math.abs(k)*.35)*(k<0?-1:1),z:d.z+sz*(.7+Math.abs(k)*.35)*(k<0?-1:1)};}
 function ownPark(o,q){const h=homeAnchor(q),r=Math.hypot(h.x,h.z)||1,a=Math.atan2(h.x,h.z)+(o.id%2?.5:-.5),d=2.6+(o.radius||1);let x=h.x+Math.sin(a)*d*(Math.hypot(h.x,h.z)>WR-6?-1:1),z=h.z+Math.cos(a)*d*(Math.hypot(h.x,h.z)>WR-6?-1:1);if(Math.hypot(x,z)>WR-3){x*=(WR-3)/Math.hypot(x,z);z*=(WR-3)/Math.hypot(x,z);}return {x,z};}
-function ownMoveIn(o,q){const d=ownFront(o,.95),key='o'+o.id,H=ownHousehold(q);for(const p of H){const s=p.spec;s.home={x:+d.x.toFixed(2),z:+d.z.toFixed(2)};s.homeShared=key;s.homeV=2;}try{if(!MX.dirty)MX.dirty=NOW();}catch(e){}return H;}
+function ownMoveIn(o,q){const d=ownFront(o,.95),key='o'+o.id,H=ownHousehold(q);for(const p of H){const s=p.spec;s.home={x:+d.x.toFixed(2),z:+d.z.toFixed(2)};s.homeShared=key;s.homeV=2;}try{if(!MX.dirty)MX.dirty=NOW();svKeep();}catch(e){}return H;}
 /* the world loads in pieces, people first: until the last piece is there, a missing house means nothing */
 function ownWorldIn(){try{return !!(running&&WORLDOK.ready&&!WORLDOK.loading);}catch(e){return false;}}
 /* whoever owns a house lives in it, with their family. (People used to be put back in a tent when their house loaded a moment after they did, or be moved into a new village home while their own stood empty.) Everybody is put right the moment the world is in; after that one at a time. */
@@ -6625,14 +6666,17 @@ function releaseHold(){if(KS.mode==='held'&&SPACE.h<=8&&CARRY.hasGoal&&!KS.holdS
   if(!fast&&Math.hypot(KS.grab.x-CARRY.goal.x,KS.grab.z-CARRY.goal.z)>.7){CARRY.dropAt=T+3;carryEnd();return;}}
  carryEnd();{const now=performance.now(),last=holdHist[holdHist.length-1];if(!(last&&now-last.t<110)&&!KS.holdSky&&SPACE.h<=8){KS.placed=true;KS.sw.x*=.3;KS.sw.z*=.3;}}releaseHoldNow();}
 /* villagers */
-function moveNpcHold(px,py){const o=NH.o;if(!o||!o.alive){NH.o=null;return;}const c=carryAt(px,py);const h=npcNeckH(o);const [x,z]=carryOffset(px,py,c,NH.grab.x,NH.grab.z);CARRY.far=c.far;
+function moveNpcHold(px,py){const o=NH.o;if(!o||!o.alive){NH.o=null;return;}npcFinger(px,py);const c=carryAt(px,py);const h=npcNeckH(o);const [x,z]=carryOffset(px,py,c,NH.grab.x,NH.grab.z);CARRY.far=c.far;
  if(c.sky||c.mtn){const gx=CARRY.hasGoal?CARRY.goal.x:NH.grab.x,gz=CARRY.hasGoal?CARRY.goal.z:NH.grab.z;CARRY.goal.set(gx,gY(gx,gz)+h+5,gz);}
  else CARRY.goal.set(x,gY(x,z)+h+.75,z);CARRY.hasGoal=true;pushHist(NH.hist,CARRY.goal);}
 function carryNpcTick(dt){const o=NH.o;if(!o||!CARRY.hasGoal)return;const g=NH.tgt,G=CARRY.goal;const dx=G.x-g.x,dy=G.y-g.y,dz=G.z-g.z,d=Math.hypot(dx,dy,dz);if(d>1e-4){if(d<3.5){g.x=G.x;g.y=G.y;g.z=G.z;}else{const k=Math.min(1,clamp(d*12,30,95)*dt/d);g.x+=dx*k;g.y+=dy*k;g.z+=dz*k;}}
  if(CARRY.nDropAt&&(Math.hypot(NH.grab.x-G.x,NH.grab.z-G.z)<.45||T>CARRY.nDropAt)){CARRY.nDropAt=0;NH.hist=[];NH.gv.multiplyScalar(.3);releaseNpcHoldNow();CARRY.hasGoal=false;CARRY.stay=RT+3.5;}}
-function releaseNpcHold(){const o=NH.o;if(o&&o.alive&&o.held&&CARRY.hasGoal){const now=performance.now(),last=NH.hist[NH.hist.length-1];let fast=false;
-  if(last&&now-last.t<110){let s0=NH.hist[0];for(const q of NH.hist){if(last.t-q.t<=100){s0=q;break;}}const dtt=(last.t-s0.t)/1000;if(dtt>.016&&last.p.distanceTo(s0.p)/dtt>5)fast=true;}
-  if(!fast&&Math.hypot(NH.grab.x-CARRY.goal.x,NH.grab.z-CARRY.goal.z)>.7){CARRY.nDropAt=T+3;carryEnd();return;}}
+/* A villager is thrown only when the finger itself is flung as it lifts. Any other letting go sets them down where the finger was, on their feet, the way Job is set down.
+   (It used to go by how fast the ground under the finger moved, so from far above almost every letting go was a throw, and the landing was judged by a speed that grew as the frame rate fell.) */
+function npcFinger(px,py){const now=performance.now(),h=NH.sh||(NH.sh=[]),l=h[h.length-1];if(l&&l.x===px&&l.y===py)return;h.push({t:now,x:px,y:py});while(h.length>2&&now-h[0].t>220)h.shift();}
+function npcFling(){const h=NH.sh;if(!h||h.length<2)return false;const last=h[h.length-1];if(performance.now()-last.t>110)return false;let s0=h[0];for(const q of h){if(last.t-q.t<=100){s0=q;break;}}const dt=(last.t-s0.t)/1000;return dt>.016&&Math.hypot(last.x-s0.x,last.y-s0.y)/dt>520;}
+function releaseNpcHold(){const o=NH.o;if(o&&o.alive&&o.held&&CARRY.hasGoal){const fast=npcFling();
+  if(!fast&&Math.hypot(NH.grab.x-CARRY.goal.x,NH.grab.z-CARRY.goal.z)>.7){CARRY.nDropAt=T+3;NH.sh=[];carryEnd();return;}}
  carryEnd();CARRY.hasGoal=false;CARRY.stay=RT+3.5;releaseNpcHoldNow();}
 /* camera: hold still while carrying; glide when the finger presses an edge */
 function camFrozen(){return (KS.mode==='held'&&SPACE.h<=8&&!KS.holdSky&&(SPACE.alt||0)<6.5)||!!NH.o||!!(OH.o||OH.home)||RT<CARRY.stay;}
@@ -6685,7 +6729,7 @@ function npcResume(o,wait){o.held=false;o.air=null;o.downT=0;o.upT=0;o.g.rotatio
 function jobWitness(o,kind){if(KS.mode!=='normal'||S.dead||KS.sleeping||playerChatting())return;const d=Math.hypot(KS.pos.x-o.g.position.x,KS.pos.z-o.g.position.z);if(d>14||Math.random()>.7)return;
  setTimeout(()=>{if(KS.mode!=='normal'||Math.random()>.5)return;say(pick(JOB_SEES[kind](npcName(o))));setEmotion('amused',1,12);},kind==='throw'?900:500);}
 function startNpcHold(o){if(!canLift(o))return;CARRY.nDropAt=0;startNpcHold0(o);if(NH.o===o){carryBegin('npc');CARRY.goal.copy(NH.grab);}}
-function startNpcHold0(o){if(NH.o&&NH.o!==o)releaseNpcHold();NH.o=o;npcUnsettle(o);o.held=true;o.air=null;
+function startNpcHold0(o){if(NH.o&&NH.o!==o)releaseNpcHold();NH.o=o;NH.sh=[];npcUnsettle(o);o.held=true;o.air=null;
  const p=o.g.position,h=npcNeckH(o);NH.grab.set(p.x,p.y+h+.05,p.z);NH.tgt.copy(NH.grab);NH.gv.set(0,0,0);NH.ax=NH.az=NH.avx=NH.avz=0;NH.hist=[];
  const n=new THREE.Vector3();camera.getWorldDirection(n);n.y=0;n.normalize().negate();NH.plane.setFromNormalAndCoplanarPoint(n,NH.grab);
  o.curA=null;playObj(o,'flail');sfx('whoosh',.5);userAct();stat('lifts');
@@ -6693,10 +6737,11 @@ function startNpcHold0(o){if(NH.o&&NH.o!==o)releaseNpcHold();NH.o=o;npcUnsettle(
 function moveNpcHoldOld(px,py){const o=NH.o;if(!o||!o.alive){NH.o=null;return;}ndc.set(px/innerWidth*2-1,-(py/innerHeight)*2+1);ray.setFromCamera(ndc,camera);const p=new THREE.Vector3();if(!ray.ray.intersectPlane(NH.plane,p))return;
  bchHold(p,WR);const h=npcNeckH(o),gy=gY(p.x,p.z);p.y=clamp(p.y,gy+h+.12,gy+h+7);NH.tgt.copy(p);
  const now=performance.now();NH.hist.push({t:now,p:p.clone()});while(NH.hist.length>2&&now-NH.hist[0].t>220)NH.hist.shift();}
-function releaseNpcHoldNow(){const o=NH.o;NH.o=null;if(!o||!o.alive||!o.held)return;const v=NH.gv.clone().multiplyScalar(.3);const now=performance.now();const last=NH.hist[NH.hist.length-1];
+function releaseNpcHoldNow(){const o=NH.o;NH.o=null;const fl=npcFling();NH.sh=[];if(!o||!o.alive||!o.held)return;const v=NH.gv.clone().multiplyScalar(.3);const now=performance.now();const last=NH.hist[NH.hist.length-1];
  if(last&&now-last.t<110){let s0=NH.hist[0];for(const q of NH.hist){if(last.t-q.t<=100){s0=q;break;}}const dtt=(last.t-s0.t)/1000;if(dtt>.016)v.addScaledVector(last.p.clone().sub(s0.p).divideScalar(dtt),.65);}else v.multiplyScalar(.4);
  NH.hist=[];if(v.length()>15)v.setLength(15);if(v.length()<1)v.multiplyScalar(.2);
- o.held=false;const sp=v.length();o.air={v,sx:sp>4?v.z*.55+Rn(-1,1):0,sz:sp>4?-v.x*.55+Rn(-1,1):0,thrown:sp>4};
+ if(!fl){v.x*=.3;v.z*=.3;const hs=Math.hypot(v.x,v.z);if(hs>2.5){v.x*=2.5/hs;v.z*=2.5/hs;}if(v.y>1.5)v.y=1.5;}   // set down, not thrown: they come down where they are
+ o.held=false;const sp=v.length();o.air={v,sx:sp>4?v.z*.55+Rn(-1,1):0,sz:sp>4?-v.x*.55+Rn(-1,1):0,thrown:sp>4,placed:!(sp>4)};
  if(sp>4){sfx('whoosh',.9);stat('villagerThrows');npcSay(o,pick(HELD_LINES.fly),1.6);}}
 function flickVel(sx,sy){const sp=Math.hypot(sx,sy)||1;const pow=clamp(sp/1000*4.2,4.5,13);const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);right.y=0;right.normalize();
  const fwd=new THREE.Vector3();camera.getWorldDirection(fwd);fwd.y=0;fwd.normalize();const ux=sx/sp,uy=-sy/sp;
@@ -6727,16 +6772,18 @@ function npcPhys(o,dt){const p=o.g.position;const h=npcNeckH(o);
     const W0=inLk?LAKE.pos:POND.pos,WR0=inLk?LAKE.r:(POND.rEff||POND.r);const d=new THREE.Vector3(p.x-W0.x,0,p.z-W0.z);if(d.lengthSq()<.01)d.set(1,0,0);d.setLength(WR0+.5);p.x=W0.x+d.x;p.z=W0.z+d.z;
     npcResume(o,3);npcSay(o,pick(HELD_LINES.wet),2.6);stat('splashes');return;}
    p.y=gy;o.air=null;o.g.rotation.x=0;o.g.rotation.z=0;if(icy!=null)wetLand(o);
-   if(impact<5.2&&!a.thrown){npcResume(o);npcSay(o,pick(HELD_LINES.soft),2.6);o.spec.faith=clamp((o.spec.faith||0)+2,-100,100);return;}
+   if(a.placed||(impact<5.2&&!a.thrown)){npcResume(o,a.placed?Rn(.9,1.5):0);npcSetDown(o);if(!a.placed||(RT>(NH.sayT||0)&&Math.random()<.4)){NH.sayT=RT+20;npcSay(o,pick(HELD_LINES.soft),2.6);}o.spec.faith=clamp((o.spec.faith||0)+2,-100,100);return;}   // set down by the hand: on their feet, as Job is, whatever the frame rate
    dust(new THREE.Vector3(p.x,gy,p.z),impact>8?14:7);sfx('thud',clamp(impact/9,.3,1));
    const dmg=Math.max(0,impact-12)*7;if(dmg>0){damageObj(o,dmg,'fall');if(!o.alive||o.dying>0){addEvent(npcName(o)+' was thrown by the god and did not get up.');stat('hardLandings');return;}}
-   o.curA=null;playObj(o,'lie',true);if(o.act)o.act.timeScale=1.7;o.downT=T+1.8+Math.min(3,impact*.18);o.upT=0;
+   o.curA=null;playObj(o,'lie',true);if(o.act)o.act.timeScale=1.7;o.downT=T+Rn(1.1,1.9);o.upT=0;   // thrown: down no longer than Job is
    stat('hardLandings');
    setTimeout(()=>{if(o.alive)npcSay(o,pick(HELD_LINES.ouch),3);},700);jobWitness(o,'throw');npcWitnessX(p,'throw',o);
    }
   return;}
  if(o.downT){p.y=gY(p.x,p.z);if(!o.upT&&T>o.downT){o.upT=T;if(o.clips&&o.clips.LayToIdle){o.curA=null;playObj(o,'getup',true);}else if(o.act){o.act.paused=false;o.act.enabled=true;o.act.timeScale=-1.5;}}
-  if(o.upT&&T-o.upT>1.5)npcResume(o);}}
+  if(o.upT&&T-o.upT>1.5)npcResume(o,Rn(.5,1.2));}}
+/* the little dip of the knees when feet touch the ground, the one Job makes */
+function npcSetDown(o){try{if(!o.mixer||!o.clips||!o.clips.Jump_Land||!o.amap)return;o.amap.land='Jump_Land';o.curA=null;playObj(o,'land',true);o.lifeAnim='land';o.lifeOnce=true;const a=o.act;setTimeout(()=>{if(o.lifeAnim==='land'){o.lifeAnim=null;o.lifeOnce=false;if(o.act===a)o.curA=null;}},1050);}catch(e){}}
 
 /* ================= watch mode + picture in picture ================= */
 const SHOTS=[{r:10.5,el:.32,az:.05},{r:5.2,el:.16,az:.03},{r:3.3,el:.09,az:.02},{r:14,el:.72,az:.04},{r:6.5,el:.4,az:-.035}];
@@ -6813,3 +6860,6 @@ function updAuto(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();});
 addEventListener('pagehide',saveNow);
+/* Leaving the game: the main file, which is small and holds what just happened, goes first. The built things and the far villagers (big files, which used to go ahead of it and seldom
+   got through before the phone put the game to sleep) follow it. */
+document.addEventListener('visibilitychange',()=>{try{wxLeave();mxLeave();}catch(e){}});

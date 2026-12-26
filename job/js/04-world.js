@@ -14,10 +14,10 @@ const LIB={
  stegosaurus:{f:'dinos_Stegosaurus',h:3.4,cat:'creature',move:'walk',temp:'neutral',hp:8,a:{idle:'Stegosaurus_Idle',walk:'Stegosaurus_Walk',run:'Stegosaurus_Run',attack:'Stegosaurus_Attack',death:'Stegosaurus_Death'},d:'a stegosaurus'},
  parasaurolophus:{f:'dinos_Parasaurolophus',h:3,cat:'creature',move:'walk',temp:'friendly',a:{idle:'Parasaurolophus_Idle',walk:'Parasaurolophus_Walk',run:'Parasaurolophus_Run',death:'Parasaurolophus_Death'},d:'a parasaurolophus'},
  brontosaurus:{f:'dinos_Apatosaurus',h:6,cat:'creature',move:'walk',temp:'friendly',a:{idle:'Apatosaurus_Idle',walk:'Apatosaurus_Walk',run:'Apatosaurus_Run'},d:'a huge gentle long-neck dinosaur'},
- fish:{f:'fish_Fish1',L:.45,cat:'creature',move:'swim',temp:'shy',a:{idle:'Swim',walk:'Swim'},d:'a fish (lives in the pond)'},
- fish2:{f:'fish_Fish2',L:.4,cat:'creature',move:'swim',temp:'shy',a:{idle:'Swim',walk:'Swim'},d:'a tropical fish (pond)'},
- dolphin:{f:'fish_Dolphin',L:2.2,cat:'creature',move:'swim',temp:'friendly',a:{idle:'Swim',walk:'Swim'},d:'a dolphin (pond)'},
- shark:{f:'fish_Shark',L:2.6,cat:'creature',move:'swim',temp:'hostile',hp:5,a:{idle:'Swim',walk:'Swim'},d:'a shark (in the pond, dangerous)'},
+ fish:{f:'fish_Fish1',L:.45,cat:'creature',move:'swim',temp:'shy',a:{idle:'Swim',walk:'Swim'},d:'a fish'},
+ fish2:{f:'fish_Fish2',L:.4,cat:'creature',move:'swim',temp:'shy',a:{idle:'Swim',walk:'Swim'},d:'a tropical fish (sea)'},
+ dolphin:{f:'fish_Dolphin',L:2.2,cat:'creature',move:'swim',temp:'friendly',a:{idle:'Swim',walk:'Swim'},d:'a dolphin (sea)'},
+ shark:{f:'fish_Shark',L:2.6,cat:'creature',move:'swim',temp:'hostile',hp:5,a:{idle:'Swim',walk:'Swim'},d:'a shark (sea, dangerous)'},
  bat:{f:'monsters_Bat',h:.6,cat:'creature',move:'fly',temp:'hostile',hp:2,a:{idle:'Bat_Flying',walk:'Bat_Flying',attack:'Bat_Attack',death:'Bat_Death',hit:'Bat_Hit'},d:'a giant bat (enemy)'},
  dragon:{f:'monsters_Dragon',h:2.4,cat:'creature',move:'fly',temp:'hostile',hp:9,ride:1,seat:[0,1.6,0],a:{idle:'Dragon_Flying',walk:'Dragon_Flying',attack:'Dragon_Attack',death:'Dragon_Death',hit:'Dragon_Hit'},d:'a dragon (enemy, or rideable if tamed)'},
  skeleton:{f:'monsters_Skeleton',h:1.8,cat:'creature',move:'walk',temp:'hostile',hp:4,a:{idle:'Skeleton_Idle',walk:'Skeleton_Running',attack:'Skeleton_Attack',death:'Skeleton_Death'},d:'an undead skeleton warrior (enemy)'},
@@ -138,7 +138,8 @@ function fitModel(scn,L){const box=new THREE.Box3().setFromObject(scn);const siz
  if(L.h)s=L.h/Math.max(size.y,.01);else if(L.L)s=L.L/Math.max(size.z,size.x,.01);else s=L.sc||1;
  return {s,box};}
 function humanoidClips(){return CH.clips;}
-async function spawnObject(spec,at,opts={}){if(/boat|raft|canoe/i.test(spec.name||'')){spec.rideable=true;spec.movement='swim';}
+function boatName(n){n=String(n||'');return /\b\w*boats?\b|\b(rafts?|canoes?|kayaks?|yachts?|submarines?|ferry|ferries|galleons?|schooners?|barges?|dinghy|dinghies|catamarans?|gondolas?|(battle|war|steam|sailing|cargo|long|pirate )?ships?)\b/i.test(n)&&!/space|star ?ship|air ?ship|rocket|flying|hover/i.test(n);}
+async function spawnObject(spec,at,opts={}){if(boatName(spec.name)){spec.rideable=true;spec.movement='swim';}
  const o={id:OBJ.seq++,spec,alive:true,hp:spec.hp||3,maxhp:spec.hp||3,g:new THREE.Group(),state:'idle',t:0,target:null,claimed:false,by:opts.by||'visitor',created:opts.created||NOW(),mood:'calm'};
  const L=spec.model?LIB[spec.model]:null;
  o.person=!!(spec.category==='person'||(L&&L.human));o.creature=!o.person&&(spec.category==='creature'||(L&&L.cat==='creature'));
@@ -160,9 +161,11 @@ async function spawnObject(spec,at,opts={}){if(/boat|raft|canoe/i.test(spec.name
   } else {const b=buildPrimitive(spec);o.g.add(b.root);o.model=b.root;o.groups=b.groups;o.size=new THREE.Box3().setFromObject(b.root).getSize(new THREE.Vector3());
    if(spec.seat)o.seat=new THREE.Vector3(...spec.seat.map(v=>+v||0));}
  }catch(e){console.warn('spawn fail',e);const b=buildPrimitive({parts:[{shape:'box',size:[.6,.6,.6],pos:[0,.3,0],color:'#c49a5c'}]});o.g.add(b.root);o.model=b.root;o.size=new THREE.Vector3(.6,.6,.6);}
- if(o.move==='swim'){const a=Math.random()*TAU;const rr=(POND.rEff||POND.r);o.g.position.set(POND.pos.x+Math.cos(a)*rr*.5,POND.pos.y-(/boat|raft|canoe|ship/i.test(spec.name||'')?.02:.15),POND.pos.z+Math.sin(a)*rr*.5);}
+ if(o.move==='swim'){spec.wat=seaWants(spec,o.by,opts.tap?p:null);const a=Math.random()*TAU;const rr=(POND.rEff||POND.r);if(spec.wat==='sea'){if(o.hostile){o.hostile=false;o.seaWild=true;}}   // (out of everybody's reach in the bay: no fight to walk to, no danger that never ends)
+  else o.g.position.set(POND.pos.x+Math.cos(a)*rr*.5,POND.pos.y-(boatName(spec.name)?.02:.15),POND.pos.z+Math.sin(a)*rr*.5);}
  if(o.move==='fly'&&!opts.landed)o.g.position.y+=2.5;
  o.radius=Math.max(.3,Math.max(o.size.x,o.size.z)*.45);
+ if(seaIs(o))seaPut(o);   // what belongs to the sea goes into the bay (26-beach.js); where it was saved, if that is still water
  o.hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(o.size.x,.5),Math.max(o.size.y,.5),Math.max(o.size.z,.5)),new THREE.MeshBasicMaterial({visible:false}));o.hit.position.y=Math.max(o.size.y,.5)/2;o.g.add(o.hit);o.hit.userData.obj=o;
  OBJ.list.push(o);pplDirty();playObj(o,'idle');
  if(!opts.silent){poof(o.g.position.clone(),16,'#ffffff');sfx('magic');}
@@ -292,6 +295,7 @@ function updObjects(dt0){
    else if(/prop|rotor/i.test(k)){g.rotation.z=(g.rotation.z+dt*25)%6.2832;g.rotation.y=(g.rotation.y+dt*(/rotor/.test(k)?25:0))%6.2832;}
    else if(/head/i.test(k)){g.rotation.x=Math.sin(T*1.3+o.id)*.08;}}}
   if(KS.riding===o)continue;
+  if(o.move==='swim'&&o.spec.wat==='sea'&&(o.spec.edible||o.spec.category==='structure'||o.spec.category==='item')&&seaIs(o)){seaKeep(o,p);continue;}
   if(o.move==='none'||o.spec.edible||o.spec.category==='structure'||o.spec.category==='item'){if(o.spec.category==='food'||o.spec.category==='item'){const gy=gY(p.x,p.z);if(p.y>gy+.01){o.vy=(o.vy||0)-9.8*dt;p.y=Math.max(gy,p.y+o.vy*dt);}}else if(o.person&&!o.seated&&!o.carried&&!isBaby(o)&&(p.x!==o._hx||p.z!==o._hz)){o._hx=p.x;o._hz=p.z;p.y=gY(p.x,p.z);}continue;}
   // AI behaviors
   if(o.talking){o.moving=false;o.g.rotation.y=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);playObj(o,T<(o.speakUntil||0)?'talk':'idle');continue;}
@@ -302,7 +306,7 @@ function updObjects(dt0){
   } else if(o.person&&!o.hostile&&o.ageStage!=='baby'&&npcTick(o,dt)){}
   else if(o.t<=0){
    o.t=Rn(4,9);o.run=false;
-   if(o.move==='swim'){const a=Math.random()*TAU,r=Math.random()*POND.r*.7;o.target=new THREE.Vector3(POND.pos.x+Math.cos(a)*r,0,POND.pos.z+Math.sin(a)*r);}
+   if(o.move==='swim'){if(seaIs(o))o.target=seaWander(o,p);else{const a=Math.random()*TAU,r=Math.random()*POND.r*.7;o.target=new THREE.Vector3(POND.pos.x+Math.cos(a)*r,0,POND.pos.z+Math.sin(a)*r);}}
    else if(o.person&&!o.hostile){const a=Math.random()*TAU;o.target=new THREE.Vector3(KS.pos.x+Math.cos(a)*Rn(1.6,3.5),0,KS.pos.z+Math.sin(a)*Rn(1.6,3.5));if(Math.random()<.35)o.target=null;}
    else if(!o.person&&beastIdle(o,p,dJob)){}
    else if(o.spec.temperament==='friendly'&&Math.random()<.4){o.target=new THREE.Vector3(KS.pos.x+Rn(-2,2),0,KS.pos.z+Rn(-2,2));}
@@ -321,8 +325,8 @@ function updObjects(dt0){
   if(o.move!=='swim'&&(o.move!=='fly'||o.person)&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
    if(!o.person)critApart(o,p);if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
    if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0||floorsApart(o,q))continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
-  if(!o.__sea)bchFix(p);
-  if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.frozen?POND.m.position.y+.03:POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
+  if(!o.__sea&&!seaIs(o))bchFix(p);
+  if(seaIs(o))seaKeep(o,p);else if(o.move==='swim'){const dd=Math.hypot(p.x-POND.pos.x,p.z-POND.pos.z);const pr=(POND.rEff||POND.r);if(dd>pr*.8){p.x=POND.pos.x+(p.x-POND.pos.x)*pr*.8/dd;p.z=POND.pos.z+(p.z-POND.pos.z)*pr*.8/dd;}p.y=POND.frozen?POND.m.position.y+.03:POND.m.position.y-.12+Math.sin(T*2+o.id)*.03;}
   else if(o.move==='fly'){const u=flyUp(o,p,dJob);p.y=lerp(p.y,gY(p.x,p.z)+u+(u>1?Math.sin(T*1.5+o.id)*.3:0),Math.min(1,dt*(u?2:4)));}
   else p.y=(p.x===o._hx&&p.z===o._hz&&RT<o._ht)?o._hy:(o._hx=p.x,o._hz=p.z,o._ht=RT+.5,o._hy=gY(p.x,p.z));   // whoever has not stirred stands on the ground they stood on a moment ago
   if(!o.flash||o.flash<=0){if(o.moving)playObj(o,flySoar(o,p)?'swim':(o.moveAnim&&o.amap&&o.amap[o.moveAnim]&&o.clips&&o.clips[o.amap[o.moveAnim]])?o.moveAnim:(o.run&&o.amap&&o.amap.run?'run':'walk'));else{let k=o.lifeAnim||'idle';if(k==='talk'&&T>(o.speakUntil||0)&&o.life&&(o.life.act==='social'||o.life.act==='visit'))k=Math.sin(T*.7+o.id)>.2?'talk':(Math.sin(T*.37+o.id*3)>0?'nod':'idle');if(k==='idle'&&o.amap&&o.amap.fold&&Math.sin(T*.05+o.id*2.3)>.55)k=(W.night>.5&&Math.sin(o.id*5.1)>0)?'lantern':'fold';if(k==='sit'&&o.speakUntil>T)k='sitTalk';const nm=o.amap&&o.amap[k];if(!(o.lifeOnce&&o.curA===nm))playObj(o,k,!!o.lifeOnce&&(k==='lie'||k==='getup'));}}
@@ -401,7 +405,8 @@ function dismount(instant){const o=KS.riding;KS.riding=null;if(!o)return;const p
 function updRide(dt){const o=KS.riding;if(!o)return;if(!o.alive){dismount(true);return;}
  o.rideT-=dt;const p=o.g.position;
  if(o.move==='fly'){o.flyPhase=(o.flyPhase||0)+dt*.25;const r=7;const tx=Math.cos(o.flyPhase)*r,tz=Math.sin(o.flyPhase)*r;const ty=gY(tx,tz)+5+Math.sin(o.flyPhase*2)*1.5;const prev=p.clone();p.lerp(new THREE.Vector3(tx,ty,tz),Math.min(1,dt*1.2));const v=p.clone().sub(prev);if(v.lengthSq()>1e-6)o.g.rotation.y=Math.atan2(v.x,v.z);o.g.rotation.z=-.25;o.moving=true;playObj(o,'walk');}
- else if(o.move==='swim'||/boat|ship|raft|canoe/i.test(o.spec.name||'')){o.flyPhase=(o.flyPhase||0)+dt*.3;const r=(POND.rEff||POND.r)*.6;const tx=POND.pos.x+Math.cos(o.flyPhase)*r,tz=POND.pos.z+Math.sin(o.flyPhase)*r;const prev=p.clone();p.set(tx,POND.pos.y-.05+Math.sin(T*2)*.03,tz);const v=p.clone().sub(prev);o.g.rotation.y=Math.atan2(v.x,v.z);}
+ else if(seaIs(o))seaRide(o,p,dt);
+ else if(o.move==='swim'||boatName(o.spec.name)){o.flyPhase=(o.flyPhase||0)+dt*.3;const r=(POND.rEff||POND.r)*.6;const tx=POND.pos.x+Math.cos(o.flyPhase)*r,tz=POND.pos.z+Math.sin(o.flyPhase)*r;const prev=p.clone();p.set(tx,POND.pos.y-.05+Math.sin(T*2)*.03,tz);const v=p.clone().sub(prev);o.g.rotation.y=Math.atan2(v.x,v.z);}
  else{if(!o.target||Math.hypot(o.target.x-p.x,o.target.z-p.z)<1){const [x,z]=diskPointR(2,12);o.target=new THREE.Vector3(x,0,z);}const d=new THREE.Vector3(o.target.x-p.x,0,o.target.z-p.z);const dist=d.length();const spd=o.move==='drive'?6:o.speed*2.2;d.normalize();p.x+=d.x*Math.min(dist,spd*dt);p.z+=d.z*Math.min(dist,spd*dt);p.y=gY(p.x,p.z);o.g.rotation.y+=wrapA(Math.atan2(d.x,d.z)-o.g.rotation.y)*Math.min(1,dt*3);o.moving=true;o.curSpeed=spd;playObj(o,'run');if(o.move==='drive'&&Math.random()<dt*.3)sfx('engine',.3);}
  // place Job on seat
  const seat=(o.seat||new THREE.Vector3(0,Math.max(o.size.y*.75,.5),0)).clone();const w=seat.applyMatrix4(o.g.matrixWorld);
@@ -428,7 +433,8 @@ FIELDS:
 "model": OPTIONAL id from the LIBRARY below when one is a real match (prefer it whenever it fits; it looks far more realistic). Omit when nothing fits.
 "tint": optional "#hex" to recolor a library model, "scale": optional size multiplier (default 1),
 "temperament": "friendly"|"shy"|"neutral"|"hostile", "hp": 1-10 (toughness, for anything that can fight),
-"movement": "none"|"walk"|"fly"|"swim"|"drive", "speed": m/s,
+"movement": "none"|"walk"|"fly"|"swim"|"drive", "speed": m/s (anything that lives in water or floats on it, a boat or a ship included, is "swim"),
+"water": only for a "swim" thing, where it lives: "sea" (the usual answer: boats, ships, sea animals, anything large) or "pond" (only when the player asks for the pond or lake, or for a small pond animal such as a duck, a frog or a goldfish),
 "edible": bool, "drink": bool, "nutrition": 5-60, "servings": 1-6, "rideable": bool, "sittable": bool, "holdable": bool, "sleepable": bool, "treasure": bool,
 "use": what the thing is FOR, one of "home" (people live in it), "vehicle", "mount" (an animal to ride), "held" (carried and used in the hands: a tool, weapon, instrument, book, wand), "toy", "seat", "bed", "pet", "food", "place" (anything people visit or work at: a statue, a well, a fountain, a shrine, a stall),
 "use_line": how a person uses it, as a short phrase that starts with an -ing verb and names the thing (e.g. "casting spells with the wand", "driving the red car round the meadow", "drawing water from the well"),
@@ -448,7 +454,7 @@ async function createThing(desc,by='visitor',at){
  const mark=at||null;if(mark)marker(mark);
  if(by==='visitor')toast('✨ Creating…');
  const prompt=`You are the world-builder for a 3D life game. The player (a god) wants to create: "${desc}".
-Job (the main character) lives in a meadow with an oak, a bench and a pond. ${nmTaken()}${by==='job'?'Job is building this himself, so it should be something a person could make by hand. His building skill is '+skillWord(lifeInit().skills.building)+': '+(lifeInit().skills.building<30?'make it simple, rough and a little crooked.':lifeInit().skills.building<65?'make it solid and decent.':'make it finely crafted with real detail.'):''}
+Job (the main character) lives in a meadow with an oak, a bench and a pond; at the edge of the land there is a beach, a jetty and the open sea. ${nmTaken()}${by==='job'?'Job is building this himself, so it should be something a person could make by hand. His building skill is '+skillWord(lifeInit().skills.building)+': '+(lifeInit().skills.building<30?'make it simple, rough and a little crooked.':lifeInit().skills.building<65?'make it solid and decent.':'make it finely crafted with real detail.'):''}
 LIBRARY (realistic 3D models available):
 ${libSummary()}
 Anyone who can talk like a person is category "person" with no model: ordinary people (a wife, a friend, a child, a stranger, a villain) and equally any character, hero, robot, alien, giant, humanoid or talking animal the player asks for (see OWN LOOK below). Only an elf/orc/imp/goblin uses a library model. Animals, monsters, vehicles, furniture, food and nature should use a library model when one truly matches; otherwise build from parts.
@@ -461,7 +467,8 @@ ${CREATE_SCHEMA}`;
  if(spec.drink)spec.edible=true;
  spec.desc=desc;
  const pos=mark||(spec.category==='structure'?new THREE.Vector3(...((p)=>[p[0],0,p[1]])(diskPointR(3,9))):new THREE.Vector3(KS.pos.x+Math.sin(camYaw())*2.2+Rn(-1,1),0,KS.pos.z+Math.cos(camYaw())*2.2+Rn(-1,1)));
- const o=await spawnObject(spec,pos,{by});
+ const o=await spawnObject(spec,pos,{by,tap:!!mark});
+ if(by==='visitor')try{seaTell(o);}catch(e){}
  stat(by==='job'?'built':'created');
  addEvent((by==='job'?'Job built ':by==='world'?'Arrived: ':'The visitor created ')+(spec.name||desc)+(spec.relationship?' ('+spec.relationship+')':'')+'.');
  if(spec.category==='person'){mem.people=mem.people||[];mem.people.push({id:o.id,name:spec.name,rel:spec.relationship||'',personality:spec.personality||'',gender:spec.gender,age:spec.age_stage||'adult',since:NOW()});}
@@ -471,7 +478,7 @@ ${CREATE_SCHEMA}`;
  return o;
 }
 function useBuilt(o){setEmotion('proud',2,90);S.needs.fun=Math.min(100,S.needs.fun+8);const s=o.spec;
- if(/boat|raft|canoe/i.test(s.name||'')){s.rideable=true;o.move='swim';o.g.position.set(POND.pos.x,POND.pos.y-.05,POND.pos.z);setTimeout(()=>useObject(o,'ride'),1500);return;}
+ if(boatName(s.name)){s.rideable=true;o.move='swim';if(!seaIs(o))o.g.position.set(POND.pos.x,POND.pos.y-.05,POND.pos.z);setTimeout(()=>useObject(o,'ride'),1500);return;}
  if(s.edible&&S.needs.hunger<70){useObject(o,s.drink?'drink':'eat');return;}
  if(s.sleepable&&W.night>.6){useObject(o,'sleep');return;}
  if(s.sittable){useObject(o,'sit');return;}

@@ -13,7 +13,7 @@ function saveNow(){if(!memLoaded||window.__noSave)return;let body;try{body=snaps
  if(sharedRef){const summary={updated:Date.now(),skew:SKEW,prayer:(()=>{try{const p=openPrayer();return p?{text:p.text,kind:p.kind,t:p.t}:null;}catch(e){return null;}})(),name:'Job',needs:body.needs,health:body.health,dead:body.dead,emotion:emotion().name,friendship:body.friendship,lastVisit:(body.lastVisit||0)-SKEW,born:body.born,people:body.people,notified:mem.notified||{},recent:body.events.slice(-5),world:body.world.map(w=>({name:w.spec.name,category:w.spec.category,edible:!!w.spec.edible,servings:w.spec.servings||1}))};
   saveChain=saveChain.then(()=>sharedRef.set({mem:body,summary})).catch(e=>{if(e&&e.code==='invalid_argument'&&saveRefused(e))return;if(e&&(e.code==='invalid_argument'||e.code==='revoked'||e.code==='not_granted'))sharedRef=null;}).then(()=>{});}}
 function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,3000);}
-const saveWorldSoon=saveSoon;
+const saveWorldSoon=()=>saveSoon();   // (through whatever saveSoon is by now: the paced one)
 const GOD_FX={zaps:[-7,6],throws:[0,1],splashes:[-.2,1],hardLandings:[0,1],bonks:[-2,0],pokes:[-.6,0],pats:[.5,0],flowers:[2,0],apples:[1.5,1],applesDropped:[.6,1],treasures:[3,2],fortune:[6,5],trouble:[-6,6],talks:[.25,0],rides:[1,1],victories:[1,1],lifts:[0,.6],villagerThrows:[0,1],flicks:[0,1]};
 function godInit(){mem.god=mem.god||{trust:50,awe:40,view:''};return mem.god;}
 function godShift(dt,da){const g=godInit();g.trust=clamp(g.trust+(dt||0),0,100);g.awe=clamp(g.awe+(da||0),0,100);saveSoon();}

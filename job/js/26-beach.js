@@ -254,4 +254,67 @@ function bchTick(){const P=people();let n=0;for(const o of P){const l=o.life;if(
  if(KS.mode==='normal'&&!KS.riding&&!KS.onMtn&&Math.hypot(KS.pos.x,KS.pos.z)>WR+1&&!bchIn(KS.pos.x,KS.pos.z)&&gY(KS.pos.x,KS.pos.z)<COAST.y-.6&&!KS.walking&&!KS.queue.length&&!KS.convo){if(bchSea(KS.pos.x,KS.pos.z))bchToShore();else bchFix(KS.pos);}
  if(T>BCH.next){BCH.next=T+Rn(70,190);bchSailors();}}
 {const _uw=updWorld;updWorld=function(dt){_uw(dt);if(!running)return;BCH.fl=1;if(!BCH.ok||RT<BCH.t)return;BCH.t=RT+.5;try{bchTick();}catch(e){softErr('beach',e);}};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{BCH,bchCall:(...a)=>bchCall(...a),bchJob:(...a)=>bchJob(...a),bchAsk,bchWho});}catch(e){}},0);
+/* ---- THE SEA IS WATER TOO. What swims or floats and belongs to the sea lives in the bay off the beach, not in the pond.
+   Where a thing belongs is decided once, when it is made: the player's own words first ("in the pond", "out at sea"),
+   then the spot that was tapped, then what it is. It is kept in its spec as wat:'sea'|'pond'. Set down by hand at the
+   beach or at the pond, a thing changes its water. Nobody walks into the sea after such a thing: Job goes out on the
+   jetty and it comes to him; an owner looks at theirs from the shore. ---- */
+const SEAW={re:/\b(ocean|sea|seas|beach|bay|harbou?r|coast|shore|surf|reef|salt ?water|open water)\b/i,pre:/\b(pond|lake|pool|fresh ?water)\b/i,
+ pk:/\b(ducks?|ducklings?|swans?|goose|geese|goslings?|frogs?|toads?|koi|goldfish|carp|minnows?|tadpoles?|newts?|lily ?pads?|water ?lil(y|ies)|toy boats?|paper boats?|rubber duck(s|y|ie)?)\b/i};
+function seaWants(spec,by,tap){try{if(!BCH.ok)return 'pond';if(spec.wat==='sea'||spec.wat==='pond')return spec.wat;if(spec.flk)return 'pond';
+  if(tap){if(bchSea(tap.x,tap.z)||bchIn(tap.x,tap.z))return 'sea';if(Math.hypot(tap.x-POND.pos.x,tap.z-POND.pos.z)<(POND.rEff||POND.r)+2.5)return 'pond';}
+  const said=String(spec.desc||''),sp=SEAW.pre.test(said),ss=SEAW.re.test(said);if(sp&&!ss)return 'pond';if(ss&&!sp)return 'sea';
+  if(by==='job')return 'pond';   // what Job knocks together himself he launches on the pond, as ever
+  if(spec.water==='pond'||spec.water==='sea')return spec.water;
+  return SEAW.pk.test(said+' '+String(spec.name||''))||spec.model==='duck'?'pond':'sea';}catch(e){return 'pond';}}
+function seaIs(o){return !!(o&&o.move==='swim'&&o.spec.wat==='sea'&&BCH.ok);}
+function seaBoat(o){const s=o.spec;return boatName(s.name)||s.use==='vehicle'||(!o.creature&&s.category!=='creature');}
+function seaRad(o){return clamp(o.radius||.5,.4,7);}
+function seaDraft(o){return seaBoat(o)?.9:clamp(.4+((o.size&&o.size.y)||.5)*.55,.9,2.6);}
+function seaOk(x,z,o){if(!bchSea(x,z))return false;const u=bchU(x,z),v=bchV(x,z),r=seaRad(o);if(Math.abs(v)>51-r||u>BCH.j1+61-r)return false;
+ if(u<BCH.j1+1+r&&Math.abs(v-BCH.jv)<BCH.jw+3.2+r)return false;   // not under the jetty, not among the moored boats
+ return COAST.y-heightRaw(x,z)>=seaDraft(o);}
+function seaSpot(o,near,rng){for(let i=0;i<70;i++){let x,z;if(near){const a=Math.random()*TAU,d=Rn(2,rng||22);x=near.x+Math.sin(a)*d;z=near.z+Math.cos(a)*d;}else{const q=bchXZ(Rn(WR+2,BCH.j1+58),Rn(-48,48));x=q.x;z=q.z;}if(seaOk(x,z,o))return {x,z};}
+ if(near)return seaSpot(o);for(let k=6;k<52;k+=2){const q=bchXZ(BCH.j1+k,BCH.jv-9);if(seaOk(q.x,q.z,o))return q;}return bchXZ(BCH.j1+14,BCH.jv-9);}
+function seaSink(o){const h=(o.size&&o.size.y)||.5;if(o.spec.model&&LIB[o.spec.model])return .12;return seaBoat(o)?Math.min(.3,h*.1):clamp(h*.45,.1,2.2);}   // a hull rides high, a beast shows its back
+function seaY(o){if(o.__sink==null)o.__sink=seaSink(o);return COAST.y-o.__sink+Math.sin(T*1.3+o.id)*.05;}
+function seaPut(o){const p=o.g.position;if(!seaOk(p.x,p.z,o)){const s=seaSpot(o,bchXZ(bchWater(0)+13,Rn(-11,11)),13);p.x=s.x;p.z=s.z;}o._sx=p.x;o._sz=p.z;o.__sink=null;p.y=seaY(o);}
+/* every frame: it stays in water deep enough for it. One step too far and it is back where it was; set down on land, it is back in the bay */
+function seaKeep(o,p){if(o._sx==null||!seaOk(p.x,p.z,o)){let s=null;if(o._sx!=null&&seaOk(o._sx,o._sz,o))s={x:o._sx,z:o._sz};
+  else{const d=o.__drop;o.__drop=null;s=seaSpot(o,d||(o._sx!=null?{x:o._sx,z:o._sz}:null),30);}
+  if(Math.hypot(s.x-p.x,s.z-p.z)>8)try{poof(new THREE.Vector3(p.x,p.y+.3,p.z),8,'#cfeaff');}catch(e){}
+  p.x=s.x;p.z=s.z;if(!o.__call)o.target=null;}
+ o._sx=p.x;o._sz=p.z;p.y=seaY(o);}
+function seaCallSpot(o){const r=seaRad(o);for(let k=0;k<18;k++){const q=bchXZ(BCH.j1+1.3+r+k,BCH.jv);if(seaOk(q.x,q.z,o))return q;}return null;}
+function seaWander(o,p){const c=o.__call;if(c){if(T<c.t){o.run=true;return new THREE.Vector3(c.x,0,c.z);}o.__call=null;}
+ if(seaBoat(o))return null;   // a boat lies where it was left
+ if(o.seaWild&&Math.random()<.6){const b=BCH.boats.find(b=>b.st!=='moored'&&b.crew&&b.crew.length);if(b){const s=seaSpot(o,{x:b.x,z:b.z},9);return new THREE.Vector3(s.x,0,s.z);}}   // the dangerous ones shadow whoever is out sailing (and leave it at that)
+ const s=seaSpot(o,p,26);return new THREE.Vector3(s.x,0,s.z);}
+/* Job wants it: he walks out to the end of the jetty, and it comes alongside */
+function seaCall(o){const s=seaCallSpot(o);if(!s)return null;const j=bchXZ(BCH.j1-.8,BCH.jv),f=bchXZ(BCH.j0+.3,BCH.jv),d=Math.hypot(j.x-KS.pos.x,j.z-KS.pos.z);
+ o.__call={x:s.x,z:s.z,t:T+90+d/1.1};o.t=0;
+ const on=Math.abs(bchV(KS.pos.x,KS.pos.z)-BCH.jv)<BCH.jw&&bchU(KS.pos.x,KS.pos.z)>BCH.j0;if(!on)Q(...toStand(),...bchLegs(f.x,f.z,.5));
+ const wait=clamp(Math.hypot(s.x-o.g.position.x,s.z-o.g.position.z)/Math.max(.6,(o.speed||1.2)*1.8)+1.5-d/1.4,0,28);   // it has further to come than he has: he watches it come in
+ if(wait>.5)Q(...(on?toStand():[]),A.fn(()=>{try{facePoint(o.g.position);}catch(e){}}),A.wait(wait));
+ KS.nextAuto=Math.max(KS.nextAuto||0,T+25+wait+d/1.2);return j;}
+{const _ap=approach;approach=function(o,dist){try{if(seaIs(o)&&KS.mode==='normal'&&!KS.riding){const j=seaCall(o);if(j)return [j.x,j.z];}}catch(e){softErr('sea',e);}return _ap(o,dist);};}
+{const _mt=mount;mount=function(o){try{if(seaIs(o)){const s=o.__call||seaCallSpot(o),p=o.g.position;if(s&&Math.hypot(p.x-s.x,p.z-s.z)>3.5){p.x=s.x;p.z=s.z;o._sx=s.x;o._sz=s.z;}o.__call=null;o.__home=null;o.flyPhase=Math.PI;}}catch(e){}return _mt.apply(this,arguments);};}
+{const _dm=dismount;dismount=function(instant){const o=KS.riding,r=_dm.apply(this,arguments);try{if(o&&seaIs(o)){const j=bchXZ(BCH.j1-.8,BCH.jv);KS.pos.set(j.x,0,j.z);o.__home=null;o.target=null;o.t=Rn(3,6);}}catch(e){}return r;};}
+/* a ride at sea: a long loop out in the bay, then back to the jetty, where he steps off */
+function seaRide(o,p,dt){const sp=clamp((o.speed||1.2)*1.7,2,4.5);let tx,tz;
+ if(o.rideT<6||o.__home){if(!o.__home){const s=seaCallSpot(o)||{x:p.x,z:p.z};o.__home={x:s.x,z:s.z,t:T+50};}tx=o.__home.x;tz=o.__home.z;
+  if(Math.hypot(tx-p.x,tz-p.z)<.8||T>o.__home.t){o.rideT=0;o.__home=null;}else o.rideT=Math.max(o.rideT,.3);}
+ else{o.flyPhase=(o.flyPhase||0)+dt*sp/15;const q=bchXZ(BCH.j1+17+Math.cos(o.flyPhase)*10,BCH.jv-4+Math.sin(o.flyPhase)*19);tx=q.x;tz=q.z;}
+ const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d>1e-3){const st=Math.min(d,sp*1.25*dt),nx=p.x+dx/d*st,nz=p.z+dz/d*st;if(seaOk(nx,nz,o)||!seaOk(p.x,p.z,o)){p.x=nx;p.z=nz;}o.g.rotation.y+=wrapA(Math.atan2(dx,dz)-o.g.rotation.y)*Math.min(1,dt*3);}
+ o._sx=p.x;o._sz=p.z;p.y=seaY(o);o.moving=true;try{playObj(o,'walk');}catch(e){}}
+/* an owner looks after theirs from the water's edge */
+{const _oa=ownApproach;ownApproach=function(o,q,gap){try{if(seaIs(o)&&!ownJobHolds(o)){const p=o.g.position;return bchShore(p.x,p.z);}}catch(e){}return _oa(o,q,gap);};}
+/* set down by the hand at the beach it lives in the sea from then on, at the pond in the pond; anywhere else it goes back where it lives */
+{const _ro=releaseObjHold0;releaseObjHold0=function(){const o=OH.o,t=o?{x:OH.tgt.x,z:OH.tgt.z}:null,r=_ro.apply(this,arguments);
+  try{if(o&&o.alive&&o.move==='swim'&&BCH.ok&&!o.spec.flk){const was=o.spec.wat;
+    if(Math.hypot(t.x-POND.pos.x,t.z-POND.pos.z)<(POND.rEff||POND.r)+4){o.spec.wat='pond';if(o.seaWild){o.seaWild=false;o.hostile=true;}}
+    else if(bchU(t.x,t.z)>WR-16&&Math.abs(bchV(t.x,t.z))<BCH.hw+12){o.spec.wat='sea';o._sx=null;o.__drop=t;o.__sink=null;if(o.hostile){o.hostile=false;o.seaWild=true;}}
+    if(o.spec.wat!==was)saveWorldSoon();}}catch(e){softErr('sea',e);}return r;};}
+/* the player made it and it is not where they are looking: one line says where it went */
+function seaTell(o){if(!seaIs(o))return;const p=o.g.position,v=p.clone().project(camera);if(Math.abs(v.x)<.95&&Math.abs(v.y)<.95&&v.z<1&&camera.position.distanceTo(p)<150)return;toast('🌊 It is out in the sea, off the beach.');}
+setTimeout(()=>{try{Object.assign(window.__JOB,{BCH,bchCall:(...a)=>bchCall(...a),bchJob:(...a)=>bchJob(...a),bchAsk,bchWho,seaIs,seaOk:(...a)=>seaOk(...a),seaWants:(...a)=>seaWants(...a)});}catch(e){}},0);

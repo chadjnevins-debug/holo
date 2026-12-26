@@ -321,7 +321,7 @@ function jbFillOne(quiet){const W=jbWorking(),A=W.length;if(A<8)return null;cons
   return [b,r,was];}return null;}
 /* the first time a grown village meets the new trades, a good many take them up at once, and it is said once */
 /* people's trades are kept in the big people files, which are rewritten only every few minutes: ask for it now, so that a short visit keeps them */
-function jbKeep(){try{if(!MX.dirty)MX.dirty=NOW();}catch(e){}try{saveSoon();}catch(e){}}
+function jbKeep(){try{if(!MX.dirty)MX.dirty=NOW();}catch(e){}try{svKeep();saveSoon();}catch(e){}}
 function jbFound(again){const m=jbMem();if(m.v&&!again)return 0;const first=!m.v;m.v=1;const got={};let n=0;for(let i=0;i<60;i++){const x=jbFillOne(true);if(!x)break;got[x[1]]=(got[x[1]]||0)+1;n++;}
  if(n&&first){const K=Object.keys(got).sort((a,b)=>got[b]-got[a]),L=K.slice(0,5).map(r=>JB[r][1].toLowerCase()+'s');drama('New trades have come to the village: '+n+(n>1?' people have':' person has')+' taken up work as '+L.join(', ')+(K.length>5?' and more.':'.'),true,'🧰');}
  if(n)jbKeep();else saveSoon();return n;}
