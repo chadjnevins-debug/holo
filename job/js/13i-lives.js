@@ -8,7 +8,7 @@ function lvMem(){let m=mem.lv;if(!m||typeof m!=='object')m=mem.lv={n:NOW()+Rn(1.
 /* real time between deaths, for so many people */
 function lvGap(n){n=clamp(n,6,175);return 7*864e5/(n<=50?n/20:2.5+(n-50)*.033);}
 function lvNear(o){return kinRx.test(o.spec.relationship||'')||/lover|fianc|best friend/i.test(o.spec.relationship||'');}
-function lvCan(o){const s=o.spec;return !!(o.alive&&o.person&&!o.hostile&&!o.__sea&&!s.visitor&&!s.incarnate&&!s.storyTag&&!s.ill&&!isKid(o)&&!isBaby(o)&&s.age_stage!=='teen'&&!(o.dying>0));}
+function lvCan(o){const s=o.spec;return !!(o.alive&&o.person&&!o.hostile&&!o.__sea&&o.move!=='swim'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!s.ill&&!isKid(o)&&!isBaby(o)&&s.age_stage!=='teen'&&!(o.dying>0));}
 function lvHasLittleOne(o){const n=o.spec.name;return people().some(k=>isBaby(k)&&String(k.spec.relationship||'').includes(n));}
 function lvW(o){const s=o.spec,rel=String(s.relationship||'');if(s.due||lvHasLittleOne(o))return 0;let w=1;if(/^(wife|husband|partner|lover|fianc)/i.test(rel))w*=.15;else if(/^(son|daughter)$/i.test(rel))w*=.05;else if(/^(mother|father|sister|brother|best friend)$/i.test(rel))w*=.4;if(s.widow&&NOW()-s.widow.t<14*864e5)w*=.1;if((s.spared||0)>NOW())w*=.05;if(s.role==='doctor')w*=.4;const c=s.cond;if(c&&HL_C[c.k]&&HL_C[c.k][2])w*=[1,1.8,4,8][clamp(c.s|0,0,3)];return w;}   // (cond: an illness that stays, 53-health.js)
 function lvWho(L,f){let t=0;const W1=L.map(o=>{const w=Math.max(0,lvW(o)*(f?f(o):1));t+=w;return w;});if(!(t>0))return null;let r=Math.random()*t;for(let i=0;i<L.length;i++){r-=W1[i];if(r<=0&&W1[i]>0)return L[i];}return null;}
@@ -40,7 +40,9 @@ function lvKeep(){const M=lvMem(),now=NOW(),P=people().filter(o=>!o.spec.visitor
  if(n<60)return;let old=0,G=0;const C=[];
  for(const o of P){const s=o.spec;if(s.gy){if(!lvCan(o)){if(!s.ill)delete s.gy;}else{const y=Math.floor((now-s.gy)/LV_YR);if(y>0){ageOf(o);if(s.born)s.born-=y*AGE_YEAR;else s.ageY0+=y;s.gy+=y*LV_YR;s.ageSeen=ageOf(o);}const a=ageOf(o);if(a>=62)s.elder=true;if(a>=67+hashStr((s.name||'')+'old')%15)delete s.gy;else if(a<62)G++;}}
   if(!lvCan(o))continue;const a=ageOf(o);if(a>=62)old++;else if(!s.gy&&a>=38&&s.age_stage!=='teen'&&!lvNear(o)&&lvW(o)>=.4)C.push([o,a]);}
- C.sort((x,y)=>y[1]-x[1]);for(let want=Math.round(n*.1)-old-G;want>0&&G<8&&C.length;want--){C.shift()[0].spec.gy=now;G++;}}
+ C.sort((x,y)=>y[1]-x[1]);let want=Math.round(n*.1)-old-G;
+ const mate=o=>{try{const q=wdMate(o);return q&&!q.spec.gy&&ageOf(q)<62?q:null;}catch(e){return null;}},along=q=>lvCan(q)&&!lvNear(q)&&!wdJobs(q)&&lvW(q)>0&&ageOf(q)>=30;       // a couple grows old together: first those whose other half can come along, the rest only if nobody else is left
+ for(const pass of [0,1])for(const c of C){if(want<=0||G>=8)break;const o=c[0];if(o.spec.gy)continue;const q=mate(o);if(q&&!along(q)){if(!pass)continue;}else if(q){q.spec.gy=now;G++;want--;}o.spec.gy=now;G++;want--;}}
 /* children born here grow up with real time: a baby for a week, a child for two more, then not quite grown for three. It shows the next time the village is opened, wherever in the save they are kept */
 function lvGrowUp(s){if(!s||s.category!=='person'||!s.born||s.visitor)return false;const d=(NOW()-s.born)/864e5,A=['baby','child','teen','adult'],i=d<7?0:d<21?1:d<45?2:3,was=Math.max(0,A.indexOf(s.age_stage||'adult'));if(i<was)return false;const role=s.role==='baby'&&i>0||s.role==='child'&&i>1;if(i===was&&!role)return false;
  s.age_stage=A[i];if(i>0){if(s.movement==='none')delete s.movement;s.relationship=String(s.relationship||'').replace(/'s baby$/,"'s child");if(/^tiny and loud$/.test(s.personality||''))s.personality=pick(['curious about everything','quiet and watchful','never sits still','asks a hundred questions a day','gentle, and stubborn about it','funny without meaning to be']);if(role)s.role=i===1?'child':'villager';}return true;}
@@ -65,7 +67,7 @@ function lvHurt(o,I){I.on=1;I.at=NOW()+Rn(15,24)*1e3;const p=o.g.position,nm=o.s
  try{addEvent(nm+' was badly hurt: '+I.how+'. People came running.');}catch(e){}}
 /* ---------- while nobody was watching ---------- */
 function lvAway(h){const out=[],M=lvMem(),now=NOW();let k=0;const most=clamp(Math.ceil(h/24*1.1),3,9);lvKeep();for(const o of people().slice()){const I=o.spec.ill;if(!I||now<I.at)continue;if(Math.random()<lvOdds(I)&&k<most){out.push(['🕯️',lvPass(o,I,true)]);k++;}else out.push(['🌤️',lvPull(o,I.k==='old'?'':'doctor')]);}
- let g=0;while(M.n<now-20*36e5&&g++<(people().length>=60?14:6)){const at=M.n;M.n=at+lvGap(people().length)*Rn(.65,1.35);if(k>=most)continue;const o=lvBegin(at);if(!o)continue;const I=o.spec.ill;if(I.k==='acc'||I.at<now){if(Math.random()<lvOdds(I)){out.push(['🕯️',lvPass(o,Object.assign({},I,{at:Math.min(I.at,now)}),true)]);k++;}else lvPull(o,'doctor');}}
+ let g=0;while(M.n<now&&g++<(people().length>=60?14:6)){const at=M.n;M.n=at+lvGap(people().length)*Rn(.65,1.35);if(k>=most)continue;const o=lvBegin(at);if(!o)continue;const I=o.spec.ill;if(I.k==='acc'||I.at<now){if(Math.random()<lvOdds(I)){out.push(['🕯️',lvPass(o,Object.assign({},I,{at:Math.min(I.at,now)}),true)]);k++;}else lvPull(o,'doctor');}}
  if(M.n<now)M.n=now+Rn(3,16)*36e5;return out;}
 {const _va=villageAway;villageAway=async function(h){const r=await _va.apply(this,arguments);try{if(h>=1&&!S.dead){const L=lvAway(h);for(const x of L){r.push(x);addEvent('While you were away: '+x[1]);}}}catch(e){softErr('lives away',e);}return r;};}
 /* ---------- the ones left behind ---------- */

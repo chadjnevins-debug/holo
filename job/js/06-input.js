@@ -140,7 +140,8 @@ function openObjMenu(o){const jobFree=KS.mode==='normal';const uses=jobFree?obje
  buildMenu(items,k=>{userAct();if(k==='speakto'){startTalk(o);return;}if(k==='vpage'){openPersonPage(o);return;}if(k==='remove'){removeObj(o);addEvent('The visitor made the '+(o.spec.name||'thing')+' vanish.');return;}clearQ();if(KS.sleeping)wake(false);if(!useObject(o,k))say("I can't really do that with it.");else if(k!=='romance'&&Math.random()<.5)say(pick(['Sure!','On it.','Okay, okay.',"Let's see…"]));});
  menuAnchor=()=>o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.6)*.6,0));menuOpen=true;requestAnimationFrame(()=>menuEl.classList.add('open'));positionMenu();sfx('pop');}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuEl.classList.remove('open');}
-function positionMenu(){if(!menuAnchor)return;const c=menuAnchor().project(camera);let x=(c.x*.5+.5)*innerWidth,y=(-c.y*.5+.5)*innerHeight;const n=menuEl.children.length,R=n<=4?84:n===5?96:110,span=n<=4?120:n===5?150:33*(n-1),m=n>5?R+30:0;x=clamp(x,Math.max(110,m),innerWidth-Math.max(120,m));y=clamp(y,Math.max(160,m+20),innerHeight-140);   // six or more: a wider bow, or they lie on top of each other
+function positionMenu(){if(!menuAnchor)return;const c=menuAnchor().project(camera);let x=(c.x*.5+.5)*innerWidth,y=(-c.y*.5+.5)*innerHeight;const n=menuEl.children.length,R=n<=4?84:n===5?96:110,span=n<=4?120:n===5?150:33*(n-1),hw=R*Math.sin(Math.min(90,span/2)*Math.PI/180)+30;x=clamp(x,Math.max(110,hw),innerWidth-Math.max(120,hw));   // six or more: a wider bow, or they lie on top of each other
+ let top=R+102;try{const fb=FREECAM.btn&&FREECAM.btn.getBoundingClientRect();if(fb&&fb.width&&x-hw<fb.right+4)top=Math.max(top,fb.bottom+R+30);}catch(e){}y=clamp(y,Math.min(top,innerHeight-140),innerHeight-140);   // the whole bow stays on the screen, under the top bar and clear of the button below it
  [...menuEl.children].forEach((b,i)=>{const a=(-90-span/2+i*(span/Math.max(1,n-1)))*Math.PI/180;b.style.left=(x+Math.cos(a)*R)+'px';b.style.top=(y+Math.sin(a)*R)+'px';});}
 
 /* ---------- powers ---------- */
@@ -149,7 +150,7 @@ function setArmed(k){armed=k;($('#pWrath')||document.createElement('i')).classLi
 $('#pBolt').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='bolt'?null:'bolt');});
 $('#pMiracle').addEventListener('click',()=>{audioInit();userAct();openMiracles();});
 $('#pVillage').addEventListener('click',()=>{audioInit();userAct();openVillage();});
-$('#pWrath').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='wrath'?null:'wrath');if(armed==='wrath')toast('🩸 Tap a person, or Job.');});
+$('#pWrath').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='wrath'?null:'wrath');});
 if($('#pApple'))$('#pApple').addEventListener('click',()=>{audioInit();userAct();setArmed(armed==='apple'?null:'apple');});
 $('#pRain').addEventListener('click',()=>{audioInit();userAct();const i=(WEATHERS.indexOf(W.weather)+1)%WEATHERS.length;const w=WEATHERS[i];setWeather(w);
  if(w!=='clear'){addEvent('The visitor changed the weather to '+w+'.');if(KS.mode==='normal'&&!KS.sleeping){attend(5);KS.nextAuto=Math.min(KS.nextAuto,T+3);setTimeout(()=>{if(!reactAI('The weather just turned to '+w+'. The visitor controls the weather.',.1))cannedThought(w==='snow'?'snow':'rain');},2500);}}});
@@ -157,7 +158,7 @@ $('#pTime').addEventListener('click',()=>{audioInit();userAct();presetIdx=(prese
 $('#pCreate').addEventListener('click',()=>{audioInit();userAct();openSheet('createSheet');setTimeout(()=>$('#createIn').focus(),120);});
 $('#pFate').addEventListener('click',()=>{audioInit();userAct();openSheet('fateSheet');});
 document.querySelectorAll('#createSheet .ex').forEach(b=>b.addEventListener('click',()=>{$('#createIn').value=b.textContent;}));
-$('#createGo').addEventListener('click',()=>{const v=$('#createIn').value.trim();if(!v)return;closeSheets();$('#createIn').value='';pendingCreate=v;setArmed('place');toast('Tap where it should appear');});
+$('#createGo').addEventListener('click',()=>{const v=$('#createIn').value.trim();if(!v)return;closeSheets();$('#createIn').value='';pendingCreate=v;setArmed('place');});
 $('#createNow').addEventListener('click',()=>{const v=$('#createIn').value.trim();if(!v)return;closeSheets();$('#createIn').value='';createThing(v,'visitor');});
 $('#fateGood').addEventListener('click',()=>{const v=$('#fateIn').value.trim();closeSheets();$('#fateIn').value='';fate('fortune',v);});
 $('#fateBad').addEventListener('click',()=>{const v=$('#fateIn').value.trim();closeSheets();$('#fateIn').value='';fate('trouble',v);});

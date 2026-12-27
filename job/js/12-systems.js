@@ -632,7 +632,7 @@ function pwInit(){const pw=document.getElementById('powers');if(!pw||document.ge
  tog.addEventListener('click',e=>{e.stopPropagation();try{audioInit();}catch(_){}document.body.classList.toggle('pwOpen');tog.firstChild.textContent=document.body.classList.contains('pwOpen')?'✕':'✋';sfx&&sfx('ui');});
  document.getElementById('pLife').addEventListener('click',()=>{try{openLife();}catch(e){}});
  const ban=document.createElement('div');ban.id='armBan';ban.innerHTML='<span id="armT"></span><button id="armX">Done</button>';document.body.appendChild(ban);ban.querySelector('#armX').onclick=e=>{e.stopPropagation();try{setArmed(null);}catch(_){}};}
-{const _sa=setArmed;setArmed=function(k){_sa(k);try{if(k&&document.body.classList.contains('pwOpen')){document.body.classList.remove('pwOpen');PWG.back=1;}else if(!k&&PWG.back){PWG.back=0;document.body.classList.add('pwOpen');}{const t=document.getElementById('pwTog');if(t&&t.firstChild)t.firstChild.textContent=document.body.classList.contains('pwOpen')?'✕':'✋';}const b=document.getElementById('armBan');if(!b)return;const T={bolt:'⚡ Lightning: tap where to strike',place:'✨ Tap where it should appear',wrath:'🩸 Tap a person, or '+heirName(),apple:'🍎 Tap to drop an apple'}[k];if(T){b.querySelector('#armT').textContent=T;b.classList.add('show');}else b.classList.remove('show');}catch(e){}};}
+{const _sa=setArmed;setArmed=function(k){_sa(k);try{if(k&&document.body.classList.contains('pwOpen')){document.body.classList.remove('pwOpen');PWG.back=1;}else if(!k&&PWG.back){PWG.back=0;document.body.classList.add('pwOpen');}{const t=document.getElementById('pwTog');if(t&&t.firstChild)t.firstChild.textContent=document.body.classList.contains('pwOpen')?'✕':'✋';}const b=document.getElementById('armBan');if(!b)return;const T={bolt:'⚡ Lightning: tap where to strike',place:'✨ Tap where '+(typeof pendingCreate==='string'&&pendingCreate.indexOf('\u2063many:')===0?'they':'it')+' should appear',wrath:'🩸 Tap a person, or '+heirName(),apple:'🍎 Tap to drop an apple'}[k];if(T){b.querySelector('#armT').textContent=T;b.classList.add('show');}else b.classList.remove('show');}catch(e){}};}
 /* journal: four sections instead of a dozen tabs */
 const JSEC=[{k:'now',n:()=>'Now',tabs:['life','away','talk']},{k:'heart',n:()=>HE('His','Her')+' heart',tabs:['mind','diary','letters','prayers']},{k:'you',n:()=>'You & '+HE('him','her'),tabs:['you','verdict']},{k:'story',n:()=>'The story',tabs:['book','faith','myst']}];
 const TAB_NAMES={talk:'Talks',away:'While you were away',life:'Life & work',letters:'Letters',myst:'Mysteries',diary:'Diary',you:'What '+'he knows',mind:'Mind',prayers:'Prayers',book:'The Book',verdict:'Verdict',faith:'Faith'};
@@ -1341,8 +1341,12 @@ function cam17Init(){try{freeBtnInit();}catch(e){}const old=FREECAM.btn;if(!old|
  b.style.position='static';b.style.minHeight='36px';b.style.pointerEvents='auto';bar.appendChild(b);
  document.body.appendChild(bar);CAM17.bar=bar;camBarPlace();try{const ro=new ResizeObserver(camBarPlace);for(const id of ['card','stats','tl']){const e=document.getElementById(id);if(e)ro.observe(e);}}catch(e){}addEventListener('resize',()=>setTimeout(camBarPlace,60));setInterval(camBarPlace,2500);}
 /* the row with "Find Job" and the camera buttons always sits just under his name plate, however tall that is (large text, long names, his needs opened) */
-function camBarPlace(){const bar=CAM17.bar;if(!bar)return;let y=0;for(const id of ['card','stats']){const e=document.getElementById(id);if(!e||!e.offsetWidth)continue;const q=e.getBoundingClientRect();if(q.height>4&&q.top<innerHeight*.5)y=Math.max(y,q.bottom);}
- if(!y)return;const t=Math.round(y+10)+'px';if(bar.style.top!==t)bar.style.top=t;}
+function camBarPlace(){const bar=CAM17.bar;if(!bar)return;let y=0,cr=0;for(const id of ['card','stats']){const e=document.getElementById(id);if(!e||!e.offsetWidth)continue;const q=e.getBoundingClientRect();if(q.height>4&&q.top<innerHeight*.5){y=Math.max(y,q.bottom);cr=Math.max(cr,q.right);}}
+ if(!y)return;const t=Math.round(y+10)+'px';if(bar.style.top!==t)bar.style.top=t;CAM17.cb=y;CAM17.cr=cr;CAM17.lo=y+10+(bar.offsetHeight||36);CAM17.rt=bar.offsetLeft+(bar.offsetWidth||130);}
+/* his thought bubble, pinned to the rim of the screen while he is out of sight, keeps off his name plate and the "Find Job" row */
+{const f=updBubble;updBubble=function(){f.apply(this,arguments);try{if(!BUB.mode||!CAM17.cb)return;const b=CAM17.bar,y=parseFloat(thinkEl.style.top);let x=parseFloat(thinkEl.style.left);
+ if(b&&b.style.display!=='none'&&x<CAM17.rt+34&&y<CAM17.lo+60){if(CAM17.rt+34<innerWidth-80){x=CAM17.rt+34;thinkEl.style.left=x+'px';}else{thinkEl.style.top=(CAM17.lo+60)+'px';return;}}     // beside the row, not over his own face when he stands right under it
+ if(x<CAM17.cr+34&&y<CAM17.cb+60)thinkEl.style.top=(CAM17.cb+60)+'px';}catch(e){}};}
 setTimeout(cam17Init,400);setTimeout(cam17Init,2500);
 
 // --- see inside buildings: whatever you point the camera at (or whatever is in the way) turns see-through
@@ -1534,9 +1538,21 @@ function storyGap(){return Rn(1.5,4.5)*36e5;}
 function storyActors(){const s=STORY();for(const th of s.threads){
   if(th.removeTag){const o=SP(th.removeTag);if(o){try{removeObj(o,true);}catch(e){}}th.removeTag=null;}
   for(const a of (th.actors||[])){let o=SP(a.tag);if(!o&&!a.spawned&&!th.end&&!ST.busy){a.spawned=1;ST.busy=true;const at=new THREE.Vector3(a.at[0],0,a.at[1]);spawnObject(Object.assign({},a.spec),at,{silent:true,landed:true,by:'world'}).then(()=>{ST.busy=false;}).catch(()=>{ST.busy=false;});continue;}
-   if(o&&a.stayUntilStage!=null&&th.stage<a.stayUntilStage&&o.person&&!o.held&&!o.air&&Math.hypot(o.g.position.x-a.at[0],o.g.position.z-a.at[1])>6&&o.life)vSetGo(o,a.at[0]+Rn(-1,1),a.at[1]+Rn(-1,1),'keeping to the edge of the valley');}
-  if(th.k==='lost'&&th.d.lostOn){const o=SP(th.d.a);if(o&&o.life&&!lwIn(o)&&!o.held&&!o.air&&Math.hypot(o.g.position.x-th.d.spot[0],o.g.position.z-th.d.spot[1])>5)vSetGo(o,th.d.spot[0],th.d.spot[1],'lost, out past the trees');}}
+   if(o&&a.stayUntilStage!=null&&th.stage<a.stayUntilStage&&o.person&&o.life)lostHold(o,a.at,'keeping to the edge of the valley');}
+  if(th.k==='lost'&&th.d.lostOn){const o=SP(th.d.a);if(o&&o.life&&!lwIn(o))lostHold(o,th.d.spot);}}
  s.threads=s.threads.filter(t=>!(t.end&&!t.removeTag&&NOW()-(t.at||0)>36e5));}
+/* the one the village is out searching for is really out there, and the stranger really keeps to the edge of the valley: bed, work and errands do not pull them back every few steps. They walk out to the place and stay there, until the story brings them in */
+function lostHold(o,sp,lab){let L=o.__lost;if(!L){let x=sp[0],z=sp[1];try{const B=wetBodies();for(const W of [B.pond,B.lake]){if(!W||!(W.r>0))continue;const dx=x-W.x,dz=z-W.z,d=Math.hypot(dx,dz)||1;if(d<W.r+3){x=W.x+dx/d*(W.r+3);z=W.z+dz/d*(W.r+3);}}}catch(e){}L=o.__lost={x,z,n:0,d:1e9};}L.t=T+40;L.lab=lab||'lost, out past the trees';}
+{const f=npcTick;npcTick=function(o,dt){const L=o&&o.__lost,l=L&&o.life;if(!L)return f.apply(this,arguments);
+  if(T>L.t||!l||!o.alive){o.__lost=null;if(l&&l.act==='lost'){l.act=null;l.stage='idle';l.wait=T+Rn(1,3);o.lifeAnim=null;o.target=null;}return f.apply(this,arguments);}
+  if(o.held||o.air||o.downT||o.dying>0||o.talking||o.spec.incarnate||lwIn(o)||l.act==='birth'||o.__bb){if(l.act==='lost')l.until=T+30;return f.apply(this,arguments);}
+  const p=o.g.position,d=Math.hypot(p.x-L.x,p.z-L.z);
+  if(l.act!=='lost'){npcLeave(o);o.seated=false;l.act='lost';l.stage='go';o.target=null;}
+  l.label=L.lab;l.until=T+30;
+  if(l.stage==='go'){if(d<3.5||L.n>3){o.target=null;l.stage='do';}
+   else if(!o.target){if(d>L.d-2)L.n++;else L.n=0;L.d=d;npcGo(o,L.x,L.z);}}     // a way that will not open is not tried for ever: they sit down where they are
+  if(l.stage==='do'){const an=routine().ph==='night'?'lie':'crouch';if(o.lifeAnim!==an)o.lifeAnim=an;}     // by day they sit on the ground there, at night they lie down
+  try{vIconTick(o);}catch(e){}return true;};}
 function storyTick(){if(!running||S.dead||startOpen)return;const s=STORY(),now=NOW(),live=here();
  try{storyActors();}catch(e){softErr('story actors',e);}
  for(const th of s.threads){if(th.end||now<th.at)continue;storyBeat(th,live);th.at=now+storyGap();break;}
@@ -1673,8 +1689,8 @@ function storyStart24(el){const ep=el.g.position,by=Math.hypot(ep.x-CAMP.pos.x,e
  // the children who are about, the nearest first: nobody is called from the other end of the land
  const far=q=>Math.hypot(q.g.position.x-spot.x,q.g.position.z-spot.z),kids=people().filter(q=>isKid(q)&&q.alive&&q.life&&!/^(sleep|birth|birthwait|jail|event)$/.test(q.life.act||'')&&!q.held&&!q.air&&!q.carried&&!q.__pair&&!q.__story&&!q.__ev&&far(q)<30).sort((a,b)=>far(a)-far(b)).slice(0,4);if(!kids.length)return false;
 AGE.story={el,kids,spot,t:T,phase:'go'};
- npcLeave(el);el.__story=1;el.life.act='storytime';el.life.stage='go';el.life.label='telling the children a story';npcGo(el,spot.x,spot.z);
- kids.forEach((k,i)=>{npcLeave(k);k.__story=1;k.life.act='storytime';k.life.stage='go';k.life.label='listening to a story';const a=(i/(kids.length))*Math.PI-Math.PI/2+Math.atan2(CAMP.pos.x-spot.x,CAMP.pos.z-spot.z);k.__sp={x:spot.x+Math.sin(a)*1.4,z:spot.z+Math.cos(a)*1.4};npcGo(k,k.__sp.x,k.__sp.z,true);});return true;}
+ npcLeave(el);el.seated=false;el.__story=1;el.life.act='storytime';el.life.stage='go';el.life.label='telling the children a story';npcGo(el,spot.x,spot.z);
+ kids.forEach((k,i)=>{npcLeave(k);k.seated=false;k.__story=1;k.life.act='storytime';k.life.stage='go';k.life.label='listening to a story';const a=(i/(kids.length))*Math.PI-Math.PI/2+Math.atan2(CAMP.pos.x-spot.x,CAMP.pos.z-spot.z);k.__sp={x:spot.x+Math.sin(a)*1.4,z:spot.z+Math.cos(a)*1.4};npcGo(k,k.__sp.x,k.__sp.z,true);});return true;}
 function storySpot(p,a0){for(let i=0;i<8;i++){const a=a0+i*TAU/8,x=p.x+Math.sin(a)*3,z=p.z+Math.cos(a)*3;let bad=false;try{bad=plcWet(x,z,2)||!!bldAt(x,z,2.4)||solidObstacles().some(c=>Math.hypot(x-c.x,z-c.z)<c.r+1.8);}catch(e){}if(!bad)return {x,z};}return null;}
 function storyEnd24(){const S=AGE.story;if(!S)return;AGE.story=null;for(const o of [S.el,...S.kids]){if(!o)continue;o.__story=0;o.__sp=null;try{npcLeave(o);}catch(e){}if(o.life){o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(1,3);}o.target=null;}}
 function storyTick24(){const S=AGE.story;if(!S)return;const all=[S.el,...S.kids];if(all.some(o=>!o.alive||o.held||o.air||o.carried)||T-S.t>70){storyEnd24();return;}
@@ -3096,7 +3112,7 @@ function ballKick(b,tx,tz,time,lift){const p=b.p;time=Math.max(.35,time);b.v.set
 /* ---------- groups: a handful of people doing one thing together, for a while ---------- */
 const EVK={};
 function evFree(o){return tFree(o)&&o.move!=='none'&&!isBaby(o)&&!o.seated&&!o.__ev&&o.g.visible!==false&&!(o.spec.sickUntil>NOW())&&!(o.dying>0);}
-{const _tf43=tFree;tFree=function(o){return _tf43(o)&&!o.__ev;};}
+{const _tf43=tFree;tFree=function(o){return _tf43(o)&&!o.__ev&&!o.__lost;};}     /* (nor is the one who is missing fetched for a match or a meeting) */
 function evOwn(E,o,label){npcLeave(o);if(o.seated)o.seated=false;const l=o.life;l.act='event';l.stage='do';l.label=label||E.label;l.with=null;l.sub=null;l.haul=null;l.until=T+900;o.target=null;o.run=false;o.__ev=E;if(!E.parts.includes(o))E.parts.push(o);}
 function evRelease(o){if(!o)return;o.__ev=null;try{vlClean(o);propOff(o);}catch(e){}o.lifeAnim=null;o.lifeOnce=false;o.target=null;o.run=false;if(o.life&&o.life.act==='event'){o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(1,3);o.life.until=T;}}
 function evWatch(E,o,x,z,label){npcLeave(o);if(o.seated)o.seated=false;const l=o.life;l.act='watch';l.stage='go';l.label=label||('watching '+E.label);l.ev=E;l.with=null;l.sub=null;l.haul=null;npcGo(o,x,z);const p=o.g.position;l.until=T+10+Math.hypot(x-p.x,z-p.z)/Math.max(.5,strollV(o))*1.7;E.spect.push(o);}
@@ -4050,7 +4066,9 @@ setInterval(()=>{try{pwAdopt();}catch(e){}},1500);
 /* the hand menu: its button always shows whether the menu is open, and a tap anywhere else puts the menu away */
 (function(){const sync=()=>{try{const t=document.getElementById('pwTog');if(t&&t.firstChild){const want=document.body.classList.contains('pwOpen')?'✕':'✋';if(t.firstChild.textContent!==want)t.firstChild.textContent=want;}}catch(e){}};
  try{new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(e){}setInterval(sync,1200);
- addEventListener('pointerdown',e=>{try{if(!document.body.classList.contains('pwOpen'))return;const t=e.target;if(t&&t.closest&&(t.closest('#pwPanel')||t.closest('#pwTog')))return;document.body.classList.remove('pwOpen');PWG.back=0;sync();}catch(_){}} ,true);})();
+ addEventListener('pointerdown',e=>{try{if(!document.body.classList.contains('pwOpen'))return;const t=e.target;if(t&&t.closest&&(t.closest('#pwPanel')||t.closest('#pwTog')))return;document.body.classList.remove('pwOpen');PWG.back=0;sync();}catch(_){}} ,true);
+ /* a button of the menu that opens something puts the menu away, so that it is not left drawn behind it (the time and the weather keep it; lightning and wrath put it away themselves and bring it back) */
+ addEventListener('click',e=>{try{if(!document.body.classList.contains('pwOpen'))return;const t=e.target,b=t&&t.closest&&t.closest('#pwPanel button');if(!b||/^(pTime|pRain|pBolt|pWrath)$/.test(b.id))return;document.body.classList.remove('pwOpen');sync();}catch(_){}} ,true);})();
 {const _te44=tapEvidence;tapEvidence=function(x,y){if(_te44(x,y))return true;try{if(BLD.list.length&&!hitObj(x,y)&&!(INC.on&&INC.o)){const B=bldHit(x,y);if(B){bldCard(B);return true;}}}catch(e){}return false;};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{bldDecide,bldStart,bldAsk,bldBless,bldTear,bldFinish,bldMoveIn,bldResidents,bldHoused,bldCtx,bldChoose,bldGoBuild,bldGoUse,bldInit,bldSecond,bldFrame,bldInfo,bldCard,bldSheet,bldHit,bldLine,bldEventField,pwAdopt,BGO,BLD_KINDS,bldName,bldEvict,npcDoor:o=>npcDoor(o),SCENCOL,vlOpen:(x,z,r)=>vlOpen(x,z,r),bldHand,HOMES,routine,campState,npcNeeds,W});}catch(e){}},0);
 
@@ -4565,10 +4583,11 @@ function fcSeg(p,ax,az,bx,bz,m,pv){const ex=bx-ax,ez=bz-az,L2=ex*ex+ez*ez||1e-6;
  let t=((p.x-ax)*ex+(p.z-az)*ez)/L2;t=t<0?0:t>1?1:t;const cx=ax+ex*t,cz=az+ez*t;let nx=p.x-cx,nz=p.z-cz;const d=Math.hypot(nx,nz);if(d>=m)return false;
  if(d<1e-4){nx=-ez;nz=ex;const l=Math.hypot(nx,nz)||1;p.x=cx+nx/l*m;p.z=cz+nz/l*m;return true;}const k=m/d;p.x=cx+nx*k;p.z=cz+nz*k;return true;}
 function fcPlay(B){if(B.__fc)return B.__fc;const hw=B.hw,hd=B.hd,S=[[-hw,-hd,hw,-hd],[-hw,-hd,-hw,hd],[hw,-hd,hw,hd],[-hw,hd,-1,hd],[1,hd,hw,hd]];B.__fc=S.map(s=>{const a=bldWorld(B,s[0],s[1]),b=bldWorld(B,s[2],s[3]);return [a.x,a.z,b.x,b.z];});return B.__fc;}
-function fcThin(o){if(o._fcT!=null&&RT<o._fcT)return o._fc;o._fcT=RT+12;o._fc=null;try{if(!o.g||o.person||(o.move&&o.move!=='none')||o.spec.holdable||o.spec.edible)return null;
+function fcThin(o){if(o._fcT!=null&&RT<o._fcT)return o._fcS;o._fcT=RT+12;o._fcS=null;     // (its own field: "_fc" is the crowd code's mark in 04-world.js, and sharing it froze every animal that stood beside a chest)
+ try{if(!o.g||o.person||(o.move&&o.move!=='none')||o.spec.holdable||o.spec.edible)return null;
   const g=o.g,ry=g.rotation.y;g.rotation.y=0;g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);g.rotation.y=ry;g.updateMatrixWorld(true);
   const sx=b.max.x-b.min.x,sz=b.max.z-b.min.z,sy=b.max.y-b.min.y;if(!(isFinite(sx)&&isFinite(sz)&&isFinite(sy)))return null;const L=Math.max(sx,sz),Wd=Math.min(sx,sz);if(sy<.45||L<1.3||Wd>.8||L/Math.max(Wd,.05)<2.8)return null;
-  const cx=(b.min.x+b.max.x)/2-g.position.x,cz=(b.min.z+b.max.z)/2-g.position.z,h=L/2,along=sx>=sz;o._fc={cx,cz,ax:along?h:0,az:along?0:h,w:Wd/2};}catch(e){o._fc=null;}return o._fc;}
+  const cx=(b.min.x+b.max.x)/2-g.position.x,cz=(b.min.z+b.max.z)/2-g.position.z,h=L/2,along=sx>=sz;o._fcS={cx,cz,ax:along?h:0,az:along?0:h,w:Wd/2};}catch(e){o._fcS=null;}return o._fcS;}
 function fcApply(o,p,rad){if(!fcMover(o)){o._fcP=null;return;}const m=Math.min(.3,rad||.25)+.1;let hit=false;const pv=o._fcP&&Math.hypot(o._fcP.x-p.x,o._fcP.z-p.z)<1.5?o._fcP:null;
  // the ring of fence round a home that has one; the gap faces the way the home faces
  for(const h of HOMES.values()){if((h.lvl||0)<2)continue;const dx=p.x-h.pos.x,dz=p.z-h.pos.z;if(Math.abs(dx)>4||Math.abs(dz)>4)continue;const d=Math.hypot(dx,dz);if(d<1e-3)continue;
@@ -4578,7 +4597,7 @@ function fcApply(o,p,rad){if(!fcMover(o)){o._fcP=null;return;}const m=Math.min(.
  // the playground fence
  if(BLD.list.length)for(const B of BLD.list){if(B.k!=='play'||B.stage<2)continue;if(Math.abs(B.x-p.x)>B.R+1.5||Math.abs(B.z-p.z)>B.R+1.5)continue;for(const s of fcPlay(B))if(fcSeg(p,s[0],s[1],s[2],s[3],m,pv))hit=true;}
  // anything long, thin and standing that was made or set down: a fence, a wall, a hedge
- for(const c of solidObstacles()){const q=c.o;if(!q||q===o||c.r<.5)continue;if(Math.abs(c.x-p.x)>c.r+2.5||Math.abs(c.z-p.z)>c.r+2.5)continue;const f=fcThin(q);if(!f)continue;const g=q.g,cs=Math.cos(g.rotation.y),sn=Math.sin(g.rotation.y);
+ for(const c of solidObstacles()){const q=c.o;if(!q||q===o||c.r<.5)continue;if(Math.abs(c.x-p.x)>c.r+2.5||Math.abs(c.z-p.z)>c.r+2.5)continue;const f=fcThin(q);if(!f||!(f.w>=0))continue;const g=q.g,cs=Math.cos(g.rotation.y),sn=Math.sin(g.rotation.y);
   const wx=g.position.x+f.cx*cs+f.cz*sn,wz=g.position.z-f.cx*sn+f.cz*cs,ex=f.ax*cs+f.az*sn,ez=-f.ax*sn+f.az*cs;if(fcSeg(p,wx-ex,wz-ez,wx+ex,wz+ez,m+f.w,pv))hit=true;}
  if(hit){FC.n++;o._fcHit=T;}o._fcP=o._fcP||{x:0,z:0};o._fcP.x=p.x;o._fcP.z=p.z;}
 
@@ -4787,7 +4806,8 @@ function famAssign(o,depth){const s=o.spec;if(s.fam!=null)return s.fam;if(!famOk
 function famTick(){let n=0;for(const o of people())if(o.spec.fam==null){famAssign(o);n++;}if(n)saveSoon();}
 function famFull(o){const s=o.spec;return (s.name||'Someone')+(s.fam?' '+s.fam:'');}
 /* a baby is sometimes named for someone who lies in the cemetery */
-function famBabyName(a,b,girl){try{if(Math.random()>.3)return null;const used=namesInUse();const gs=graves().filter(g=>g&&g.name&&g.spec&&/^[A-Za-z]{3,12}$/.test(g.name)&&!used.has(g.name.toLowerCase())&&((g.spec.gender==='female')===!!girl));if(!gs.length)return null;
+function famBabyName(a,b,girl){try{if(Math.random()>.3)return null;const used=namesInUse();for(const o of people())for(const n of famParents(o))used.add(String(n).toLowerCase());     // not the name of somebody's dead mother or father: their children would find the baby under it
+  const gs=graves().filter(g=>g&&g.name&&g.spec&&/^[A-Za-z]{3,12}$/.test(g.name)&&!used.has(g.name.toLowerCase())&&((g.spec.gender==='female')===!!girl));if(!gs.length)return null;
   const sc=g=>Math.max((a.spec.bonds||{})[g.name]||0,(b.spec.bonds||{})[g.name]||0)+((g.spec.fam&&(g.spec.fam===a.spec.fam||g.spec.fam===b.spec.fam))?40:0)+Math.random()*10;gs.sort((x,y)=>sc(y)-sc(x));FAM.after={name:gs[0].name,t:NOW()};return gs[0].name;}catch(e){return null;}}
 {const _so50=spawnObject;spawnObject=async function(spec,pos,opts){let after=null;try{if(spec&&spec.category==='person'&&spec.age_stage==='baby'&&FAM.after&&FAM.after.name===spec.name&&NOW()-FAM.after.t<8000&&!(WORLDOK&&WORLDOK.loading)){after=spec.name;spec.after=after;FAM.after=null;}}catch(e){}
   const o=await _so50.apply(this,arguments);try{if(o&&o.person&&!(WORLDOK&&WORLDOK.loading)&&o.spec.fam==null)famAssign(o);if(o&&after)addNews('🕯️','The baby was named '+after+', after the '+after+' who lies in the cemetery.');}catch(e){}return o;};}
@@ -5183,7 +5203,7 @@ const ambHe=o=>o.spec.gender==='female'?'she':o.spec.gender==='male'?'he':'they'
 const ambCap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function ambWho(n){if(!n)return null;for(const q of people())if(q.spec.name===n)return q;return null;}
 function ambGrown(o){const s=o.spec;return !!(o.person&&s&&!s.visitor&&!s.incarnate&&!s.storyTag&&s.role!=='baby'&&s.role!=='child'&&!/child|baby|teen/.test(s.age_stage||''));}
-function ambCan(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&!s.visitor&&!s.incarnate&&!s.storyTag&&s.role!=='baby'&&s.age_stage!=='baby');}
+function ambCan(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&o.move!=='swim'&&s&&s.name&&!s.visitor&&!s.incarnate&&!s.storyTag&&s.role!=='baby'&&s.age_stage!=='baby');}
 function ambMut(a,b){return (bondOf(a,b)+bondOf(b,a))/2;}
 function ambNature(o){return (String(o.spec.personality||'')+' '+String(o.spec.temperament||'')).toLowerCase();}
 function ambFriends(o){let n=0,best=-99;for(const q of people()){if(q===o||!ambCan(q)||q.spec.name===o.spec.partner)continue;const m=ambMut(o,q);if(m>=30)n++;else if(m>best)best=m;}return [n,best];}
@@ -5217,7 +5237,7 @@ const AMBK={
  remember:{i:'🕯️',ok:o=>{if(!ambGrown(o))return 0;return ambLoved(o)?2+(isElder(o)?2:0):0;},init:o=>{const g=ambLoved(o);return g?{w:g.name,n:0}:null;},want:(o,a)=>'to keep '+a.w+'\'s memory',
   prog:(o,a)=>clamp((a.n||0)/4,0,1),won:(o,a)=>(a.n||0)>=4,lost:(o,a)=>graves().some(g=>g.name===a.w)?null:'The grave is gone.',plan:(o,a,act)=>Math.random()<.3?'wander':null,grave:(o,a)=>graves().find(g=>g.name===a.w&&g.x!=null),why:(o,a)=>'to visit '+a.w+'\'s grave',
   say:['I still talk to them, you know.','I\'ll bring flowers again tomorrow.','Somebody has to remember.'],win:(o,a)=>`${o.spec.name} has kept ${a.w}'s memory, visit after visit. ${ambCap(ambHe(o))} is at peace with it now.`,cheer:['Rest now. I\'ve said everything.','I think they\'d be glad.']}};
-function ambLoveCand(o){let best=null,bv=4;for(const q of people()){if(q===o||!ambGrown(q)||q.spec.partner||q.spec.gender===o.spec.gender||!q.spec.gender||!o.spec.gender)continue;try{if(typeof famParents==='function'&&o.spec.fam&&q.spec.fam&&o.spec.fam===q.spec.fam)continue;}catch(e){}const m=ambMut(o,q);if(m>bv){bv=m;best=q;}}return best;}
+function ambLoveCand(o){let best=null,bv=4;for(const q of people()){if(q===o||!ambGrown(q)||q.spec.partner||q.spec.gender===o.spec.gender||!q.spec.gender||!o.spec.gender)continue;try{if(typeof famParents==='function'&&o.spec.fam&&q.spec.fam&&o.spec.fam===q.spec.fam)continue;if(!wdCan(o)||!wdCan(q)||wdKin(o,q)||Math.abs((ageOf(o)||30)-(ageOf(q)||30))>16)continue;}catch(e){}const m=ambMut(o,q);if(m>bv){bv=m;best=q;}}return best;}
 function ambWant(o){const a=o.spec.amb,K=a&&AMBK[a.k];if(!K)return '';try{return K.want(o,a);}catch(e){return '';}}
 function ambProg(o){const a=o.spec.amb,K=a&&AMBK[a.k];if(!K)return 0;try{return K.prog(o,a);}catch(e){return 0;}}
 function ambPick(o){const s=o.spec,last=s.ambD&&s.ambD.length?s.ambD[s.ambD.length-1][0]:null;const w=[];for(const k in AMBK){if(k===last)continue;let x=0;try{x=AMBK[k].ok(o)||0;}catch(e){}if(x>0)w.push([k,x]);}if(!w.length)return null;
@@ -5225,6 +5245,7 @@ function ambPick(o){const s=o.spec,last=s.ambD&&s.ambD.length?s.ambD[s.ambD.leng
 function ambEnd(o,how){const s=o.spec,a=s.amb;if(!a)return;s.ambD=[[a.k,how==='won'?1:0,Math.round(NOW()/6e4),(a.k==='master'?ambRoleName(o):a.w)||0]];s.amb=null;s.ambR=NOW()+AMBS.rest*(how==='won'?1:.6)*(.7+Math.random()*.6);saveSoon();}
 function ambCrowd(o,cheer){try{const p=o.g.position;for(const q of people()){if(q===o||!q.life||q.held||q.air||q.life.act==='sleep'||q.seated)continue;if(Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<8&&(bondOf(q,o)>5||Math.random()<.3)){q._yawT=Math.atan2(p.x-q.g.position.x,p.z-q.g.position.z);lpSet(q,cheer?(Math.random()<.5?'cheer':'clap'):'bow');q.__lpEnd=T+3.2+Rn(0,.8);}}if(cheer)sfxAt('clap',.5,p.clone());}catch(e){}}
 function ambWin(o){const a=o.spec.amb,K=AMBK[a.k];let txt='';try{txt=K.win(o,a);}catch(e){}const want=ambWant(o);
+ if(a.k==='child')try{const q=f57Partner(o);if(q&&q.spec.amb&&q.spec.amb.k==='child'){AMBS.log.push(['won',q.spec.name,'child']);ambEnd(q,'won');}}catch(e){}     // one child, one line: the other parent's wish ends with it, quietly
  if(a.k==='master')o.spec.title='Master '+ambRoleName(o);if(a.k==='remember'){try{const g=K.grave(o,a);if(g&&typeof fnAddFlower==='function')fnAddFlower(g);}catch(e){}}
  try{o.spec.faith=clamp(villagerFaith(o)+(a.k==='sky'||a.k==='heard'?14:5),-100,100);}catch(e){}
  addNews(K.i,txt);addEvent(txt);AMBS.log.push(['won',o.spec.name,a.k]);ambEnd(o,'won');
@@ -5266,22 +5287,23 @@ function ambTick(dt){if(!running||S.dead)return;const ps=people();for(const o of
  for(let n=0;n<4;n++){const o=ps[(AMBS.i++)%ps.length];if(!ambCan(o)||o.held||o.air)continue;const s=o.spec;
   if(!s.amb){if(s.ambR&&NOW()<s.ambR)continue;if(s.ambR==null&&!s.ambD){/* first time: straight away */}const a=ambPick(o);if(a){s.amb=a;saveSoon();}else s.ambR=NOW()+6*36e5;continue;}
   const a=s.amb,K=AMBK[a.k];if(!K){s.amb=null;continue;}
-  try{if(a.k==='love'&&!s.partner){const q=ambWho(a.w);if(q&&!q.spec.partner&&ambGrown(q)&&ambMut(o,q)>=62&&here()){s.partner=q.spec.name;q.spec.partner=s.name;s.together=q.spec.together=NOW();}}     // it happens in front of you, not only while you are away
+  try{if(a.k==='love'&&!s.partner){const q=ambWho(a.w);if(q&&!q.spec.partner&&ambGrown(q)&&wdCan(o)&&wdCan(q)&&!wdKin(o,q)&&ambMut(o,q)>=62&&here()){s.partner=q.spec.name;q.spec.partner=s.name;s.together=q.spec.together=NOW();}}     // it happens in front of you, not only while you are away
    if(a.k==='remember'&&o.life&&o.life.ambG){const g=K.grave(o,a);if(g&&Math.hypot(o.g.position.x-g.x,o.g.position.z-g.z)<1.9){o.life.ambG=0;a.n=(a.n||0)+1;o.target=null;o._yawT=Math.atan2(g.x-o.g.position.x,g.z-o.g.position.z);o.lifeAnim='idle';o.life.until=T+14;g.vis=(g.vis||0)+1;saveSoon();}}
-   if(a.k==='master'&&s.role==='villager'){delete s.amb;continue;}if(K.won(o,a)){ambWin(o);continue;}const why=K.lost(o,a);if(why){ambLose(o,why);continue;}}catch(e){softErr('ambition',e);}}}
+   if(a.k==='master'&&s.role==='villager'){delete s.amb;continue;}if(a.k==='love'){const q=ambWho(a.w);if(q&&(wdKin(o,q)||wdJobs(q)||wdJobs(o))){s.amb=null;s.ambR=NOW()+6*36e5;saveSoon();continue;}}     /* a heart set on family, or on one of Job's own: it passes */
+   if(K.won(o,a)){ambWin(o);continue;}const why=K.lost(o,a);if(why){ambLose(o,why);continue;}}catch(e){softErr('ambition',e);}}}
 {const _uw55=updWorld;updWorld=function(dt){_uw55(dt);try{ambTick(dt);}catch(e){softErr('ambition',e);}};}
 /* while you are away they keep at it */
 {const _aw55=villageAway;villageAway=async function(h){const out=await _aw55.apply(this,arguments);try{if(h>=.5)for(const o of people()){const a=o.spec.amb;if(!a)continue;if(a.k==='master')a.n=Math.min(30,(a.n||0)+Math.round(h*.45*(.6+Math.random()*.8)));if(a.k==='remember')a.n=Math.min(4,(a.n||0)+(Math.random()<Math.min(.9,h/30)?1:0));}}catch(e){}return out;};}
 /* showing it: the village book, the card over a villager you tap, and what Job knows */
 (function(){const st=document.createElement('style');st.textContent=`.ambL{font-size:12.5px;font-weight:700;color:#5a4a2a;margin:3px 0 1px;line-height:1.3}.ambL .ambB{display:block;height:5px;border-radius:4px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:3px;max-width:190px}.ambL .ambB s{display:block;height:100%;background:linear-gradient(90deg,#e2a63c,#f0c264);border-radius:4px}.ambD{font-size:11.5px;color:#7a7f88;font-weight:700}
-#ambChip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 152px);transform:translateX(-50%) translateY(-8px);z-index:21;max-width:min(88vw,360px);padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.95);box-shadow:0 6px 22px rgba(20,40,70,.22);font:700 12.5px/1.35 Nunito,system-ui;color:#33414f;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}#ambChip.show{opacity:1;transform:translateX(-50%)}#ambChip.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 86px)}#ambChip b{display:block;font-size:13.5px;color:#1c2b3a}#ambChip .ambB{display:block;height:5px;border-radius:4px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:5px}#ambChip .ambB s{display:block;height:100%;background:linear-gradient(90deg,#e2a63c,#f0c264)}`;document.head.appendChild(st);})();
+#ambChip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 152px);transform:translateX(-50%) translateY(-8px);z-index:21;max-width:min(88vw,360px);padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.95);box-shadow:0 6px 22px rgba(20,40,70,.22);font:700 12.5px/1.35 Nunito,system-ui;color:#33414f;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}#ambChip.show{opacity:1;transform:translateX(-50%)}#ambChip.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 86px)}body.tkOn #ambChip.low{left:auto;right:10px;transform:none;max-width:min(360px,calc(100vw - 350px))}#ambChip b{display:block;font-size:13.5px;color:#1c2b3a}#ambChip .ambB{display:block;height:5px;border-radius:4px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:5px}#ambChip .ambB s{display:block;height:100%;background:linear-gradient(90deg,#e2a63c,#f0c264)}`;document.head.appendChild(st);})();
 function ambLine(o){const s=o.spec,a=s.amb,K=a&&AMBK[a.k];let h='';if(K){const p=Math.round(ambProg(o)*100);h+=`<div class="ambL">${K.i} Wants ${esc(ambWant(o))}<span class="ambB"><s style="width:${p}%"></s></span></div>`;}
  const d=s.ambD&&s.ambD.length?s.ambD[s.ambD.length-1]:null;if(d&&AMBK[d[0]]){let w='';try{w=AMBK[d[0]].want(o,{k:d[0],w:d[3]||''});}catch(e){}if(w)h+=`<div class="ambD">${d[1]?'✨ Got '+ambHis(o)+' wish: ':'🥀 Wanted, and lost: '}${esc(w)}</div>`;}return h;}
 function ambNow(o){const lab=(o.life&&o.life.label)||'around',w=ambWhy(o);return w?lab+' · '+w:lab;}
 {const _ti55=tiesOf;tiesOf=function(o){const r=_ti55.apply(this,arguments);try{const h=ambLine(o);if(h)r.unshift(h);}catch(e){}return r;};}
 {const _rv55=renderVillage;renderVillage=function(){const r=_rv55.apply(this,arguments);try{for(const b of document.querySelectorAll('#vbook .vbCard [data-vact="talk"]')){const o=OBJ.list.find(q=>String(q.id)===b.dataset.id);const c=b.closest('.vbCard'),n=c&&c.querySelector('.vbNow');if(o&&n&&!n.dataset.amb){n.dataset.amb=1;const w=ambWhy(o);if(w)n.textContent+=' · '+w;if(o.spec.title){const nm=c.querySelector('.vbName');if(nm&&!nm.querySelector('.ambT'))nm.insertAdjacentHTML('beforeend',' <span class="dim ambT">· '+esc(o.spec.title)+'</span>');}}}}catch(e){}return r;};}
 function ambChip(o){let el=AMBS.el;if(!el){el=AMBS.el=document.createElement('div');el.id='ambChip';document.body.appendChild(el);}if(!o||!o.person||!o.spec){el.classList.remove('show');return;}
- const s=o.spec,a=s.amb,K=a&&AMBK[a.k];let h=`<b>${esc(typeof famFull==='function'?famFull(o):s.name)}${s.title?' · '+esc(s.title):''}</b>${esc(ambCap(ambNow(o)))}`;if(K)h+=`<br>${K.i} Wants ${esc(ambWant(o))}<span class="ambB"><s style="width:${Math.round(ambProg(o)*100)}%"></s></span>`;el.innerHTML=h;let low=false;try{const c=o.g.position.clone().project(camera);low=(-c.y*.5+.5)*innerHeight<innerHeight*.52;}catch(e){}el.classList.toggle('low',low);el.classList.add('show');}   // the menu fans out above the villager: the card keeps to the other half of the screen
+ const s=o.spec,a=s.amb,K=a&&AMBK[a.k];let h=`<b>${esc(typeof famFull==='function'?famFull(o):s.name)}${s.title?' · '+esc(s.title):''}</b>${esc(ambCap(ambNow(o)))}`;if(K)h+=`<br>${K.i} Wants ${esc(ambWant(o))}<span class="ambB"><s style="width:${Math.round(ambProg(o)*100)}%"></s></span>`;el.innerHTML=h;let low=false;try{const c=o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.6)*.6,0)).project(camera);low=(-c.y*.5+.5)*innerHeight<400;}catch(e){}el.classList.toggle('low',low);el.classList.add('show');}   // the menu fans out above the villager: the card keeps to the other half of the screen
 {const _om55=openObjMenu;openObjMenu=function(o){const r=_om55.apply(this,arguments);try{ambChip(o&&o.person&&ambCan(o)?o:null);}catch(e){}return r;};}
 {const _cm55=closeMenu;closeMenu=function(){try{if(AMBS.el)AMBS.el.classList.remove('show');}catch(e){}return _cm55.apply(this,arguments);};}
 {const _sp55=soulPrompt;soulPrompt=function(){let s=_sp55.apply(this,arguments);try{const L=[];const near=people().filter(o=>o.spec.amb&&AMBK[o.spec.amb.k]).map(o=>[o,Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)]).sort((a,b)=>a[1]-b[1]).slice(0,6);for(const [o] of near)L.push(o.spec.name+' wants '+ambWant(o)+' ('+Math.round(ambProg(o)*100)+'% there)');if(L.length)s+='\nWhat people here want most: '+L.join('; ')+'.';}catch(e){}return s;};}
@@ -5388,7 +5410,7 @@ const LWK={theft:{n:'theft',sev:1,pub:'the theft'},house:{n:'theft',sev:1,pub:'t
  threat:{n:'threats',sev:2,pub:'the threats'},assault:{n:'a beating',sev:3,pub:'the beating'},arson:{n:'arson',sev:4,pub:'the fire'},murder:{n:'murder',sev:5,pub:'the murder'}};
 function lwWhat(c){const v=c.v;switch(c.k){case 'house':return v?'theft from '+v+'\'s home':'theft';case 'con':return v?'cheating '+v:'cheating a neighbour';case 'slander':return v?'spreading lies about '+v:'spreading lies';case 'threat':return v?'threatening '+v:'threats';case 'assault':return v?'beating '+v:'a beating';case 'murder':return v?'the murder of '+v:'murder';}return (LWK[c.k]||{n:'something'}).n;}
 function lwMem(){const m=mem.law=mem.law||{v:1,n:1,cases:[],one:null};if(!Array.isArray(m.cases))m.cases=[];if(!m.n)m.n=1;return m;}
-function lwAdult(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0));}
+function lwAdult(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&o.move!=='swim'&&s&&s.name&&s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0));}
 function lwRoll(name,k){let h=hashStr(String(name)+'|law'+k);h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
 function lwKindOf(name){const u=lwRoll(name,583);return u<.42?'thief':u<.67?'schemer':u<.9?'brute':'killer';}
 /* the hidden nature: 'thief' | 'schemer' | 'brute' | 'killer' | null. It comes from the name alone until something changes it (reform), so nothing is saved for the innocent. */
@@ -5493,7 +5515,7 @@ function lwSpot(o){const I=lwIn(o),B=lwJail(),P=lwPrisoners(),i=Math.max(0,P.ind
 function lwLabel(o,sp){const I=lwIn(o),K=LWK[I.w]||{n:'something'},jail=!!lwJail();if(I.k==='held')return jail?'in the cells, waiting to be tried':'tied to the post by the fire, waiting to be tried';if(I.k==='stocks')return 'in the stocks for '+K.n;
  if(I.k==='death')return jail?'in the cells, condemned':'under guard, condemned';if(sp&&sp.k==='rock')return 'breaking stone under guard';return jail?'in the cells for '+K.n:'tied to the post for '+K.n;}
 function lwHold(o){const I=lwIn(o);if(!I||!o.life)return;const l=o.life,sp=lwSpot(o),d=lwDist(o,sp.x,sp.z);l.act='jail';l.with=null;l.amb=null;o._why=null;l.label=lwLabel(o,sp);
- if(d>1.1&&l.jd!=null&&d>l.jd-.4&&(l.jn=(l.jn||0)+1)>=3){o.g.position.x=sp.x;o.g.position.z=sp.z;try{o.g.position.y=gY(sp.x,sp.z);}catch(e){}l.jn=0;l.jd=null;}else if(d>1.1){l.jd=d;l.stage='go';const lab=l.label;vSetGo(o,sp.x,sp.z,I.k==='held'&&!I.seen?'being taken away':'being walked back');l.until=T+90;l.jl=lab;o.run=false;return;}
+ if(d>1.1&&l.jd!=null&&d>l.jd-.4&&(l.jn=(l.jn||0)+1)>=3){o.g.position.x=sp.x;o.g.position.z=sp.z;try{o.g.position.y=gY(sp.x,sp.z);}catch(e){}l.jn=0;l.jd=null;}else if(d>1.1){l.jd=d;l.stage='go';o.seated=false;const lab=l.label;vSetGo(o,sp.x,sp.z,I.k==='held'&&!I.seen?'being taken away':'being walked back');l.until=T+90;l.jl=lab;o.run=false;return;}
  I.seen=1;l.jn=0;l.jd=null;l.stage='do';o.target=null;o.g.position.x=sp.x;o.g.position.z=sp.z;try{o.g.position.y=gY(sp.x,sp.z);}catch(e){}evFace(o,sp.fx,sp.fz);l.until=T+Rn(18,30);const night=routine().ph==='night';o.lpose=null;
  try{propOff(o);}catch(e){}if(sp.k==='stocks'){o.lifeAnim='idle';lpSet(o,'stocks');}else if(sp.k==='rock'){o.lifeAnim='idle';lpSet(o,'hammer');try{vlProp(o,'hammer');}catch(e){}}else if(night){o.lifeAnim=va(o,'lie')||'idle';}else if(sp.k==='post'){o.lifeAnim='idle';lpSet(o,'bound');}else{o.lifeAnim=Math.random()<.45?(va(o,'crouch')||'idle'):pick(['idle',va(o,'fold')||'idle']);}}
 function lwArrest(c,o,by,quiet){if(!o||!o.alive||lwIn(o))return false;const L=lwL(o);L.in={k:'held',c:c.id,w:c.k,t:NOW(),u:0};c.st='held';c.sus=lwNm(o);c.pt=NOW();const K=LWK[c.k];
@@ -5728,7 +5750,7 @@ function plMem(){const m=mem.pol=mem.pol||{v:1,n:0,head:null,since:0,next:0,pl:{
 function plNm(o){return (o&&o.spec&&o.spec.name)||'someone';}
 /* what the one in office is called: a Reeve in a camp, a President once the village has a capitol */
 function plT(){try{return bldOne('capitol')?'President':'Reeve';}catch(e){return 'Reeve';}}
-function plVoter(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0)&&!(s.law&&s.law.in));}
+function plVoter(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&o.move!=='swim'&&s&&s.name&&s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0)&&!(s.law&&s.law.in));}
 function plVoters(){return people().filter(plVoter);}
 function plWho(n){return n?people().find(o=>o.spec.name===n)||null:null;}
 function plJobName(){try{return heirName();}catch(e){return 'Job';}}
@@ -6649,7 +6671,7 @@ function carryAt(px,py){setNDC(px,py);const d=ray.ray.direction,o=ray.ray.origin
  if((sky||Math.hypot(x,z)>WR-1.2)&&d.y>-.16){const now=performance.now();let gh;if(CARRY.mc&&now-CARRY.mc.t<80&&Math.abs(CARRY.mc.px-px)<6&&Math.abs(CARRY.mc.py-py)<6)gh=CARRY.mc.h;else{gh=ray.intersectObject(ground,false)[0]||null;CARRY.mc={t:now,px,py,h:gh};}
   if(gh&&Math.hypot(gh.point.x,gh.point.z)>WR+6&&mountainAt(gh.point.x,gh.point.z)){R.x=gh.point.x;R.z=gh.point.z;R.y=gh.point.y;R.mtn=true;return R;}}
  if(sky){R.sky=true;return R;}
- const hx=x-o.x,hz=z-o.z,hd=Math.hypot(hx,hz),MAXD=58;if(hd>MAXD){x=o.x+hx/hd*MAXD;z=o.z+hz/hd*MAXD;R.far=true;}
+ const hx=x-o.x,hz=z-o.z,hd=Math.hypot(hx,hz),MAXD=Math.max(58,controls.r*1.6);if(hd>MAXD){x=o.x+hx/hd*MAXD;z=o.z+hz/hd*MAXD;R.far=true;}     // "far" is measured against how far out the eye is: seen from high above, the whole village is within reach
  const q9={x,z};bchHold(q9,WR-1.2);x=q9.x;z=q9.z;
  R.x=x;R.z=z;R.y=gY(x,z);return R;}
 function carryBegin(kind){CARRY.near={x:KS.grab.x,z:KS.grab.z,t:performance.now()};CARRY.start={x:KS.grab.x,z:KS.grab.z,t:performance.now(),px:null,py:null};if(kind!=='job')CARRY.near=null;CARRY.on=true;CARRY.kind=kind;CARRY.init=true;CARRY.travel=0;CARRY.hasGoal=false;CARRY.far=false;CARRY.panX=CARRY.panY=0;CARRY.dropAt=0;

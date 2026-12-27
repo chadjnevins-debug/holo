@@ -34,7 +34,7 @@ function hlCare(){const now=RT;if(HL.cr&&now<HL.cr.t)return HL.cr.v;const v=!!bl
 function hlWinter(){try{return String(SEAS.cur||seasonInfo().name)==='winter';}catch(e){return false;}}
 
 /* ---------- what it means for how they stand, walk and work ---------- */
-function hlSync(o){const s=o.spec,d=s.dis,c=s.cond;let h=null;if((d||c&&c.s>1)&&!isBaby(o)){const a=k=>!!(d&&d[k]);h={chair:a('chair'),cane:a('cane')&&!a('chair'),blind:a('blind'),lowv:a('lowv')&&!a('blind'),deaf:a('deaf'),hoh:a('hoh'),tremor:a('tremor'),memory:a('memory'),weak:!!(c&&c.s>1&&c.k!=='joints')};}
+function hlSync(o){const s=o.spec,d=s.dis,c=s.cond;let h=null;if((d||c&&c.s>1)&&!isBaby(o)){const a=k=>!!(d&&d[k]);h={chair:a('chair'),cane:a('cane')&&!a('chair'),blind:a('blind'),lowv:a('lowv')&&!a('blind'),deaf:a('deaf'),hoh:a('hoh'),tremor:a('tremor'),memory:a('memory'),weak:!!(c&&c.s>1&&c.k!=='joints')};if(o.move==='swim'){h.chair=false;h.cane=false;}}     /* nobody wheels a chair or leans on a stick in the water */
  o.__hl=h;hlSpeed(o);if(o.__hlG&&!(h&&(h.lowv||h.blind)))hlGlass(o,0);if(o.__hlS&&!(h&&(h.cane||h.blind)))o.__hlS=null;if(!(h&&h.chair))hlPack(o,true);o.__hlN=d?Object.keys(d).length:0;}
 /* a pack on the back does not go with a chair that has one */
 function hlPack(o,on){if(o.spec.acc==='pack'&&o._acc)for(const g of o._acc)if(g&&g.visible!==on)g.visible=on;}
@@ -44,7 +44,7 @@ function hlSpeed(o){if(!o.speed)return;const h=o.__hl,f=h?(h.chair?.92/(o.__ageE
 {const f=npcGo;npcGo=function(o,x,z,run){const h=run&&o&&o.__hl;if(h&&(h.chair||h.cane||h.blind))run=false;return f.call(this,o,x,z,run);};}
 const HL_NO={chair:/^(woodcutter|builder|fisher|guard|smith|forager|gardener|worker|firefighter|athlete|coach|courier|jailer|vet)$/,blind:/^(woodcutter|builder|fisher|guard|smith|forager|gardener|worker|firefighter|athlete|coach|courier|jailer|vet|doctor|nurse|engineer|cook|baker|photographer|painter|tailor|programmer|projectionist)$/,cane:/^(woodcutter|builder|guard|forager|worker|firefighter|athlete|smith|courier)$/};
 const HL_YES={chair:['teacher','author','librarian','shopkeeper','programmer','tailor','merchant'],blind:['musician','author','teacher'],cane:['teacher','librarian','shopkeeper','tailor','merchant']};
-function hlFits(o,r){const h=o&&o.__hl;return !h||!r||!(h.chair&&HL_NO.chair.test(r)||h.blind&&HL_NO.blind.test(r)||h.cane&&HL_NO.cane.test(r));}
+function hlFits(o,r){const h=o&&o.__hl;if(r&&o&&o.person&&o.move==='swim')return false;return !h||!r||!(h.chair&&HL_NO.chair.test(r)||h.blind&&HL_NO.blind.test(r)||h.cane&&HL_NO.cane.test(r));}
 /* a trade that can no longer be done is given up for one that can; the old mostly give up work */
 function hlTrade(o,quiet){const s=o.spec,r=s.role;if(!r||r==='villager'||r==='child'||r==='baby'||s.incarnate||hlFits(o,r)||lwIn(o))return;const h=o.__hl,n=people().length;let to='villager';
  if(ageOf(o)>=62&&hlHash(s,'ret')<.6&&n>=20)s.ret=1;else{const L=(h.blind?HL_YES.blind:h.chair?HL_YES.chair:HL_YES.cane).filter(k=>hlFits(o,k)&&(JB[k]?n>=JB[k][4]:NR[k]));to=L[Math.floor(hlHash(s,'job')*L.length)]||'villager';}
@@ -52,8 +52,11 @@ function hlTrade(o,quiet){const s=o.spec,r=s.role;if(!r||r==='villager'||r==='ch
  if(!quiet){const w=(ROLE_NAME[r]||['',r])[1].toLowerCase(),q=(ROLE_NAME[to]||['',to])[1].toLowerCase();try{drama(to==='villager'?hlNm(o)+' has given up work as '+aAn(w)+'.':hlNm(o)+', who was '+aAn(w)+', works as '+aAn(q)+' now.',false,(ROLE_NAME[to]||['🧰'])[0]);}catch(e){}}HL.dirty=1;}
 
 /* ---------- something comes, something goes ---------- */
+/* what the body can no longer do stops there and then (in the water they first come out by themselves) */
+function hlStop(o){try{const l=o.life,h=o.__hl,e=o.__wet;if(e&&h&&e.ph!=='out'&&['chair','blind','cane'].some(q=>h[q]&&HL_CANT[q].test(e.k))){wetLeave(e,WET.B[e.w],1);return;}
+ if(l&&l.act&&h&&!o.held&&!o.air&&!o.__ev&&!o.__wet&&!o.__sea&&!o.__pair&&['chair','blind','cane'].some(q=>h[q]&&(HL_CANT[q].test(l.act)||l.act==='bgo'&&HL_CANTB[q].test(l.why||'')))){npcLeave(o);if(o.seated)o.seated=false;o.target=null;l.stage='idle';l.act=null;l.wait=T+Rn(1,3);}}catch(e){}}
 function hlTell(o,k,how){return hlNm(o)+' '+HL_K[k][2]+(how&&how!=='age'&&how!=='god'?', '+how:'')+'.';}
-function hlGive(o,k,how,t,quiet){const s=o.spec;if(!hlMay(s,k)&&how!=='god')return false;if(how==='god'&&Array.isArray(s.hx))s.hx=s.hx.filter(x=>x!==k);if(!hlPut(s,k,t,how))return false;hlSync(o);hlTrade(o,quiet);if(!quiet&&(k!=='lowv'||lvNear(o)))try{drama(hlTell(o,k,how),lvNear(o),HL_K[k][0]);}catch(e){}HL.log.push([Math.round(RT),k,how||'']);if(HL.log.length>60)HL.log.splice(0,20);HL.dirty=1;return true;}
+function hlGive(o,k,how,t,quiet){const s=o.spec;if(!hlMay(s,k)&&how!=='god')return false;if(how==='god'&&Array.isArray(s.hx))s.hx=s.hx.filter(x=>x!==k);if(!hlPut(s,k,t,how))return false;hlSync(o);hlTrade(o,quiet);hlStop(o);if(o.curA&&(k==='chair'||k==='cane'||k==='blind'))o.curA=null;if(!quiet&&(k!=='lowv'||lvNear(o)))try{drama(hlTell(o,k,how),lvNear(o),HL_K[k][0]);}catch(e){}HL.log.push([Math.round(RT),k,how||'']);if(HL.log.length>60)HL.log.splice(0,20);HL.dirty=1;return true;}
 function hlTake(o,k){if(!hlOff(o.spec,k))return false;hlSync(o);HL.dirty=1;return true;}
 function hlBug(o,k,now,days,quiet){const s=o.spec;s.bug={k,t:now};s.sickUntil=Math.max(s.sickUntil||0,now+days*HL_D);HL.dirty=1;HL.occ.bug=(HL.occ.bug||0)+1;
  // the ones who live with them may well be next
@@ -126,11 +129,14 @@ function hlEyes(root,h,fem){let sk=null,eye=null;root.traverse(m=>{if(!m.isSkinn
  if(eye){if(!eye.boundingBox)eye.computeBoundingBox();const b=eye.boundingBox;p.set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,b.max.z);}p.z+=.02;return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).premultiply(inv);}
 
 /* ---------- in the chair (0), out of it and it stands beside them (1), in bed at home and it waits by the door (2), or it is not to be seen (3) ---------- */
-function hlWhere(o){const l=o.life;if(!o.g.visible||o.__sea||o.__wet||o.carried||KS.riding===o||o.__bb||l&&/^(birth|jail)$/.test(l.act||''))return 3;if(o.held||o.air)return 0;if(o.downT||o.dying>0||!o.alive)return 1;
- if(o.lifeAnim==='lie'&&!o.moving&&!o.talking)return l&&l.act==='sleep'&&o.spec.home&&Math.hypot(o.spec.home.x-o.g.position.x,o.spec.home.z-o.g.position.z)<2.2?2:1;if(o.seated||(o.__sy||0)>.02)return 1;return 0;}
+function hlWhere(o){const l=o.life;if(!o.g.visible||o.__sea||o.__wet||o.carried||KS.riding===o||o.__bb&&o.__bb.st==='rest'||l&&l.act==='birth'&&l.stage!=='go')return 3;if(o.held||o.air)return 0;if(o.downT||o.dying>0||!o.alive)return 1;
+ if(o.lifeAnim==='lie'&&!o.moving&&!o.talking)return l&&l.act==='sleep'&&o.spec.home&&Math.hypot(o.spec.home.x-o.g.position.x,o.spec.home.z-o.g.position.z)<2.2?2:1;if((o.seated||(o.__sy||0)>.02)&&!o.moving)return 1;return 0;}
 function hlPark(o,w){const p=o.g.position,q=o.__hlP;if(q&&q.w===w&&(q.x0-p.x)**2+(q.z0-p.z)**2<.25)return q;const y=o.g.rotation.y,k=o.model.scale.y||1;const lie=o.lifeAnim==='lie'||o.downT||!o.alive,sx=(lie?1.02:.74)*k,fz=lie?.3:-.06;let x=p.x+Math.cos(y)*sx+Math.sin(y)*fz,z=p.z-Math.sin(y)*sx+Math.cos(y)*fz,yaw=y+.18;
- if(w===2)try{const d=jbDoorOf(o),nx=d.x-d.fx,nz=d.z-d.fz,n=Math.hypot(nx,nz)||1,b=bldAt(d.fx,d.fz,.4),w0=b?.98:1.5,at=s=>[d.x+nz/n*w0*s,d.z-nx/n*w0*s];let s=!b||hlHash(o.spec,'side')<.5?1:-1;   // (by a tent: beyond the lamp; the fire is on the other side)
-  if(solShut(...at(s),.3)&&!solShut(...at(-s),.3))s=-s;[x,z]=at(s);yaw=Math.atan2(nx,nz)+.35*s;}catch(e){}
+ if(w===2)try{const d=jbDoorOf(o),nx=d.x-d.fx,nz=d.z-d.fz,n=Math.hypot(nx,nz)||1,b=bldAt(d.fx,d.fz,.4),w0=b?.98:1.5,at=(s,r)=>[d.x+nz/n*w0*s+nx/n*.95*(r||0),d.z-nx/n*w0*s+nz/n*.95*(r||0)];let s=!b||hlHash(o.spec,'side')<.5?1:-1;   // (by a tent: beyond the lamp; the fire is on the other side)
+  if(solShut(...at(s),.3)&&!solShut(...at(-s),.3))s=-s;[x,z]=at(s);
+  {const tk=(ax,az)=>{for(const q of HL.C){const P=q!==o&&q.__hlP;if(P&&P.w===2&&(P.x-ax)**2+(P.z-az)**2<.3)return true;}return false;};     // a door many share (a couple, a tower): the chairs stand in a row on both sides of it, then in a second row
+   if(tk(x,z)){let ok=false;for(let r=0;r<3&&!ok;r++)for(let c=0;c<4&&!ok;c++)for(const sd of b?[s,-s]:[s]){const [ax,az]=at(sd*(1+.8*c),r);if(!tk(ax,az)&&!solShut(ax,az,.3)){x=ax;z=az;s=sd;ok=true;break;}}}}
+  yaw=Math.atan2(nx,nz)+.35*s;}catch(e){}
  return o.__hlP={w,x0:p.x,z0:p.z,x,z,y:w===2?gY(x,z):p.y+((o.__rise&&o.__rise.w)||0),yaw};}
 const hlM=new THREE.Matrix4(),hlM2=new THREE.Matrix4(),hlFlip=new THREE.Matrix4().makeRotationY(Math.PI),hlQ=new THREE.Quaternion(),hlV1=new THREE.Vector3(),hlV2=new THREE.Vector3(),hlV3=new THREE.Vector3(),hlUP=new THREE.Vector3(0,1,0),hlE=new THREE.Euler();
 /* how far a body is lifted into its chair, for the stand-ins of the far crowd (33-crowd.js) */
@@ -155,7 +161,7 @@ function hlAfter(){const U=HL.up;for(let i=0;i<U.length;i+=4){const m=U[i].model
 
 /* ---------- sitting is what the body does in a chair, whatever else was asked of it ---------- */
 const HL_SIT={lie:'lie',death:'death',sit:'sit',sitTalk:'sitTalk',talk:'sitTalk',work:'sitTalk',interact:'sitTalk',nod:'sitTalk',no:'sitTalk',eat:'sitTalk'};
-{const f=playObj;playObj=function(o,kind,once){const h=o&&o.__hl;if(h&&h.chair&&o.person&&o.mixer){kind=HL_SIT[kind]||'sit';if(kind!=='lie'&&kind!=='death')once=false;}return f.call(this,o,kind,once);};}
+{const f=playObj;playObj=function(o,kind,once){const h=o&&o.__hl;if(h&&h.chair&&o.person&&o.mixer&&!(o.__sea&&o.__sea.sw)&&!o.__wet){kind=HL_SIT[kind]||'sit';if(kind!=='lie'&&kind!=='death')once=false;}else if(h&&(h.cane||h.blind)&&o.person&&(kind==='run'||kind==='sprint'))kind='walk';return f.call(this,o,kind,once);};}
 /* the arms: on the wheels, on the stick, at the mouth, or talking */
 const HL_CL=/^(Idle_Loop|Walk_Loop|Jog_Fwd_Loop|Idle_Talking_Loop|Idle_FoldArms_Loop|Idle_Lantern_Loop|Idle_No_Loop|Yes|Interact)$/;
 function hlArms(o){const H=o.__hl||HL_0;if(!o.alive||!o.mixer||!o.model||o._crw||o.lpose||o.vpose||o.__pair||o.held||o.air||o.downT||o.carried||o.seated||(o.__sy||0)>.02||o.dying>0||o.lifeAnim==='lie'&&!o.moving){o.__hlS=null;return;}if(o._pf===0||o._vis===false)return;
@@ -178,7 +184,7 @@ function hlArms(o){const H=o.__hl||HL_0;if(!o.alive||!o.mixer||!o.model||o._crw|
  const r=f.apply(this,arguments);if(HL.P.length&&HL.bad<20)try{for(let i=0;i<HL.P.length;i++)hlArms(HL.P[i]);}catch(e){HL.bad++;softErr('health pose',e);}return r;};}
 /* twice a second: who is near enough for any of it to be seen, and who is about to cough */
 function hlSee(){if(RT<HL.t&&RT>HL.t-2)return;HL.t=RT+.5;const C=HL.C,S0=HL.S,P=HL.P,F=HL.far,c=camera.position;C.length=S0.length=P.length=HL.N.length=0;const now=NOW();let cg=null,cd=1e9;const L=people();
- for(let i=0;i<L.length;i++){const o=L[i],s=o.spec;if(s.dis){if(!o.__hl||o.__hlN!==Object.keys(s.dis).length)hlSync(o);}else if(o.__hl&&!(s.cond&&s.cond.s>1))hlSync(o);const h=o.__hl,sick=(s.sickUntil||0)>now;if(!h&&!sick)continue;const p=o.g.position,dx=p.x-c.x,dz=p.z-c.z,dy=p.y-c.y,d=dx*dx+dy*dy+dz*dz;
+ for(let i=0;i<L.length;i++){const o=L[i],s=o.spec;if(s.dis){if(!o.__hl||o.__hlN!==Object.keys(s.dis).length)hlSync(o);}else if(!o.__hl!==!(s.cond&&s.cond.s>1&&!isBaby(o)))hlSync(o);const h=o.__hl,sick=(s.sickUntil||0)>now;if(!h&&!sick)continue;const p=o.g.position,dx=p.x-c.x,dz=p.z-c.z,dy=p.y-c.y,d=dx*dx+dy*dy+dz*dz;
   if(h){if(h.chair||h.cane||h.blind)HL.N.push(o);if(h.chair&&d<F[0]*F[0]){C.push(o);if(s.acc==='pack')hlPack(o,false);}if(o.mixer&&!o._crw){if((h.cane||h.blind&&!h.chair)&&d<F[1]*F[1]){S0.push(o);P.push(o);}else{o.__hlS=null;if((h.chair||h.tremor||h.deaf)&&d<F[2]*F[2])P.push(o);}if(h.lowv||h.blind&&hlHash(s,'dg')<.6){if(d<F[3]*F[3])hlGlass(o,h.blind?2:1);else if(o.__hlG&&d>F[3]*F[3]*1.6)hlGlass(o,0);}}}
   if(sick&&o.mixer&&!o._crw&&d<196){if(!P.includes(o))P.push(o);if(s.bug&&s.bug.k==='tummy'||o.talking||o.held||o.air||o.moving&&o.moveAnim||T<(o.speakUntil||0)||o.lifeAnim==='lie')continue;if(d<cd){cd=d;cg=o;}}}
  if(cg&&T>HL.ct&&!isBaby(cg)&&!S.dead&&running&&!startOpen){HL.ct=T+Rn(9,24);cg.__hlC=T;try{sfPlay(cg.spec.gender==='female'||isKid(cg)?'coughf':'cough',cg.g.position.x,cg.g.position.z,1);}catch(e){}}}
@@ -194,6 +200,11 @@ function hlHeal(o){const H=bldOne('hosp');if(!H||!H.K.spots.bed||Math.hypot(H.x-
   if(h)for(const k of ['chair','blind','cane'])if(h[k]&&(HL_CANT[k].test(a)||why&&HL_CANTB[k].test(why))){o.__bp=null;o._why=null;const r=Math.random();return r<.4?'gossip':r<.7?'errand':r<.85&&s.home?'home':'alone';}
  }catch(e){softErr('health plan',e);}return a;};}
 {const f=spCanPlay;spCanPlay=function(o){const h=o&&o.__hl;if(h&&(h.chair||h.blind||h.cane))return false;return f.apply(this,arguments);};}
+/* the village's calls ask the body too: to the pond and the ice, into the boats, to a building site, to the old games */
+{const f=wetLoose;wetLoose=function(q,k){const h=q&&q.__hl;if(h&&(h.chair&&HL_CANT.chair.test(k)||h.blind&&HL_CANT.blind.test(k)||h.cane&&HL_CANT.cane.test(k)))return false;return f.apply(this,arguments);};}
+{const f=bchFit;bchFit=function(q,asked){const h=q&&q.__hl;if(!asked&&h&&(h.chair||h.blind||h.cane))return false;return f.apply(this,arguments);};}
+{const f=bldHand;bldHand=function(o){const h=o&&o.__hl;if(h&&(h.chair||h.blind||h.cane))return false;return f.apply(this,arguments);};}
+for(const k of ['race','tag','spar','match','bout']){const K=EVK[k],w=K&&K.who;if(K)K.who=o=>!(o.__hl&&(o.__hl.chair||o.__hl.blind||o.__hl.cane))&&(!w||w(o));}
 {const f=lpApply;lpApply=function(o){if(o.lpose==='kick'&&o.__hl&&o.__hl.chair)o.lpose=null;return f.apply(this,arguments);};}
 
 /* ================= what is known, said and shown ================= */
@@ -229,8 +240,8 @@ function hlFacts(){const L=[],now=NOW(),add=(k,n,t,w,x,w1)=>L.push({k,key:k+'|'+
    if(N.length)s+=' Health in the village: '+N.sort((a,b)=>b[0]-a[0]).slice(0,5).map(x=>x[1]).join('; ')+'.';}}catch(e){}return s;};}
 /* the search box in the village list also finds people by this */
 const HL_FIND=[[/^(blind|cannot see|sight)/,s=>hlHas(s,'blind')],[/^(deaf|hearing|hard of h)/,s=>hlHas(s,'deaf')||hlHas(s,'hoh')],[/^(wheel ?-?ch|chair)/,s=>hlHas(s,'chair')],[/^(stick|cane|walking st)/,s=>hlHas(s,'cane')],[/^(glasses|spectacles)/,s=>hlHas(s,'lowv')],[/^(disab|handicap)/,s=>['blind','deaf','hoh','chair','cane','tremor','memory'].some(k=>hlHas(s,k))],
- [/^(sick|ill$|illness|cold$|flu$)/,s=>hlSick(s)||!!s.ill||/^(sick|ill)/.test('sick')&&!!s.cond],[/^(heart|weak heart)/,s=>!!s.cond&&s.cond.k==='heart'],[/^lungs?$/,s=>!!s.cond&&s.cond.k==='lungs'],[/^(diabet)/,s=>!!s.cond&&s.cond.k==='sugar'],[/^cancer/,s=>!!s.cond&&s.cond.k==='cancer'],[/^(retired)/,s=>!!s.ret]];
-function hlIs(o,q){if(!o||!o.spec||!q||q.length<3)return false;for(const [r,t] of HL_FIND)if(r.test(q))return !!t(o.spec);return false;}
+ [/^(sick|ill$|illness|cold$|flu$)/,(s,q)=>/^(cold|flu)$/.test(q)?!!(s.bug&&s.bug.k===q):hlSick(s)||!!s.ill||!!s.cond],[/^(heart|weak heart)/,s=>!!s.cond&&s.cond.k==='heart'],[/^lungs?$/,s=>!!s.cond&&s.cond.k==='lungs'],[/^(diabet)/,s=>!!s.cond&&s.cond.k==='sugar'],[/^cancer/,s=>!!s.cond&&s.cond.k==='cancer'],[/^(retired)/,s=>!!s.ret]];
+function hlIs(o,q){if(!o||!o.spec||!q||q.length<3)return false;for(const [r,t] of HL_FIND)if(r.test(q))return !!t(o.spec,q);return false;}
 function hlCard(c,q){if(!q||q.length<3||!HL_FIND.some(x=>x[0].test(q)))return false;const b=c.querySelector('[data-id]');if(!b)return false;const o=people().find(x=>String(x.id)===b.dataset.id);return hlIs(o,q);}
 
 /* ================= in your hands ================= */
@@ -249,8 +260,9 @@ function hlDo(o,k){const s=o.spec,nm=hlNm(o),now=NOW();if(!o.alive)return;let t=
 /* whoever hires (the bar, the capitol, the ground, any building) asks nobody for work their body can't do, and leaves the retired in peace */
 {const f=jbFit;jbFit=function(r,o){return hlFits(o,r)?f.apply(this,arguments):-99;};}
 {const f=psFit;psFit=function(r,o){return hlFits(o,r)?f.apply(this,arguments):-99;};}
-{const f=nlSpare;nlSpare=function(o){return o.spec.ret?false:f.apply(this,arguments);};}
-{const f=psCan;psCan=function(o){return o.spec.ret?0:f.apply(this,arguments);};}
+{const f=nlSpare;nlSpare=function(o){return o.spec.ret||o.move==='swim'?false:f.apply(this,arguments);};}
+{const f=psCan;psCan=function(o){return o.spec.ret||o.move==='swim'?0:f.apply(this,arguments);};}
+{const f=jbCanGive;jbCanGive=function(o){return o&&o.move==='swim'?false:f.apply(this,arguments);};}
 {const f=openObjMenu;openObjMenu=function(o){const r=f.apply(this,arguments);try{if(o&&o.person&&o.alive&&menuEl&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate){const b=document.createElement('button');b.className='mi glass hlMenu';b.innerHTML='🩺<small>Health</small>';b.addEventListener('click',ev=>{ev.stopPropagation();try{sfx('ui');}catch(e){}try{closeMenu();}catch(e){}hlSheet(o);});menuEl.insertBefore(b,menuEl.lastChild);try{positionMenu();}catch(e){}}}catch(e){}return r;};}
 {const f=miracle;miracle=function(k){if(k==='heal')try{for(const o of people())if(o.spec.bug||o.spec.cond||hlSick(o.spec))hlWell(o);}catch(e){softErr('health miracle',e);}return f.apply(this,arguments);};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{HL,HL_K,HL_C,HL_P,hlMem,hlGive,hlTake,hlCond,hlCondGo,hlBug,hlOne,hlFirst,hlYears,hlPass,hlSync,hlSee,hlWhere,hlPark,hlArms,hlFits,hlTrade,hlFacts,hlSelf,hlLines,hlIs,hlSheet,hlDo,hlWell,hlHas,hlFromText,hlGlass});}catch(e){}},0);

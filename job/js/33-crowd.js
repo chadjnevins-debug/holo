@@ -21,7 +21,7 @@ function crwReady(){if(CRW.ok)return true;if(!CRW.on||CRW.bad)return false;try{i
 // someone the game builds itself (not Job in another body, not a ready-made model)
 function crwIs(o){return !!(o&&o.person&&o.human&&o.g&&o.spec&&!o.spec.model&&!o.spec.incarnate);}
 // a real body at once, whatever the distance / a real body sooner than their distance alone would give them
-function crwMust(o){return !!(o.held||o.air||o.talking||o.carried||o.__sea||o.__wet||o.downT||o.dying>0||o.flash>0||KS.riding===o||o._crwNeed>RT);}
+function crwMust(o){return !!(o.held||o.air||o.talking||o.carried||o.__sea&&!o.__sea.folk||o.__wet||o.downT||o.dying>0||o.flash>0||KS.riding===o||o._crwNeed>RT);}
 function crwWant(o){return !!(o.vpose||o.__pair||o.__story||o.hostile||o.__ev);}
 function crwNeed(o,secs){if(o&&crwIs(o)){o._crwNeed=RT+(secs||20);if(o._crw&&o.alive)crwWake(o);}}
 
@@ -469,8 +469,8 @@ plcNeighbour=function(o){const h=o.spec.home||o.g.position,L=[];pplAll();if(HIX.
 
 /* the others somebody might seek out (to gossip, argue, help...). In a village of up to a few hundred that is everybody, as it always was.
    In a town of thousands it is the people they know and the people around them: nobody crosses the whole land to pick a quarrel with a stranger. */
-function vOthers(o,vis){const A=pplAll();if(A.length<=PPL.small)return A.filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&(vis||!q.spec.visitor)&&!q.held&&!q.air&&!isBaby(q));
- const out=[],seen=new Set(),add=q=>{if(q===o||seen.has(q))return;seen.add(q);if(q.alive&&q.life&&q.life.act!=='sleep'&&(vis||!q.spec.visitor)&&!q.held&&!q.air&&!isBaby(q))out.push(q);};
+function vOthers(o,vis){const A=pplAll();if(A.length<=PPL.small)return A.filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&(vis||!q.spec.visitor)&&!q.held&&!q.air&&!q.__sea&&!isBaby(q));     // nobody walks over to somebody who is out on the water
+ const out=[],seen=new Set(),add=q=>{if(q===o||seen.has(q))return;seen.add(q);if(q.alive&&q.life&&q.life.act!=='sleep'&&(vis||!q.spec.visitor)&&!q.held&&!q.air&&!q.__sea&&!isBaby(q))out.push(q);};
  const p=o.g.position;pixEach(p.x,p.z,26,1,add);const B=o.spec.bonds;if(B){const N=pplNames();for(const k in B){const q=N.get(k);if(q)add(q);}}
  try{const N=pplNames(),s=o.spec,F=famParents(o);if(s.partner)F.push(s.partner);for(const k of F){const q=k&&N.get(k);if(q)add(q);}}catch(e){}
  return out;}
@@ -592,5 +592,5 @@ function manySet(n){MANY.n=MANY.opts.includes(+n)?+n:1;const r=manyRow();if(!r)r
     const inp=document.getElementById('createIn'),v=(inp.value||'').trim(),n=MANY.n;closeSheets();inp.value='';manySet(1);
     if(MANY.run){toast('⏳ The others are still arriving');return;}
     if(now){manyCreate(v,n,null);return;}
-    const key='\u2063many:'+n+':'+v;MANY.next={key,n,desc:v,t:NOW()};pendingCreate=key;setArmed('place');toast('Tap where they should appear');}catch(er){softErr('many',er);}},true);}catch(e){}})();
+    const key='\u2063many:'+n+':'+v;MANY.next={key,n,desc:v,t:NOW()};pendingCreate=key;setArmed('place');}catch(er){softErr('many',er);}},true);}catch(e){}})();
 {const f=createThing;createThing=async function(desc,by,at){const m=MANY.next;if(m&&desc===m.key){MANY.next=null;if(NOW()-m.t<6e5)return manyCreate(m.desc,m.n,at);return null;}return f.apply(this,arguments);};}

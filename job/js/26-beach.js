@@ -103,7 +103,7 @@ const BCH_LEIS=/^(wander|explore|stroll|social|visit|play|kidplay|rest|alone|lea
 {const _nf=npcFinish;npcFinish=function(o){try{const l=o&&o.life;if(l&&l.act==='beach')bchDone(o);}catch(e){}return _nf.apply(this,arguments);};}
 /* out on the water nobody is simply taken away by something else: who swims goes on swimming to the sand, and who is called off a boat that is out goes over the side (bchBoat sees to that) */
 {const _nl=npcLeave;npcLeave=function(o){if(o&&(o.__sea||o.life&&/^(beach|sail)$/.test(o.life.act||''))){const e=o.__sea;if(o.life)o.life.cas=null;
-  if(!(e&&o.alive&&!o.held&&!o.air&&!o.carried&&!(o.dying>0)&&(e.sw||(e.b&&(e.b.st==='sail'||e.b.st==='dock'))))){if(e)o.__sea=null;o.seated=false;}}return _nl.apply(this,arguments);};}
+  if(!(e&&o.alive&&!o.held&&!o.air&&!o.carried&&!(o.dying>0)&&(e.sw||e.folk||(e.b&&(e.b.st==='sail'||e.b.st==='dock'))))){if(e)o.__sea=null;o.seated=false;}}return _nl.apply(this,arguments);};}
 {const _nt=npcTick;npcTick=function(o,dt){if(o&&o.__sea){o.target=null;o.moving=false;return true;}return _nt.apply(this,arguments);};}
 {const _tf=tFree;tFree=function(o){return _tf(o)&&!o.__sea&&o.life.act!=='sail';};}
 try{Object.assign(AMB_ACTWHY,{beach:'the sea does one good',sail:'to be out on the water'});}catch(e){}
@@ -169,7 +169,7 @@ function bchSeat(b,q){const e=q.__sea,sc=(q.model&&q.model.scale.y)||1,v=bchBenc
 /* ---------- in the water: with a splash, and then they swim to the sand ---------- */
 function bchShore(x,z){let v=bchV(x,z);const h=BCH.hw-1.5;v=v<BCH.jv?clamp(v,-h,BCH.jv-2.4):clamp(v,BCH.jv+2.4,h);return bchXZ(bchWater(v)-1.4,v);}
 function bchDrops(x,z,n){for(let i=0;i<n;i++)emit('drop',new THREE.Vector3(x,COAST.y+.1,z),new THREE.Vector3(Rn(-2.2,2.2),Rn(2.2,5),Rn(-2.2,2.2)),Rn(.6,1.2),.085,'#cfe9ff',0,.97);sfx('splash');}
-function bchFall(o){const p=o.g.position;bchDrops(p.x,p.z,18);o.air=null;npcResume(o,2);npcSay(o,pick(HELD_LINES.wet),2.6);stat('splashes');const s=bchShore(p.x,p.z);o.__sea={sw:1,t:T,x:s.x,z:s.z,k:0};BCH.sw.push(o);if(o.life)o.life.label='swimming ashore';}
+function bchFall(o){const p=o.g.position;bchDrops(p.x,p.z,18);o.air=null;npcResume(o,2);if(!seaFolk(o))npcSay(o,pick(HELD_LINES.wet),2.6);stat('splashes');const s=bchShore(p.x,p.z);o.__sea={sw:1,t:T,x:s.x,z:s.z,k:0};BCH.sw.push(o);if(o.life)o.life.label='swimming ashore';}
 function bchSwim(o,dt){const e=o.__sea,p=o.g.position;if(!e||!e.sw)return false;if(!o.alive||o.held||o.air||o.carried||o.dying>0){o.__sea=null;return false;}if(o.downT){o.downT=0;o.upT=0;}const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz),gh=heightAt(p.x,p.z),deep=gh<COAST.y-.75,dry=gh>COAST.y-.4;if(d<.5||!deep&&bchIn(p.x,p.z,0)||T-e.t>70){o.__sea=null;o.g.rotation.x=0;o.g.rotation.order='XYZ';if(T-e.t>70){p.x=e.x;p.z=e.z;}o.lifeAnim=null;npcResume(o,1);if(o.life)o.life.label='';return false;}
  e.k=Math.min(1,e.k+dt*.8);const v=(dry?1.8:2.7)*e.k;p.x+=dx/d*Math.min(d,v*dt);p.z+=dz/d*Math.min(d,v*dt);
  for(const b of BCH.boats){const bx=p.x-b.x,bz=p.z-b.z,bd=Math.hypot(bx,bz);if(bd<1.9&&bd>.01&&T-e.t>1.2){const k=1.9/bd;p.x=b.x+bx*k-bz/bd*dt*1.3;p.z=b.z+bz*k+bx/bd*dt*1.3;}}     // round a boat, not through its hull
@@ -227,7 +227,7 @@ function bchTell(o,k,L){if(k==='swim')k='beach';if(!o.alive||o.held||o.air||o.__
 {const _vh=villagerHear;villagerHear=async function(o,text){let k=null,L=null;try{k=bchAsk(text);if(k)L=bchWho(text,o);}catch(e){}const r=await _vh.apply(this,arguments);if(k)try{setTimeout(()=>{try{bchTell(o,k,L);}catch(e){softErr('beach told',e);}},1200);}catch(e){}return r;};}
 
 /* nobody goes after someone who is out in a boat or swimming in the sea, to talk, to court or to carry: it waits until they are back on land. (The pond and the lake are near enough to walk to, but courting waits there too.) */
-{const f=useObject;useObject=function(o,how){if(o&&o.person&&o.__sea&&how!=='romance')return false;return f.apply(this,arguments);};}
+{const f=useObject;useObject=function(o,how){if(o&&o.person&&o.__sea&&!o.__sea.folk&&how!=='romance')return false;return f.apply(this,arguments);};}
 {const f=court;court=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
 {const f=romMoment;romMoment=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
 {const f=propose;propose=function(o){return o&&(o.__sea||o.__wet)?false:f.apply(this,arguments);};}
@@ -243,7 +243,7 @@ function bchFollow(dt){const f=BCH.fol,b=f&&f.b;if(!f)return;const t=controls.ta
 function bchSailors(){if(window.__NOAUTO&&!BCH.test)return;if(BCH.boats.some(b=>b.st!=='moored'&&!b.job)||!bchOpen()||routine().hr>19)return;const P=people(),fit=q=>bchFit(q)&&T-(q.__sailed||-1e9)>900&&npcNeeds(q).rest>25,at=P.filter(q=>bchAt(q)&&fit(q)&&(q.life.act==='beach'||q.life.act==='fam')&&q.life.stage==='do');let s=null,L=[];const grown=at.filter(q=>!isKid(q));
  if(grown.length)s=pick(grown);else if(Math.random()<.4){const C=P.filter(q=>!isKid(q)&&!isElder(q)&&fit(q)&&/^(free|family|out|sunday)$/.test(rtnBlock(q))&&(q.life.stage==='idle'||BCH_LEIS.test(q.life.act||''))&&rtnH(q,'sea')>.35);s=C.length?pick(C):null;}
  if(!s)return;const p=s.g.position,near=(q,d)=>Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<d;for(const q of rtnFam(s))if(L.length<3&&!isBaby(q)&&fit(q)&&near(q,45))L.push(q);if(L.length<3)for(const q of at.filter(q=>q!==s&&!L.includes(q)&&!isKid(q)&&bondOf(s,q)>18).sort((a,b)=>bondOf(s,b)-bondOf(s,a)))if(L.length<2)L.push(q);if(!L.length&&Math.random()<.6)return;bchCall([s,...L],false,false);}
-{const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);if(BCH.ok)try{for(const o of BCH.sw)bchSwim(o,Math.min(dt,.1));for(const b of BCH.boats)bchBoat(b,Math.min(dt,.12));BCH.hm.instanceMatrix.needsUpdate=true;BCH.sm.instanceMatrix.needsUpdate=true;bchFollow(dt);}catch(e){if(!BCH.bad||RT>BCH.bad){BCH.bad=RT+30;softErr('boats',e);}}return r;};}
+{const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);if(BCH.ok)try{for(const o of seaFolkList())seaFolkStep(o,Math.min(dt,.1));for(const o of BCH.sw)bchSwim(o,Math.min(dt,.1));for(const b of BCH.boats)bchBoat(b,Math.min(dt,.12));BCH.hm.instanceMatrix.needsUpdate=true;BCH.sm.instanceMatrix.needsUpdate=true;bchFollow(dt);}catch(e){if(!BCH.bad||RT>BCH.bad){BCH.bad=RT+30;softErr('boats',e);}}return r;};}
 function bchTick(){const P=people();let n=0;for(const o of P){const l=o.life;if(!l)continue;if(l.act==='beach'||l.act==='sail'||l.fs&&/beach/.test(l.fs.lab||''))n++;if(l.act!=='beach'||l.stage!=='do')continue;const p=o.g.position;
   if(l.bk==='paddle'&&T>(l.tk||0)){l.tk=T+Rn(.7,2);if(camera.position.distanceTo(p)<34){for(let i=0;i<4;i++)emit('drop',new THREE.Vector3(p.x+Rn(-.3,.3),COAST.y+.08,p.z+Rn(-.3,.3)),new THREE.Vector3(Rn(-.7,.7),Rn(.9,1.9),Rn(-.7,.7)),Rn(.35,.6),.05,'#dff2ff',0,.97);if(Math.random()<.25)sfxAt('splash',.12,p);}}
   if(l.bk==='castle'&&l.cas){l.cas.k=Math.min(1,l.cas.k+.5/55);l.cas.t=T;if(Math.random()<.1)o.lifeAnim=pick(['crouch','pick']);}}
@@ -276,7 +276,7 @@ function seaOk(x,z,o){if(!bchSea(x,z))return false;const u=bchU(x,z),v=bchV(x,z)
  return COAST.y-heightRaw(x,z)>=seaDraft(o);}
 function seaSpot(o,near,rng){for(let i=0;i<70;i++){let x,z;if(near){const a=Math.random()*TAU,d=Rn(2,rng||22);x=near.x+Math.sin(a)*d;z=near.z+Math.cos(a)*d;}else{const q=bchXZ(Rn(WR+2,BCH.j1+58),Rn(-48,48));x=q.x;z=q.z;}if(seaOk(x,z,o))return {x,z};}
  if(near)return seaSpot(o);for(let k=6;k<52;k+=2){const q=bchXZ(BCH.j1+k,BCH.jv-9);if(seaOk(q.x,q.z,o))return q;}return bchXZ(BCH.j1+14,BCH.jv-9);}
-function seaSink(o){const h=(o.size&&o.size.y)||.5;if(o.spec.model&&LIB[o.spec.model])return .12;return seaBoat(o)?Math.min(.3,h*.1):clamp(h*.45,.1,2.2);}   // a hull rides high, a beast shows its back
+function seaSink(o){const h=(o.size&&o.size.y)||.5;if(o.person)return 1.08*((o.model&&o.model.scale.y)||1);if(o.spec.model&&LIB[o.spec.model])return .12;return seaBoat(o)?Math.min(.3,h*.1):clamp(h*.45,.1,2.2);}   // a hull rides high, a beast shows its back
 function seaY(o){if(o.__sink==null)o.__sink=seaSink(o);return COAST.y-o.__sink+Math.sin(T*1.3+o.id)*.05;}
 function seaPut(o){const p=o.g.position;if(!seaOk(p.x,p.z,o)){const s=seaSpot(o,bchXZ(bchWater(0)+13,Rn(-11,11)),13);p.x=s.x;p.z=s.z;}o._sx=p.x;o._sz=p.z;o.__sink=null;p.y=seaY(o);}
 /* every frame: it stays in water deep enough for it. One step too far and it is back where it was; set down on land, it is back in the bay */
@@ -316,5 +316,28 @@ function seaRide(o,p,dt){const sp=clamp((o.speed||1.2)*1.7,2,4.5);let tx,tz;
     else if(bchU(t.x,t.z)>WR-16&&Math.abs(bchV(t.x,t.z))<BCH.hw+12){o.spec.wat='sea';o._sx=null;o.__drop=t;o.__sink=null;if(o.hostile){o.hostile=false;o.seaWild=true;}}
     if(o.spec.wat!==was)saveWorldSoon();}}catch(e){softErr('sea',e);}return r;};}
 /* the player made it and it is not where they are looking: one line says where it went */
+/* ---------- people of the sea: someone made to live in the water has a life there, not a villager's day acted out on the waves ---------- */
+function seaFolk(o){return !!(o&&o.person&&o.move==='swim'&&o.spec.wat==='sea'&&BCH.ok);}
+function seaFolkList(){if(RT>=(BCH.ft||0)){BCH.ft=RT+2;BCH.folk=OBJ.list.filter(o=>o.alive&&seaFolk(o));}return BCH.folk||[];}
+function seaFolkStep(o,dt){const p=o.g.position,l=o.life;let e=o.__sea;
+ if(!o.alive||o.dying>0||o.held||o.air||o.carried||KS.riding===o){if(e&&e.folk){o.__sea=null;o.g.rotation.x=0;o.g.rotation.order='XYZ';}return;}
+ if(!e||!e.folk){if(e&&e.b)return;e=o.__sea={folk:1,t:T,w:T+Rn(1,5),tx:null,tz:null,k:0,pw:0};if(o.spec.amb)delete o.spec.amb;o.seated=false;o.downT=0;o.upT=0;if(o._sx==null||!seaOk(p.x,p.z,o))seaKeep(o,p);}
+ const sc=(o.model&&o.model.scale.y)||1,h=routine().hr,abed=h>=22.5||h<6,c=o.__call;let tx=null,tz=null,fast=false;
+ if(c){if(T<c.t){tx=c.x;tz=c.z;fast=true;e.tx=null;}else o.__call=null;}
+ if(!fast&&!o.talking&&!abed){if(e.tx==null&&T>e.w){const s=seaSpot(o,p,26);e.tx=s.x;e.tz=s.z;}tx=e.tx;tz=e.tz;}
+ let mv=false;
+ if(tx!=null){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+  if(d<(fast?.7:.9)){if(!fast){e.tx=null;e.w=T+Rn(5,16);}}
+  else{e.k=Math.min(1,e.k+dt*.8);const st=Math.min(d,(fast?2.6:1.25)*e.k*dt),nx=p.x+dx/d*st,nz=p.z+dz/d*st;
+   if(seaOk(nx,nz,o)){p.x=nx;p.z=nz;mv=true;}else if(!fast){e.tx=null;e.w=T+Rn(1,3);}
+   if(!o.talking)o.g.rotation.y+=wrapA(Math.atan2(dx,dz)-o.g.rotation.y)*Math.min(1,dt*3);}}
+ if(!mv)e.k=Math.max(0,e.k-dt*1.2);
+ const sw=!o._crw&&va(o,'swim'),fl=va(o,'float');let a=null;
+ if(sw&&!o.talking){a=e.k>.25?sw:(fl||sw);o.g.rotation.order='YXZ';o.g.rotation.x=.1*e.k;p.y=COAST.y-.05*sc+Math.sin(T*2.3+o.id)*.03;}
+ else{o.g.rotation.x=0;p.y=COAST.y-1.08*sc+Math.sin(T*1.6+o.id)*.04;}     // no stroke to show (a far-off figure, or speaking): up to the chest in it
+ o._sx=p.x;o._sz=p.z;o.target=null;o.moving=mv;o.seated=false;o._yawT=null;o.curSpeed=mv?1.25:0;
+ if(l){l.stage='do';l.act=null;l.until=T+5;l.label=abed?'asleep on the water':mv?'swimming in the bay':'floating in the bay';}
+ if(a){if(o.lifeAnim!==a)o.lifeAnim=a;if(o.amap&&o.curA!==o.amap[a])playObj(o,a);}else if(!o.talking&&o.lifeAnim)o.lifeAnim=null;
+ e.pw-=dt;if(e.pw<0){e.pw=.5;if(mv&&sw&&camera.position.distanceTo(p)<40)emit('puff',new THREE.Vector3(p.x,COAST.y+.08,p.z),new THREE.Vector3(0,.05,0),1.1,.2,'#f4fbff',.4,.96);}}
 function seaTell(o){if(!seaIs(o))return;const p=o.g.position,v=p.clone().project(camera);if(Math.abs(v.x)<.95&&Math.abs(v.y)<.95&&v.z<1&&camera.position.distanceTo(p)<150)return;toast('🌊 It is out in the sea, off the beach.');}
 setTimeout(()=>{try{Object.assign(window.__JOB,{BCH,bchCall:(...a)=>bchCall(...a),bchJob:(...a)=>bchJob(...a),bchAsk,bchWho,seaIs,seaOk:(...a)=>seaOk(...a),seaWants:(...a)=>seaWants(...a)});}catch(e){}},0);

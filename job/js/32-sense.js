@@ -96,7 +96,7 @@ function snsFace(a,b){try{a._yawT=Math.atan2(b.g.position.x-a.g.position.x,b.g.p
 /* what granting does, kind by kind: the real thing in the world, never just a tick in a list */
 const SNS_GRANT={
  home:o=>{o.spec.homeLvl=3;o.spec.homeXp=0;return true;},
- love:(o,a)=>{const q=ambWho(a.w);if(!q||q.spec.partner||o.spec.partner)return false;o.spec.partner=q.spec.name;q.spec.partner=o.spec.name;o.spec.together=q.spec.together=NOW();bondAdd(o,q,30);snsFace(o,q);snsFace(q,o);
+ love:(o,a)=>{const q=ambWho(a.w);if(!q||q.spec.partner||o.spec.partner||!wdCan(o)||!wdCan(q)||wdKin(o,q))return false;o.spec.partner=q.spec.name;q.spec.partner=o.spec.name;o.spec.together=q.spec.together=NOW();bondAdd(o,q,30);snsFace(o,q);snsFace(q,o);
    try{for(const x of [o,q])for(let i=0;i<5;i++)emit('heart',x.g.position.clone().add(new THREE.Vector3(Rn(-.2,.2),1.7,Rn(-.2,.2))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,.9),Rn(-.3,.3)),Rn(1.3,2),Rn(.07,.12));}catch(e){}return true;},
  friends:o=>{const C=people().filter(q=>q!==o&&ambCan(q)&&!q.spec.visitor&&q.spec.name!==o.spec.partner&&(isKid(o)?snsMinor(q):!snsYoung(q))).map(q=>[q,ambMut(o,q)-Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)*.25]).sort((x,y)=>y[1]-x[1]).slice(0,3);
    for(const [q] of C){const need=34-ambMut(o,q);if(need>0)bondAdd(o,q,Math.ceil(need));}return C.length>=3;},

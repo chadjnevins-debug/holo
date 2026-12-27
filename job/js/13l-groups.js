@@ -8,7 +8,7 @@
 const GP={t:0,t2:0,map:null,mapT:-9,live:true,log:[]};
 const gpClamp=(v,a,b)=>v<a?a:v>b?b:v;
 function gpMem(){let m=mem.gp;if(!m||typeof m!=='object'||!Array.isArray(m.L))m=mem.gp={v:1,n:1,L:[],at:NOW()};return m;}
-function gpGrown(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0)&&!isKid(o)&&!isBaby(o));}
+function gpGrown(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&o.move!=='swim'&&s&&s.name&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0)&&!isKid(o)&&!isBaby(o));}
 function gpAdults(){return people().filter(gpGrown);}
 const gpNm=o=>(o&&o.spec&&o.spec.name)||'someone',gpF=o=>murFirst(gpNm(o)),gpHe=o=>o&&o.spec&&o.spec.gender==='female'?'she':'he',gpHis=o=>o&&o.spec&&o.spec.gender==='female'?'her':'his',gpHim=o=>o&&o.spec&&o.spec.gender==='female'?'her':'him';
 function gpNews(ic,x,big){GP.log.push([ic,x]);if(GP.log.length>300)GP.log.splice(0,100);try{drama(x,true,ic);if(big)qolAdd(NOW(),ic,x);}catch(e){}return x;}

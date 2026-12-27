@@ -17,7 +17,7 @@ function mdKeep(now){try{const t=NOW();if(MX.dirty){MD.kW=0;MD.kT=t;}else if(now
 function mdKeepDue(){if(!MD.kW)return;try{if(NOW()-(MD.kT||0)>=mdGap())mdKeep();}catch(e){}}
 const mdNm=o=>(o&&o.spec&&o.spec.name)||'Someone';
 const mdH=(o,k)=>(hashStr((o.spec.name||'x')+'md'+k)%1000)/1000;
-function mdGrown(o){const s=o&&o.spec;return !!(s&&o.alive&&o.person&&o!==KS.obj&&!isKid(o)&&!isBaby(o)&&!s.visitor&&!s.incarnate&&!s.storyTag&&s.role!=='baby'&&s.role!=='child');}
+function mdGrown(o){const s=o&&o.spec;return !!(s&&o.alive&&o.person&&o.move!=='swim'&&o!==KS.obj&&!isKid(o)&&!isBaby(o)&&!s.visitor&&!s.incarnate&&!s.storyTag&&s.role!=='baby'&&s.role!=='child');}
 function mdDark(){const h=routine().hr;return h>=17||h<7;}
 
 /* ---------- what they carry, and how they hold it ---------- */

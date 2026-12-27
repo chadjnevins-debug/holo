@@ -18,7 +18,7 @@ function wdB(x,y){const b=x.spec.bonds;return (b&&b[y.spec.name])||0;}          
 function wdKin(a,b){try{const s=a.spec,t=b.spec,pa=famParents(a),pb=famParents(b);if(pa.includes(t.name)||pb.includes(s.name))return true;for(const n of pa)if(pb.includes(n))return true;if(s.fam&&t.fam&&s.fam===t.fam)return true;
   const rx=/^\s*(mother|father|son|daughter|sister|brother)\b/i,old=/^(mother|father)$/i,ja=rx.exec(s.relationship||''),jb=rx.exec(t.relationship||'');if(ja&&jb&&!(old.test(ja[1])&&old.test(jb[1])))return true;}catch(e){}return false;}
 /* free to find somebody among the villagers: grown, and not Job's own love */
-function wdGrown(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&(s.age_stage==='adult'||s.age_stage==='elder')&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0));}
+function wdGrown(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&(s.age_stage==='adult'||s.age_stage==='elder')&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&o.move!=='swim'&&!(o.dying>0));}
 function wdJobs(o){const s=o&&o.spec;if(!s)return false;if(/^\s*(wife|husband|partner|lover|fianc|girlfriend|boyfriend|mistress|sweetheart)/i.test(s.relationship||''))return true;const L=s.love;return !!(L&&/^(courting|together|lovers|engaged|married)$/.test(L.stage||''));}        // Job's own: his wife, his lover, the one he is courting
 function wdCan(o){try{const s=o&&o.spec;return !!(s&&wdGrown(o)&&!lwIn(o)&&!wdJobs(o));}catch(e){return false;}}
 function wdPart(a,b){const A=a&&a.spec.name,B=b&&b.spec.name;for(const [x,n] of [[a,B],[b,A]]){const s=x&&x.spec;if(!s||(n&&s.partner!==n))continue;s.partner=null;s.together=null;delete s.wed;delete s.eng;}}

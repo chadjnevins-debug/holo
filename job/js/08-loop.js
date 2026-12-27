@@ -345,7 +345,7 @@ function npcStart0(o){const l=o.life,s=o.spec,C=campState();npcLeave(o);l.act=np
   case 'sleep':{l.label='asleep at home';const d=npcDoor(o);npcGo(o,d.x,d.z);break;}
   case 'home':{l.label=pick(['at home','fixing up the tent','resting at home','tidying up at home']);const d=npcDoor(o);npcGo(o,d.x+Rn(-.4,.4),d.z+Rn(-.4,.4));break;}
   case 'shelter':{l.label='sheltering from the weather';const d=npcDoor(o);npcGo(o,d.x,d.z,true);break;}
-  case 'visit':{const hs=people().filter(q=>q!==o&&q.spec.home&&!q.spec.homeShared&&bondOf(o,q)>-30);const fr=hs.length?pickFriend(o,hs):null;if(!fr){l.act='wander';const [a,b]=nearHome(o,2,7);npcGo(o,a,b);l.label='wandering';break;}
+  case 'visit':{const hs=people().filter(q=>q!==o&&q.spec.home&&!q.spec.homeShared&&!q.__sea&&bondOf(o,q)>-30);const fr=hs.length?pickFriend(o,hs):null;if(!fr){l.act='wander';const [a,b]=nearHome(o,2,7);npcGo(o,a,b);l.label='wandering';break;}
    l.with=fr;l.label='visiting '+(fr.spec.name||'a neighbor');const d=npcDoor(fr);npcGo(o,d.x+Rn(-.6,.6),d.z+Rn(-.6,.6));break;}
   case 'explore':{l.label=pick(EXPLORE_LABELS);const [a,b]=edgePoint();npcGo(o,a,b);break;}
   case 'work':{l.label=ROLE_LABEL[s.role]||'working';let x,z;
