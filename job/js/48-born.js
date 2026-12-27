@@ -59,7 +59,7 @@ function bnHelper(o,q,H){let best=null,bs=1e9;for(const x of people()){if(x===o|
   const d=Math.hypot(x.g.position.x-H.x,x.g.position.z-H.z);if(d>420)continue;const sc=k*150+d+(x.life.act==='sleep'?120:0);if(sc<bs){bs=sc;best=x;}}return best;}
 {const f=f57Labour;f57Labour=function(o,q){if(FAM57.busy)return false;const P=bnFit(o)?bnPlace(o):null;if(!P)return f.apply(this,arguments);
   const H=P.H,sp=H.K.spots.bed[P.i],w=bldWorld(H,sp[0],sp[1]),mid=bldWorld(H,sp[0],sp[1]-.8),l=o.life,p=o.g.position,key='bed'+P.i;
-  const go=(x,tx,tz,lab)=>{bnUp(x);try{npcLeave(x);}catch(e){}if(x.seated)x.seated=false;x.lpose=null;x.lifeAnim=null;x.lifeOnce=false;const xl=x.life,c=x.g.position;vSetGo(x,tx,tz,lab,true);xl.until=T+45+Math.hypot(tx-c.x,tz-c.z)/Math.max(.5,x.speed)*1.3;};
+  const go=(x,tx,tz,lab)=>{bnUp(x);try{npcLeave(x);}catch(e){}if(x.seated)x.seated=false;x.lpose=null;x.lifeAnim=null;x.lifeOnce=false;const xl=x.life,c=x.g.position;vSetGo(x,tx,tz,lab,true);xl.until=T+45+Math.hypot(tx-c.x,tz-c.z)/Math.max(.5,strollV(x))*1.3;};
   l.act='birth';l.stage='go';l.with=q||null;l.sub=null;l.haul=null;go(o,w.x,w.z,'hurrying to the hospital: the baby is coming');
   const help=[],send=(x,lx,lab)=>{const s=bldWorld(H,sp[0]+lx,sp[1]+.9),xl=x.life;xl.act='birthwait';xl.stage='go';xl.with=o;xl.sub=null;xl.haul=null;go(x,s.x,s.z,lab);x.__f57p=1e12;help.push(x);};
   if(q&&q.alive&&q.life&&!q.held&&!q.air&&!q.carried&&!q.__ev&&!q.__pair&&!q.__story&&!(q.dying>0)&&!(q.downT>0)&&(q.g.visible!==false||bnAbed(q)))send(q,.75,'going to the hospital with '+o.spec.name);
@@ -101,10 +101,10 @@ function bnDrop(o){const M=o.__bn;o.__bn=null;BN.car.delete(o);bnOff(o);if(!M)re
 function bnCrib(b){try{const C=b&&SNS.cribs.get(b.id);return C&&C.pl&&C.pl.d?C.pl:null;}catch(e){return null;}}
 function bnHomeAt(o){const M=o.__bn,pl=bnCrib(M&&M.baby);try{if(pl){if(pl.key[0]==='b'){const B=BLD.byId.get(parseInt(pl.key.slice(1)));if(B){const w=bldDoor(B,1);return {x:w.x,z:w.z};}}else return {x:pl.d.x,z:pl.d.z};}}catch(e){}return npcDoor(o);}
 function bnGoHome(o){const M=o.__bn,l=o.life,d=bnHomeAt(o),p=o.g.position,far=Math.hypot(d.x-p.x,d.z-p.z);
- M.st='home';l.act='bnhome';l.stage='go';l.with=null;l.sub=null;l.haul=null;vSetGo(o,d.x,d.z,M.baby?'carrying the baby home':'going home to rest',false);l.until=T+50+far/Math.max(.5,o.speed)*2.2;return d;}
+ M.st='home';l.act='bnhome';l.stage='go';l.with=null;l.sub=null;l.haul=null;vSetGo(o,d.x,d.z,M.baby?'carrying the baby home':'going home to rest',false);l.until=T+50+far/Math.max(.5,strollV(o))*2.2;return d;}
 function bnGetUp(o){const M=o.__bn,l=o.life;bnOff(o);try{npcLeave(o);}catch(e){}o.seated=false;o.lifeAnim=null;o.lifeOnce=false;o.target=null;const d=bnHomeAt(o);
  M.st='up';M.t2=T+2.2;l.act='rest';l.stage='do';l.label=M.baby?'getting up with the baby':'getting up';l.until=T+60;                 // he goes ahead to the door; she stands a moment and follows
- const q=M.q;if(q&&q.alive&&q.life&&q.life.act==='birthwait'&&q.life.with===o&&!q.held&&!q.air){const ql=q.life;try{npcLeave(q);}catch(e){}q.lpose=null;ql.act='home';ql.stage='go';ql.with=null;vSetGo(q,d.x+Rn(.6,1),d.z+Rn(-.5,.5),'walking home with '+o.spec.name+(M.baby?' and the baby':''),false);ql.until=T+50+Math.hypot(d.x-q.g.position.x,d.z-q.g.position.z)/Math.max(.5,q.speed)*2.2;}}
+ const q=M.q;if(q&&q.alive&&q.life&&q.life.act==='birthwait'&&q.life.with===o&&!q.held&&!q.air){const ql=q.life;try{npcLeave(q);}catch(e){}q.lpose=null;ql.act='home';ql.stage='go';ql.with=null;vSetGo(q,d.x+Rn(.6,1),d.z+Rn(-.5,.5),'walking home with '+o.spec.name+(M.baby?' and the baby':''),false);ql.until=T+50+Math.hypot(d.x-q.g.position.x,d.z-q.g.position.z)/Math.max(.5,strollV(q))*2.2;}}
 function bnHomeEnd(o){const l=o.life,b=o.__bn&&o.__bn.baby,had=!!b,pl=bnCrib(b);bnDrop(o);o.target=null;l.stage='idle';l.act=null;l.wait=T+Rn(3,6);
  try{const p=o.g.position;if(b&&pl&&b.alive&&!b.held&&!b.air&&!b.carried&&Math.hypot(pl.d.x-p.x,pl.d.z-p.z)<6.5){b.g.position.set(pl.d.x,gY(pl.d.x,pl.d.z),pl.d.z);b._hx=null;b.target=null;}}catch(e){}       // she sets it down on its own blanket, by the crib
  if(had&&here()&&Math.random()<.4)evSay(o,pick(['Here we are. Home.','This is where you live, little one.','Home. Now sleep, the both of us.']),2.6);}

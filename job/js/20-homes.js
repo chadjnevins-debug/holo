@@ -24,7 +24,7 @@ function homeBed(o,h){const s=homeSlot(o,h),p=o.g.position;p.x=s.x;p.z=s.z;p.y=g
 /* stopped before they were home: on they go, by the door; what cannot be reached on foot is skipped when nobody looks */
 function homeNotIn(o){const h=homeRec(o),l=o.life;if(!h||/beside/.test(l.label||'')||o.held||o.air||o.carried||o.downT||o.__story||o.__ev||o.__pair)return false;const p=o.g.position,d=Math.hypot(p.x-h.pos.x,p.z-h.pos.z);if(d<1.06){l.hn=0;return false;}
  l.hn=(l.hn||0)+1;if(l.hn>1&&!/night|evening/.test(routine().ph)){l.hn=0;l.act=null;l.stage='idle';l.wait=T+Rn(.5,2);o.target=null;o.lifeAnim=null;return true;}if(l.hn>1&&!homeSeen(p.x,p.z)&&!homeSeen(h.pos.x,h.pos.z)||l.hn>6&&d<3){homeBed(o,h);l.hn=0;return false;}if(l.hn>9)return false;
- const s=homeSlot(o,h);l.stage='go';l.label='going home to sleep';npcGo(o,s.x,s.z,d>14);l.until=T+14+d/Math.max(.5,o.speed)*1.7;return true;}
+ const s=homeSlot(o,h);l.stage='go';l.label='going home to sleep';npcGo(o,s.x,s.z,d>14);l.until=T+14+d/Math.max(.5,strollV(o))*1.7;return true;}
 function homeBeds(){for(const o of people()){const l=o.life;if(!l||l.stage!=='do'||l.act!=='sleep'||o.lifeAnim!=='lie'||isBaby(o)||T<(o.__hbT||0))continue;o.__hbT=T+2;const h=homeRec(o);if(!h||o.held||o.air||o.carried||/beside/.test(l.label||''))continue;if(Math.hypot(o.g.position.x-h.pos.x,o.g.position.z-h.pos.z)<1.06)continue;if(homeNotIn(o)){o.lifeAnim=null;o.lifeOnce=false;}}}
 
 /* ---------- a place with room for a home ---------- */
@@ -65,7 +65,7 @@ function homeFamilies(){const P=people().filter(o=>!o.spec.visitor&&!o.spec.inca
  for(const o of P){const s=o.spec;if(!s.partner||isKid(o)||isBaby(o)||!homePlain(o)||s.homeShared)continue;let q=by.get(s.partner);if(q&&(q===o||q.spec.partner!==s.name))q=P.find(w=>w!==o&&w.spec.name===s.partner&&w.spec.partner===s.name);if(!q||q===o||q.spec.partner!==s.name||isKid(q)||!homePlain(q)||q.spec.homeShared)continue;
   const v=w=>(w.spec.homeLvl||0)*100+(w.spec.homeXp||0),a=v(o)>v(q)||(v(o)===v(q)&&o.id<q.id)?o:q,b=a===o?q:o;homeJoin(b,a);YD.log.push('couple');n++;}
  // children live with their own mother and father when these live here
- for(const o of P){if(!isKid(o)&&o.spec.age_stage!=='teen'||isBaby(o)||!homePlain(o))continue;const names=famParents(o);if(!names.length)continue;const par=names.map(x=>by.get(x)).filter(q=>q&&!isKid(q)&&q.spec.home);if(!par.length)continue;
+ for(const o of P){if(!isKid(o)&&o.spec.age_stage!=='teen'||isBaby(o)||!homePlain(o))continue;const names=famParents(o);if(!names.length)continue;const par=names.map((x,i)=>{const y=names[1-i];return (y&&P.find(q=>q.spec.name===x&&q.spec.partner===y&&!isKid(q)))||by.get(x);}).filter(q=>q&&!isKid(q)&&q.spec.home);if(!par.length)continue;
   const p=par.find(q=>!q.spec.homeShared)||par[0],hs=p.spec.homeShared,want=hs?hs:p.spec.name;if(o.spec.homeShared===want)continue;
   if(typeof hs==='string'&&/^b\d+$/.test(hs)){const B=BLD.byId.get(+hs.slice(1));if(!B||!B.K.spots.bed)continue;const b=B.K.spots.bed[2]||B.K.spots.bed[0],w=bldWorld(B,b[0],b[1]);o.spec.home={x:+w.x.toFixed(2),z:+w.z.toFixed(2)};o.spec.homeShared=hs;o.spec.homeV=2;o.__hrT=0;if(HOMES.has(o.id))dropHome(o.id);}
   else homeJoin(o,p);YD.log.push('child');n++;}

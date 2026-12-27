@@ -146,7 +146,7 @@ function* wdInField(E,r){const {a,b,h,o}=r,F=E.F,A2=fAt(F,-2.6,0),g=new THREE.Gr
  try{vlProp(b,'wldflowers');}catch(e){}yield* wldGo(E,[[b,pb.x,pb.z]],24);E.t0=T;if(!evNear(b,pb.x,pb.z,1.3)){propOff(b);return;}wldPose(b,'hold');const pet=fAt(F,-1.5,0);
  const res=yield* wdRite(E,r,{mid:F.c,hello:['Friends. Neighbours. People who came for the cake. Welcome.','We are here because these two finally asked. It took them long enough.','Sit down. There is nothing to sit on. Stand, then.'],objAt:fAt(F,-.2,-.2),objBack:ob,away:fAt(F,14,-3),ka:fAt(F,-1.55,-.24),kb:fAt(F,-1.55,.24),pet,pr:1.6,py:gY(pet.x,pet.z),
   hush:s=>wldAll(E,'wldhush',s),cheer:s=>wldAll(E,'cheer',s),look:()=>{for(const x of evSpectators(E)){x.lpose=null;wldFace(x,F.c);}}});E.t0=T;if(res==='wed')yield* wdDance(E,a,b);}
-WLDK.wedding={label:'a wedding',w:0,gap:0,ph:/./,ic:'💒',role:{a:'getting married',b:'getting married',h:'marrying two people',o:'at the wedding'},extra:['o','h'],
+WLDK.wedding={label:'a wedding',w:0,gap:0,ph:/./,ic:'💒',role:{a:'getting married',b:'getting married',h:'marrying two people',o:'at the wedding'},extra:['o'],
  cast(E,opt){let a=wdById(opt.ia),b=wdById(opt.ib);if(!a||!b){const P=wdPairOf(opt.a,opt.b);if(!P)return false;a=P[0];b=P[1];}if(wdMate(a)!==b||a.spec.wed||!wdFit(a)||!wdFit(b))return false;if(a.spec.gender==='female'&&b.spec.gender!=='female'){const x=a;a=b;b=x;}
   const B=wdChurch(a);if(B){try{const S1=TWN.sh.church;if(S1&&S1.st!=='idle')return false;}catch(e){}E.B=B;E.c={x:B.x,z:B.z};}else{if(routine().ph==='night')return false;const F=wldField(8,6);if(!F)return false;E.F=F;E.c=F.c;}
   const h=wdHost(a,b,E.c);if(!h)return false;const q=Math.random();E.out=opt.out||(q<.72?'fine':q<.82?'hat':q<.89?'debt':q<.96?'love':'no');E.d={go:0,x:'a',ch:E.B?1:0};E.r={a,b,h};
@@ -176,7 +176,7 @@ function wdJobCheer(E,D){try{E.jc=1;if(E.jobCame&&!S.dead&&KS.mode==='normal'&&!
 /* what holds up the village's wild days holds this up too, except a long story that is still going on somewhere: a wedding does not wait for the beast to be caught */
 function wdWhy(){const w=wldWhy();if(w!=='story')return w;try{const s=STORY(),l=s.log[s.log.length-1];if(l&&NOW()-l.t<4*6e4)return w;}catch(e){}if(OBJ.list.some(o=>o.alive&&o.hostile))return 'danger';if(LAW.fire&&LAW.fire.until>T)return 'fire';return '';}
 function wdHour(){const r=routine();return r.hr>=r.wake+.6||r.hr<1;}                              // from a little after the village is up until one at night
-function wdDue(M){const now=NOW();let best=null;for(const o of people()){const e=o.spec.eng;if(!e||now<e.at)continue;const q=wdOf(M,o);if(!q||o.id>q.id||!q.spec.eng)continue;if(!best||e.at<best[2])best=[o,q,e.at];}return best;}
+function wdDue(M){const now=NOW();let best=null;for(const o of people()){const e=o.spec.eng;if(!e||now<e.at)continue;const q=wdOf(M,o);if(!q||o.id>q.id||!q.spec.eng)continue;if(lwIn(o)||lwIn(q)){e.at=q.spec.eng.at=now+6*36e5;continue;}const ok=wdFit(o)&&wdFit(q)?0:1;if(!best||ok<best[3]||(ok===best[3]&&e.at<best[2]))best=[o,q,e.at,ok];}return best;}
 function wdStart(a,b,opt){const m=wldMem(),nx=m.next,lp=m.lp,nn=m.n;const E=wldStart('wedding',Object.assign({ia:a.id,ib:b.id,a:lwNm(a),b:lwNm(b)},opt||{}));if(!E)return null;
  WD.E=E;WD.keep={next:Math.max(nx||0,NOW()+2*36e5),lp:Math.max(lp||0,m.pl-WLD.play+25),n:nn};wdMem().k=WD.keep;wdKeep();return E;}
 function wdKeep(){const k=WD.keep,m=wldMem();if(!k)return;m.next=k.next;m.lp=k.lp;if(isFinite(k.n))m.n=k.n;if(m.redo==='wedding')m.redo=null;}       // a wedding does not use up the village's wild day

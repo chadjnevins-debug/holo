@@ -362,7 +362,7 @@ function npcStart0(o){const l=o.life,s=o.spec,C=campState();npcLeave(o);l.act=np
   case 'dance':l.label='dancing by the fire';npcGo(o,CAMP.pos.x+Rn(-2.2,2.2),CAMP.pos.z+Rn(-2.2,2.2));break;
   case 'play':l.label='playing';npcGo(o,CAMP.pos.x+Rn(-6,6),CAMP.pos.z+Rn(-6,6),true);l.hops=3+(Math.random()*3|0);break;
   default:{l.label='wandering';const [a,b]=Math.random()<.65?nearHome(o,1.5,8):diskPointR(2,13);npcGo(o,a,b);}}
- if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,o.speed)*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
+ if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
 function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.stage='do';
  const face=(x,z)=>{o._yawT=Math.atan2(x-p.x,z-p.z);};
  switch(l.act){

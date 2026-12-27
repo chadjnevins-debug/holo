@@ -13,7 +13,7 @@ function openWrath(t){wrathTarget=t;const isJob=t==='job';const nm=esc(isJob?hei
  el.innerHTML=`<div class="rsCard glass wrath"><div class="rsH">🩸 Your wrath on ${nm}</div><div class="rsS">${isJob?'He will know it was you.':'Everyone nearby will see. They will remember.'}</div>
  <button data-w="wound"><b>🗡️ Wound ${isJob?'him':'them'}</b><span>Pain, blood, a limp. ${isJob?'He survives.':'They survive.'}</span></button>
  <button data-w="sicken"><b>🤢 Curse with sickness</b><span>Fever for a day.</span></button>
- <button data-w="kill"><b>💀 Strike ${isJob?'him':'them'} down</b><span>${isJob?'He dies. His son inherits everything.':'They die. It cannot be undone.'}</span></button>
+ <button data-w="kill"><b>💀 Strike ${isJob?'him':'them'} down</b><span>${isJob?(heir()?'He dies. His son can take up his life.':'He dies. You decide what comes after.'):'They die. It cannot be undone.'}</span></button>
  <button data-w="x" class="rsX">Show mercy</button></div>`;
  el.classList.add('open');el.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==el)return;if(!b){el.classList.remove('open');return;}const k=b.dataset.w;
   if(k==='kill'&&!b.dataset.sure){b.dataset.sure=1;b.querySelector('b').textContent='💀 Are you sure? Tap again';b.style.background='#7a1020';b.style.color='#fff';return;}

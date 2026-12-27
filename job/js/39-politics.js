@@ -114,7 +114,7 @@ function pxStand(o){if(!o||!o.__pxS)return;o.__pxS=0;o.__evSeat=0;if(o.seated)o.
 {const K=EVK.council,st=K.start,tk=K.tick,fn=K.finish;
  K.start=function(E,c,opts){let S=[];try{S=pxSenators().filter(civCan);}catch(e){}if(S.length<2)return st.call(K,E,c,opts);
   const B=civCap(),m=plMem();if(!B||!m.head)return false;let h=null;if(!m.job){h=plWho(m.head);if(!h||!civCan(h))return false;}
-  const ctr=bldWorld(B,0,-.2),eta=o=>{const p=o.g.position;return Math.hypot(p.x-ctr.x,p.z-ctr.z)/Math.max(.6,o.speed||1);};
+  const ctr=bldWorld(B,0,-.2),eta=o=>{const p=o.g.position;return Math.hypot(p.x-ctr.x,p.z-ctr.z)/Math.max(.6,strollV(o));};
   /* only those who can be at the table in about a minute are called; when that is too few of them, the sitting is put off for a little while */
   S=S.filter(o=>eta(o)<62).sort((a,b)=>eta(a)-eta(b));if(S.length<2||(h&&eta(h)>=70)){try{CIV.cmT=RT-CIV.gap+150;}catch(e){}return false;}
   S=S.slice(0,h?6:7);E.px=1;E.B=B;E.job=!h;E.h=h||S[0];E.sen=S;E.c={x:ctr.x,z:ctr.z};const L=B.K.spots.seat,P=h?[h,...S]:S;      // when the god's own man holds the office, one of the senators takes the chair

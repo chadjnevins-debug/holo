@@ -31,7 +31,7 @@ function mvApply(B,x,z,rot){if(!B||!BLD.byId.has(B.id)||!B.g)return false;
  for(const o of OBJ.list){if(!o.alive||!o.g||o.held||o.air||o.carried)continue;const p=o.g.position,l=mvIn(O,p.x,p.z,.05);if(l){ride.push([o,l,p.y-heightAt(p.x,p.z)]);seen.add(p);}}
  const jl=!S.dead&&KS.mode==='normal'&&!KS.riding?mvIn(O,KS.pos.x,KS.pos.z,.05):null,rid=new Set(ride.map(r=>r[0]));
  // whoever was on the way to it, or had a place at it, starts the day's next thing afresh
- for(const o of P){if(rid.has(o)||o.__ev)continue;const l=o.life;if(!l)continue;const mine=((l.act==='build'||l.act==='bgo')&&l.b===B.id)||(l.bw===B.id&&l.place&&mvIn(O,l.place.x,l.place.z,1.5)),aims=!o.__story&&!o.__pair&&o.target&&isFinite(o.target.x+o.target.z)&&mvIn(O,o.target.x,o.target.z,.6);if(mine||aims)mvIdle(o);}
+ for(const o of P){if(rid.has(o)||o.__ev)continue;const l=o.life;if(!l)continue;const mine=((l.act==='build'||l.act==='bgo')&&l.b===B.id)||(l.bw===B.id&&((l.place&&mvIn(O,l.place.x,l.place.z,1.5))||(Array.isArray(l.rs)&&l.rs.some(s=>s&&mvIn(O,s.x,s.z,1.6))))),aims=!o.__story&&!o.__pair&&o.target&&isFinite(o.target.x+o.target.z)&&mvIn(O,o.target.x,o.target.z,.6);if(mine||aims)mvIdle(o);}
  // the record, the measures and the drawing
  const pOld=new THREE.Vector3(B.x,B.y,B.z);bldDispose(B);bldGridDel(B);
  B.rec[2]=B.x=+x.toFixed(1);B.rec[3]=B.z=+z.toFixed(1);B.rec[4]=B.rot=+rot.toFixed(3);B.cos=Math.cos(B.rot);B.sin=Math.sin(B.rot);
@@ -48,7 +48,7 @@ function mvApply(B,x,z,rot){if(!B||!BLD.byId.has(B.id)||!B.g)return false;
  // everybody and everything inside rides along, and keeps doing what it was doing
  const fix=v=>{if(!v||typeof v!=='object'||seen.has(v)||typeof v.x!=='number'||typeof v.z!=='number')return;seen.add(v);mvPt(O,B,v,1.6);};
  for(const [o,l,dy] of ride){const p=o.g.position,w=bldWorld(B,l[0],l[1]);p.x=w.x;p.z=w.z;p.y=heightAt(w.x,w.z)+dy;o._hx=null;o.__nav=null;o.g.rotation.y+=dr;if(typeof o._yawT==='number')o._yawT+=dr;
-  fix(o.target);const lf=o.life;if(lf)for(const key in lf){const v=lf[key];if(v&&typeof v==='object'&&!v.isVector3){fix(v);if(v.face)fix(v.face);}}}
+  fix(o.target);const lf=o.life;if(lf)for(const key in lf){const v=lf[key];if(v&&typeof v==='object'&&!v.isVector3){fix(v);if(v.face)fix(v.face);if(Array.isArray(v))for(const s of v)if(s&&typeof s==='object'&&!s.g){fix(s);if(s.face)fix(s.face);}}}}   // (the stops of a round are a list)
  if(jl){const w=bldWorld(B,jl[0],jl[1]);KS.pos.x=w.x;KS.pos.z=w.z;KS.yaw+=dr;if(typeof KS.yawT==='number')KS.yawT+=dr;}
  try{for(const q of [KS.cur,...KS.queue])if(q&&q.t==='walk')mvPt(O,B,q,.6);}catch(e){}   // and where he was walking to, if that was in the house
  // nobody is left standing inside the walls at the new place

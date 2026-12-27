@@ -175,8 +175,9 @@ function cribMove(b,to,C,now){const c=b.g.position,far=Math.hypot(c.x-to.x,c.z-t
  C.mv=null;c.x=to.x;c.z=to.z;c.y=gY(to.x,to.z);b._hx=null;b.target=null;return true;}
 function cribSync(){const P=people(),cnt=new Map(),live=new Set();
  for(const b of P){if(!isBaby(b)||!b.alive)continue;const o=typeof b.spec.homeShared==='string'&&/^o\d+$/.test(b.spec.homeShared);if(o)continue;let pl=null;try{pl=cribPlan(b,P,cnt);}catch(e){softErr('crib plan',e);}if(!pl)continue;live.add(b.id);
-  let C=SNS.cribs.get(b.id),fresh=false;if(C&&C.key!==pl.key){cribDrop(b.id);C=null;b.__crib=null;}
-  if(!C){const cloth=CRIB_COL[hashStr(String(b.spec.name||'')+b.id)%CRIB_COL.length],m=new THREE.Mesh(cribGeo(hashStr(String(b.spec.name||''))+3,pl.hood,cloth),bldMat('wall'));m.castShadow=true;m.receiveShadow=true;m.userData.crib=1;scene.add(m);C={m,key:pl.key,b};SNS.cribs.set(b.id,C);fresh=true;}
+  let C=SNS.cribs.get(b.id),fresh=false;if(C&&C.key!==pl.key&&!(b.held||b.air||b.carried)&&!(RT<(SNS.open||0))&&(homeSeen(C.m.position.x,C.m.position.z)||homeSeen(pl.c.x,pl.c.z)))continue;   // the family has moved: crib and child follow when nobody is looking, not before one's eyes
+  if(C&&C.key!==pl.key){cribDrop(b.id);C=null;b.__crib=null;}
+  if(!C){const cloth=CRIB_COL[hashStr(String(b.spec.name||'')+b.id)%CRIB_COL.length],m=new THREE.Mesh(cribGeo(hashStr(String(b.spec.name||''))+3,pl.hood,cloth),bldMat('wall'));m.castShadow=true;m.receiveShadow=true;m.userData.crib=1;scene.add(m);C={m,key:pl.key,b};SNS.cribs.set(b.id,C);fresh=RT<(SNS.open||0);}
   C.b=b;C.pl=pl;C.m.position.set(pl.c.x,gY(pl.c.x,pl.c.z),pl.c.z);C.m.rotation.y=pl.rot;
   if(b.held||b.air||b.carried||b.downT||b.__pair||b.__ev){b.__crib=null;C.mv=null;continue;}
   const sleepy=cribSleepy(b),at={x:pl.c.x+Math.sin(pl.rot)*CRIB_AT,z:pl.c.z+Math.cos(pl.rot)*CRIB_AT},c=b.g.position;

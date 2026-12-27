@@ -252,7 +252,7 @@ function hrKids(B,c,U){let n=0;const R=new Map(bldResidents(B).map(o=>[o.spec.na
 function hrAlone(o){const hs=o.spec.homeShared,B=typeof hs==='string'&&hs[0]==='b'&&BLD.byId.get(+hs.slice(1));if(!B||B.k!=='tower'||B.stage<5)return null;const b=hrBed(o,B);if(!b)return null;
  for(const q of bldResidents(B)){if(q===o)continue;const c=hrBed(q,B);if(c&&c.s===b.s&&c.h===b.h)return null;}return B;}
 function hrPairs(B,U){let n=0;const N=pplNames();
- for(const h of bldResidents(B)){const pn=h.spec.partner;if(!pn||isKid(h)||isBaby(h))continue;const q=N.get(pn);if(!q||q===h||!q.alive||q.spec.partner!==h.spec.name||isKid(q)||isBaby(q)||!hrMay(q)||q.held||q.air||q.carried||q.__ev||q.__pair)continue;
+ for(const h of bldResidents(B)){const pn=h.spec.partner;if(!pn||isKid(h)||isBaby(h))continue;const q=wdMate(h);if(!q||q===h||!q.alive||q.spec.partner!==h.spec.name||isKid(q)||isBaby(q)||!hrMay(q)||q.held||q.air||q.carried||q.__ev||q.__pair)continue;
   const hb=hrBed(h,B);if(!hb)continue;let Bq=null;
   if(bldHoused(q)){const qb=q.spec.homeShared==='b'+B.id?hrBed(q,B):null;if(qb&&qb.s===hb.s&&qb.h===hb.h)continue;if(h.id>q.id)continue;Bq=hrAlone(q);if(!Bq)continue;}   // together already; or the other one is the host; or they have a house, or a family in their flat
   const u=U[hb.s.i],a=hb.h*2,j=!u[a]?a:!u[a+1]?a+1:-1;if(j<0)continue;

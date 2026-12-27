@@ -102,7 +102,7 @@ function npcStart(o){npcStart0(o);const l=o.life,s=o.spec,p=o.g.position;l.haul=
    else if(s.role==='builder'){propOn(o.handR,'plank',o);l.label='carrying planks to the building site';}
    break;}}
  if(l.act==='worship'&&TOWNG.chapel){const c=town().spots.chapel;const dx=CAMP.pos.x-c.x,dz=CAMP.pos.z-c.z,dl=Math.hypot(dx,dz)||1;npcGo(o,c.x+dx/dl*2.9+Rn(-.6,.6),c.z+dz/dl*2.9+Rn(-.4,.4));l.label='praying at the chapel';}
- if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,o.speed)*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
+ if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
 function npcArrive(o){const l=o.life,s=o.spec,p=o.g.position;
  const face=(x,z)=>{o._yawT=Math.atan2(x-p.x,z-p.z);};
  if(l.act==='nap'){l.stage='do';o.lifeAnim='lie';o.lifeOnce=true;l.until=T+Rn(40,80);return;}
@@ -116,7 +116,7 @@ function npcArrive(o){const l=o.life,s=o.spec,p=o.g.position;
  if(l.act==='wander'){o.lifeAnim=pick(['idle','fold','idle','crouch']);if(Math.random()<.12)npcSay(o,pick(['Nice out.','Hm.','Where was I going?','Smells like rain.']),2.2);}
  if(l.act==='work'&&s.role==='builder'){propOff(o);o.lifeAnim='work';l.bt=T+1;l.label='working on a building';}
  if(l.act==='work'&&s.role==='forager'){o.lifeAnim='pick';}}
-function npcHaul(o,kind,to,label){const l=o.life;npcLeave(o);if(o.seated)o.seated=false;l.act='haul';l.haul=kind;l.to=to;l.stage='go';l.label=label;l.sub=null;propOn(o.handR,kind,o);npcGo(o,to.x,to.z);const dd=Math.hypot(to.x-o.g.position.x,to.z-o.g.position.z);l.until=T+12+dd/Math.max(.5,o.speed)*1.7;}
+function npcHaul(o,kind,to,label){const l=o.life;npcLeave(o);if(o.seated)o.seated=false;l.act='haul';l.haul=kind;l.to=to;l.stage='go';l.label=label;l.sub=null;propOn(o.handR,kind,o);npcGo(o,to.x,to.z);const dd=Math.hypot(to.x-o.g.position.x,to.z-o.g.position.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;}
 function npcFinish(o){const l=o.life,s=o.spec,C=campState(),n=npcNeeds(o);
  if(l.act==='work'&&l.sub==='fell'){npcHaul(o,'logs',new THREE.Vector3(CAMP.block.x-.9,0,CAMP.block.z+.3),'hauling logs back to camp');return;}
  if(l.act==='work'&&s.role==='forager'){npcHaul(o,'basket',new THREE.Vector3(CAMP.pos.x+Rn(-1.4,1.4),0,CAMP.pos.z-2.2),'bringing food back to camp');return;}
@@ -139,7 +139,8 @@ function npcTick(o,dt){try{const n=npcNeeds(o),l=o.life;if(l){const a=l.act,doin
   if(doing&&(a==='sleep'))n.rest=Math.min(100,n.rest+dt*.06);if(doing&&a==='rest')n.rest=Math.min(100,n.rest+dt*.04);
   if(doing&&(a==='social'||a==='visit'||a==='dance'||a==='follow'))n.social=Math.min(100,n.social+dt*.14);
   if(a==='follow'){const ld=l.lead;if(!ld||!ld.alive||!ld.life||ld.held||ld.air||ld.life.act!=='stroll'||(ld.life.stage!=='go'&&ld.life.stage!=='do')){l.lead=null;l.act='wander';l.stage='idle';l.wait=T+Rn(1,3);o.target=null;}
-   else if(l.stage==='go'){if(T>(l.ft||0)){l.ft=T+.4;const lp=ld.g.position,ang=ld.g.rotation.y+Math.PI/2;const tx=lp.x+Math.sin(ang)*.85,tz=lp.z+Math.cos(ang)*.85;const dd=Math.hypot(tx-o.g.position.x,tz-o.g.position.z);if(ld.life.stage==='do'&&dd<.6)o.target=null;else if(dd>.25)npcGo(o,tx,tz,dd>5);}
+   else if(l.stage==='go'){if(ld.life.stage==='go'&&l.until<ld.life.until)l.until=ld.life.until;   // a long walk is as long for the friend as for the one who leads
+    if(T>(l.ft||0)){l.ft=T+.4;const lp=ld.g.position,ang=ld.g.rotation.y+Math.PI/2;const tx=lp.x+Math.sin(ang)*.85,tz=lp.z+Math.cos(ang)*.85;const dd=Math.hypot(tx-o.g.position.x,tz-o.g.position.z);if(ld.life.stage==='do'&&dd<.6)o.target=null;else if(dd>.25)npcGo(o,tx,tz,dd>5);}
     if(ld.life.stage==='do'&&!o.target&&!o.moving)npcArrive(o);}
    else if(l.stage==='do'&&(ld.life.stage!=='do'||T>l.until)){l.lead=null;npcLeave(o);l.stage='idle';l.act=null;l.wait=T+Rn(1,4);}}
   if(doing&&a==='work'&&l.sub==='fell'&&T>(l.ft||0)){l.ft=T+(o.lifeAnim==='chop2'?.97:1.15);sfxAt('chop',.32,o.g.position);if(Math.random()<.5)emit('puff',o.g.position.clone().add(new THREE.Vector3(Math.sin(o.g.rotation.y)*.6,.9,Math.cos(o.g.rotation.y)*.6)),new THREE.Vector3(Rn(-1,1),Rn(.6,1.2),Rn(-1,1)),.5,.04,'#c9a46a',0,.9);}
@@ -311,7 +312,7 @@ function showPerson(o){setFreecam(true);const t=controls.target;t.set(o.g.positi
 const TALKTO={o:null,chip:null,busy:false};
 function talkChip(){if(TALKTO.chip)return TALKTO.chip;const c=document.createElement('div');c.id='talkChip';c.innerHTML='<span></span><button aria-label="Stop speaking to them">✕</button>';document.body.appendChild(c);c.querySelector('button').onclick=e=>{e.stopPropagation();endTalk();};const sp=c.querySelector('span');sp.style.cssText='max-width:68vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';TALKTO.chip=c;return c;}
 // the bar sits just above the text box wherever that is: a note under the box moves it up, and the bar's ✕ then lay over Send
-function chipPlace(){try{const c=TALKTO.chip;if(!c||!TALKTO.o)return;const f=$('#send').closest('form')||$('#send'),b=f.getBoundingClientRect();if(b.height>0){const v=Math.max(8,Math.round(innerHeight-b.top+8))+'px';if(c.style.bottom!==v)c.style.bottom=v;}}catch(e){}}
+function chipPlace(){try{const c=TALKTO.chip;if(!c||!TALKTO.o)return;if(!TALKTO.o.alive){endTalk();return;}const f=$('#send').closest('form')||$('#send'),b=f.getBoundingClientRect();if(b.height>0){const v=Math.max(8,Math.round(innerHeight-b.top+8))+'px';if(c.style.bottom!==v)c.style.bottom=v;}}catch(e){}}
 setInterval(chipPlace,250);addEventListener('resize',chipPlace);
 function startTalk(o){if(!o||!o.alive)return;TALKTO.o=o;const c=talkChip();c.querySelector('span').textContent='💬 Speaking to '+(o.spec.name||'them');c.classList.add('show');chipPlace();const m=$('#msg');if(m){m.dataset.ph0=m.dataset.ph0||m.placeholder;m.placeholder='Say something to '+(o.spec.name||'them')+'…';}
  const l=o.life;if(l&&l.act!=='sleep'&&!o.held&&!o.air){l.wait=T+30;o._yawT=Math.atan2(camera.position.x-o.g.position.x,camera.position.z-o.g.position.z);}

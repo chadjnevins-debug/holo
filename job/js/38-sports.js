@@ -127,7 +127,7 @@ function spAt(B){B=B||SPT.B;return B?people().filter(q=>q.life&&q.life.act==='bg
   l.spot={x:w.x,z:w.z,fx:f.x,fz:f.z,tag:null};B.occ=B.occ||{};B.occ[key]=o;l.act='bgo';l.b=B.id;l.why=(st?'fan':'side')+best[0];l.sk=key;l.stage='go';l.with=null;l.sub=null;l.haul=null;l.n=0;l.n2=0;o.__spQ=q;if(st)SPT.in.add(o);vSetGo(o,w.x,w.z,BGO[why].go,false);if(st)spGate(o,B);return true;};}
 
 /* everybody comes in by the gate: for whoever is outside, the way to their place is first the way to the gate (the nearest ground to a seat in the back row is behind the wall) */
-function spGate(o,B){const p=o.g.position,l=o.life;if(!l||!l.spot||bldInside(B,p.x,p.z,-.1))return;const g=bldDoor(B,1.1);o.__spG={x:g.x,z:g.z};SPT.gt.add(o);npcGo(o,g.x+Rn(-.6,.6),g.z+Rn(-.1,.4),false);l.until=T+12+(Math.hypot(g.x-p.x,g.z-p.z)+16)/Math.max(.5,o.speed)*1.7;}
+function spGate(o,B){const p=o.g.position,l=o.life;if(!l||!l.spot||bldInside(B,p.x,p.z,-.1))return;const g=bldDoor(B,1.1);o.__spG={x:g.x,z:g.z};SPT.gt.add(o);npcGo(o,g.x+Rn(-.6,.6),g.z+Rn(-.1,.4),false);l.until=T+12+(Math.hypot(g.x-p.x,g.z-p.z)+16)/Math.max(.5,strollV(o))*1.7;}
 function spGates(){const B=SPT.B;for(const o of SPT.gt){const l=o.life,g=o.__spG;if(!B||!SPT.S||!g||!o.alive||!l||l.act!=='bgo'||l.b!==B.id||l.stage!=='go'||!l.spot){SPT.gt.delete(o);o.__spG=null;continue;}
   const p=o.g.position;if((p.x-g.x)**2+(p.z-g.z)**2<2.9||bldInside(B,p.x,p.z,-.1)){SPT.gt.delete(o);o.__spG=null;o.__path=null;npcGo(o,l.spot.x,l.spot.z,false);}}}
 /* nobody sits down in the air: whoever has not got to their seat keeps going, by the gate if they are still outside */
