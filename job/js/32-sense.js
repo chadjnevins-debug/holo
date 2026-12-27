@@ -156,13 +156,13 @@ function cribGeo(seed,hood,cloth){const k=bldKit(seed||7),W='#b98d5a',D='#8f6a42
  const b=k.bk.values().next().value,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.computeBoundingSphere();return g;}
 /* whose baby, under which roof, and so where the crib and the day blanket are (the family rules are those the homes already used) */
 function cribPlan(b,P,cnt){const n=famParents(b),par=q=>q!==b&&!isBaby(q)&&!isKid(q)&&n.includes(q.spec.name)&&q.spec.home;let p=P.find(q=>par(q)&&n.includes(q.spec.partner))||P.find(par);   // two people of one name: the one whose partner is the other parent
- if(!p&&!n.length&&/^(son|daughter|child)$/i.test(b.spec.relationship||'')){const w=rtnSpouse();if(!w||!w.spec.home)return null;p=w;}
+ if(!p&&!n.length&&/^(son|daughter|child)$/i.test(b.spec.relationship||'')){const w=bnMomOf(b)||rtnSpouse();if(!w||!w.spec.home)return null;p=w;}
  if(!p&&b.spec.fam)p=P.find(q=>!isBaby(q)&&!isKid(q)&&q.spec.fam===b.spec.fam&&q.spec.home);
  if(!p){let bd=30*30;for(const q of P){if(isBaby(q)||isKid(q)||!q.spec.home||q.spec.visitor)continue;const d=(q.spec.home.x-b.g.position.x)**2+(q.spec.home.z-b.g.position.z)**2;if(d<bd){bd=d;p=q;}}}if(!p)return null;
  const rec=homeRec(p),i=cnt.get(rec||p)||0;cnt.set(rec||p,i+1);
- if(rec){const Y=YD.L.find(y=>y.rec===rec);if(!Y)return null;const c=ydW(Y,i%2?-.5:.52,i%2?1.6:1.45),d=ydW(Y,i%2?-.2:.12,1.5+(i>>1)*.5);return {c,d,rot:Y.rot,hood:1,key:'y'+Y.id+':'+i};}
+ if(rec){const Y=YD.L.find(y=>y.rec===rec);if(!Y)return null;const c=i>1?ydW(Y,i%2?-1.1:1.12,i%2?1.3:1.18):ydW(Y,i%2?-.5:.52,i%2?1.6:1.45),d=ydW(Y,i%2?-.2:.12,1.5+(i>>1)*.5);return {c,d,rot:Y.rot,hood:1,key:'y'+Y.id+':'+i};}
  const h=p.spec.home,B=bldHoused(p)&&BLD.byId.get(+p.spec.homeShared.slice(1));
- if(B&&B.stage>=5&&B.k==='home'){const c=bldWorld(B,i?.62:.6,i?.05:-.78),d=bldWorld(B,i?.05:.2,i?.75:.2);return {c,d,rot:Math.atan2(B.sin,B.cos),hood:0,key:'b'+B.id+':'+i};}
+ if(B&&B.stage>=5&&B.k==='home'){const c=i>1?bldWorld(B,i>2?-.42:.1,.22):bldWorld(B,i?.62:.6,i?.05:-.78),d=i>1?bldWorld(B,-.35*(i-1),1):bldWorld(B,i?.05:.2,i?.75:.2);return {c,d,rot:Math.atan2(B.sin,B.cos),hood:0,key:'b'+B.id+':'+i};}
  {const hs=p.spec.homeShared;if(!hs||(typeof hs==='string'&&!/^[bo]\d+$/.test(hs)))return null;}   // a tent that is not up yet: the crib comes with it
  return {c:{x:h.x+(i?-.45:.45),z:h.z+.35},d:{x:h.x+(i?-.35:.35),z:h.z+1.1},rot:Math.atan2(-h.x,-h.z),hood:1,key:'h'+Math.round(h.x*5)+','+Math.round(h.z*5)+':'+i};}
 /* asleep at night, and at nap time: every baby keeps its own hours, a little off the others' */

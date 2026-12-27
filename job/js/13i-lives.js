@@ -35,7 +35,6 @@ function lvOdds(I){const doc=people().some(q=>q.spec.role==='doctor'&&!nrSick(q)
 const LV_YR=10*36e5;   // somebody whose hair is turning: a year goes by in ten hours
 function lvKeep(){const M=lvMem(),now=NOW(),P=people().filter(o=>!o.spec.visitor),n=P.length;if(!n)return;
  const d=clamp((now-(M.ht||now))/864e5,0,30);M.ht=now;M.hi=Math.round(Math.max(n,Math.min(M.hi||n,FAM57.cap)-d*.04)*100)/100;
- const b=n<25?1:clamp(1+(M.hi-n)/M.hi*30,1,3.5);FAM57.rate=.006*b;FAM57.cool=20*864e5/b;
  if(n>=60&&n<M.hi*.97&&now-(M.nc||0)>1.1*864e5&&running&&here()&&!S.dead&&routine().ph!=='night'){M.nc=now;townNewcomer().catch(()=>{});}
  if(n<60)return;let old=0,G=0;const C=[];
  for(const o of P){const s=o.spec;if(s.gy){if(!lvCan(o)){if(!s.ill)delete s.gy;}else{const y=Math.floor((now-s.gy)/LV_YR);if(y>0){ageOf(o);if(s.born)s.born-=y*AGE_YEAR;else s.ageY0+=y;s.gy+=y*LV_YR;s.ageSeen=ageOf(o);}const a=ageOf(o);if(a>=62)s.elder=true;if(a>=67+hashStr((s.name||'')+'old')%15)delete s.gy;else if(a<62)G++;}}

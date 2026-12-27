@@ -59,7 +59,7 @@ function cvFacts(){const now=NOW(),F=[],keys=new Set();
  return F;}
 /* what is on one person's own mind */
 function cvOwn(o){const s=o.spec,F=[],now=NOW(),nm=s.name,add=(k,w,x,d)=>F.push(Object.assign({k,key:k+'|'+nm,w,t:now,x,names:[nm],own:nm},d||{}));if(isKid(o))return F;
- const q=f57Partner(o),p=q&&cvFirst(q);if(s.due)add('due',72,nm+' is expecting a baby soon'+(q?', with '+q.spec.name:'')+'.',{p});
+ const q=f57Partner(o),p=q&&cvFirst(q);if(s.due)add('due',72,nm+' is expecting '+bnWhat(s)+' soon'+(bnJobIs(s)?', and '+heirName()+' is the father':q&&!s.dueJob?', with '+q.spec.name:'')+'.',{p});
  if(s.sickUntil&&now<s.sickUntil)add('sick',58,nm+' has been sick for days and plays it down.');
  const g=graves().filter(g=>g.name&&now-(g.t||0)<9*864e5&&s.bonds&&(s.bonds[g.name]||0)>=25).sort((a,b)=>b.t-a.t)[0];if(g)add('grief',66,nm+' is mourning '+g.name+', who died '+ago(now-g.t)+(g.how?' ('+cutNice(String(g.how),50)+')':'')+'.',{key:'grief|'+nm+g.name,x1:murFirst(g.name),names:[nm,g.name]});
  const K=murKids(o).filter(k=>k.spec.sickUntil&&now<k.spec.sickUntil)[0];if(K)add('child',74,cvName(K)+', the child of '+nm+', is sick.',{x1:cvFirst(K)});

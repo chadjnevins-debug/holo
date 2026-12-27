@@ -357,7 +357,7 @@ function pushOut(p,rad,skip,tx,tz){const L=solidObstacles();for(const c of rad>.
 function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base==='lie'||KS.seat)return;const c=KS.cur;const tx=c&&c.t==='walk'?c.x:null,tz=c&&c.t==='walk'?c.z:null;const p=KS.pos;
  pushOut(p,.3,null,tx,tz);
  // (the people around him, from the squares of who stands where: not the whole village)
- for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.talking||o===KS.fight||o.dying>0||(o.__rise&&o.__rise.f))continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
+ for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.carried||o.talking||o===KS.fight||o.dying>0||(o.__rise&&o.__rise.f))continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
   if(d<.6&&d>1e-4&&!(tx!=null&&Math.hypot(tx-op.x,tz-op.z)<1.2)){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
 function jobHit(o){if(KS.mode!=='normal')return;try{bodyAdd('dirt',.08);if(Math.random()<.12)addScar('a fight with '+((o&&o.spec&&o.spec.name)||'a beast'));}catch(e){}sfx('hit');if(!ARMOR.on||Math.random()<.3)blood(bodyCenter(),ARMOR.on?5:12);lockAnim('Hit_Chest',.45,{once:true,fade:.08});S.needs.comfort=Math.max(0,S.needs.comfort-(ARMOR.on?4:9));S.needs.energy=Math.max(0,S.needs.energy-2);stat('hitsTaken');
  KS.hurtCount=(KS.hurtCount||0)+1;if(!ARMOR.on)S.health=Math.max(0,(S.health||100)-6);else S.health=Math.max(0,(S.health||100)-2);

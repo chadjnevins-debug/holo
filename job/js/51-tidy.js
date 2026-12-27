@@ -2,7 +2,7 @@
    Who lives with whom, when houses are involved. (Tents and cabins have had these rules since 20-homes; the big houses did not.) */
 const TD={t:0,ex:0,log:[],tried:new Map()};
 function tdGrown(o){return !isKid(o)&&!isBaby(o)&&o.spec.age_stage!=='teen';}
-function tdFree(o){return !!(o&&o.alive&&o.person&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story&&!o.__bn&&!o.hostile&&!(o.downT>0)&&!(o.dying>0)&&!o.spec.visitor&&!o.spec.incarnate);}
+function tdFree(o){return !!(o&&o.alive&&o.person&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story&&!o.__bb&&!o.hostile&&!(o.downT>0)&&!(o.dying>0)&&!o.spec.visitor&&!o.spec.incarnate);}
 function tdHouse(o){const h=o.spec.homeShared;return typeof h==='string'&&h[0]==='b'?BLD.byId.get(+h.slice(1))||null:null;}
 function tdSeen(o){return homeSeen(o.g.position.x,o.g.position.z);}
 /* the young ones who live with this one, and go where they go */

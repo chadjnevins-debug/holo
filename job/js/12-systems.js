@@ -1768,7 +1768,7 @@ function tDirect(){if(TOUCH.cur||T<TOUCH.nextT||!here())return;TOUCH.nextT=T+Rn(
 window.TOUCH=TOUCH;setTimeout(()=>{try{Object.assign(window.__JOB,{TOUCH,tDirect,tEnd,vPose});}catch(e){}},0);
 
 /* ---- Job carries the little ones: shoulder rides for kids, cradling babies ---- */
-const JCARRY={o:null,mode:null,t:0,next:0,w:0};
+const JCARRY={o:null,mode:null,t:0,next:0,w:0,max:60};
 Object.assign(NEWG,{
  shoulders:(B,el,w,v)=>{for(const [u,l,sd] of [['upperarm_r','lowerarm_r',v.side],['upperarm_l','lowerarm_l',v.lside]]){aimBone(B[u],CH.axis[u],v.up.clone().multiplyScalar(.85).add(sd.clone().multiplyScalar(.45)).add(v.fwd.clone().multiplyScalar(.12)),w);aimBone(B[l],CH.axis[l],v.up.clone().multiplyScalar(.35).add(sd.clone().multiplyScalar(-.75)).add(v.fwd.clone().multiplyScalar(.3)),w);}},
  cradle:(B,el,w,v)=>{const r=Math.sin(el*1.4)*.05;aimBone(B.upperarm_r,CH.axis.upperarm_r,v.fwd.clone().multiplyScalar(.55).add(v.up.clone().multiplyScalar(-.75)).add(v.side.clone().multiplyScalar(.2)),w);aimBone(B.lowerarm_r,CH.axis.lowerarm_r,v.lside.clone().multiplyScalar(.85).add(v.fwd.clone().multiplyScalar(.35)).add(v.up.clone().multiplyScalar(.12+r)),w);
@@ -1779,14 +1779,14 @@ function jcarryAct(target){const o=target||jcarryPick();if(!o||JCARRY.o)return f
  const away=()=>{const a=Math.random()*TAU,r=Rn(3,6);return [KS.pos.x+Math.sin(a)*r,KS.pos.z+Math.cos(a)*r];};const [x1,z1]=away(),[x2,z2]=away();
  Q(...toStand(),A.walk(p.x+.55,p.z+.35,.35),A.fn(()=>{if(!jcarryStart(o))setTimeout(()=>clearQ(),0);}),A.wait(1),A.walk(x1,z1,.3),A.wait(baby?3:1.5),A.walk(x2,z2,.3),A.wait(baby?4:2),A.fn(()=>jcarryEnd(true)));return true;}
 function jcarryStart(o){if(!o||!o.alive||o.held||o.air||JCARRY.o||o.__sea||o.__wet||Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)>3.2)return false;try{npcLeave(o);}catch(e){}o.carried=true;o.target=null;if(o.life){o.life.act='carried';o.life.stage='do';o.life.label=isBaby(o)?'in '+heirName()+'\'s arms':'riding on '+heirName()+'\'s shoulders';}
- JCARRY.o=o;JCARRY.mode=isBaby(o)?'cradle':'shoulders';JCARRY.t=T;JCARRY.w=0;o.lifeAnim='sit';try{playObj(o,'sit');}catch(e){}
+ JCARRY.o=o;JCARRY.mode=isBaby(o)?'cradle':'shoulders';JCARRY.t=T;JCARRY.w=0;JCARRY.max=60;o.lifeAnim='sit';try{playObj(o,'sit');}catch(e){}
  const kid=JCARRY.mode==='shoulders';say(pick(kid?['Up you go!','Hold on tight.','Ready? Up!']:['Hey, little one.','Come here, tiny.','Shh. I\'ve got you.']));
  setTimeout(()=>{try{if(JCARRY.o===o)npcSay(o,pick(kid?['Higher! Higher!','I can see everything!','Giddy-up!','Don\'t drop me!']:['Hee hee!','Ba!','Goo.']),2.4,true);}catch(e){}},1400);
  try{jfeelShift(o,3,'carried them');repShift(3,o);if(kid)hearts(4,o.g.position.clone().add(new THREE.Vector3(0,2.2,0)));}catch(e){}addEvent(`${heirName()} ${kid?'gave '+o.spec.name+' a ride on his shoulders':'held baby '+o.spec.name+' in his arms'}.`);return true;}
 function jcarryEnd(nice){const o=JCARRY.o;if(!o)return;JCARRY.o=null;JCARRY.next=T+Rn(150,300);o.carried=false;o.g.rotation.order='XYZ';o.g.rotation.x=0;o.g.rotation.z=0;
  const a=Math.atan2(KS.pos.x,KS.pos.z);const x=KS.pos.x+Math.sin(KS.yaw||a)*.7,z=KS.pos.z+Math.cos(KS.yaw||a)*.7;o.g.position.set(x,gY(x,z),z);o.target=null;o.lifeAnim=isBaby(o)?'sit':null;
  if(o.life){o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(1,3);}if(nice&&isKid(o))setTimeout(()=>{try{npcSay(o,pick(['Again!','That was the best!','Thanks!']),2.2);}catch(e){}},600);}
-function jcarryTick(){const o=JCARRY.o;if(!o)return;if(!o.alive||o.held||o.air||KS.mode!=='normal'||CAVE.on||DRM.on||T-JCARRY.t>60||(!KS.cur&&!KS.queue.length&&T-JCARRY.t>2.5)){jcarryEnd(false);return;}
+function jcarryTick(){const o=JCARRY.o;if(!o)return;if(!o.alive||o.held||o.air||KS.mode!=='normal'||CAVE.on||DRM.on||T-JCARRY.t>JCARRY.max||(!KS.cur&&!KS.queue.length&&T-JCARRY.t>2.5)){jcarryEnd(false);return;}
  JCARRY.w=Math.min(1,JCARRY.w+.08);const B=CH.bones;if(!B)return;const q=charQuat();const fwd=new THREE.Vector3(0,0,1).applyQuaternion(q);fwd.y=0;fwd.normalize();const yaw=Math.atan2(fwd.x,fwd.z);
  if(JCARRY.mode==='shoulders'){const n=(B.neck_01||B.Head).getWorldPosition(new THREE.Vector3());const k=o.model?o.model.scale.y:.6;o.g.rotation.order='XYZ';o.g.rotation.set(0,yaw,0);o.g.position.set(n.x-fwd.x*.1,n.y-.5*k+.04,n.z-fwd.z*.1);}
  else{const c=(B.spine_03||B.spine_02).getWorldPosition(new THREE.Vector3());o.g.rotation.order='YXZ';o.g.rotation.set(-1.15,yaw+Math.PI/2,0);o.g.position.set(c.x+fwd.x*.3,c.y-.32,c.z+fwd.z*.3);}
@@ -5290,26 +5290,30 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{AMBS,AMBK,ambTick,ambPick,ambWin
 /* ================= 57: families. Couples keep each other's company, and a couple who have been together a while may decide to have a child =================
    Before this, a couple was two people with a line on their page: they spent no more time together than with anyone else, and a baby could only
    arrive while you were away and only in a village of fewer than eleven. Now partners look for each other in their free hours, and children come
-   from the couple's own decision: the village hears of it, she is shown as expecting, and the baby is born a couple of days later (in front of you
-   if you are there). Births slow as the village fills and stop at FAM57.cap people until someone dies; they also wait while the game itself is running slowly
-   on this device (under 17 frames a second), so the village does not grow past what the phone can draw. */
-const FAM57={t:0,cap:250,rate:.006,span:60,fps:60,pn:0,cool:20*864e5,maxKids:3,carry:[1.6,2.6],busy:null,log:[]};
+   from the couple's own decision: the village hears of it, she is shown as expecting, and the baby is born about three days later (in front of you
+   if you are there). How many children come in a week is worked out in 48-born. */
+const FAM57={t:0,cap:250,fps:60,pn:0,cool:4*864e5,maxKids:3,carry:[2.75,3.25],busy:null,log:[]};
 function f57Partner(o){const n=o&&o.spec&&o.spec.partner;if(!n)return null;return people().find(x=>x!==o&&x.spec.name===n&&x.spec.partner===o.spec.name)||null;}
 function f57Loose(q){const l=q&&q.life;return !!(l&&q.alive&&!q.held&&!q.air&&!q.carried&&!q.__ev&&!q.__pair&&!q.forcePlan&&!q.seated&&q.g.visible!==false&&!(q.dying>0)&&(l.stage==='idle'||['wander','home','rest','explore'].includes(l.act)));}
 function f57Kids(o,q){const a=o.spec.name,b=q&&q.spec.name;return people().filter(k=>(isBaby(k)||isKid(k))&&k.spec.relationship&&(String(k.spec.relationship).includes(a+' and ')||(b&&String(k.spec.relationship).includes(b+' and ')))).length;}
-function f57Cap(){if(FAM57.fps<17)return 0;return clamp((FAM57.cap-people().length)/FAM57.span,0,1);}
 /* may this couple have a child now? (o is the mother) */
 function f57Elig(o,q){try{const s=o.spec,t=q&&q.spec;if(!q||!t||s.gender!=='female'||t.gender==='female')return false;if(s.age_stage!=='adult'||t.age_stage!=='adult'||s.elder||s.visitor||t.visitor||s.incarnate||t.incarnate||s.storyTag||t.storyTag||lwIn(o)||lwIn(q))return false;
-  if(ageOf(o)>45||s.due)return false;if(!s.together||NOW()-s.together<2*864e5)return false;if(NOW()-(s.kidT||0)<FAM57.cool)return false;if(f57Kids(o,q)>=FAM57.maxKids)return false;
-  return hashStr(s.name+'|'+t.name+'|child')%100<80;}catch(e){return false;}}                                        // one couple in five simply does not want children
-function f57Decide(o,q,quiet){const s=o.spec;s.due=NOW()+Rn(FAM57.carry[0],FAM57.carry[1])*864e5;const txt=q.spec.name+' and '+s.name+' have decided to have a child. '+s.name+' is expecting.';
- try{addNews('🍼',txt);addEvent(txt);}catch(e){}FAM57.log.push(['decide',s.name]);if(!quiet&&here()){try{note('🍼 '+txt);}catch(e){}
+  const now=BN.at||NOW();if(ageOf(o)>45||s.due)return false;if(!s.together||now-s.together<2*864e5)return false;if(now-(s.kidT||0)<FAM57.cool)return false;return f57Kids(o,q)<FAM57.maxKids;}catch(e){return false;}}
+/* at: when they decided, if that was while you were away; hush: nobody needs telling, the child is here already */
+function f57Decide(o,q,quiet,at,hush){const s=o.spec;s.due=(at||NOW())+Rn(FAM57.carry[0],FAM57.carry[1])*864e5;const txt=q.spec.name+' and '+s.name+' have decided to have a child. '+s.name+' is expecting.';
+ if(!hush)try{addNews('🍼',txt);}catch(e){}FAM57.log.push(['decide',s.name]);if(!quiet&&!hush&&here()){
   try{for(const x of [o,q])for(let i=0;i<5;i++)emit('heart',x.g.position.clone().add(new THREE.Vector3(Rn(-.2,.2),1.7,Rn(-.2,.2))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,.9),Rn(-.3,.3)),Rn(1.3,2),Rn(.07,.12));}catch(e){}}
  saveSoon();return s.due;}
-async function f57Born(o,q,quiet){const s=o.spec,pn=q?q.spec.name:(s.partner||'');s.due=null;s.kidT=NOW();const girl=Math.random()<.5;let nm=null;try{nm=q?famBabyName(o,q,girl):null;}catch(e){}
- nm=nm||freeName(girl?NAMES39.f:NAMES39.m)||pick(girl?['Poppy','Mira','Bea','Lark','Tess']:['Jory','Kit','Arlo','Ned','Ivo']);const d=npcDoor(o);let baby=null;
- try{baby=await spawnObject({name:nm,category:'person',gender:girl?'female':'male',age_stage:'baby',movement:'none',relationship:s.name+' and '+pn+'\'s baby',born:NOW(),personality:'tiny and loud'},new THREE.Vector3(d.x+.6,0,d.z+.6),{silent:true,landed:true});}catch(e){softErr('birth',e);}
- const txt=s.name+' and '+pn+' had a baby '+(girl?'girl':'boy')+' named '+nm+'.';try{addNews('👶',txt);addEvent(txt);}catch(e){}FAM57.log.push(['born',s.name,nm]);
+/* one, two or three of them. quiet: 'away' = it happened while you were gone (at says when), and whoever asked tells it. The first baby is handed back, with all of them in __lot */
+async function f57Born(o,q,quiet,at){const s=o.spec,job=bnJobIs(s),n=clamp(Math.round(+s.many||1),1,3),pn=job?heirName():s.dueJob?s.dueBy||s.partner||'':q?q.spec.name:(s.partner||''),now=at||NOW();s.due=null;s.kidT=now;delete s.many;delete s.dueJob;const d=npcDoor(o),L=[],K=[];
+ for(let i=0;i<n;i++){const girl=Math.random()<.5;let nm=null;try{nm=q&&!i?famBabyName(o,q,girl):null;}catch(e){}
+  nm=nm||freeName(girl?NAMES39.f:NAMES39.m)||pick(girl?['Poppy','Mira','Bea','Lark','Tess']:['Jory','Kit','Arlo','Ned','Ivo']);
+  const sp={name:nm,category:'person',gender:girl?'female':'male',age_stage:'baby',movement:'none',relationship:s.name+' and '+pn+'\'s baby',born:now,personality:'tiny and loud'};
+  if(job){Object.assign(sp,{relationship:girl?'daughter':'son',mom:s.name,personality:'a brand-new baby',description:heirName()+'\'s newborn '+(girl?'daughter':'son'),hair_color:s.hair_color&&Math.random()<.5?s.hair_color:HAIR_COL,eye_color:s.eye_color&&Math.random()<.5?s.eye_color:'#2f8cff'});if(s.skin_tone)sp.skin_tone=s.skin_tone;try{sp.faith=Math.round(godInit().trust-50);}catch(e){}}
+  if(n>1)sp.lot=Math.round(now/1000).toString(36)+o.id;if(L[0]&&L[0].spec.fam!=null)sp.fam=L[0].spec.fam;
+  let b=null;try{b=await spawnObject(sp,new THREE.Vector3(d.x+.6-i*.45,0,d.z+.6+(i%2)*.35),{silent:true,landed:true});}catch(e){softErr('birth',e);}
+  if(b)L.push(b);K.push([(b&&b.spec.name)||nm,girl]);}
+ const baby=L[0]||null,txt=(job?pn+' and '+s.name:s.name+' and '+pn)+' had '+bnLotText(K)+'.';FAM57.last=txt;if(baby)baby.__lot=L;if(quiet!=='away')try{addNews('👶',txt);addEvent(job?pn+' became a father! '+s.name+' had '+bnLotText(K)+'.':txt);}catch(e){}FAM57.log.push(['born',s.name,K.map(k=>k[0]).join('+')]);
  if(!quiet&&here()){try{note('👶 '+txt);}catch(e){}try{sfxAt('chime',.3,o.g.position);}catch(e){}
   try{for(const x of people())if(x!==o&&!isBaby(x)&&!x.held&&!x.air&&Math.hypot(x.g.position.x-d.x,x.g.position.z-d.z)<9&&x.life&&x.life.act!=='sleep'){lpSet(x,x===q?'cheer':pick(['cheer','clap']));x.__lpEnd=T+3.4;}}catch(e){}}
  saveSoon();return baby;}
@@ -5362,21 +5366,15 @@ function f57Tick(dt){if(!running||S.dead)return;
    if(T>(l.ct||0)){l.ct=T+Rn(6,11);try{bondAdd(o,q,.5);npcNeeds(o).social=Math.min(100,npcNeeds(o).social+8);}catch(e){}if(q.life.stage==='do'){o.lifeAnim=Math.random()<.5?(va(o,'talk')||'idle'):(va(o,'fold')||'idle');
      if(here()){if(Math.random()<.3)try{emit('heart',o.g.position.clone().add(new THREE.Vector3(0,1.75,0)),new THREE.Vector3(Rn(-.15,.15),Rn(.4,.7),Rn(-.15,.15)),Rn(1.3,1.9),Rn(.06,.1));}catch(e){}if(Math.random()<.22)try{npcSay(o,pick(F57_SAY),3);}catch(e){}}}}
    if(T>(l.cu||0)){l.until=Math.min(l.until,T+.5);o.__cplT=T+Rn(90,200);}}}          // and then a while apart: close, not glued
- if(RT<FAM57.t)return;const step=30;FAM57.t=RT+step;if(!here())return;const cap=f57Cap();
- for(const o of people()){const s=o.spec;if(s.gender!=='female'||!s.partner)continue;const q=f57Partner(o);if(!q)continue;
-  if(s.due){if(NOW()>=s.due&&!FAM57.busy&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&(routine().ph!=='night'||NOW()-s.due>10*36e5)){if(routine().ph==='night')f57Born(o,q);else f57Labour(o,q);}continue;}
-  if(cap>0&&f57Elig(o,q)&&Math.random()<FAM57.rate*cap*step/3600)f57Decide(o,q);}}
+ if(RT<FAM57.t)return;FAM57.t=RT+30;if(!here())return;
+ for(const o of people()){const s=o.spec;if(!s.due||s.dueJob||s.gender!=='female'||!s.partner)continue;const q=f57Partner(o);if(!q)continue;
+  {if(NOW()>=s.due&&!FAM57.busy&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&(routine().ph!=='night'||NOW()-s.due>10*36e5)){if(routine().ph==='night')f57Born(o,q);else f57Labour(o,q);}}}}
 /* looking from far off, the haze is thinned so the village can still be seen (whatever the weather set is kept as the base and only scaled) */
 function f57Haze(){const f=scene.fog;if(!f||typeof f.density!=='number')return;const r=controls.rE||controls.r,k=r>45?clamp(45/r,.3,1):1;const base=(FAM57.fogOut!=null&&Math.abs(f.density-FAM57.fogOut)<1e-9)?FAM57.fogIn:f.density;FAM57.fogIn=base;FAM57.fogOut=base*k;f.density=FAM57.fogOut;}
 {const _uw57=updWorld;updWorld=function(dt){const r=_uw57.apply(this,arguments);try{f57Tick(dt);}catch(e){softErr('fam',e);}try{f57Haze();}catch(e){}return r;};}
-/* while you were away: a child that was due has been born, and a couple may have decided on one (hours h) */
-function f57AwayDue(o,q,h){try{const s=o.spec;if(s.due){if(NOW()>=s.due){s.due=null;s.kidT=NOW();FAM57.log.push(['born away',s.name]);return true;}return false;}
-  if(!f57Elig(o,q))return false;const cap=f57Cap();if(cap<=0)return false;const p=1-Math.pow(1-clamp(FAM57.rate*cap,0,1),Math.max(0,Math.min(h,24*30)));if(Math.random()>=p)return false;
-  const due=NOW()-Math.random()*h*36e5+Rn(FAM57.carry[0],FAM57.carry[1])*864e5;if(due<=NOW()){s.kidT=NOW();FAM57.log.push(['born away',s.name]);return true;}
-  s.due=due;const txt=q.spec.name+' and '+s.name+' have decided to have a child. '+s.name+' is expecting.';addNews('🍼',txt);addEvent(txt);FAM57.log.push(['decide away',s.name]);}catch(e){}return false;}
 /* her page says so */
 {const _to57=tiesOf;tiesOf=function(o){const out=_to57.apply(this,arguments);try{const d=o&&o.spec&&o.spec.due;if(d&&Array.isArray(out)){const days=(d-NOW())/864e5;out.unshift('🤰 Expecting a baby'+(days>1.2?' in about '+Math.round(days)+' days':days>.3?' in about a day':' any hour now'));}}catch(e){}return out;};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{FAM57,f57Partner,f57Loose,f57Elig,f57Decide,f57Born,f57Labour,f57EndLabour,f57Tick,f57AwayDue,f57Kids,f57Cap,f57Together,f57Spot,npcPlan57:o=>npcPlan(o),npcStart57:o=>npcStart(o),tiesOf57:o=>tiesOf(o),controls57:controls,homeAnchor57:o=>homeAnchor(o)});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{FAM57,f57Partner,f57Loose,f57Elig,f57Decide,f57Born,f57Labour,f57EndLabour,f57Tick,f57Kids,f57Together,f57Spot,npcPlan57:o=>npcPlan(o),npcStart57:o=>npcStart(o),tiesOf57:o=>tiesOf(o),controls57:controls,homeAnchor57:o=>homeAnchor(o)});}catch(e){}},0);
 
 /* ================= 58: crime and justice =================
    A hidden few (about one adult in twelve) are bad: nothing on their page says so, and you find out when they act. They steal, wreck things,
@@ -5792,7 +5790,6 @@ function plApply(){const pl=plMem().pl;try{LAW.arrestAt=4-.8*(pl.law||0);LAW.pm=
 {const _lo59=lwOdds;lwOdds=function(c,o){return clamp(_lo59.apply(this,arguments)+.08*((LAW&&LAW.pm)||0),.03,.98);};}
 {const _ln59=lwNext;lwNext=function(o,mult){return _ln59.call(this,o,(mult||1)*(1+.35*((LAW&&LAW.pm)||0)));};}
 {const _ba59=bldAdvance;bldAdvance=function(B,h){const g=plMem().pl.grow||0;return _ba59.call(this,B,g&&h>0&&h<5?h*(1+.4*g):h);};}
-{const _fc59=f57Cap;f57Cap=function(){const g=plMem().pl.grow||0;return clamp(_fc59.apply(this,arguments)*(1+.6*g),0,1.6);};}
 const PL_KEEP=['sleep','nap','eat','work','worship','shelter','wash','jail','birth','birthwait','cpl','event','watch','build','bgo','follow','mourn','play'],PL_FREE={includes:a=>!!a&&!PL_KEEP.includes(a)};   // anything that is their own time
 {const _np59=npcPlan;npcPlan=function(o){const forced=!!(o&&o.forcePlan);let a=_np59(o);try{const m=mem.pol;if(forced||!m||!m.head||!plVoter(o))return a;const pl=m.pl,ph=routine().ph;
    if(pl.work>0&&(ph==='work'||ph==='afternoon'||ph==='midday')&&PL_FREE.includes(a)&&Math.random()<.38){o._why='orders';return 'work';}
@@ -5903,7 +5900,7 @@ function plBrief(){const m=mem.pol;if(!m||(!m.head&&!m.camp))return '';let s='Vi
 {const _iv59=incVillagerFrame;incVillagerFrame=function(o){let s=_iv59.apply(this,arguments)||'';try{const m=mem.pol;if(m&&o&&plVoter(o)){const nm=o.spec.name;if(m.head===nm)s+=` You are the ${plT()} of this village (${Math.round(m.ap)}% are behind you)${m.bk?', and you have broken a promise you made to get there':''}.`;else if(m.head){const fit=plFit(o,m.pl);s+=` The ${plT()} is ${m.head}; you ${fit>.3?'think they are doing well':fit>-.3?'have mixed feelings about them':'think they are ruining the place'}.`;}
    if(m.camp){const mine=m.camp.c.find(c=>c.n===nm);if(mine)s+=` You are standing for ${plT()}, promising: ${plPromise(mine.pl).join(', ')}. You want this badly.`;else{const l=plLean(o,m.camp);s+=` There is an election coming and you lean towards ${l.n}.`;}}}}catch(e){}return s;};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{POL,PAREA,PKEYS,plMem,plVoters,plVoter,plPref,plPlatform,plPromise,plLean,plPoll,plOpen,plTrick,plSign,plResult,plResolve,plApply,plEffects,plTarget,plFit,plDrift,plBreak,plGive,plTick,plAway,plBrief,plJobPlatform,plWho,
-  npcPlan59:o=>npcPlan(o),lwSentence59:(k,p)=>lwSentence(k,p),lwOdds59:(c,o)=>lwOdds(c,o),f57Cap59:()=>f57Cap(),bldAdvance59:(B,h)=>bldAdvance(B,h),tiesOf59:o=>tiesOf(o),soulPrompt59:()=>soulPrompt(),frame59:o=>incVillagerFrame(o),evStart59:(k,o)=>evStart(k,o),openVillage59:t=>openVillage(t),closeSheets59:()=>closeSheets(),villageAway59:h=>villageAway(h),SHRINE59:SHRINE});}catch(e){}},0);
+  npcPlan59:o=>npcPlan(o),lwSentence59:(k,p)=>lwSentence(k,p),lwOdds59:(c,o)=>lwOdds(c,o),bldAdvance59:(B,h)=>bldAdvance(B,h),tiesOf59:o=>tiesOf(o),soulPrompt59:()=>soulPrompt(),frame59:o=>incVillagerFrame(o),evStart59:(k,o)=>evStart(k,o),openVillage59:t=>openVillage(t),closeSheets59:()=>closeSheets(),villageAway59:h=>villageAway(h),SHRINE59:SHRINE});}catch(e){}},0);
 
 /* ================= 60: what you make gets used =================
    Whatever the god makes now finds the person it suits, and they use it the way such a thing is used:
@@ -6561,7 +6558,7 @@ function awVillage(){const P=people().filter(o=>!o.spec.visitor);if(!P.length)re
  const c=(n,a,b)=>n?n+' '+(n===1?a:b):'';out.push(P.length+' people live here now: '+[c(big.length-w,'man','men'),c(w,'woman','women'),c(kids.length,'child','children'),c(bab.length,'baby','babies')].filter(Boolean).join(', ')+(homes?', in '+homes+' homes':'')+'.');
  const nw=P.filter(o=>!isBaby(o)&&o.created&&now-o.created<4*864e5&&now-o.created>0).sort((a,b)=>b.created-a.created);if(nw.length&&nw.length<P.length*.6)out.push('Newest here: '+awNames(nw,5,o=>o.spec.name+(o.spec.role?' ('+o.spec.role+')':'')+', '+ago(now-o.created))+'.');
  const bn=bab.filter(o=>o.spec.born&&now-o.spec.born<10*864e5).sort((a,b)=>b.spec.born-a.spec.born);if(bn.length)out.push('Born lately: '+awNames(bn,4,o=>{const p=famParents(o);return o.spec.name+(p.length?' (to '+p.join(' and ')+')':'');})+'.');
- const du=P.filter(o=>o.spec.due);if(du.length)out.push('Expecting a child: '+awNames(du,4)+'.');
+ const du=P.filter(o=>o.spec.due).sort((a,b)=>(bnJobIs(b.spec)?1:0)-(bnJobIs(a.spec)?1:0)||a.spec.due-b.spec.due);if(du.length)out.push('Expecting a child: '+awNames(du,4,o=>o.spec.name+' ('+(bnJobIs(o.spec)?'the child is '+heirName()+'\'s own, ':'')+(bnWhat(o.spec)==='a baby'?'':bnWhat(o.spec)+', ')+'due '+bnWhen(o.spec)+')')+'.');
  const dd=graves().filter(g=>g.name&&now-(g.t||0)<12*864e5).sort((a,b)=>b.t-a.t);if(dd.length)out.push('Died lately, and he knew them: '+awNames(dd,8,g=>g.name+' ('+[g.how?cutNice(String(g.how),50):g.by?'killed by '+g.by:'',ago(now-g.t)].filter(Boolean).join(', ')+')')+'.');
  const sk=P.filter(o=>o.spec.sickUntil&&now<o.spec.sickUntil);if(sk.length)out.push('Sick right now: '+awNames(sk,4)+'.');return out.map(x=>'- '+x).join('\n');}
 function awNear(){const N=people().filter(o=>o.life&&pdDist(o)<15).sort((a,b)=>pdDist(a)-pdDist(b));if(!N.length)return '- Nobody is close by.';return '- Close by right now: '+N.slice(0,7).map(o=>o.spec.name+(o.life.label?' ('+cutNice(o.life.label,60)+')':'')).join('; ')+(N.length>7?'; and '+(N.length-7)+' more':'')+'.';}
@@ -6586,13 +6583,13 @@ function awLog(lv){const S0=new Set((mem.told||[]).filter(x=>x.s).map(x=>x.t)),L
 function awOld(lv){if(lv<2)return '';const T=(mem.talks||[]).slice(lv>2?-9:-3).map(x=>'- '+ago(NOW()-x.t)+': '+x.x),W=lv>2?mem.log.slice(0,-16).filter(x=>x.r==='you'&&!awTo.test(x.text||'')&&String(x.text).length>7).slice(-10).map(x=>'- '+ago(NOW()-x.t)+', the voice said: "'+cutNice(x.text,110)+'"'):[];
  const L=T.concat(W);return L.length?'EARLIER TALKS WITH THE VOICE (he remembers these)\n'+L.join('\n')+'\n':'';}
 // a little more about somebody on his mind: their people, their wish, the last thing that happened to them
-function awPerson(o){try{const s=o.spec,nm=s.name,out=[];if(!nm)return '';if(s.partner&&!/wife|husband|spouse/i.test(s.relationship||''))out.push('with '+s.partner);const K=murKids(o);if(K.length)out.push('child'+(K.length>1?'ren':'')+': '+K.slice(0,4).map(k=>k.spec.name).join(', '));if(s.due)out.push('expecting');
+function awPerson(o){try{const s=o.spec,nm=s.name,out=[];if(!nm)return '';if(s.partner&&!/wife|husband|spouse/i.test(s.relationship||''))out.push('with '+s.partner);const K=murKids(o);if(K.length)out.push('child'+(K.length>1?'ren':'')+': '+K.slice(0,4).map(k=>k.spec.name).join(', '));if(s.due)out.push('expecting '+(bnJobIs(s)?heirName()+'\'s child':bnWhat(s)));
   if(s.amb&&AMBK[s.amb.k])out.push('wants '+ambWant(o));if(!isKid(o)&&!isBaby(o)){const j=jfeel(o);if(j>45)out.push('he is very fond of them');else if(j<-12)out.push('he can\'t stand them');}
   let last=null;for(const b of awBig())if(b.x.includes(nm)&&NOW()-b.t<14*864e5)last=b;if(last)out.push('lately ('+ago(NOW()-last.t)+'): '+cutNice(awGod(last.x),110));return out.length?' ['+cutNice(out.join('; '),260)+']':'';}catch(e){return '';}}
 /* what a villager knows when the god speaks to them */
 function villageKnow(o){const s=o.spec,nm=s.name||'someone',L=[],now=NOW(),P=people(),q=f57Partner(o);try{
  const h=s.home?(s.homeShared?'the home of '+s.homeShared:(s.homeLvl||0)>=3?'a proper house of your own':(s.homeLvl||0)>=1?'a hut you are still building up':'a tent'):'no home of your own yet';L.push('You live in '+h+(o.created?'. You have been here since '+ago(now-o.created).replace('just now','a moment ago'):'')+'.');
- const par=famParents(o);if(par.length)L.push('Your parents: '+par.join(' and ')+'.');if(q)L.push('Your partner: '+q.spec.name+'.');else if(s.partner)L.push('Your partner was '+s.partner+'.');const K=murKids(o);if(K.length)L.push('Your children: '+K.slice(0,5).map(k=>k.spec.name+' ('+ageWord(k)+')').join(', ')+'.');if(s.due)L.push('You are expecting a baby.');
+ const par=famParents(o);if(par.length)L.push('Your parents: '+par.join(' and ')+'.');if(q)L.push('Your partner: '+q.spec.name+'.');else if(s.partner)L.push('Your partner was '+s.partner+'.');const K=murKids(o);if(K.length)L.push('Your children: '+K.slice(0,5).map(k=>k.spec.name+' ('+ageWord(k)+')').join(', ')+'.');if(s.due)L.push('You are expecting '+bnWhat(s)+', due '+bnWhen(s)+(bnJobIs(s)?'; '+heirName()+' is the father':'')+'.');
  const b=s.bonds||{},B=P.filter(x=>x!==o&&b[x.spec.name]).sort((x,y)=>b[y.spec.name]-b[x.spec.name]),up=B.filter(x=>b[x.spec.name]>=25).slice(0,4),dn=B.filter(x=>b[x.spec.name]<=-20).slice(-3);if(up.length)L.push('Closest to you: '+up.map(x=>x.spec.name+' ('+(x.spec.role||'neighbor')+')').join(', ')+'.');if(dn.length)L.push('You can\'t stand '+dn.map(x=>x.spec.name).join(' or ')+'.');
  const gone=graves().filter(g=>g.name&&(b[g.name]||0)>=25&&now-(g.t||0)<40*864e5).slice(-3);if(gone.length)L.push('You are mourning '+gone.map(g=>g.name+' (died '+ago(now-g.t)+(g.how?', '+cutNice(String(g.how),50):'')+')').join(', ')+'.');
  if(s.amb&&AMBK[s.amb.k])L.push('What '+nm+' wants most: '+ambWant(o)+' ('+(ambProg(o)>.7?'nearly there':ambProg(o)>.35?'getting there':'a long way off')+').');let tr='';try{tr=vWord(o).join(', ');}catch(e){}if(tr)L.push('People would call you '+tr+'.');if(s.sickUntil&&now<s.sickUntil)L.push('You are sick.');

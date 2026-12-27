@@ -118,7 +118,7 @@ function* afOpen(E,r){const {a,b,p}=r,c=E.c,G=afGeo(E,a,b),an=wldAn(c);yield* af
    for(const x of [a,b]){const q=wdMate(x),p=x.g.position;if(q&&lwDist(q,p.x,p.z)<28)return false;if(wdJobs(x)&&Math.hypot(KS.pos.x-p.x,KS.pos.z-p.z)<28)return false;}return true;}}catch(e){}return f.apply(this,arguments);};}
 /* a child of hers may be the lover's, and only you know; that child is family to the lover and his */
 {const f=f57Decide;f57Decide=function(o,q){const r=f.apply(this,arguments);try{const s=o.spec,l=s.lover?afOf(o):null;if(r&&l&&l.spec.gender==='male'&&Math.random()<.3)s.sireBy=l.spec.name;else delete s.sireBy;}catch(e){}return r;};}
-{const f=f57Born;f57Born=function(o,q){const s=o&&o.spec,by=s&&s.sireBy;const r=f.apply(this,arguments);if(by)Promise.resolve(r).then(k=>{try{if(k&&k.spec&&k.alive){k.spec.sire=by;delete s.sireBy;saveSoon();}}catch(e){}}).catch(()=>{});return r;};}
+{const f=f57Born;f57Born=function(o,q){const s=o&&o.spec,by=s&&s.sireBy;const r=f.apply(this,arguments);if(by)Promise.resolve(r).then(k=>{try{if(k&&k.spec){for(const b of k.__lot||[k])if(b.alive)b.spec.sire=by;delete s.sireBy;saveSoon();}}catch(e){}}).catch(()=>{});return r;};}
 {const f=wdKin;wdKin=function(a,b){try{const s=a.spec,t=b.spec;if(s.sire&&(s.sire===t.name||s.sire===t.sire||famParents(b).includes(s.sire)))return true;if(t.sire&&(t.sire===s.name||famParents(a).includes(t.sire)))return true;}catch(e){}return f.apply(this,arguments);};}
 
 /* ---------- Job's own ---------- */

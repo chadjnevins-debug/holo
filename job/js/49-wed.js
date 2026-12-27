@@ -63,7 +63,7 @@ Object.assign(CV_TXT,{engaged:[['{fact}','At last. I had money on the spring.','
 
 /* ---------- the day itself ---------- */
 function wdAsleep(o){return !!(o.life&&o.life.act==='sleep');}
-function wdFit(o){try{const l=o&&o.life,s=o&&o.spec,now=NOW();if(!l||!s||!o.alive||o.move==='none'||lwIn(o)||o.held||o.air||o.carried||o.__sea||o.__wet||o.downT>0||o.dying>0||o.__ev||o.__pair||o.__story||o.talking||o===KS.convo||o.forcePlan||o.__bn||s.ill||s.sickUntil>now||s.woundedUntil>now)return false;
+function wdFit(o){try{const l=o&&o.life,s=o&&o.spec,now=NOW();if(!l||!s||!o.alive||o.move==='none'||lwIn(o)||o.held||o.air||o.carried||o.__sea||o.__wet||o.downT>0||o.dying>0||o.__ev||o.__pair||o.__story||o.talking||o===KS.convo||o.forcePlan||o.__bb||s.ill||s.sickUntil>now||s.woundedUntil>now)return false;
   if(s.due&&s.due-now<3*36e5)return false;if(o.__rise&&l.act==='sleep')return false;if(/^(sail|nap|jail|crime|crimeflee|arrest|birth|birthwait|steal|romance|own|ownclaim|whim|event|lesson|cpl|touch|carried|alone|mourn)$/.test(l.act||''))return false;return o.g.visible!==false||wldInn(o)||bnAbed(o);}catch(e){return false;}}
 function wdAsk(o){return wdFit(o)&&o.life.act!=='bgo';}                                             // can be asked something, even if it means being woken for it
 /* out of bed, out of the house */
@@ -76,7 +76,7 @@ function wdObjector(E,a,b,h){const c=E.c,L=people().filter(o=>o!==a&&o!==b&&o!==
  E.d.x=Math.random()<.5?'a':'b';return L.sort((p,q)=>lwDist(p,c.x,c.z)-lwDist(q,c.x,c.z)).slice(0,12).sort(()=>Math.random()-.5)[0];}
 /* family first, then friends, then whoever lives near and likes a wedding */
 function wdGuests(E,n){const {a,b,h,o}=E.r,c=E.c,A=a.spec.name,B=b.spec.name,pa=famParents(a),pb=famParents(b),L=[],X=[];
- for(const x of people()){if(x===a||x===b||x===h||x===o||isBaby(x)||x.__bn||x.spec.visitor||x.spec.incarnate||x.move==='none')continue;const s=x.spec,px=famParents(x),fam=pa.includes(s.name)||pb.includes(s.name)||px.includes(A)||px.includes(B)||px.some(q=>pa.includes(q)||pb.includes(q)),bd=Math.max(wdB(x,a),wdB(x,b)),sl=wdAsleep(x);
+ for(const x of people()){if(x===a||x===b||x===h||x===o||isBaby(x)||x.__bb||x.spec.visitor||x.spec.incarnate||x.move==='none')continue;const s=x.spec,px=famParents(x),fam=pa.includes(s.name)||pb.includes(s.name)||px.includes(A)||px.includes(B)||px.some(q=>pa.includes(q)||pb.includes(q)),bd=Math.max(wdB(x,a),wdB(x,b)),sl=wdAsleep(x);
   if(isKid(x)&&!fam)continue;if(sl){if(!(x.g.visible!==false||bnAbed(x))||x.__rise||x.held||x.air||x.carried||x.__ev||x.__pair||x.__story||lwIn(x)||x.spec.ill||nrSick(x))continue;}else if(!twFree(x)||x.forcePlan)continue;
   const near=sl&&!(fam||bd>=30),v=(fam?120:0)+bd*1.2+(isKid(x)?0:villagerFaith(x)*.15)+(isElder(x)?8:0)-lwDist(x,c.x,c.z)*(fam?.15:.5)-(sl?25:0);if(near){if(lwDist(x,c.x,c.z)<70)X.push([x,v]);}else if(v>-25)L.push([x,v]);}
  const by=(p,q)=>q[1]-p[1];L.sort(by);if(L.length<10)for(const q of X.sort(by)){if(L.length>=10)break;L.push(q);}                    // in the middle of the night a few of the neighbours are got out of bed as well
