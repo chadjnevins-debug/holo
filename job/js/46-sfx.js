@@ -27,6 +27,8 @@ function sfLevel(d){let p=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);i
 /* many throats at once, without a word in it. n voices, lo..hi their pitch; on: how much of the time each one sounds */
 function sfVoices(x,n,lo,hi,on,sy,rise){const N=x.length;for(let v=0;v<n;v++){const f=sfBt(lo,hi);let p=sfRnd(),i=Math.floor(sfRnd()*(on<1?.3:.18)*SFX_R);while(i<N){const L=Math.floor(sfBt(sy[0],sy[1])*SFX_R),up=on>=1||sfRnd()<on,ff=f*sfBt(.92,1.12),a=sfBt(.6,1);
    for(let k=0;k<L&&i<N;k++,i++){if(!up)continue;const u=k/L;p+=ff*(1+(rise||0)*Math.sin(u*3))/SFX_R;p-=Math.floor(p);x[i]+=(p*2-1)*a*Math.sin(Math.PI*Math.min(1,Math.min(u*5,(1-u)*4)/2));}}}}
+/* a cough: two short bursts from the chest, the second one weaker, with a little voice in them. f: how deep the voice, m: how small the throat */
+function sfCough(f,m,v){const d=sfNew(.78),one=(t,l,a)=>{const i0=Math.floor(t*SFX_R),n=Math.floor(l*SFX_R);let p=0;const env=u=>Math.min(1,u*22)*Math.pow(1-u,1.9);for(const [q0,q1,q,g] of [[760,520,1.6,1],[1500,1150,2.2,.6],[2700,2200,1.6,.22]])sfFilt(d,i0,n,q0*m,q1*m,q,1,sfNz,u=>a*g*env(u));sfFilt(d,i0,n,640*m,430*m,2.4,1,(i,u)=>{p+=f*(1.1-.4*u)/SFX_R;return (p%1)<.3?1:-.42;},u=>a*.55*env(u));sfHiss(d,t,.018,a*.7,900*m,500*m,.8,0);};one(.01,.2,1);one(.3+v*.03,.17+v*.02,.7);if(v===2)one(.56,.13,.4);return d;}
 const SF_MAKE={
  anvil(v){const d=sfNew(.7),f=[1240,1180,1300][v];for(const [m,a,t] of [[1,.5,.6],[1.007,.3,.5],[2.26,.32,.4],[3.61,.16,.25],[4.9,.08,.14]])sfPing(d,0,f*m,a,t);sfPing(d,0,300,.25,.09);sfHiss(d,0,.02,.35,3200,2000,1,1);return d;},
  saw(v){const d=sfNew(1);for(let s=0;s<2;s++){const t=s*.46+.02,up=s?1:0;let p=0;sfFilt(d,Math.floor(t*SFX_R),Math.floor((up?.36:.42)*SFX_R),up?1900:1300,up?1500:2100,1.3,1,(i,u)=>{p+=(62+(v-1)*7)*(1-.3*u)/SFX_R;return sfNz()*(.35+.65*Math.pow(1-(p%1),2));},u=>(up?.7:1)*Math.sin(Math.PI*Math.pow(u,.7)));}return d;},
@@ -50,6 +52,7 @@ const SF_MAKE={
  ice(v){const d=sfNew(1.5);for(const [t,f,g,a] of v?[[0,900,190,.9],[.16,700,160,.4],[.5,620,150,.18]]:[[0,1300,240,.8],[.09,1000,210,.45],[.21,820,180,.25]])sfPing(d,t,f,a,.6,g);sfHiss(d,0,.03,.25,2600,1200,1,1);return d;},
  cheer(v){const d=sfNew(2.9),x=sfNew(2.8);sfVoices(x,15,165,390,1,[1.3,2.4],.07);const e=u=>Math.min(1,u*9)*Math.pow(1-u,1.1),in_=i=>x[i]*.16+sfNz()*.3;for(const [f,q,a] of [[780+v*40,1.1,1],[1250,1.4,.75],[2600,1.3,.28]])sfFilt(d,0,x.length,f,f*.92,q,1,in_,u=>a*e(u));for(let i=0;i<120;i++){const t=.45+2.3*Math.sqrt(sfRnd())*sfRnd();sfHiss(d,t,.018,sfBt(.12,.4)*(1-t/3.2),sfBt(1100,1900),900,1.1,1);}return d;},
  chime(){const d=sfNew(1.4);for(const [t,f,a] of [[0,1047,.5],[.12,1319,.45],[.24,1568,.5]]){sfPing(d,t,f,a,1);sfPing(d,t,f*2.76,a*.16,.35);}return d;},
+ cough(v){return sfCough([118,104,132][v],[1,.92,1.08][v],v);},coughf(v){return sfCough([215,245,196][v],[1.22,1.35,1.16][v],v);},
  // the ones that go round
  fire(){const d=sfRing(4,(x,n)=>sfFilt(x,0,n,300,300,.7,1,sfNz,(u,i)=>.5+.2*Math.sin(i/SFX_R*TAU*.75)));for(let i=0;i<46;i++){const a=Math.pow(sfRnd(),3);sfHiss(d,sfRnd()*4,.004+a*.018,.2+a*.7,sfBt(900,3800),sfBt(700,1500),1.4,1,.05,1);}return d;},
  water(){const d=sfRing(5,(x,n)=>sfFilt(x,0,n,520,520,.8,0,sfNz,(u,i)=>.16+.09*Math.sin(i/SFX_R*TAU*.4)+.06*Math.sin(i/SFX_R*TAU*.2)));for(let i=0;i<14;i++){const f=sfBt(380,900);sfPing(d,sfRnd()*5,f,sfBt(.05,.2),sfBt(.05,.1),f*1.7,1);}return d;},
@@ -62,7 +65,7 @@ const SF_LOOP=/^(fire|water|sea|belt|hum|film|crowd)$/;
 return {kinds:Object.keys(SF_MAKE),rate:SFX_R,made(k,v){let h=7;for(const c of 'sf'+k+(v||0))h=(h*31+c.charCodeAt(0))>>>0;sfSd=h||1;const d=SF_MAKE[k](v||0);return SF_LOOP.test(k)?sfLevel(d):sfPeak(d);}};}
 /* kind: [how many ways it can sound, how loud, at least so long between two of them] */
 const SF_K={anvil:[3,.065,.5],saw:[3,.05,2.2],crate:[3,.1,2],coin:[3,.035,3],till:[1,.05,9],plate:[3,.05,1.8],cup:[3,.045,2.6],page:[3,.05,2.4],type:[3,.05,2.6],weight:[3,.075,2.2],sweep:[3,.045,2],door:[2,.085,4],snip:[3,.035,2.8],stamp:[1,.08,3],sizzle:[1,.035,3],skate:[3,.05,1.4],
- owl:[2,.05,20],gust:[3,.085,8],ice:[2,.05,25],cheer:[2,.15,2.5],chime:[1,.06,1.5]};
+ owl:[2,.05,20],gust:[3,.085,8],ice:[2,.05,25],cheer:[2,.15,2.5],chime:[1,.06,1.5],cough:[3,.055,7],coughf:[3,.05,7]};
 const SF_BED={fire:.085,water:.05,sea:.075,belt:.055,hum:.014,film:.03,crowd:.055};
 const sfKey=(k,v)=>k+(v||0);
 /* made when first wanted, by a helper beside the game (or, where there can be none, here, one at a time); until it is ready that one sound is simply not heard */

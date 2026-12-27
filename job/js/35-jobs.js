@@ -299,7 +299,7 @@ function jbKeeps(r,c,A){if(JB_FOOD.test(r))return A>=40&&c<=Math.ceil(A/9);if(r=
 /* the new trades are stricter still, at any size: a small village cannot spare its second gardener for a painter */
 function jbFloor(r,A){return JB_FOOD.test(r)?Math.max(2,Math.ceil(A/8)):r==='builder'?Math.max(2,Math.ceil(A/12)):Math.max(1,Math.ceil(A/14));}
 function jbWorking(){return people().filter(o=>!isKid(o)&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate&&!o.spec.storyTag&&o.spec.role&&o.spec.role!=='child'&&o.spec.role!=='baby'&&o.spec.role!=='villager');}
-function jbCanGive(o,cnt,A){const s=o.spec,r=s.role,c=cnt[r]||0;if(!r||JB[r]||lwIn(o)||o.__ev||(o.dying>0)||!o.life||o.move==='none'||o===KS.obj||s.incarnate||s.visitor||s.storyTag||o.held||o.air||o.__story)return false;try{if(snsYoung(o))return false;}catch(e){}
+function jbCanGive(o,cnt,A){const s=o.spec,r=s.role,c=cnt[r]||0;if(!r||JB[r]||s.ret||lwIn(o)||o.__ev||(o.dying>0)||!o.life||o.move==='none'||o===KS.obj||s.incarnate||s.visitor||s.storyTag||o.held||o.air||o.__story)return false;try{if(snsYoung(o))return false;}catch(e){}
  if(r==='villager')return !s.ap&&s.age_stage!=='teen'&&!(s.nw&&NOW()-s.nw<864e5)&&!s.dream;
  if(JB_FOOD.test(r)||r==='builder'||r==='woodcutter')return c>jbFloor(r,A);
  if(r==='doctor'||r==='athlete')return c>Math.ceil(A/40)+1;if(r==='actor')return c>Math.ceil(A/50)+1;if(r==='merchant')return c>=2;return false;}
@@ -314,7 +314,7 @@ function jbFillOne(quiet){const W=jbWorking(),A=W.length;if(A<8)return null;cons
  if(W.filter(o=>NR[o.spec.role]).length>=Math.floor(A*jbShare(A))||W.filter(o=>JB[o.spec.role]).length>=Math.floor(A*.24))return null;
  const N=[];for(const r in JB){const want=jbWant(r,A,cnt),has=cnt[r]||0;if(has<want)N.push([r,(has?1:3)+(want-has)/want-JB[r][4]*.01]);}if(!N.length)return null;N.sort((a,b)=>b[1]-a[1]);
  const D=people().filter(o=>jbCanGive(o,cnt,A));if(!D.length)return null;
- for(const [r] of N.slice(0,4)){let b=null,bs=-1e9;for(const o of D){const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}if(!b||bs<-2.2)continue;const s=b.spec,was=s.role,first=!cnt[r];s.role=r;s.wk=0;b.__jb=null;
+ for(const [r] of N.slice(0,4)){let b=null,bs=-1e9;for(const o of D){const f=hlFits(o,r)?jbFit(r,o):-99;if(f>bs){bs=f;b=o;}}if(!b||bs<-2.2)continue;const s=b.spec,was=s.role,first=!cnt[r];s.role=r;s.wk=0;b.__jb=null;
   try{if(b.life&&(b.life.act==='work'||b.life.act==='job')&&!b.held&&!b.air){npcLeave(b);b.life.stage='idle';b.life.act=null;b.life.wait=T+Rn(1,4);}}catch(e){}
   JBX.log.push([Math.round(RT),r,was]);if(JBX.log.length>80)JBX.log.splice(0,30);
   if(!quiet){const nm=jbNm(b),ti=JB[r][1].toLowerCase();drama(was==='villager'?nm+' has found a trade: '+(first?'the village\'s first '+ti:ti)+'.':nm+', who was '+aAn(was)+', is now '+(first?'the village\'s first '+ti:(/^[aeiou]/.test(ti)?'an ':'a ')+ti)+'.',first,JB[r][0]);saveSoon();}

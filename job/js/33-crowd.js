@@ -177,7 +177,7 @@ function crwInk(row,i,c){let r=c.r,g=c.g,b=c.b;if(i!==15&&typeof mghCol==='funct
 function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0].join('|');}
 // which shapes and which colours this person's stand-in has. false: a shape is still to be made and this frame has done enough - next frame
 function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D=lookDress(spec,fem,false),style=lookStyle(spec,fem,false),baby=spec.role==='baby'||spec.age_stage==='baby';
- const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s),lH=lookHairGeo(s,style),lC=lookCloth(s,D.cut,D.cape),cv=[];
+ const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s),lH=lookHairGeo(s,style),lC=lookCloth(s,D.cut,D.cape),cv=[];
  for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
  o._cv=cv;if(o._crow==null)o._crow=crwRowNew();const row=o._crow;
  for(let i=0;i<11;i++)crwInk(row,i,D.pal[i]);
@@ -265,12 +265,12 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   let sx=c.sx,sy=c.sy,sz=c.sz,gl=false;if(c.snap||(sx-p.x)*(sx-p.x)+(sz-p.z)*(sz-p.z)>9){c.snap=false;sx=p.x;sy=p.y;sz=p.z;c.sr=g.rotation.y;}
   else{const dx=p.x-sx,dz=p.z-sz,l=Math.hypot(dx,dz);if(l>1e-4){const sp=o.speed||1,v=(o.run?sp*1.8:sp)*1.3*dt+.002;gl=l>.03;if(l<=v){sx=p.x;sz=p.z;}else{sx+=dx/l*v;sz+=dz/l*v;}}sy+=(p.y-sy)*k8;c.sr+=wrapA(g.rotation.y-c.sr)*k8;}
   c.sx=sx;c.sy=sy;c.sz=sz;const mv=o.moving||gl;c.wa+=((mv?1:0)-c.wa)*k6;if(mv){c.wp+=dt*4.7*clamp((o.curSpeed||o.speed||1)/(1.15*st.scale.y),.6,2.2);if(c.wp>628)c.wp-=628.3185307;}
-  const la=mv?null:o.lifeAnim,mode=la==='lie'?2:(la==='sit'||la==='sitTalk')?1:0;
-  if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,c.wa,sx-p.x,sy-p.y,sz-p.z);continue;}
+  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,mode=la==='lie'&&!mv?2:(hc||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:0,ux=up*Math.sin(c.sr),uz=up*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js)
+  if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);continue;}
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
-  const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y,row=o._crow,ph=c.wp,wa=c.wa;
+  const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;
   const cd=(sx-cp.x)*(sx-cp.x)+(y-cp.y)*(y-cp.y)+(sz-cp.z)*(sz-cp.z);let lv=c.lv;if(lv?cd<F2*.8:cd>F2*1.2)c.lv=lv=1-lv;const CV=CVS[lv];
-  for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx;e[q+13]=y;e[q+14]=sz;e[q+15]=1;
+  for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx+ux;e[q+13]=y;e[q+14]=sz+uz;e[q+15]=1;
    const a=V.iA.array,r=V.n*4;a[r]=row;a[r+1]=mode;a[r+2]=ph;a[r+3]=wa;V.n++;}
   inst++;}
  CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
@@ -486,7 +486,7 @@ const VBP={min:400,step:80,n:80,total:0,more:0,on:false,q:'',ag:'all',t:0};
 function vbPage(L){VBP.on=false;VBP.more=0;if(L.length<=VBP.min)return L;
  let q='',ag='all';try{const inp=document.querySelector('#vbook #vbFind input');q=(inp&&inp.value||'').trim().toLowerCase();ag=AGQ.k||'all';}catch(e){}
  if(q!==VBP.q||ag!==VBP.ag){VBP.q=q;VBP.ag=ag;VBP.n=VBP.step;}
- let M=L;if(q)M=M.filter(o=>(String(o.spec.name||'Someone')+(o.spec.visitor?' (visiting)':'')).toLowerCase().includes(q));if(ag!=='all')M=M.filter(o=>{try{return agOf(o)===ag;}catch(e){return true;}});
+ let M=L;if(q)M=M.filter(o=>(String(o.spec.name||'Someone')+(o.spec.visitor?' (visiting)':'')).toLowerCase().includes(q)||hlIs(o,q));if(ag!=='all')M=M.filter(o=>{try{return agOf(o)===ag;}catch(e){return true;}});
  VBP.on=true;VBP.total=M.length;VBP.more=Math.max(0,M.length-VBP.n);return M.slice(0,VBP.n);}
 function vbMoreHTML(){if(!VBP.on||VBP.more<=0)return '';const n=Math.min(VBP.step,VBP.more);return `<div class="vbMore" style="display:flex;align-items:center;gap:10px;padding:12px 2px 18px"><button class="chip glass" id="vbMore" style="min-height:44px">Show ${n} more</button><span class="dim">${VBP.total-VBP.more} of ${VBP.total} shown</span></div>`;}
 {const f=renderVillage;renderVillage=function(){const r=f.apply(this,arguments);try{const el=document.getElementById('vbook');if(el&&!el.__vbp){el.__vbp=1;

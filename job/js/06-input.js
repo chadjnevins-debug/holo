@@ -140,8 +140,8 @@ function openObjMenu(o){const jobFree=KS.mode==='normal';const uses=jobFree?obje
  buildMenu(items,k=>{userAct();if(k==='speakto'){startTalk(o);return;}if(k==='vpage'){openPersonPage(o);return;}if(k==='remove'){removeObj(o);addEvent('The visitor made the '+(o.spec.name||'thing')+' vanish.');return;}clearQ();if(KS.sleeping)wake(false);if(!useObject(o,k))say("I can't really do that with it.");else if(k!=='romance'&&Math.random()<.5)say(pick(['Sure!','On it.','Okay, okay.',"Let's see…"]));});
  menuAnchor=()=>o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.6)*.6,0));menuOpen=true;requestAnimationFrame(()=>menuEl.classList.add('open'));positionMenu();sfx('pop');}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuEl.classList.remove('open');}
-function positionMenu(){if(!menuAnchor)return;const c=menuAnchor().project(camera);let x=(c.x*.5+.5)*innerWidth,y=(-c.y*.5+.5)*innerHeight;x=clamp(x,110,innerWidth-120);y=clamp(y,160,innerHeight-140);
- const n=menuEl.children.length;const span=n<=4?120:150,R=n<=4?84:96;[...menuEl.children].forEach((b,i)=>{const a=(-90-span/2+i*(span/Math.max(1,n-1)))*Math.PI/180;b.style.left=(x+Math.cos(a)*R)+'px';b.style.top=(y+Math.sin(a)*R)+'px';});}
+function positionMenu(){if(!menuAnchor)return;const c=menuAnchor().project(camera);let x=(c.x*.5+.5)*innerWidth,y=(-c.y*.5+.5)*innerHeight;const n=menuEl.children.length,R=n<=4?84:n===5?96:110,span=n<=4?120:n===5?150:33*(n-1),m=n>5?R+30:0;x=clamp(x,Math.max(110,m),innerWidth-Math.max(120,m));y=clamp(y,Math.max(160,m+20),innerHeight-140);   // six or more: a wider bow, or they lie on top of each other
+ [...menuEl.children].forEach((b,i)=>{const a=(-90-span/2+i*(span/Math.max(1,n-1)))*Math.PI/180;b.style.left=(x+Math.cos(a)*R)+'px';b.style.top=(y+Math.sin(a)*R)+'px';});}
 
 /* ---------- powers ---------- */
 let pendingCreate=null;

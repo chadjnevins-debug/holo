@@ -82,7 +82,7 @@ async function weeklyLetter(){const s=soul();if(NOW()-s.lastLetter<7*864e5||S.de
  s.letters.push({t:NOW(),week:wk,text});verse('The Letter of '+nm+', week '+wk+': '+text,'');note('✉️ '+nm+' wrote you a letter.');saveSoon();}
 function letterCard(wk,text){const c=$('#fateCard');$('#fcK').textContent='✉️ A letter to you · week '+wk;c.classList.remove('trouble');$('#fcH').textContent='From '+heirName();$('#fcN').textContent=text;c.classList.add('show');clearTimeout(FATE.t);FATE.narrating=narrate(text);FATE.narrating.then(()=>{FATE.t=setTimeout(()=>c.classList.remove('show'),9000);});}
 /* ---------- aging and generations ---------- */
-function oldAge(){const a=jobAge();if(a<72||S.dead)return;if(KS.sleeping&&Math.random()<(a-71)*.0004)die('He died of old age, peacefully in his sleep, at '+a+'.');}
+function oldAge(){}   // how he grows old and dies: 54-oldjob.js
 function heir(){return people().find(o=>/son/.test(o.spec.relationship||'')&&!/daughter/.test(o.spec.relationship||'')&&o.spec.gender!=='female'&&/teen|adult/.test(o.spec.age_stage||''));}
 function continueAs(o){const s=soul(),old=heirName();try{const [vt,vl]=godArchetype(godStats());verse('The verdict of '+old+'\'s life: the god was '+vt+'.',vl);}catch(e){}s.lineage.push({name:old,died:(S.dead&&S.dead.reason)||'',t:NOW()});addMajor(old+' died. His son '+o.spec.name+' inherited the meadow.');verse('And '+old+' died, and his son '+o.spec.name+' took up his life.','');
  S.dead=null;mem.dead=null;S.name=o.spec.name;mem.name=o.spec.name;s.ageBase=o.spec.age_stage==='teen'?16:20;mem.born=NOW();S.health=100;for(const k in S.needs)S.needs[k]=Math.max(S.needs[k],70);
