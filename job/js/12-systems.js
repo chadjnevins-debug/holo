@@ -1879,6 +1879,7 @@ function godNameGuess(){let hn='';try{hn=heirName();}catch(e){}const loose=new S
  try{const N=mem.notes||[];for(let i=N.length-1;i>=0;i--){const t=N[i]&&N[i].text||'';for(const rx of YOU_RX){const m=rx.exec(t);if(m&&m[1]!==hn)return m[1];}}
   for(const n of N)for(const m of String(n&&n.text||'').matchAll(/\bcalled ([A-Z][a-z]{1,14})\b/g))loose.add(m[1]);}catch(e){}
  try{const c={};const names=new Set(people().map(o=>(o.spec.name||'').split(' ')[0]));names.add(heirName());
+  for(const o of OBJ.list)if(!o.person&&o.spec&&o.spec.name)for(const w of String(o.spec.name).split(/[^A-Za-z]+/))if(w)names.add(w);   // nor the name of an animal or a thing he talks about
   for(const x of (mem.log||[]).filter(x=>x.r==='knight').slice(-12))for(const m of String(x.text).matchAll(/(?:^|[,.!?…]\s*)([A-Z][a-z]{2,12})(?=[,.!?…])/g)){const w=m[1];if(names.has(w)||loose.has(w)||/^(Really|Okay|Fine|Yeah|Well|Huh|Hey|Wait|Look|Right|Sure|Good|Nice|Great|Ugh|Hmm|Oh|No|Yes|What|Why|How|Maybe|Sorry|Thanks|Listen|Honestly|Seriously|Evening|Morning|Third|Back|Easy|Still|Please|God|Alright|Whoa|Wow|Ha|Heh)$/.test(w))continue;c[w]=(c[w]||0)+1;}
   const best=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return best&&best[1]>=2?best[0]:null;}catch(e){return null;}}
 function humanRule(kind){const mine=(mem.log||[]).filter(x=>x.r==='knight'&&x.text).slice(-6).map(x=>String(x.text));const gn=godNameGuess();const used=gn?mine.slice(-3).filter(t=>t.includes(gn)).length:0;
@@ -5347,7 +5348,9 @@ function f57Labour(o,q){if(FAM57.busy)return false;const d=npcDoor(o),l=o.life;t
  const help=[];const send=(x,dx,dz,lab)=>{try{npcLeave(x);}catch(e){}if(x.seated)x.seated=false;const xl=x.life;xl.act='birthwait';xl.stage='go';xl.with=o;vSetGo(x,d.x+dx,d.z+dz,lab,true);xl.until=T+200;help.push(x);};
  const out=Math.hypot(d.x,d.z)||1,ox=-d.x/out,oz=-d.z/out;                                                    // "outside" is the side of the door away from the house
  if(q&&q.alive&&q.life&&!q.held&&!q.air&&!q.__ev)send(q,ox*1.3+oz*.7,oz*1.3-ox*.7,'waiting outside for the baby');
- const doc=people().find(x=>x!==o&&x!==q&&x.spec.role==='doctor'&&x.life&&!x.held&&!x.air&&!x.__ev&&x.life.act!=='sleep');if(doc)send(doc,ox*.9-oz*.8,oz*.9+ox*.8,'helping '+o.spec.name+' with the birth');
+ let doc=null,ds=1e9;for(const x of people()){if(x===o||x===q||!x.life||x.held||x.air||x.__ev||x.carried||x.__pair||x.__story||x.__sea||x.__wet||x.spec.visitor||x.downT>0||x.dying>0||x.__lost||x.g.visible===false||/^(sleep|birth|birthwait|jail|arrest)$/.test(x.life.act||''))continue;   // a doctor before anyone; with none about, the midwife, a healer or a nurse
+  const r=x.spec.role,k=r==='doctor'?0:r==='midwife'?1:r==='healer'?2:r==='nurse'?3:-1;if(k<0)continue;const dd=Math.hypot(x.g.position.x-d.x,x.g.position.z-d.z);if(dd>300)continue;if(k*300+dd<ds){ds=k*300+dd;doc=x;}}
+ if(doc)send(doc,ox*.9-oz*.8,oz*.9+ox*.8,'helping '+o.spec.name+' with the birth');
  FAM57.busy={o,q,help,t0:T,t1:0,d};if(here())try{note('🍼 '+o.spec.name+'\'s baby is coming!');}catch(e){}return true;}
 function f57EndLabour(born){const B=FAM57.busy;if(!B)return;FAM57.busy=null;const o=B.o;try{o.g.visible=true;o.__f57in=0;}catch(e){}
  for(const x of B.help)try{if(x.life&&x.life.act==='birthwait'){npcLeave(x);x.life.stage='idle';x.life.act=null;x.life.wait=T+Rn(4,8);}}catch(e){}

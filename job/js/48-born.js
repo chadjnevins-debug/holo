@@ -99,17 +99,20 @@ function bnUp(o){try{if(OWNS.inside.has(o.id)){OWNS.inside.delete(o.id);o.g.visi
 function bnFit(o){const l=o&&o.life;return !!(l&&o.alive&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story&&!o.talking&&!o.__sea&&!o.__wet&&!(o.dying>0)&&!(o.downT>0)&&(o.g.visible!==false||bnAbed(o))&&!o.__bb);}
 /* a bed she is in is taken, whatever she is doing in it */
 {const f=bldSpotFree;bldSpotFree=function(B,key,o){if(BN.beds.size)for(const [m,R] of BN.beds)if(R.H===B&&R.key===key&&m!==o&&m.alive)return false;return f.apply(this,arguments);};}
-function bnHelper(o,q,H){let best=null,bs=1e9;for(const x of people()){if(x===o||x===q)continue;const r=x.spec.role,k=r==='midwife'?0:r==='nurse'?1:r==='doctor'?2:-1;
-  if(k<0||!x.life||x.held||x.air||x.carried||x.__ev||x.__pair||x.__story||x.talking||x.__sea||x.__wet||(x.g.visible===false&&!bnAbed(x))||x.spec.visitor||x.life.act==='birthwait'||x.life.act==='birth'||x.downT>0)continue;
-  const d=Math.hypot(x.g.position.x-H.x,x.g.position.z-H.z);if(d>420)continue;const sc=k*150+d+(x.life.act==='sleep'?120:0);if(sc<bs){bs=sc;best=x;}}return best;}
+/* who is called to the bedside: a doctor before anyone, then the midwife, a nurse, a healer. `but` asks for a second pair of hands beside that one:
+   never a second doctor, nobody from far off, and nobody is woken for it */
+function bnHelper(o,q,H,but){let best=null,bs=1e9;for(const x of people()){if(x===o||x===q||x===but)continue;const r=x.spec.role,k=r==='doctor'?0:r==='midwife'?1:r==='nurse'?2:r==='healer'?3:-1;
+  if(k<0||(but&&(!k||x.life&&x.life.act==='sleep'))||!x.life||x.held||x.air||x.carried||x.__ev||x.__pair||x.__story||x.talking||x.__sea||x.__wet||(x.g.visible===false&&!bnAbed(x))||x.spec.visitor||x.life.act==='birthwait'||x.life.act==='birth'||x.downT>0||x.dying>0||x.__lost||x.__bb||lwIn(x))continue;
+  const d=Math.hypot(x.g.position.x-H.x,x.g.position.z-H.z);if(d>(but?120:420))continue;const sc=k*400+d+(x.life.act==='sleep'?120:0);if(sc<bs){bs=sc;best=x;}}return best;}
 {const f=f57Labour;f57Labour=function(o,q){if(FAM57.busy)return false;const job=bnJobIs(o.spec);if(o.spec.dueJob)q=null;const P=bnFit(o)?bnPlace(o):null;if(!P){const r=f.call(this,o,q);if(r&&job&&FAM57.busy)FAM57.busy.job=1;return r;}
   const H=P.H,sp=H.K.spots.bed[P.i],w=bldWorld(H,sp[0],sp[1]),mid=bldWorld(H,sp[0],sp[1]-.8),l=o.life,p=o.g.position,key='bed'+P.i;
   const go=(x,tx,tz,lab)=>{bnUp(x);try{npcLeave(x);}catch(e){}if(x.seated)x.seated=false;x.lpose=null;x.lifeAnim=null;x.lifeOnce=false;const xl=x.life,c=x.g.position;vSetGo(x,tx,tz,lab,true);xl.until=T+45+Math.hypot(tx-c.x,tz-c.z)/Math.max(.5,strollV(x))*1.3;};
   l.act='birth';l.stage='go';l.with=q||null;l.sub=null;l.haul=null;go(o,w.x,w.z,'hurrying to the hospital: the baby is coming');
-  const help=[],send=(x,lx,lab)=>{const s=bldWorld(H,sp[0]+lx,sp[1]+.9),xl=x.life;xl.act='birthwait';xl.stage='go';xl.with=o;xl.sub=null;xl.haul=null;go(x,s.x,s.z,lab);x.__f57p=1e12;help.push(x);};
+  const help=[],send=(x,lx,lab,lz)=>{const s=bldWorld(H,sp[0]+lx,sp[1]+(lz||.9)),xl=x.life;xl.act='birthwait';xl.stage='go';xl.with=o;xl.sub=null;xl.haul=null;go(x,s.x,s.z,lab);x.__f57p=1e12;help.push(x);};
   if(q&&q.alive&&q.life&&!q.held&&!q.air&&!q.carried&&!q.__ev&&!q.__pair&&!q.__story&&!(q.dying>0)&&!(q.downT>0)&&(q.g.visible!==false||bnAbed(q)))send(q,.75,'going to the hospital with '+o.spec.name);
-  const mw=bnHelper(o,q,H);if(mw)send(mw,-.75,(mw.life.act==='sleep'?'woken for a birth: ':'')+'hurrying to '+o.spec.name+'\'s bedside');
-  FAM57.busy={o,q,help,t0:T+Math.max(0,l.until-T-200),t1:0,d:mid,H,key,sp,cry:1e12,mw,job:job?1:0};BN.beds.set(o,{H,key});if(here())try{note('🍼 '+o.spec.name+'\'s baby is coming!');}catch(e){}return true;};}
+  const mw=bnHelper(o,q,H);if(mw)send(mw,-.3,(mw.life.act==='sleep'?'woken for a birth: ':'')+'hurrying to '+o.spec.name+'\'s bedside',.98);       // at the foot of the bed, where the work is
+  const as=mw?bnHelper(o,q,H,mw):null;if(as)send(as,-1.2,'hurrying to help at '+o.spec.name+'\'s bedside',1.05);
+  FAM57.busy={o,q,help,t0:T+Math.max(0,l.until-T-200),t1:0,d:mid,H,key,sp,cry:1e12,mw,as,job:job?1:0};BN.beds.set(o,{H,key});if(here())try{note('🍼 '+o.spec.name+'\'s baby is coming!');}catch(e){}return true;};}
 function bnOnBed(o,B){const H=B.H,sp=B.sp,w=bldWorld(H,sp[0],sp[1]),f=bldWorld(H,sp[0],sp[1]+1),p=o.g.position,l=o.life,d=Math.hypot(p.x-w.x,p.z-w.z);
  if(d>1.7){B.tr=(B.tr||0)+1;if(B.tr<3&&(homeSeen(p.x,p.z)||homeSeen(w.x,w.z))){l.stage='go';vSetGo(o,w.x,w.z,l.label,true);return;}}         // stopped short of the bed: on she goes
  p.x=w.x;p.z=w.z;o.target=null;o.g.rotation.y=Math.atan2(f.x-p.x,f.z-p.z);o._yawT=null;o.lifeAnim='lie';o.lifeOnce=true;o.seated=true;o.__sy=.4;o.__evSeat=1;l.stage='do';l.label='having her baby';B.t0=T;B.t1=T+Rn(38,52);l.until=B.t1+60;}
@@ -121,9 +124,13 @@ function bnOnBed(o,B){const H=B.H,sp=B.sp,w=bldWorld(H,sp[0],sp[1]),f=bldWorld(H
   try{const l=o.life,on=o.alive&&l&&l.act==='rest'&&l.stage==='do'&&bldInside(H,o.g.position.x,o.g.position.z,.3);
    if(born&&on){o.lifeAnim='lie';o.lifeOnce=true;o.seated=true;o.__sy=.4;o.__evSeat=1;l.label='resting with '+bnIt(n);l.until=T+9999;o.__bb={st:'rest',H,key:B.key,sp:B.sp,q:B.q,mw:B.mw,job:B.job?B:null,n,kids:[],t1:T+Rn(46,70)};BN.car.add(o);
     const hands=n-1-(B.q&&B.help.includes(B.q)?1:0)-(B.job&&bnJobNear(B.d,5)?1:0);                         // more babies than arms: whoever brought them into the world helps to carry them home
-    for(const x of B.help){const xl=x.life;if(!x.alive||!xl||x.held||x.air||Math.hypot(x.g.position.x-B.d.x,x.g.position.z-B.d.z)>3)continue;lpSet(x,x===B.q?'cheer':'clap');x.__lpEnd=T+3.2;
-     if(x===B.q||(x===B.mw&&hands>0)){xl.act='birthwait';xl.stage='do';xl.with=o;xl.label='at the bedside, '+kids;xl.until=T+150;xl.wait=0;evFace(x,B.d.x,B.d.z);vAnim(x,'fold','idle');}
-     if(x!==B.q&&here()&&Math.random()<(n>1?1:.7))evSay(x,pick(n>2?['Three! One, two, three. I counted twice.','Triplets. In all my years. Somebody sit down before they fall down.']:n>1?['And here comes another one. Twins!','Two of them! I had a feeling.','Two. Two fine loud ones.']:['There now. A fine loud one.','Ten fingers, ten toes.','Well done. Well done, both of you.','Lungs like a bellows, this one.']),2.8);}
+    let ln=here()&&Math.random()<(n>1?1:.7)?pick(n>2?['Three! One, two, three. I counted twice.','Triplets. In all my years. Somebody sit down before they fall down.']:n>1?['And here comes another one. Twins!','Two of them! I had a feeling.','Two. Two fine loud ones.']:['There now. A fine loud one.','Ten fingers, ten toes.','Well done. Well done, both of you.','Lungs like a bellows, this one.']):null;
+    for(const x of B.help){const xl=x.life;if(!x.alive||!xl||x.held||x.air||Math.hypot(x.g.position.x-B.d.x,x.g.position.z-B.d.z)>3)continue;
+     if(x===B.mw){xl.act='birthwait';xl.stage='do';xl.with=o;xl.label='delivering '+bnIt(n);xl.until=T+(hands>0?150:22+n*8.6);xl.wait=0;x.target=null;x.lpose=null;x.__bxA=0;evFace(x,B.d.x,B.d.z);       // the one who delivers it is not done yet
+      o.__bb.keep=hands>0;o.__bb.line=ln;ln=null;continue;}
+     lpSet(x,x===B.q?'cheer':'clap');x.__lpEnd=T+3.2;
+     if(x===B.q){xl.act='birthwait';xl.stage='do';xl.with=o;xl.label='at the bedside, '+kids;xl.until=T+150;xl.wait=0;evFace(x,B.d.x,B.d.z);vAnim(x,'fold','idle');}}
+    if(ln){const x=B.help.find(x=>x!==B.q&&x.alive&&x.life&&!x.held&&!x.air&&Math.hypot(x.g.position.x-B.d.x,x.g.position.z-B.d.z)<=3);if(x)evSay(x,ln,2.8);}
     if(here())try{hearts(5,new THREE.Vector3(B.d.x,gY(B.d.x,B.d.z)+1.3,B.d.z));}catch(e){}}
    else{bnOff(o);if(o.alive&&l&&l.act==='rest'){try{npcLeave(o);}catch(e){}o.seated=false;l.stage='idle';l.act=null;l.wait=T+Rn(2,5);}}}catch(e){softErr('born',e);bnOff(o);}};}
 /* the baby itself. One the old way would have put straight into the house goes by the hospital when she can get there; and a child whose father is gone is still his */
@@ -131,24 +138,30 @@ function bnOnBed(o,B){const H=B.H,sp=B.sp,w=bldWorld(H,sp[0],sp[1]),f=bldWorld(H
   if(!BN.end&&!quiet&&s&&!FAM57.busy&&here()&&bnFit(o)&&bnPlace(o)){let went=false;try{went=f57Labour(o,q);}catch(e){softErr('born',e);}if(went)return null;}
   const job=!!s&&bnJobIs(s),lone=!!(s&&!q&&!s.partner&&!job),p0=s&&s.partner;let pr;try{if(lone)s.partner=s.dueBy||'her late husband';pr=f.call(this,o,q,quiet,at);}finally{if(lone)s.partner=p0;if(s)delete s.dueBy;}
   const baby=await pr,L=((baby&&baby.__lot)||[baby]).filter(b=>b&&b.alive);try{bnBellies();const M=o&&o.__bb&&o.__bb.st==='rest'&&!o.__bb.kids.length?o.__bb:null;
-   if(M&&o.alive)for(const b of L){if(b.held||b.air)continue;M.kids.push(b);b.carried=true;b.target=null;if(b.life){b.life.stage='do';b.life.act='carried';b.life.label='in '+s.name+'\'s arms';}}
+   if(M&&o.alive){let j=0;for(const b of L){if(b.held||b.air)continue;M.kids.push(b);b.carried=true;b.target=null;b.__bx={t:T+.5+j*8.6,ph:0,t0:T,f:.8,pf:new THREE.Vector3(),qf:new THREE.Quaternion()};j++;if(b.life){b.life.stage='do';b.life.act='carried';b.life.label='in '+s.name+'\'s arms';}}
+    const x=M.mw,xl=x&&x.life;if(j&&x&&x.alive&&xl&&!x.held&&!x.air&&!x.carried&&!x.__ev&&(xl.act==='birthwait'||!xl.act)&&Math.hypot(x.g.position.x-o.g.position.x,x.g.position.z-o.g.position.z)<3.4){       // the one who brought it into the world stays to receive it
+     xl.until=Math.max(xl.act==='birthwait'?xl.until||0:0,T+10+j*8.6);xl.act='birthwait';xl.stage='do';xl.with=o;xl.wait=0;xl.label='delivering '+bnIt(j);x.target=null;x.lpose=null;x.__bxA=0;}}
    if(job&&L.length)bnJobGlad(o,L);}catch(e){softErr('born',e);}
   return baby;};}
 /* nobody at a birth is called away to a kiss, a gathering, a dance or a quarrel: not she, not the two at her bedside, not the one carrying the baby home */
 {const f=tFree;tFree=function(o){const a=o&&o.life&&o.life.act;if(a==='birth'||a==='birthwait'||a==='bnhome'||(o&&(o.__bb||o.spec.due&&NOW()>=o.spec.due)))return false;return f.apply(this,arguments);};}
-/* people standing too close step apart; the baby in her arms is not somebody standing too close */
-{const f=floorsApart;floorsApart=function(a,b){if(BN.car.size&&a&&b&&((a.__bb&&a.__bb.kids.includes(b))||(b.__bb&&b.__bb.kids.includes(a))))return true;return f(a,b);};}
+/* people standing too close step apart; the baby in her arms is not somebody standing too close, nor is the one just being born */
+{const f=floorsApart;floorsApart=function(a,b){if(BN.car.size&&a&&b&&(a.__bx||b.__bx||(a.__bb&&a.__bb.kids.includes(b))||(b.__bb&&b.__bb.kids.includes(a))))return true;return f(a,b);};}
 /* resting with the newborn, or carrying it: not one of those who "just rest" and may be sent on an errand (a new pet to look at, a walk, a shift, a tavern) */
 {const no=f=>function(o){return o&&(o.__bb||o.life&&/^(birthwait|bnhome)$/.test(o.life.act||''))?false:f.apply(this,arguments);};ownLoose=no(ownLoose);twFree=no(twFree);rtnFree=no(rtnFree);wldOk=no(wldOk);lwLoose=no(lwLoose);murFree=no(murFree);f57Loose=no(f57Loose);bldHand=no(bldHand);}
 /* Job lets her rest as well: no courting, no walk, no night out while she is in labour, in the hospital bed or on her way home. Asked for by hand, she says so */
 {const no=(f,ask)=>function(o,g){const B=FAM57.busy&&FAM57.busy.job?FAM57.busy:BN.jb;if(B&&bnJobLive(B)&&o!==B.o&&!ask&&!g)return false;if(o&&o.person&&(o.__bb||o.life&&/^(birth|birthwait|bnhome)$/.test(o.life.act||''))){if(ask||g)try{npcSay(o,pick(['Not now. The baby comes first.','Let us get home first.','Later. Look at me, I can hardly stand.']),3);}catch(e){}return false;}return f.apply(this,arguments);};
  court=no(court);romMoment=no(romMoment);nightTogether=no(nightTogether);propose=no(propose,1);}
 {const f=npcSeparate;npcSeparate=function(o){const K=o&&o.__bb&&o.__bb.kids;if(!K||!K.length)return f.apply(this,arguments);const s=K.map(b=>b.seated);for(const b of K)b.seated=true;try{return f.apply(this,arguments);}finally{K.forEach((b,i)=>{b.seated=s[i];});}};}
+/* nor does the one who is delivering the baby step back from it */
+{const f=npcSeparate;npcSeparate=function(o){let L=null;for(const m of BN.car){const K=m.__bb&&m.__bb.kids;if(K)for(const b of K)if(b.__bx&&!b.seated)(L||(L=[])).push(b);}if(!L)return f.apply(this,arguments);
+  for(const b of L)b.seated=true;try{return f.apply(this,arguments);}finally{for(const b of L)b.seated=false;}};}
 /* ---------- with the baby: on the bed, and then home in her arms. With two or three of them the father takes one, or whoever helped her ---------- */
 function bnSit(b){if(b.__bnA!=='sit'){b.__bnA='sit';b.lifeAnim='sit';try{playObj(b,'sit');}catch(e){}}}
 function bnMine(b){return !(typeof JCARRY!=='undefined'&&JCARRY.o===b);}
 function bnDrop(o){const M=o.__bb;o.__bb=null;BN.car.delete(o);bnOff(o);if(!M)return;if(o.lpose==='hold')o.lpose=null;
- if(M.st!=='home'&&o.life&&o.life.act==='rest')o.life.until=Math.min(o.life.until||0,T+Rn(2,4));const K=M.kids;M.kids=[];
+ if(M.st!=='home'&&o.life&&o.life.act==='rest')o.life.until=Math.min(o.life.until||0,T+Rn(2,4));const K=M.kids;M.kids=[];for(const b of K)b.__bx=null;bxOff(M);
+ {const x=M.mw,xl=x&&x.life;if(xl&&xl.act==='birthwait'&&xl.with===o&&!M.keep)xl.until=Math.min(xl.until||0,T+Rn(2,4));}                       // whoever was delivering has nothing left to do here
  K.forEach((b,i)=>{if(!b.alive||!b.carried||b.held||b.air||!bnMine(b))return;b.carried=false;b.g.rotation.order='XYZ';b.g.rotation.x=0;b.g.rotation.z=0;let x,z;
   if(M.st==='rest'){const w=bldWorld(M.H,M.sp[0]+(i%2?-.5:.5),M.sp[1]+.7+(i>>1)*.35);x=w.x;z=w.z;}else{const y=o.g.rotation.y+(i?.8:0);x=o.g.position.x+Math.sin(y)*.45;z=o.g.position.z+Math.cos(y)*.45;}
   b.g.position.set(x,gY(x,z),z);b.target=null;b.__bnA=null;b.lifeAnim='sit';try{playObj(b,'sit');}catch(e){}if(b.life){b.life.stage='idle';b.life.act=null;b.life.wait=T+Rn(1,3);}});}
@@ -185,6 +198,31 @@ function bnFetching(o,end){const M=o.__bb,b=M.b,l=o.life,C=SNS.cribs.get(b.id),d
   M.kids=K;M.n=K.length;bnGoHome(o);if(K.length===1)l.label='carrying the baby home';return;}
  if(end){if((M.tr=(M.tr||0)+1)>3)off();else bnFetchGo(o);return;}
  if(Math.hypot(p.x-M.x,p.z-M.z)>1)bnFetchGo(o);}
+/* ---------- the birth itself: the baby comes out between her legs at the foot of the bed, head first. Whoever brought it into the world lifts it,
+   holds it a moment and lays it on her; with nobody there it is she who takes it up. Twins and triplets come one after the other. ---------- */
+const BX={a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),p:new THREE.Vector3(),q:new THREE.Quaternion(),e:new THREE.Euler(0,0,0,'YXZ'),tp:new THREE.Vector3(),tq:new THREE.Quaternion()};
+function bxDoc(M,at){const x=M.mw,l=x&&x.life;return x&&x.alive&&l&&x.model&&!x.held&&!x.air&&!x.carried&&!x.__ev&&!(x.downT>0)&&!(x.dying>0)&&l.act==='birthwait'&&l.stage==='do'&&Math.hypot(x.g.position.x-at.x,x.g.position.z-at.z)<2.4?x:null;}
+function bxOff(M){const x=M&&M.mw;if(x&&x.__bxA){x.__bxA=0;if(x.lpose==='hold')x.lpose=null;}}
+function bnOut(o,M,b,V,k,y){const X=b.__bx,g=b.g,J=V.b,sy=Math.sin(y),cy=Math.cos(y);BX.tp.copy(g.position);BX.tq.copy(g.quaternion);                  // where it ends up: on her
+ const hip=(J.pelvis||J.spine_01).getWorldPosition(BX.a),ft=BX.b;if(J.foot_l&&J.foot_r){J.foot_l.getWorldPosition(ft);ft.add(J.foot_r.getWorldPosition(BX.c)).multiplyScalar(.5);}else ft.set(hip.x+sy*.8*k,hip.y,hip.z+cy*.8*k);
+ const D=bxDoc(M,ft),place=ph=>{                                                                                                                   // the place that belongs to each step
+  if(ph<2||ph===5){const f=ph?X.f:-.28;BX.p.set(hip.x+(ft.x-hip.x)*f,ph?ft.y+.03*k:hip.y,hip.z+(ft.z-hip.z)*f);BX.e.set(-1.45,y+Math.PI,0);BX.q.setFromEuler(BX.e);}        // still inside her; then out between her feet
+  else if(ph<4&&D){const A=vBones(D).b,L=[A.hand_l,A.hand_r,A.lowerarm_l,A.lowerarm_r],yd=D.g.rotation.y,s=((b.model&&b.model.scale.y)||.38)*.7;let n=0;BX.p.set(0,0,0);for(const j of L)if(j){BX.p.add(j.getWorldPosition(BX.c));n++;}
+   if(n)BX.p.multiplyScalar(1/n);else BX.p.set(D.g.position.x+Math.sin(yd)*.3,D.g.position.y+1.1,D.g.position.z+Math.cos(yd)*.3);BX.p.x+=Math.cos(yd)*s;BX.p.y+=.05;BX.p.z-=Math.sin(yd)*s;BX.e.set(-1.15,yd+Math.PI/2,0);BX.q.setFromEuler(BX.e);}
+  else{BX.p.copy(BX.tp);BX.q.copy(BX.tq);}};
+ if(!X.ph){place(0);g.position.copy(BX.p);g.quaternion.copy(BX.q);if(T<X.t)return;X.ph=1;X.t0=T;X.f=D?.92:.8;X.pf.copy(BX.p);X.qf.copy(BX.q);
+  if(here())try{b.__cry=1;npcSay(b,pick(['Waaah!','Waaaaah!','Uh-waaah!']),3,true);}catch(e){}b.__cry=0;return;}
+ if((X.ph===2||X.ph===3)&&!D){X.ph=6;X.t0=T;X.pf.copy(g.position);X.qf.copy(g.quaternion);}                                                       // taken away in the middle of it: the baby goes to its mother
+ const ph=X.ph,e=clamp((T-X.t0)/(ph===1?2.6:ph===2?1:ph===3?3.2:ph===4?1.2:ph===5?.8:1.7),0,1),s=e*e*(3-2*e);place(ph);
+ if(ph===3||ph===5){g.position.copy(BX.p);g.quaternion.copy(BX.q);}else{g.position.lerpVectors(X.pf,BX.p,s);g.quaternion.copy(X.qf).slerp(BX.q,s);if(ph===4||ph===6)g.position.y+=Math.sin(Math.PI*s)*(ph===6?.26:.1)*k;}
+ if(D){if(ph===1){if(!M.kids.some(c=>c!==b&&c.__bx&&c.__bx.ph>=2&&c.__bx.ph<=4)){evFace(D,ft.x,ft.z);if(D.__bxA!==1){D.__bxA=1;D.lpose=null;vAnim(D,'pick','interact');}}}                                          // reaching for it, then holding it
+  else if(ph>=2&&ph<=4){if(ph<4||s<.55)lpSet(D,'hold');else if(D.lpose==='hold')D.lpose=null;if(D.__bxA!==2){D.__bxA=2;vAnim(D,'idle','idle');}}}
+ if(e<1)return;X.pf.copy(BX.p);X.qf.copy(BX.q);X.t0=T;
+ if(ph===1){X.ph=D&&!M.kids.some(c=>c!==b&&c.__bx&&c.__bx.ph>=2&&c.__bx.ph<=4)?2:5;
+  if(M.line&&!M.kids.some(c=>c!==b&&c.__bx&&c.__bx.ph<1)){const t=M.line;M.line=null;if(D&&X.ph===2&&here())evSay(D,t,2.8);}}                       // the word that goes with it, once the last one is out
+ else if(ph===2||ph===3)X.ph=ph+1;else if(ph===5)X.ph=6;
+ else{b.__bx=null;const x=M.mw,xl=x&&x.life;if(x&&x.__bxA){x.__bxA=0;if(x.lpose==='hold')x.lpose=null;
+   if(xl&&xl.act==='birthwait'){vAnim(x,'fold','idle');if(!M.kids.some(c=>c.__bx)){xl.label='at the bedside, looking at '+bnIt(M.n);if(!M.keep)xl.until=Math.min(xl.until,T+Rn(3,6));}}}}}
 function bnCarry(){for(const o of BN.car){const M=o.__bb;if(!M){BN.car.delete(o);continue;}const l=o.life;
   if(!o.alive||!l||o.dying>0||o.__ev||o.__pair||/^(jail|arrest)$/.test(l.act||'')&&l.stage==='do'){bnDrop(o);continue;}
   if(o.held||o.air||o.downT>0){if(M.st==='fetch'){bnDrop(o);continue;}if(M.st!=='home'){bnOff(o);o.seated=false;o.lifeAnim=null;M.st='home';l.stage='idle';l.act=null;l.label='';l.wait=T+2;}M.off=T;}      // the hand takes them all together, and she goes on home from there
@@ -195,13 +233,13 @@ function bnCarry(){for(const o of BN.car){const M=o.__bb;if(!M){BN.car.delete(o)
   else if(l.act!=='bnhome'){if(!M.off)M.off=T;if(T-M.off>90||o.seated||l.act==='sleep'||o.g.visible===false){bnDrop(o);continue;}       // called away on the way home: the baby stays on her arm,
    if(l.stage==='idle'&&!o.talking){M.off=0;bnGoHome(o);}}                                                                       // and she goes on as soon as she is free
   else M.off=0;
-  if(!M.kids.length)continue;if(M.kids.some(b=>!b.alive||b.held||b.air||!b.carried||!bnMine(b))){M.kids=M.kids.filter(b=>b.alive&&!b.held&&!b.air&&b.carried&&bnMine(b));if(!M.kids.length){if(o.lpose==='hold')o.lpose=null;continue;}}
+  if(!M.kids.length)continue;if(M.kids.some(b=>!b.alive||b.held||b.air||!b.carried||!bnMine(b))){for(const b of M.kids)if(b.__bx&&(!b.alive||b.held||b.air||!b.carried||!bnMine(b))){b.__bx=null;bxOff(M);}M.kids=M.kids.filter(b=>b.alive&&!b.held&&!b.air&&b.carried&&bnMine(b));if(!M.kids.length){if(o.lpose==='hold')o.lpose=null;continue;}}
   let V=null;try{V=o.model?vBones(o):null;}catch(e){}const bo=V&&(M.st==='rest'?(V.b.spine_01||V.b.spine_02):(V.b.spine_03||V.b.spine_02)),K=M.kids,n=K.length,y=o.g.rotation.y,sy=Math.sin(y),cy=Math.cos(y);
   if(!bo){const p=o.g.position;for(const b of K){b.target=null;b.g.position.set(p.x,p.y+(M.st==='rest'?.5:.95),p.z);}continue;}const c=bo.getWorldPosition(BN.v||(BN.v=new THREE.Vector3())),k=(o.model.scale.y||1);
-  if(M.st==='rest')K.forEach((b,i)=>{const e=(i-(n-1)/2)*.27*k;b.target=null;b.g.rotation.order='YXZ';b.g.rotation.set(-1.32,y,0);b.g.position.set(c.x+cy*e,c.y+(n>1&&Math.abs(e)>.05?.05:.11)*k,c.z-sy*e);bnSit(b);});       // lying on her, head toward hers, side by side
+  if(M.st==='rest')K.forEach((b,i)=>{const e=(i-(n-1)/2)*.27*k;b.target=null;b.g.rotation.order='YXZ';b.g.rotation.set(-1.32,y,0);const dn=b.bb?.2*k:0,up=b.bb?.06*k:0;b.g.position.set(c.x+cy*e+sy*dn,c.y+(n>1&&Math.abs(e)>.05?.05:.11)*k+up,c.z-sy*e+cy*dn);bnSit(b);if(b.__bx)try{bnOut(o,M,b,V,k,y);}catch(er){b.__bx=null;softErr('born',er);}});       // lying on her, head toward hers (under her chin, not on her face), side by side
   else{lpSet(o,'hold');let px=c.x+sy*.3*k,py=c.y-.22*k,pz=c.z+cy*.3*k;const A=[V.b.hand_l,V.b.hand_r,V.b.lowerarm_l,V.b.lowerarm_r];
    if(A[0]&&A[1]&&A[2]&&A[3]){const u=BN.u||(BN.u=new THREE.Vector3());px=py=pz=0;for(const j of A){j.getWorldPosition(u);px+=u.x;py+=u.y;pz+=u.z;}px/=4;py=py/4+.05;pz/=4;}                 // across her two forearms,
-   K.forEach((b,i)=>{const s=((b.model&&b.model.scale.y)||.38)*.7,q=i%2?-1:1,up=i?.13:0,f=i?.06:0;b.target=null;b.g.rotation.order='YXZ';b.g.rotation.set(-1.15,y+q*Math.PI/2,0);b.g.position.set(px+cy*s*q+sy*f,py+up,pz-sy*s*q+cy*f);bnSit(b);      // head in the crook of one arm; the second the other way round
+   K.forEach((b,i)=>{const s=((b.model&&b.model.scale.y)||.38)*.7,q=i%2?-1:1,up=i?.13:0,f=i?.06:0;b.target=null;if(b.__bx){b.__bx=null;bxOff(M);}b.g.rotation.order='YXZ';b.g.rotation.set(-1.15,y+q*Math.PI/2,0);b.g.position.set(px+cy*s*q+sy*f,py+up,pz-sy*s*q+cy*f);bnSit(b);      // head in the crook of one arm; the second the other way round
     if(b.__bnT!=null){const e=(T-b.__bnT)/.6;if(e>=1||e<0){b.__bnT=null;b.__bnF=null;}else b.g.position.lerpVectors(b.__bnF,b.g.position,e*e*(3-2*e));}});}}}
 
 /* ---------- Job, when it is his: he comes running, waits at the bedside, and walks home with them ---------- */
@@ -243,6 +281,14 @@ function bnSeed(){const M=bnMem();if(M.v)return;const P=people();if(!P.length)re
  const at=[1,.8,.55,.32,.12];for(let i=0;i<room;i++){const c=bnNext();if(!c||c[1]==='job')break;const [o,q]=c,s=o.spec,m=bnMany();s.due=NOW()+(i===0?Rn(20,38)*6e4:(1-at[i]+Rn(-.04,.04))*BN.term);s.dueBy=q.spec.name;if(m>1)s.many=m;
   try{FAM57.log.push(['seed',s.name]);addNews('🤰',s.name+' is expecting a child with '+q.spec.name+'.');}catch(e){}}
  try{saveSoon();}catch(e){}}
+/* ---------- the doctor (or whoever came in a doctor's place) sees her through it ----------
+   Busy hands at the foot of the bed, a word now and then; and if she is on the bed before the doctor has got there, the baby waits a little. */
+const BN_SAY=['Breathe. Slow and steady.','You are doing well. Nearly there.','One more. That is it.','Good. Good. Keep going.','I have got you. Again, now.'];
+function bnDoc(){const B=FAM57.busy;if(!B||!B.H||!B.mw||RT<(B.dT||0))return;B.dT=RT+.8;const x=B.mw,l=x.life,o=B.o,ol=o&&o.life;if(!x.alive||!l||l.act!=='birthwait'||!ol||ol.act!=='birth'||ol.stage!=='do'||!B.t1)return;
+ if(l.stage==='go'){if(B.held||x.held||x.air)return;B.held=1;const d=Math.hypot(x.g.position.x-B.d.x,x.g.position.z-B.d.z),t=T+Math.min(150,d/Math.max(.6,strollV(x))+8);if(t>B.t1){B.t1=t;ol.until=Math.max(ol.until,t+60);}return;}
+ if(l.stage!=='do'||x.held||x.air||T<(B.tn||0))return;B.tn=T+Rn(3.5,6);evFace(x,B.d.x,B.d.z);vAnim(x,pick(['interact','pick','interact','idle']),'idle');l.label='seeing '+o.spec.name+' through the birth';
+ if(!B.said&&B.t1-T<24){B.said=1;if(here()&&Math.random()<.5)evSay(x,pick(BN_SAY),2.6);}}
+{const f=bnTick;bnTick=function(){try{bnDoc();}catch(e){softErr('born',e);}return f.apply(this,arguments);};}
 /* ---------- the round: who is due, who should be seen ---------- */
 function bnTick(){if(RT>=BN.bt){BN.bt=RT+1.5;bnBellies();}if(RT<BN.t)return;BN.t=RT+10;if(!here()||S.dead||!people().length)return;bnMig();{const l=mem.life;if(l&&(l.babyDue||l.pendingBirth)){bnJobMig();if(l.pendingBirth||(l.babyDue&&NOW()>l.babyDue))bnHeroBirth();}}if(!BN.hold)BN.hold=RT+40;if(RT<BN.hold)return;bnSeed();if(!window.__NOAUTO||BN.test)bnPlan();
  for(const o of [...BN.beds.keys()])if(!((FAM57.busy&&FAM57.busy.o===o)||(o.__bb&&o.__bb.st==='rest'))||!o.alive)bnOff(o);                 // a bed nobody is on any more is free again
