@@ -23,7 +23,12 @@ function stat(k){mem.stats[k]=(mem.stats[k]||0)+1;try{godLog(k);}catch(e){}if(GO
 function addEvent(t){const E=mem.events;E.push({t:NOW(),text:t});   // village chatter may not push out what matters: only the last dozen such lines are kept
  if(AW_TRIV.test(t)){let n=0;for(let i=E.length-1;i>=0;i--)if(AW_TRIV.test(E[i].text||'')&&++n>12){E.splice(i,1);break;}}if(E.length>54)E.splice(0,E.length-54);saveSoon();}
 function logLine(r,text){mem.log.push({r,text:String(text).slice(0,600),t:NOW()});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);saveSoon();if(jOpen)renderJ();}
-function addNote(f){f=String(f||'').trim().slice(0,160);if(!f)return;if(mem.notes.some(n=>n.text.toLowerCase()===f.toLowerCase()))return;mem.notes.push({text:f,t:NOW()});if(mem.notes.length>50)mem.notes.shift();saveSoon();if(jOpen)renderJ();}
+/* what he knows about the visitor. There is room for six hundred things; when that is full the oldest goes, but never who the visitor is (their name) */
+const NOTE_MAX=600,NOTE_PIN=/\bname\b|\bgoes by\b|\b(?:is|be|are) called\b|\bnickname\b|\bcall (?:him|her|them)\b/i;
+function noteTrim(){const N=mem.notes;while(N.length>NOTE_MAX){let i=N.findIndex(n=>!NOTE_PIN.test(n&&n.text||''));if(i<0)i=0;N.splice(i,1);}}
+function addNote(f){f=String(f||'').trim().slice(0,160);if(!f)return;if(mem.notes.some(n=>n.text.toLowerCase()===f.toLowerCase()))return;mem.notes.push({text:f,t:NOW()});noteTrim();saveSoon();if(jOpen)renderJ();}
+/* the ones he has in mind when he speaks: who they are, the first things he ever learned about them, and the latest */
+function noteView(lv){const N=mem.notes||[],a=lv>2?12:lv>1?3:0,b=lv>2?40:lv>1?10:6;return N.filter((n,i)=>i<a||i>=N.length-b||NOTE_PIN.test(n&&n.text||''));}
 function addDiary(f){f=String(f||'').trim().slice(0,320);if(!f)return;mem.diary.push({text:f,t:NOW()});if(mem.diary.length>300)mem.diary.shift();saveSoon();if(jOpen)renderJ();}
 function applyMem(d){if(!d||typeof d!=='object')return;for(const k in d){if(d[k]!==undefined&&d[k]!==null||k in mem)mem[k]=d[k]===undefined?mem[k]:d[k];}mem.chapBusy=0;}
 function waitClaude(ms){return new Promise(res=>{const t0=NOW();(function chk(){if(window.claude&&typeof window.claude.use==='function')return res(window.claude);if(NOW()-t0>ms)return res(null);setTimeout(chk,120);})();});}
@@ -141,7 +146,7 @@ function buildPrompt(kind,p){
  const e=emotion();const st=mem.stats||{};
  const lv=PD.lv=kind==='chat'||kind==='greet'?3:kind==='thought'?1:2;const R=pdRank(p&&p.text);PD.hotO=new Set(R.slice(0,lv>2?10:5));PD.hot=R.slice(0,lv>2?24:10).map(pdKey).filter(Boolean);
  const talk=kind==='chat'||kind==='greet'||kind==='muse'||kind==='event';
- const notes=mem.notes.slice(lv>2?-30:lv>1?-10:-6).map(x=>'- '+x.text).join('\n')||'- Nothing yet; still getting to know them.';
+ const notes=noteView(lv).map(x=>'- '+x.text).join('\n')||'- Nothing yet; still getting to know them.';
  const diary=mem.diary.filter(x=>!(THROW_RX.test(x.text||'')&&NOW()-x.t>36e5)).slice(lv>2?-6:lv>1?-4:-3).map(x=>'- ('+ago(NOW()-x.t)+') '+x.text).join('\n')||'- (empty)';
  const aware=awareText(lv,R),log=awLog(lv);   // what has happened, how things stand and who said what (see "memory 66")
  const ideas=(mem.ideas||[]).filter(i=>!i.done).map(i=>'- '+i.text).join('\n');

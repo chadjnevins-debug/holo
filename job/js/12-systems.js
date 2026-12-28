@@ -1873,9 +1873,13 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{treeObstacles,homeDoor});}catch(
 /* ==== stage 1 ==== natural speech · feelings with reasons (embarrassment, angst, jealousy…) · fate that follows cause and effect ==== */
 
 /* ---- 1. he talks like a person ---- */
-function godNameGuess(){try{for(const n of (mem.notes||[]).slice().reverse()){const m=/\bname is ([A-Z][a-z]{1,14})\b|\bcalled ([A-Z][a-z]{1,14})\b|\bgoes by ([A-Z][a-z]{1,14})\b/.exec(n.text||'');if(m)return m[1]||m[2]||m[3];}}catch(e){}
+/* the visitor's name: from a note that says it is their name ("The visitor called Somebody a fool" is not one), the latest such note first */
+const YOU_RX=[/\b(?:visitor|voice|god|player|user)(?:'s|’s)? (?:own |real |true |first |given |actual )?name is ([A-Z][a-z]{1,14})\b/,/\b(?:visitor|voice|god|player|user)\b[^.;]{0,40}?\b(?:goes by|is called|be called|calls (?:him|her|them)self|is named|known as|introduced (?:him|her|them)self as)\s+([A-Z][a-z]{1,14})\b/];
+function godNameGuess(){let hn='';try{hn=heirName();}catch(e){}const loose=new Set();
+ try{const N=mem.notes||[];for(let i=N.length-1;i>=0;i--){const t=N[i]&&N[i].text||'';for(const rx of YOU_RX){const m=rx.exec(t);if(m&&m[1]!==hn)return m[1];}}
+  for(const n of N)for(const m of String(n&&n.text||'').matchAll(/\bcalled ([A-Z][a-z]{1,14})\b/g))loose.add(m[1]);}catch(e){}
  try{const c={};const names=new Set(people().map(o=>(o.spec.name||'').split(' ')[0]));names.add(heirName());
-  for(const x of (mem.log||[]).filter(x=>x.r==='knight').slice(-12))for(const m of String(x.text).matchAll(/(?:^|[,.!?…]\s*)([A-Z][a-z]{2,12})(?=[,.!?…])/g)){const w=m[1];if(names.has(w)||/^(Really|Okay|Fine|Yeah|Well|Huh|Hey|Wait|Look|Right|Sure|Good|Nice|Great|Ugh|Hmm|Oh|No|Yes|What|Why|How|Maybe|Sorry|Thanks|Listen|Honestly|Seriously|Evening|Morning|Third|Back|Easy|Still|Please|God|Alright|Whoa|Wow|Ha|Heh)$/.test(w))continue;c[w]=(c[w]||0)+1;}
+  for(const x of (mem.log||[]).filter(x=>x.r==='knight').slice(-12))for(const m of String(x.text).matchAll(/(?:^|[,.!?…]\s*)([A-Z][a-z]{2,12})(?=[,.!?…])/g)){const w=m[1];if(names.has(w)||loose.has(w)||/^(Really|Okay|Fine|Yeah|Well|Huh|Hey|Wait|Look|Right|Sure|Good|Nice|Great|Ugh|Hmm|Oh|No|Yes|What|Why|How|Maybe|Sorry|Thanks|Listen|Honestly|Seriously|Evening|Morning|Third|Back|Easy|Still|Please|God|Alright|Whoa|Wow|Ha|Heh)$/.test(w))continue;c[w]=(c[w]||0)+1;}
   const best=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return best&&best[1]>=2?best[0]:null;}catch(e){return null;}}
 function humanRule(kind){const mine=(mem.log||[]).filter(x=>x.r==='knight'&&x.text).slice(-6).map(x=>String(x.text));const gn=godNameGuess();const used=gn?mine.slice(-3).filter(t=>t.includes(gn)).length:0;
  const openers=[...new Set(mine.map(t=>t.split(/\s+/).slice(0,2).join(' ').replace(/[,.!?…]+$/,'')).filter(o=>o.length>2))].slice(-4);
@@ -1940,8 +1944,8 @@ function embarrassNow(why,w){if(S.dead||KS.mode!=='normal'||KS.sleeping||CAVE.on
  Q(...toStand(),A.g(Math.random()<.5?'neckrub':'facecover'),A.fn(()=>say(pick(EMB_SAY))),A.wait(.8),A.walk(KS.pos.x+Math.sin(ang)*d,KS.pos.z+Math.cos(ang)*d,.3),A.g('kickdirt'));
  if(w&&w.alive){const nice=(()=>{try{return vtr(w).kind>-.2&&jrep(w)>-15;}catch(e){return true;}})();setTimeout(()=>{try{npcSay(w,pick(nice?EMB_KIND:EMB_MEAN),2.6);if(!nice)jfeelShift(w,-4,'laughed at him');else jfeelShift(w,2,'was kind when he was embarrassed');}catch(e){}},1700);}
  addEvent(heirName()+' was embarrassed: '+why+'.');return true;}
-// caught goofing off
-{const _pa28=playAct;playAct=function(){_pa28();try{Q(A.fn(()=>{const w=witnesses(6)[0];if(w&&Math.random()<.5&&moment('caught',260))embarrass((w.spec.name||'someone')+' was watching him goof around when he thought he was alone',w);}));}catch(e){}};}
+// caught goofing off: once in a long while, not every time he plays
+{const _pa28=playAct;playAct=function(){_pa28();try{Q(A.fn(()=>{const w=witnesses(6)[0];if(w&&Math.random()<.1&&moment('caught',7200))embarrass((w.spec.name||'someone')+' was watching him goof around when he thought he was alone',w);}));}catch(e){}};}
 // what he sees between other people stirs things up in him
 {const _tc28=tCouple;tCouple=function(a,b){try{const c=romCrush();if(c&&(a===c||b===c)&&love(c).stage!=='none')return false;}catch(e){}return _tc28(a,b);};}
 {const _tw28=tWitness;tWitness=function(P){_tw28(P);try{const dj=Math.hypot(KS.pos.x-P.a.g.position.x,KS.pos.z-P.a.g.position.z);if(KS.mode!=='normal'||KS.sleeping)return;
@@ -1950,9 +1954,8 @@ function embarrassNow(why,w){if(S.dead||KS.mode!=='normal'||KS.sleeping||CAVE.on
   if(P.k==='hug'&&dj<14){const c=romCrush();if(c&&(P.a===c||P.b===c)&&stageIx(c)<3){const o=P.a===c?P.b:P.a;if(!isKid(o)&&!tKin(c,o)&&moment('jealous',600)){feelWhy('jealous',1,200,'he saw '+c.spec.name+', who he has feelings for, hugging '+o.spec.name,'a little jealous');setTimeout(()=>{try{think('😒',pick(['Since when are those two so close?','It\'s just a hug. It\'s fine. It\'s fine.','…Huh.']));}catch(e){}},2600);}}}
   if(P.k==='toss'&&dj<12&&Math.random()<.35&&moment('nostalgia',500))feelWhy('nostalgic',1,120,'watching the kids play catch reminded him of being small','nostalgic');
   if(P.k==='soothe'&&dj<10)setEmotion('tender',1,60);}catch(e){}};}
-// now and then he trips in front of people
-function tripCheck(){if(S.dead||KS.mode!=='normal'||CAVE.on||DRM.on||JCARRY.o)return;const c=KS.cur;if(!c||c.t!=='walk'||c.run)return;if(Math.random()>.035)return;const w=witnesses(7)[0];if(!w||!moment('trip',700))return;
- KS.cur=null;KS.queue.unshift(A.g('stumble',1.2),A.fn(()=>embarrass('he tripped over nothing right in front of '+(w.spec.name||'someone'),w)));}
+// he keeps his feet: no tripping over nothing in front of people (in a village this size somebody is always near, so it happened all the time)
+function tripCheck(){}
 // angst: some nights it gets to him
 const ANGST={next:0};
 function angstReason(){const o=[];try{const s=soul();if(s.faith.ignored>s.faith.answered)o.push(['whether anyone up there is actually listening',['I pray. Nothing. I pray. Nothing.','Maybe the sky is just sky.']]);}catch(e){}
@@ -1968,7 +1971,7 @@ function angstTick(){if(S.dead||KS.mode!=='normal'||KS.sleeping||CAVE.on||DRM.on
 function restlessTick(){if(S.dead||KS.mode!=='normal'||KS.sleeping||CAVE.on||DRM.on||KS.cur||KS.queue.length||(W.night||0)>.4)return;try{const p=P4();if(p.cur&&p.cur.k!=='none')return;}catch(e){return;}if((NOW()-(mem.born||NOW()))<2*864e5||Math.random()>.25||!moment('restless',1500))return;
  feelWhy('restless',1,240,'days keep passing and he still hasn\'t figured out what to do with himself','restless');const x=KS.pos.x,z=KS.pos.z,a=Math.random()*TAU,dx=Math.sin(a)*2.6,dz=Math.cos(a)*2.6;
  Q(...toStand(),A.walk(x+dx,z+dz,.2),A.walk(x-dx,z-dz,.2),A.walk(x+dx,z+dz,.2),A.g('kickdirt'),A.fn(()=>think('😣',pick(['I should be doing something. I don\'t know what.','Another day. Same meadow. Same me.','There has to be more than this.']))));}
-setInterval(()=>{try{if(!running||startOpen)return;tripCheck();FEEL.tick++;if(FEEL.tick%10===0){angstTick();restlessTick();}}catch(e){softErr('feel',e);}},2000);
+setInterval(()=>{try{if(!running||startOpen)return;FEEL.tick++;if(FEEL.tick%10===0){angstTick();restlessTick();}}catch(e){softErr('feel',e);}},2000);
 
 /* ---- 3. fate that follows cause and effect ---- */
 function fateContext(){const ps=people().filter(o=>o.alive);
@@ -5720,7 +5723,6 @@ function lwCaseLine(c){const K=LWK[c.k],top=lwTop(c),ago=dur(NOW()-c.t)+' ago';l
 /* tap someone in custody to pardon them; tap anyone while something is unsolved to name them as the guilty one (the village takes your word, for better or worse) */
 {const _om58=openObjMenu;openObjMenu=function(o){const r=_om58.apply(this,arguments);try{if(!o||!o.person||!o.alive||!menuEl)return r;const add=(ic,txt,fn)=>{const b=document.createElement('button');b.className='mi glass lawMenu';b.innerHTML=ic+'<small>'+txt+'</small>';b.addEventListener('click',ev=>{ev.stopPropagation();try{sfx('ui');}catch(e){}try{closeMenu();}catch(e){}fn();});menuEl.insertBefore(b,menuEl.lastChild);};
    if(lwIn(o))add('🕊️','Pardon',()=>{const I=lwIn(o),c=I&&lwCase(I.c);if(c){c.god='pardon';if(I.k==='held')c.st='cold';}lwRelease(o,'pardon');});
-   else if(lwAdult(o)){const c=lwOpenCases().filter(c=>c.k!=='murder'||c.found===2).sort((a,b)=>LWK[b.k].sev-LWK[a.k].sev||b.t-a.t)[0];if(c)add('👁','Guilty',()=>{lwEv(c,lwNm(o),7);c.god='named';lwNews('👁','The god pointed at '+lwNm(o)+' for '+LWK[c.k].pub+'.');lwTryArrest(c)||lwArrest(c,o,null);});}
    try{positionMenu();}catch(e){}}catch(e){}return r;};}
 /* when you speak to someone yourself: the guilty lie to you, the wrongly held plead, a witness says what they saw */
 function lwFrame(o){if(!o||!o.spec||isKid(o)||isBaby(o))return '';const nm=lwNm(o),b=lwBad(o),I=lwIn(o),m=lwMem();let s='';const mine=m.cases.filter(c=>c.by===nm).slice(-3);
@@ -6627,7 +6629,7 @@ async function digTalk(){if(DIG.busy||RT<DIG.next||!running||startOpen||S.dead||
  const old=L.length&&NOW()-L[L.length-1].t>30*6e4;if(!(mine.length>=6||(mine.length>=2&&(old||RT-TALK.chatT>240))))return;if(!aiRoom(0))return;DIG.busy=true;DIG.next=RT+300;const upto=L[L.length-1].t;
  try{const txt=L.slice(-60).map(x=>awLine(Object.assign({},x,{text:cutNice(x.text,220)}))).join('\n');
   const r=await AI.fn(`Below is a talk between Job, a young man in a small medieval village, and "the voice", the unseen god of his world (a real person, playing). Write down what Job would remember of it a month from now.
-WHAT HE ALREADY KNOWS ABOUT THE VOICE\n${mem.notes.slice(-30).map(x=>'- '+x.text).join('\n')||'- nothing yet'}
+WHAT HE ALREADY KNOWS ABOUT THE VOICE\n${noteView(3).map(x=>'- '+x.text).join('\n')||'- nothing yet'}
 THE TALK\n${txt}
 Return ONLY JSON: {"talk":"one or two short sentences: what they talked about, how it felt, anything promised or left open","facts":["0 to 4 short lasting facts the voice told Job about themself, their life, their likes, or something they promised; each a full sentence about 'the visitor'; nothing he already knows; nothing about what happened inside the village"]}`,{modelTier:'default',cache:false});
   const j=parseJSON(r&&r.text);if(j&&typeof j.talk==='string'){const T=mem.talks=Array.isArray(mem.talks)?mem.talks:[];T.push({t:upto,x:cutNice(clean(j.talk),260)});if(T.length>16)T.splice(0,T.length-16);if(Array.isArray(j.facts))for(const f of j.facts.slice(0,4))if(typeof f==='string'&&f.trim().length>8)addNote(cutNice(f,158));mem.dig=upto;DIG.n++;DIG.fail=0;saveSoon();}

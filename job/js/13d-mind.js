@@ -96,7 +96,7 @@ HIS MOOD NOW: ${EMO[emotion().name]?EMO[emotion().name][0].toLowerCase():'steady
 WHAT WAS IN HIS HEAD BEFORE
 ${old||'- nothing written down yet'}
 ${mndDid().length?'ALREADY SAID OR ASKED (done with; never put these or anything like them in "open" or "on" again unless the talk below really moved them on)\n'+mndDid().slice(-12).map(d=>'- '+d.x).join('\n')+'\n':''}WHAT HE KNOWS ABOUT THE VOICE
-${mem.notes.slice(-24).map(x=>'- '+x.text).join('\n')||'- nothing yet'}
+${noteView(3).map(x=>'- '+x.text).join('\n')||'- nothing yet'}
 WHAT HAS HAPPENED IN THE VILLAGE
 ${days||'- nothing much'}
 HIS DIARY

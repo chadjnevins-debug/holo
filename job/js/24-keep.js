@@ -26,10 +26,18 @@ async function kpTick(){if(KP.busy||!kpCan())return;if(!KP.t0){KP.t0=RT;KP.next=
  if(document.hidden||SV.busy||SV.hold||SV.needT&&NOW()-SV.needT>20e3)return;const day=RT>KP.dayNext,vil=RT>KP.next;if(!day&&!vil)return;KP.busy=true;
  try{if(vil){KP.next=RT+2700;await kpVillage();}else{KP.dayNext=RT+3600;await kpDay();}KP.err=0;}catch(e){KP.err++;svNote('copy err',String(e&&(e.code||e.message)||e));if(e&&e.code==='kp_big')KP.err=0;else{const w=RT+Math.min(1800,120*Math.pow(2,KP.err));if(vil)KP.next=w;else KP.dayNext=w;}}finally{KP.busy=false;}}
 setInterval(()=>{try{kpTick();}catch(e){}},7000);
+/* ---------- something put back by hand: a small file beside the save, read once ----------
+   {id, born, notes:[{text,t}]}: things he once knew about the visitor and lost. They go back in where they belong in time, for this life only. */
+const KM={t:0,done:0};
+async function kpMend(){if(KM.done||RT<KM.t||!DBH||!sharedRef||!memLoaded||!WORLDOK.ready||WORLDOK.loading||S.dead)return;KM.done=1;
+ try{const q=await withTO(kpRef('mend').get(),12000);if(!q){KM.done=0;KM.t=RT+90;return;}const d=q.exists?q.data():null;if(!d||!d.id||!Array.isArray(d.notes)||d.born!==(mem.born||null)||(mem.mend||[]).includes(d.id))return;
+  const have=new Set(mem.notes.map(n=>String(n.text).toLowerCase()));let n=0;for(const x of d.notes){const t=String(x&&x.text||'').trim().slice(0,160);if(!t||have.has(t.toLowerCase()))continue;have.add(t.toLowerCase());mem.notes.push({text:t,t:+x.t||0});n++;}
+  if(n){mem.notes.sort((a,b)=>(a.t||0)-(b.t||0));noteTrim();}mem.mend=(mem.mend||[]).concat(String(d.id)).slice(-8);svKeep();saveSoon();svNote('mended',String(d.id),n);if(jOpen)renderJ();}catch(e){KM.done=0;KM.t=RT+90;}}
+setInterval(()=>{try{kpMend();}catch(e){}},5000);
 /* a write that never answered: after two minutes without any sign of life, saving starts afresh */
 setInterval(()=>{try{if(!(SV.busy||SV.hold>0)||!SV.prog||RT-SV.prog<130)return;SV.prog=RT;svNote('unstuck',SV.busy?1:0,SV.hold);SV.busy=false;SV.hold=0;WX.writing=MX.writing=false;saveChain=Promise.resolve();saveNow();}catch(e){}},9000);
 {const _brK=bugReport;bugReport=function(){let s=_brK();try{const D=Object.values(KP.days||{}).map(d=>new Date(d.at).toLocaleDateString([],{month:'short',day:'numeric'})+' ('+d.ppl+')').join(', ');s+='\n— safety copies —\nwhole village '+(KP.full?Math.round((NOW()-KP.full.t)/6e4)+' min ago, '+KP.full.ppl+' people in '+KP.full.n+' files':'not yet')+' · days kept: '+(D||(KP.days?'none':'not read yet'));}catch(e){}return s;};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{KP,kpTick,kpGet,kpSlim});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{KP,kpTick,kpGet,kpSlim,KM,kpMend});}catch(e){}},0);
 /* Job's death never costs the village by accident. The big button and "Watch" both lead to the people who can carry on (anyone from the village
    when nobody was close to him), and a wholly new life says what it erases and waits for a second tap. */
 {const _ha=heirsAll;heirsAll=function(){const L=_ha();if(L.length||!S.dead)return L;return people().filter(o=>o.alive&&!o.spec.visitor&&o.move!=='none'&&!isElder(o)&&/teen|adult/.test(o.spec.age_stage||'adult')&&!/wife|husband|partner|lover/i.test(o.spec.relationship||'')).sort((a,b)=>jrep(b)-jrep(a)).slice(0,4);};}
