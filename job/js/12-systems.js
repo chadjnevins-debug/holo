@@ -3776,7 +3776,7 @@ BK.school={n:'School',i:'🏫',w:7,d:5,h:2.6,need:34,col:'#b5533c',doorX:2.3,abo
   for(const x of [-2.1,-.6,.9])for(const z of [.0,1.2]){k.box(.9,.06,.5,x,.6,z,BC.plank,{s:5,c:'in'});for(const e of [-.38,.38])k.box(.06,.6,.44,x+e,0,z,BC.post,{s:5,c:'in'});k.box(.9,.34,.26,x,0,z+.5,BC.post,{s:5,c:'in'});}
   bShelf(k,B.hw-.34,-1.2,1.6,1.6,Math.PI/2,['#b5403a','#4f6f9a','#5f8f58','#d8a83a','#7a4f66']);
   k.cyl(.04,.05,3.6,-B.hw-.6,0,B.hd+.5,BC.cream,{s:4,seg:5});k.box(.7,.42,.03,-B.hw-.22,3.1,B.hd+.5,'#4f6f9a',{s:5,flat:1});},
- spots:{work:[[-.4,-B_Z(5)+1.65+.2,-.4,3]],desk:[[-2.1,.5],[-.6,.5],[.9,.5],[-2.1,1.7],[-.6,1.7],[.9,1.7]]}};
+ spots:{work:[[-.4,-B_Z(5)+1.65+.2,-.4,3]],desk:[[-2.32,.5],[-1.88,.5],[-.82,.5],[-.38,.5],[.68,.5],[1.12,.5],[-2.32,1.7],[-1.88,1.7],[-.82,1.7],[-.38,1.7],[.68,1.7],[1.12,1.7]]}};
 function B_Z(d){return d/2;}
 BK.smith={n:'Smithy',i:'⚒️',w:5,d:4.5,h:2.5,need:24,col:'#5a554e',nofront:1,floor:'#8f8a80',about:'A proper forge. The smith makes tools here and the work goes faster for it.',
  make(k,B){const wall='#8a8276';bShell(k,B,wall,{trim:'#4a3525'});bRoof(k,B,'#3f3a36',1.4,{wall});
@@ -4044,7 +4044,7 @@ function bldCard(B){const d=document.getElementById('bldCard');if(!d)return;BLD.
  d.querySelector('.bar').style.display=done?'none':'block';d.querySelector('.bar i').style.width=f+'%';d.querySelector('.bl').innerHTML=I.l.map(t=>'<p>'+esc(t)+'</p>').join('');const bb=d.querySelector('.bless');bb.style.display=done?'none':'block';bb.textContent=(B.rec[7]||0)>NOW()?'✨ Blessed':'✨ Bless the work';const tb=d.querySelector('.tear');tb.textContent='💥 Tear it down';delete tb.dataset.sure;d.classList.add('open');try{sfx('ui');}catch(e){}}
 function bldSheet(){const d=document.getElementById('bldPick');if(!d)return;const c=bldCtx(),m=bldMem();const act=bldActive();const top=d.querySelector('.now');
  top.innerHTML=act.length?act.map(B=>'<div class="row"><b>'+B.K.i+'</b><span>'+esc(B.k==='home'?'A home for '+(B.founder||'a family'):B.K.n)+'<small>'+BLD_ST[B.stage]+' · '+Math.round(B.done/B.need*100)+'% · '+bldHrs(bldLeft(B))+' left</small></span></div>').join(''):'<div class="row"><span><small>Nothing is being built right now.'+(c.n?'':' There is nobody here to build.')+'</small></span></div>';
- d.querySelector('.g').innerHTML=BLD_KINDS.map(k=>{const K=BK[k];const has=c.has[k]||0,on=c.act[k]||0,asked=m.ask.includes(k);let st=asked?'✓ '+bldNth(m.ask.indexOf(k)+1):on?'being built':has?(K.multi?has+' built':'built'):'ask';const dis=!K.multi&&(has||on);return '<button data-k="'+k+'"'+(asked?' class="asked"':dis?' class="off"':'')+'><b>'+K.i+'</b>'+esc(K.n)+'<small>'+st+'</small></button>';}).join('');const ms=d.querySelector('.msg');ms.textContent=BLD.msg||'';ms.style.display=BLD.msg?'block':'none';d.classList.add('open');}
+ d.querySelector('.g').innerHTML=BLD_KINDS.map(k=>{const K=BK[k];const has=c.has[k]||0,on=c.act[k]||0,asked=m.ask.includes(k);let st=asked?'✓ '+bldNth(m.ask.indexOf(k)+1):on?'being built':has?(K.multi||has>1||bldCan(k,c)?has+' built':'built'):'ask';const dis=!bldCan(k,c);return '<button data-k="'+k+'"'+(asked?' class="asked"':dis?' class="off"':'')+'><b>'+K.i+'</b>'+esc(K.n)+'<small>'+st+'</small></button>';}).join('');const ms=d.querySelector('.msg');ms.textContent=BLD.msg||'';ms.style.display=BLD.msg?'block':'none';d.classList.add('open');}
 (function(){const st=document.createElement('style');st.textContent=`#bldPick,#bldCard{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(6,10,20,.55)}#bldPick.open,#bldCard.open{display:grid}
 #bldPick .ip,#bldCard .ip{width:min(92vw,360px);max-height:86vh;overflow:auto;padding:18px;border-radius:20px;background:linear-gradient(180deg,rgba(32,26,18,.96),rgba(20,16,12,.96));color:#f3e8d2;font-family:Nunito,system-ui;border:1px solid rgba(240,200,130,.4)}
 #bldPick h3,#bldCard h3{margin:0 0 6px;font:900 19px Nunito,system-ui}#bldPick p,#bldCard p{margin:0 0 8px;font-size:13.5px;opacity:.85;line-height:1.4}
@@ -4840,9 +4840,14 @@ function fnFlowers(gv){const g=cemMesh(gv);if(!g)return;const old=g.getObjectByN
   const st=new THREE.Mesh(FN.stemG,FN.stemM);st.position.set(x,.25,z);st.rotation.set(1.1,0,Math.cos(a)*.5);G.add(st);const h=new THREE.Mesh(FN.geo,FN.mats[(sd+i)%FN.mats.length]);h.position.set(x-Math.cos(a)*.02,.29,z-.08);G.add(h);}
  g.add(G);try{mgMerge(G);}catch(e){}}
 {const _gb50=graveBuild;graveBuild=function(gv){_gb50(gv);try{if(gv&&gv.fl)fnFlowers(gv);}catch(e){}};}
-function fnJob(gv){try{if(S.dead||KS.mode!=='normal'||KS.sleeping||DRM.on||KS.queue.length||KS.cur)return;const d=Math.hypot(KS.pos.x-gv.x,KS.pos.z-gv.z);const close=gv.loved||(gv.rel&&/wife|husband|son|daughter|partner|mother|father|friend/i.test(gv.rel));if(d>(LBIG?240:70)||(!close&&Math.random()<.4))return;
-  const F=fnFrame(gv),x=gv.x+F.rx*2.7+F.fx*1.7,z=gv.z+F.rz*2.7+F.fz*1.7;Q(...toStand(),A.walk(x,z,.25),A.fn(()=>{facePoint(new THREE.Vector3(gv.x,0,gv.z));if(chatterOK())think('🕯️',pick(close?['I should have said more while I could.','Goodbye, '+gv.name+'.']:['I did not know '+gv.name+' well enough. That is on me.','Everyone here ends up in this ground. Even me.',gv.by==='the god'?'The sky did this. And here I stand, saying nothing.':'They deserved better than a hole in a field.']));}),A.base('kneel'),A.wait(10),A.base('stand'));
-  addEvent(heirName()+' stood at '+gv.name+'\'s funeral.');}catch(e){}}
+function fnJob(gv,sure){try{if(S.dead||KS.mode!=='normal'||KS.sleeping||DRM.on)return;const d=Math.hypot(KS.pos.x-gv.x,KS.pos.z-gv.z);const close=gv.loved||(gv.rel&&/wife|husband|son|daughter|partner|mother|father|friend/i.test(gv.rel));if(d>(LBIG?(close?420:240):70)||(!sure&&!close&&Math.random()<.4))return;
+  const E=FN.E&&FN.E.gv===gv?FN.E:null,at=E&&E.__gyT?E.__gyT-d/1.7-12:0;if(!sure&&at>T+4){FN.jw=[gv,at+150,at];return;}                      // some come from the far side of the land: he sets out so as to be there when they are
+  if((KS.queue.length||KS.cur)&&!KS.carry&&S.needs.hunger>18&&[KS.cur,...KS.queue].every(a=>!a||a.home||a.aut))clearQ();   // an errand of his own can wait; what he was asked to do cannot
+  if(KS.queue.length||KS.cur){if(!sure)FN.jw=[gv,T+220];return;}                                         // he is in the middle of something: as soon as that is done
+  const F=fnFrame(gv),x=gv.x+F.rx*2.7+F.fx*1.7,z=gv.z+F.rz*2.7+F.fz*1.7,face=()=>facePoint(new THREE.Vector3(gv.x,0,gv.z)),q0=KS.queue.length;
+  // whoever is there first waits for the others: so does he, and kneels until the last flowers are laid (a word from the player and he is free at once)
+  const till=(done,most)=>({t:'wait',get dur(){return done()||this.el>most?0:this.el+1;}});
+  Q(...toStand(),A.walk(x,z,.25),A.fn(face),till(()=>!E||E.over||E.phase!=='gather',170),A.fn(()=>{face();if(chatterOK())think('🕯️',pick(close?['I should have said more while I could.','Goodbye, '+gv.name+'.']:['I did not know '+gv.name+' well enough. That is on me.','Everyone here ends up in this ground. Even me.',gv.by==='the god'?'The sky did this. And here I stand, saying nothing.':'They deserved better than a hole in a field.']));}),A.base('kneel'),E?till(()=>E.over||E.phase==='quiet',40):A.wait(10),A.base('stand'),A.fn(()=>addEvent(heirName()+' stood at '+gv.name+'\'s funeral.')));rtnMine(q0);return true;}catch(e){}}
 EVK.funeral={label:'a funeral',min:1,icon:'🕯️',
  start(E,c,opts){const gv=opts.gv;if(!gv)return false;const also=(opts.also||[]).filter(g=>g!==gv);const all=[gv].concat(also);   // when several lie waiting, they are buried at the one gathering
   const M=c.map(o=>[o,Math.max(...all.map(g=>fnScore(o,g)))]).filter(x=>x[1]>=12).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,8);if(!M.length)return false;E.gv=gv;E.also=also;E.c={x:gv.x,z:gv.z};E.label='the funeral of '+gv.name+(also.length?' and '+also.length+' more':'');
@@ -4886,6 +4891,7 @@ EVK.reunion={label:'a reunion',min:1,icon:'✨',
   if((E.t1&&T-E.t1>7)||T-E.t0>60)evEnd(E);},
  finish(E){const w=E.w,H=E.parts.filter(o=>o.__fnA&&o.alive);if(!H.length||!w.alive)return;for(const o of H)try{bondAdd(o,w,6);}catch(e){}drama(evNames(H)+' ran to '+w.spec.name+', back from the grave, and would not let go.',true,'✨');}};
 function fnTick(){if(!running||!WORLDOK.ready||WORLDOK.loading||RT<16)return;famTick();const gs=graves(),now=NOW();if(FN.E&&FN.E.over)FN.E=null;
+ if(FN.jw){if(!FN.E||T>FN.jw[1])FN.jw=null;else if(T>=(FN.jw[2]||0)&&fnJob(FN.jw[0],true))FN.jw=null;}
  for(const g of gs)if(g&&g.fl&&now-(g.flT||0)>4*864e5){g.fl=0;fnFlowers(g);}                       // flowers wilt after a few days
  for(const g of gs)if(g&&g.fn==null&&now-(g.t||0)>3*864e5)g.fn=2;                                   // long buried: no funeral now
  if(!here()||DRM.on||CAVE.on)return;

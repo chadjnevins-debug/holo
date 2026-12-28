@@ -10,7 +10,7 @@ Object.assign(STICKY_ARM,{bplace:1});
 function qbOn(){return !!bldMem().inst;}
 function qbNm(k){const n=BK[k].n.toLowerCase();return [n,(/^[aeiou]/.test(n)?'an ':'a ')+n];}
 /* may it be set down at all */
-function qbMay(k,c){const K=BK[k];if(!K)return 'There is no such building.';if(!K.multi&&(c.has[k]||0)>0)return 'They already have '+qbNm(k)[1]+'.';
+function qbMay(k,c){const K=BK[k];if(!K)return 'There is no such building.';if(!K.multi&&(c.has[k]||0)>=mrHand(k,c))return 'They already have '+qbNm(k)[1]+'.';
  if(k==='home'&&!bldFounder('home',c))return 'Nobody here is without a home of their own.';return '';}
 /* the same question a new building is asked, as the village asks it when room is short: tents in the way move aside, and a hillside will do where the ground before the door is level */
 function qbClear(k,x,z,rot){const K=BK[k],kt=BLD.tentOk,kw=BLD.way,kh=BLD.hill;BLD.tentOk=true;BLD.way=null;BLD.hill=K&&K.hill?2.3:0;BLD.why='';let ok=false;try{ok=!!bldClear(k,x,z,rot);}catch(e){ok=false;}finally{BLD.tentOk=kt;BLD.way=kw;BLD.hill=kh;}return ok;}
@@ -103,7 +103,7 @@ function qbSheet(){const d=document.getElementById('bldPick');if(!d)return;const
  const on=qbOn();b.classList.toggle('on',on);b.innerHTML='<b>⚡</b>Set it down myself, finished<i>'+(on?'ON':'OFF')+'</i>';
  if(p&&p.dataset.t)p.textContent=on?'Tap anything, then tap the ground where it should stand. It stands there finished at once, and nobody has to build it.':p.dataset.t;
  if(!on)return;const c=bldCtx();for(const q of g.querySelectorAll('button[data-k]')){const k=q.dataset.k,K=BK[k];if(!K)continue;const has=c.has[k]||0,act=c.act[k]||0,sm=q.querySelector('small');q.classList.remove('asked');
-  if(!K.multi&&has){q.classList.add('off');if(sm)sm.textContent='built';}else{q.classList.remove('off');if(sm)sm.textContent=!K.multi&&act?'⚡ finish it now':K.multi&&has?has+' built · ⚡':'⚡ set down';}}}
+  if(!K.multi&&has>=mrHand(k,c)){q.classList.add('off');if(sm)sm.textContent='built';}else{q.classList.remove('off');if(sm)sm.textContent=!K.multi&&act?'⚡ finish it now':has?has+' built · ⚡':'⚡ set down';}}}
 {const _bs=bldSheet;bldSheet=function(){_bs.apply(this,arguments);try{qbSheet();}catch(e){softErr('place list',e);}};}
 
 /* ---------- "Finish it now" on the card of a building that is still going up ---------- */

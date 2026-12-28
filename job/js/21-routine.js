@@ -32,7 +32,7 @@ function rtnPlan(o,a){const b=rtnBlock(o);o.__rb=b;if(b==='night')return a;
  const wk=vtr(o).work||0,n=npcNeeds(o);
  switch(b){
   case 'work':if(a==='work'||toil||a==='fetch')return a;if(n.food<28)return a;if(!rtnTrade(o))return Math.random()<.5?'work':a;return Math.random()<(wk<-.4?.5:isElder(o)?.55:.84)?'work':a;
-  case 'lunch':if(a==='eat')return a;if(Math.random()<.5)return 'fam';{const B=bldOne('eat');if(B&&Math.random()<.4&&Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)<55){rtnClear(o);o.__bp={a:'bgo',b:B.id,why:'dine'};return 'bgo';}}return isKid(o)||a!=='work'?a:'fam';
+  case 'lunch':if(a==='eat')return a;if(Math.random()<.5)return 'fam';{const B=bldOne('eat');if(B&&Math.random()<.4&&Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)<(LBIG?260:55)){rtnClear(o);o.__bp={a:'bgo',b:B.id,why:'dine'};return 'bgo';}}return isKid(o)||a!=='work'?a:'fam';
   case 'school':return rtnClassroom()?'school':a==='work'?'play':a;
   case 'play':return a==='home'||a==='eathome'?'play':a;
   case 'sunday':if(villagerFaith(o)>25&&(SHRINE.g||TOWNG.chapel)&&Math.random()<.45)return 'worship';return a==='work'||toil?(Math.random()<.5?'fam':'visit'):a;
@@ -57,7 +57,7 @@ const rtnNeedy=o=>rtnNear(o,q=>nrSick(q)||isElder(q)||(q.spec.woundedUntil||0)>N
 /* bring something to somebody: to them if they are up and about, to their door if not */
 function rtnTo(o,q,lab,x){if(!q)return null;const p=q.g.position,up=q.life&&q.life.act!=='sleep'&&!q.held&&Math.hypot(p.x-o.g.position.x,p.z-o.g.position.z)<50,an=Math.atan2(o.g.position.x-p.x,o.g.position.z-p.z),d=up?{x:p.x+Math.sin(an)*1.05,z:p.z+Math.cos(an)*1.05}:npcDoor(q);return Object.assign({x:d.x,z:d.z,fx:up?p.x:null,fz:p.z,lab:lab+' '+rtnNm(q),q,anim:'interact',dur:[6,10]},x||{});}
 function rtnHome(o,lab,anim,x){if(!o.spec.home)return null;const h=nearHome(o,1.5,2.6),k=plcSpot(o,h[0],h[1],.7,10)||h;return Object.assign({x:k[0],z:k[1],lab,anim,dur:[11,18]},x||{});}
-function rtnDoorOf(kinds,o){for(const k of kinds){const B=bldOne(k);if(!B||Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)>75)continue;const d=bldDoor(B,.95);return {x:d.x+Rn(-.4,.4),z:d.z+Rn(0,.4),fx:B.x,fz:B.z,n:'the '+B.K.n.toLowerCase()};}return null;}
+function rtnDoorOf(kinds,o){for(const k of kinds){const B=bldOne(k);if(!B||Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)>(LBIG?220:75))continue;const d=bldDoor(B,.95);return {x:d.x+Rn(-.4,.4),z:d.z+Rn(0,.4),fx:B.x,fz:B.z,n:'the '+B.K.n.toLowerCase()};}return null;}
 function rtnBlockAt(o){const h=plcMine(o)[0];if(!h||!h.blk)return null;const a=Math.random()*TAU,k=plcSpot(o,h.blk.x+Math.sin(a)*1.05,h.blk.z+Math.cos(a)*1.05,.8,14);return k?{x:k[0],z:k[1],fx:h.blk.x,fz:h.blk.z}:null;}
 const RTN_TOOL={woodcutter:['a sharpened axe','axe'],builder:['a new hammer','hammer'],smith:['a new hammer','hammer'],fisher:['new hooks','bag'],gardener:['a mended hoe','spear'],cook:['a mended pot','bucket'],guard:['a sharpened spear','spear'],baker:['a new peel','plank']};
 const JBS={
@@ -115,7 +115,7 @@ function rtnScene(o,key,H){let S=RTN.fs.get(key);const h=routine().hr,b=o.__rb;i
  if(kids&&h>18)add('story',2.4);if(kids&&h<20)add('play',2);if(n)add('sit',h>19?3:1.8);if(h<20.4)add('chores',n?1.3:2.6);add('quiet',n?.6:2);
  let r=Math.random()*L.reduce((a,q)=>a+q[1],0),k=L[0][0];for(const q of L){r-=q[1];if(r<=0){k=q[0];break;}}
  if(k==='meal'){(RTN.meal||(RTN.meal=new Map())).set(key,T);}S={k,b,t:T,until:T+Rn(60,110),at:[],lead:o.id};RTN.fs.set(key,S);return S;}
-function rtnOuting(o){const h=o.spec.home||o.g.position,L=[];const add=(x,z,lab,r)=>{if(Math.hypot(x-h.x,z-h.z)<75)L.push([x,z,lab,r]);};const q=plcShore(o);if(q)add(q[0],q[1],q[4]?'a picnic by the lake':'an afternoon by the pond');
+function rtnOuting(o){const h=o.spec.home||o.g.position,L=[];const add=(x,z,lab,r)=>{if(Math.hypot(x-h.x,z-h.z)<(LBIG?240:75))L.push([x,z,lab,r]);};const q=plcShore(o);if(q)add(q[0],q[1],q[4]?'a picnic by the lake':'an afternoon by the pond');
  const P=bldOne('play');if(P&&rtnFam(o).some(isKid)){const d=bldDoor(P,2.4);add(d.x,d.z,'an afternoon at the playground');}const F=bldOne('field');if(F){const d=bldDoor(F,2);add(d.x,d.z,'an afternoon at the sports field');}
  for(let i=0;i<4;i++){const a=Math.random()*TAU,r=Rn(9,24),x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(Math.hypot(x,z)<WR-6&&!plcSolid(x,z,1.6)&&!plcWet(x,z,1.4)&&plcNear(x,z,3,o)<1){add(x,z,'a picnic in the grass');break;}}
  const m=o.spec.name&&rtnKin(o);if(m&&m.spec.home){const d=npcDoor(m);add(d.x,d.z,'visiting '+rtnNm(m));}return L.length?pick(L):null;}

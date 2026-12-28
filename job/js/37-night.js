@@ -159,7 +159,7 @@ function nlAny(P){for(const k in NL_OPEN)if(NL.B[k]&&P.a<nlClose(k)-.3&&(k!=='cl
 function nlSpot(B,why,o){const sp=BGO[why].sp,S=B.K.spots[sp];return !!(S&&S.some((q,i)=>bldSpotFree(B,sp+i,o)));}
 /* where to next: the floor, a stool or the show */
 function nlVenue(o,P){const h=nlH(),p=o.g.position,L=[],rich=clsCoin(o)>=3,late=h>=21.5;
- const add=(k,why,w)=>{if(!(w>0)||!nlOpen(k)||h>nlClose(k)-.25)return;const B=NL.B[k];if(!B||Math.hypot(B.x-p.x,B.z-p.z)>150||(k==='club'&&!MD.pw)||!nlSpot(B,why,o))return;L.push([B,why,w]);};
+ const add=(k,why,w)=>{if(!(w>0)||!nlOpen(k)||h>nlClose(k)-.25)return;const B=NL.B[k];if(!B||Math.hypot(B.x-p.x,B.z-p.z)>(LBIG?420:150)||(k==='club'&&!MD.pw)||!nlSpot(B,why,o))return;L.push([B,why,w]);};
  if(NL.on)add('club','dance',(late?5:2.4)*(.6+P.f));add('club','lounge',o.__nlD>1?1.4:.3);if(rich)add('club','clubbar',.9);
  if(rich)add('bar','cocktail',(late?1.5:3.2)*(1.5-P.f));add('bar','bartable',rich?1.2:.3);add('cabaret','revue',NL.sh.st==='run'?1.5:h<23.6?2.6:1);
  if(!L.length)return null;let t=0;for(const q of L)t+=q[2];let r=Math.random()*t;for(const q of L){r-=q[2];if(r<=0)return q;}return L[0];}

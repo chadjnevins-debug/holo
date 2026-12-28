@@ -137,7 +137,7 @@ function ydBeast(p,o,rad){if(o.hostile||!o.__bs||o.__bs.r<.2)return;ydFence(p,o,
 {const _po=pushOut;pushOut=function(p,rad,skip,tx,tz){if(skip&&skip.person&&skip.__vyT>T&&skip.__vy){tx=skip.__vy.x;tz=skip.__vy.z;}_po(p,rad,skip,tx,tz);if(BLD.list.length&&(!skip||skip.person)&&(skip||p===KS.pos))try{wallGuard(p,skip||YDJ);}catch(e){}if(!YD.n)return;try{if(skip){if(skip.person&&!skip.hostile)ydFence(p,skip,rad);else if(!skip.person)ydBeast(p,skip,rad);}else if(p===KS.pos)ydFence(p,YDJ,rad);}catch(e){}};}
 /* ---------- when the simple ways round do not work: a real look at the ground ahead ----------
    Twelve metres round about in small squares: things, walls, fences and water are closed, doors and gates are open. Only for somebody who is stuck, one at a time. */
-const PTH={c:.4,h:30,n:61,st:null,g:null,f:null,t:0,cnt:0,none:0,ms:0,an:[]};
+const PTH={c:.4,h:30,n:61,st:null,g:null,f:null,t:0,jt:0,cnt:0,none:0,ms:0,an:[]};
 function pthShut(x,z,m,S,G,self){if((Math.hypot(x,z)>WR-.5&&!bchIn(x,z,.2))||plcWet(x,z,.15)||solShut(x,z,m-.06,S.x,S.z,G.x,G.z))return true;for(const c of colNear(solidObstacles(),x,z)){if(c.f||c.o&&c.o===self)continue;const d2=(c.x-x)**2+(c.z-z)**2,k=c.r+m;if(d2>=k*k)continue;if((c.x-G.x)**2+(c.z-G.z)**2<k*k||(c.x-S.x)**2+(c.z-S.z)**2<(c.r-.05)**2)continue;return true;}
  const a=bldNear(x,z);if(a)for(const B of a){if(bldBare(B)||B.K.open)continue;const [lx,lz]=bldLocal(B,x,z);if(Math.abs(lx)>B.hw+.4||Math.abs(lz)>B.hd+.4)continue;for(const w of bldWalls(B)){const ex=w[2]-w[0],ez=w[3]-w[1];let t=((lx-w[0])*ex+(lz-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((lx-w[0]-ex*t)**2+(lz-w[1]-ez*t)**2<.085)return true;}}
  for(const B of STG.bld){if(Math.abs(x-B.x)>6||Math.abs(z-B.z)>6||!stgIsStage(B))continue;const w=stgBack(B),ex=w[2]-w[0],ez=w[3]-w[1];let t=((x-w[0])*ex+(z-w[1])*ez)/(ex*ex+ez*ez);t=t<0?0:t>1?1:t;if((x-w[0]-ex*t)**2+(z-w[1]-ez*t)**2<.105)return true;}
@@ -190,7 +190,7 @@ function wlkGive(o,p,t,near){WLK.gave++;o.__path=null;o.__wd=null;o._v=0;const l
 setTimeout(()=>{try{Object.assign(window.__JOB,{WLK,PTH});}catch(e){}},0);
 /* and the same for Job, before he gives up */
 {const _bj=bldJobWay;bldJobWay=function(){const c=KS.cur;if(c&&c.t==='walk'&&KS.mode==='normal'&&!KS.riding&&typeof c.x==='number'){let P=c.__path;if(P&&(c.__wx!==c.x||c.__wz!==c.z))P=c.__path=null;
-   if(!P&&c.bestT!=null&&c.el-c.bestT>.9&&!c.__pt&&RT>=PTH.t){c.__pt=(c.__pt||0)+1;const gx=c.__ox!=null?c.__ox:c.x,gz=c.__oz!=null?c.__oz:c.z,L=gridPath(null,KS.pos.x,KS.pos.z,gx,gz,.26);PTH.t=RT+.1;if(L&&L.length){P=c.__path={L,i:0};c.__ox=gx;c.__oz=gz;c.bestD=null;}}
+   if(!P&&c.bestT!=null&&c.el-c.bestT>.9&&!c.__pt&&RT>=PTH.jt){c.__pt=(c.__pt||0)+1;const gx=c.__ox!=null?c.__ox:c.x,gz=c.__oz!=null?c.__oz:c.z,L=gridPath(null,KS.pos.x,KS.pos.z,gx,gz,.26);PTH.t=RT+.1;PTH.jt=RT+.3;if(L&&L.length){P=c.__path={L,i:0};c.__ox=gx;c.__oz=gz;c.bestD=null;}}
    if(P){while(P.i<P.L.length-1&&(P.L[P.i].x-KS.pos.x)**2+(P.L[P.i].z-KS.pos.z)**2<.12)P.i++;const w=P.L[P.i],last=P.i===P.L.length-1;if(last&&Math.hypot(w.x-KS.pos.x,w.z-KS.pos.z)<Math.max(.35,c.stop||0)){c.__path=null;c.x=c.__ox;c.z=c.__oz;c.__wx=c.x;c.__wz=c.z;c.__pt=0;}else{c.x=w.x;c.z=w.z;c.__wx=c.x;c.__wz=c.z;}return;}}
   return _bj.apply(this,arguments);};}
 
