@@ -4840,7 +4840,7 @@ function fnFlowers(gv){const g=cemMesh(gv);if(!g)return;const old=g.getObjectByN
   const st=new THREE.Mesh(FN.stemG,FN.stemM);st.position.set(x,.25,z);st.rotation.set(1.1,0,Math.cos(a)*.5);G.add(st);const h=new THREE.Mesh(FN.geo,FN.mats[(sd+i)%FN.mats.length]);h.position.set(x-Math.cos(a)*.02,.29,z-.08);G.add(h);}
  g.add(G);try{mgMerge(G);}catch(e){}}
 {const _gb50=graveBuild;graveBuild=function(gv){_gb50(gv);try{if(gv&&gv.fl)fnFlowers(gv);}catch(e){}};}
-function fnJob(gv){try{if(S.dead||KS.mode!=='normal'||KS.sleeping||DRM.on||KS.queue.length||KS.cur)return;const d=Math.hypot(KS.pos.x-gv.x,KS.pos.z-gv.z);const close=gv.loved||(gv.rel&&/wife|husband|son|daughter|partner|mother|father|friend/i.test(gv.rel));if(d>70||(!close&&Math.random()<.4))return;
+function fnJob(gv){try{if(S.dead||KS.mode!=='normal'||KS.sleeping||DRM.on||KS.queue.length||KS.cur)return;const d=Math.hypot(KS.pos.x-gv.x,KS.pos.z-gv.z);const close=gv.loved||(gv.rel&&/wife|husband|son|daughter|partner|mother|father|friend/i.test(gv.rel));if(d>(LBIG?240:70)||(!close&&Math.random()<.4))return;
   const F=fnFrame(gv),x=gv.x+F.rx*2.7+F.fx*1.7,z=gv.z+F.rz*2.7+F.fz*1.7;Q(...toStand(),A.walk(x,z,.25),A.fn(()=>{facePoint(new THREE.Vector3(gv.x,0,gv.z));if(chatterOK())think('🕯️',pick(close?['I should have said more while I could.','Goodbye, '+gv.name+'.']:['I did not know '+gv.name+' well enough. That is on me.','Everyone here ends up in this ground. Even me.',gv.by==='the god'?'The sky did this. And here I stand, saying nothing.':'They deserved better than a hole in a field.']));}),A.base('kneel'),A.wait(10),A.base('stand'));
   addEvent(heirName()+' stood at '+gv.name+'\'s funeral.');}catch(e){}}
 EVK.funeral={label:'a funeral',min:1,icon:'🕯️',
