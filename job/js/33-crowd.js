@@ -177,7 +177,7 @@ function crwInk(row,i,c){let r=c.r,g=c.g,b=c.b;if(i!==15&&typeof mghCol==='funct
 function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0].join('|');}
 // which shapes and which colours this person's stand-in has. false: a shape is still to be made and this frame has done enough - next frame
 function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D=lookDress(spec,fem,false),style=lookStyle(spec,fem,false),baby=spec.role==='baby'||spec.age_stage==='baby';
- const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s),lH=lookHairGeo(s,style),lC=lookCloth(s,D.cut,D.cape),cv=[];
+ const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s),lH=lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
  for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
  o._cv=cv;if(o._crow==null)o._crow=crwRowNew();const row=o._crow;
  for(let i=0;i<11;i++)crwInk(row,i,D.pal[i]);

@@ -78,7 +78,7 @@ function lookCloth(s,cut,cape){const k=s+'|'+cut+'|'+(cape||0);let g=LOOK.geo.ge
 function lookSkinGeo(s){const k=s+'|skin';let g=LOOK.geo.get(k);if(!g){g=lookJoin(s,s==='m'?['superhero','armsskin']:['superhero']);LOOK.geo.set(k,g);}return g;}
 function lookEyeGeo(s){const k=s+'|eyes';let g=LOOK.geo.get(k);if(!g){g=lookJoin(s,['eyes']);LOOK.geo.set(k,g);}return g;}
 // hair and eyebrows together. "short" is the long hair with everything below the ears cut away
-function lookHairGeo(s,style){const k=s+'|hair|'+style;let g=LOOK.geo.get(k);if(g)return g;const P=lookParts(s);if(P.eyebrows)P.eyebrows.brow=1;const h=style==='bald'?null:style==='buns'?'hairbuns':'hairlong';
+function lookHairGeo(s,style){const k=s+'|hair|'+style;let g=LOOK.geo.get(k);if(g)return g;const P=lookParts(s);if(P.eyebrows)P.eyebrows.brow=1;const h=style==='bald'||style==='buzz'?null:style==='buns'?'hairbuns':'hairlong';
  if(style==='short'&&!P.hairlong.short){const q=P.hairlong,Y=s==='f'?1.6:1.648;const cut=I=>{const o=[];for(let i=0;i<I.length;i+=3){let lo=9;for(let j=0;j<3;j++)lo=Math.min(lo,q.pos[I[i+j]*3+1]);if(lo>Y)o.push(I[i],I[i+1],I[i+2]);}return o;};q.short=cut(q.L[0]);q.shortL=[q.short,cut(q.L[1]),cut(q.L[2])];}
  g=lookJoin(s,h?['eyebrows',h]:['eyebrows'],null,style==='short');LOOK.geo.set(k,g);return g;}
 /* ---- the finishes ---- */
@@ -86,12 +86,17 @@ const LK_HEAD='attribute vec4 aL;\nvarying float vAO;\n';
 function lookFace(s){const P=lookParts(s),e=P.eyes,b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=0;i<e.L[0].length;i++){const j=e.L[0][i]*3;if(e.pos[j]<=0)continue;for(let k=0;k<3;k++){b[k]=Math.min(b[k],e.pos[j+k]);b[k+3]=Math.max(b[k+3],e.pos[j+k]);}}
  return {eye:new THREE.Vector4((b[0]+b[3])/2,(b[1]+b[4])/2,b[5]-(b[3]-b[0])/2,(b[3]-b[0])/2),lip:s==='f'?new THREE.Vector4(1.5775,.09,.021,1):new THREE.Vector4(1.6155,.091,.023,1)};}
 // where a beard grows: jaw, chin and upper lip, not the mouth
-const LK_BEARD=`float lkBeard(vec3 p){float ax=abs(p.x),r=p.y-uLip.x,b=max(0.,.07-p.z);float jaw=-.037+b*.36,top=.003+max(0.,.055-p.z)*.85;
+const LK_BEARD=`uniform float uGoat;uniform vec4 uBuzz;
+// hair cut down to the scalp: how much of it there is at a place on the head (thinner towards the neck and round the ears)
+float lkBuzz(vec3 p){float ax=abs(p.x),H=p.z>.02?mix(1.7,1.765,smoothstep(.02,.075,p.z)):mix(1.635,1.7,smoothstep(-.05,.02,p.z));
+ float k=smoothstep(H,H+mix(.05,.007,smoothstep(.03,.075,p.z)),p.y);k*=1.-smoothstep(.078,.084,ax)*(1.-smoothstep(1.712,1.728,p.y));return k;}
+float lkBeard(vec3 p){float ax=abs(p.x),r=p.y-uLip.x,b=max(0.,.07-p.z);float jaw=-.037+b*.36,top=.003+max(0.,.055-p.z)*.85;
  float k=smoothstep(jaw-.014,jaw+.003,r)*(1.-smoothstep(top-.004,top+.008,r));k=max(k,(1.-smoothstep(.026,.035,ax))*smoothstep(.006,.0085,r)*(1.-smoothstep(.016,.021,r))*step(.06,p.z));
- k*=1.-(1.-smoothstep(.02,.027,ax))*smoothstep(-.0125,-.009,r)*(1.-smoothstep(.006,.0085,r))*step(.06,p.z);return k*smoothstep(-.014,.004,p.z);}
+ k*=1.-(1.-smoothstep(.02,.027,ax))*smoothstep(-.0125,-.009,r)*(1.-smoothstep(.006,.0085,r))*step(.06,p.z);return k*smoothstep(-.014,.004,p.z)*mix(1.,max(.14,1.-smoothstep(.03,.046,ax)),uGoat);}   // uGoat: only round the mouth and on the chin, a shadow elsewhere
 `;
 const LK_FACE_V=`
   if(uBeard.w>.02)transformed+=objectNormal*lkBeard(position)*(.0012+uBeard.w*.0085);
+  if(uBuzz.w>.5)transformed+=objectNormal*lkBuzz(position)*.006;
  vAO=aL.y/255.;vBP=position;
  { vec3 fp=vec3(abs(position.x),position.yz);
    vec3 d=fp-uEye.xyz;float r=length(d);float k=1.-smoothstep(uEye.w*1.08,uEye.w*1.75,r);
@@ -105,13 +110,15 @@ const LK_FACE_F=`
  { float ao=vAO;diffuseColor.rgb*=mix(vec3(.62,.5,.46),vec3(1.),smoothstep(0.,.85,ao));
    if(uBeard.w>.02){float bk=lkBeard(vBP),st=fract(sin(dot(floor(vec2(vBP.x*900.+vBP.y*160.,vBP.y*230.)),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb=mix(diffuseColor.rgb,uBeard.rgb*(.72+.5*st),clamp(bk*(.42+uBeard.w*.7)*(1.-.25*st*(1.-uBeard.w)),0.,.96));}
     if(uJaw>.02){vec2 m=vec2(vBP.x/(uLip.z*.82),(vBP.y-uLip.x+.0005)/.0042);float o=(1.-smoothstep(.55,1.,length(m)))*step(.04,vBP.z)*smoothstep(.02,.3,uJaw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.012,.012),o*.92);}
+    if(uTat>.5){float ax=abs(vBP.x),m=smoothstep(.475,.495,ax)*(1.-smoothstep(.655,.685,ax));if(m>0.){float an=atan(vBP.y-1.45,vBP.z+.078),f=sin(ax*74.+2.5*sin(an*3.+ax*19.))+.7*sin(an*6.-ax*41.);float ink=max(1.-smoothstep(.04,.3,abs(f)),.85*smoothstep(.95,1.25,f));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.05,.065),m*ink*.8);}}   // drawings in ink on the forearms: lines, and a few filled shapes
+    if(uBuzz.w>.5){float bz=lkBuzz(vBP);if(bz>0.){float st=fract(sin(dot(floor(vec2(vBP.x*820.+vBP.z*410.,vBP.y*640.+vBP.z*230.)),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb=mix(diffuseColor.rgb,uBuzz.rgb*(.6+.5*st),bz*(.9+.08*st));}}
  }`;
 // the original shapes carry tangents and vertex colours, the new ones do not: unasked, both would turn every pixel black
 function lkClone(src){const m=src.clone();m.vertexColors=false;if(m.vertexTangents){m.vertexTangents=false;if(m.normalScale)m.normalScale.y=-m.normalScale.y;}return m;}
 function lookSkinMat(src,s,color,U){const m=lkClone(src);m.name='MI_Superhero_Look';m.skinning=true;m.roughness=.7;m.metalness=0;m.envMapIntensity=.7;if(color){m.color=LC(color);const l=m.color.r*.3+m.color.g*.59+m.color.b*.11;if(l<.12)m.color.multiplyScalar(Math.pow(.12/Math.max(.02,l),.55));}
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader='attribute vec4 aL;\nvarying float vAO;varying vec3 vBP;uniform vec4 uEye,uLip;uniform float uBlink,uJaw,uSmile;uniform vec4 uBeard;\n'+LK_BEARD+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+LK_FACE_V);
-  sh.fragmentShader='varying float vAO;varying vec3 vBP;uniform vec4 uLip,uBeard;uniform float uJaw;\n'+LK_BEARD+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>'+LK_FACE_F);};
- m.customProgramCacheKey=()=>'lkskin2';return m;}
+  sh.fragmentShader='varying float vAO;varying vec3 vBP;uniform vec4 uLip,uBeard;uniform float uJaw,uTat;\n'+LK_BEARD+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>'+LK_FACE_F).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(uBuzz.w>.5)roughnessFactor=mix(roughnessFactor,1.,lkBuzz(vBP));');};
+ m.customProgramCacheKey=()=>'lkskin4';return m;}
 // eyes: the white, the iris with its dark rim, the pupil and a glint; they can look about a little
 function lookEyeMat(color,U){const m=new THREE.MeshStandardMaterial({skinning:true,roughness:.12,metalness:0,color:0xffffff});m.name='MI_Eyes_Look';m.envMapIntensity=.8;const ic={value:LC(color||'#5a4030')};U.uIris=ic;
  m.onBeforeCompile=sh=>{sh.uniforms.uEye=U.uEye;sh.uniforms.uGaze=U.uGaze;sh.uniforms.uIris=ic;sh.vertexShader='varying vec3 vEp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vEp=position;');
@@ -145,8 +152,8 @@ const _lkh={h:0,s:0,l:0};
 function lkTone(hex,l0,l1,s1){const c=new THREE.Color(hex||'#8a6a4a');c.getHSL(_lkh);c.setHSL(_lkh.h,Math.min(s1==null?.62:s1,_lkh.s*1.05),Math.min(l1==null?.7:l1,Math.max(l0==null?.36:l0,_lkh.l)));return c.convertSRGBToLinear();}
 const LK_TROU=['#6b5a48','#55606e','#5f6650','#7a6a56','#4e4a58','#74573c'],LK_BOOT=['#6a4326','#4e3524','#7d5a38','#3f3430'],LK_LINEN=['#efe6d2','#e6dac0','#f4efe4','#dfe3dc'];
 function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec.created||'')),age=spec.age_stage||'adult',role=String(spec.role||'')+' '+String(spec.job||'');const P=a=>a[(h>>>3)%a.length];
- const main=job?lkTone('#4a3026',.1,.5):lkTone(spec.outfit_color,.36,.66),acc=job?lkTone('#c79a4a',.4,.6):lkTone(spec.accC||spec.eye_color||'#c9822e',.42,.68),linen=job?lkTone('#d3c8a6',0,1,1).multiplyScalar(.6):lkTone(LK_LINEN[(h>>>7)%4],0,1,1).multiplyScalar(.6);
- const tr=lkTone(job?'#3b2822':P(LK_TROU),job?.1:.3,.6),bt=lkTone(job?'#64452a':LK_BOOT[(h>>>5)%4],.22,.5),le=lkTone(['#8a5a32','#6b452a','#5a3f30'][(h>>>9)%3],.26,.5),gold=lkTone('#d9b45a',.5,.7,1),hand=LC(spec.skin_tone||'#f0c3a0').multiply(LC('#cf9a74'));
+ const plain=!job&&spec.wear==='plain',main=job?lkTone('#4a3026',.1,.5):lkTone(spec.outfit_color,plain?.05:.36,.66),acc=job?lkTone('#c79a4a',.4,.6):lkTone(spec.accC||spec.eye_color||'#c9822e',.42,.68),linen=job?lkTone('#d3c8a6',0,1,1).multiplyScalar(.6):lkTone(LK_LINEN[(h>>>7)%4],0,1,1).multiplyScalar(.6);
+ const tr=lkTone(job?'#3b2822':spec.legs||P(LK_TROU),job||spec.legs?.1:.3,.6),bt=lkTone(job?'#64452a':LK_BOOT[(h>>>5)%4],.22,.5),le=lkTone(['#8a5a32','#6b452a','#5a3f30'][(h>>>9)%3],.26,.5),gold=lkTone('#d9b45a',.5,.7,1),hand=LC(spec.skin_tone||'#f0c3a0').multiply(LC('#cf9a74'));
  let cut,cape=0,sleeve=linen,vest=main,skirt=main;const r=(h%100)/100,lead=/leader|mayor|king|queen|elder|chief|priest|prophet/i.test(role)||spec.elder;
  if(fem){cut=age==='child'?(r<.75?'dress':'trousers'):lead?'robe':/guard|soldier|hunter|smith|builder|woodcutter|athlete|firefighter|engineer|courier/i.test(role)?'trousers':r<.55?'dress':r<.85?'skirt':'trousers';
   if(cut==='robe'){sleeve=main;}else if(r<.3){sleeve=main;}else if(r>.62&&cut!=='trousers'){skirt=lkTone(spec.outfit_color,.44,.72,.5);vest=lkTone(spec.accC||'#6b4a2a',.3,.5);}}
@@ -159,15 +166,16 @@ function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec
  if(!job&&age!=='child'){if(spec.cls===3)cape=cape||.5;else if(spec.cls===0){for(const c of new Set([main,acc,vest,skirt])){const g=(c.r+c.g+c.b)/3;c.lerp(new THREE.Color(g,g*.97,g*.9),.42);}cape=0;}}
  let shirt=linen;const lite=c=>c.clone().multiplyScalar(1.12);
   if(!fem&&!job){if(cut==='work'){if(r<.55){shirt=lite(main);vest=acc;sleeve=r<.3?shirt:linen;}else{vest=main;sleeve=linen;}}else{shirt=lite(main);if(sleeve!==linen)sleeve=shirt;vest=acc;}}
-  return {cut,cape,pal:[main,sleeve,vest,tr,bt,le,gold,shirt,hand,skirt,acc],trim:acc};}
+  if(plain){shirt=sleeve=vest=skirt=main;cape=0;}   // one plain colour from neck to hem, as dark as it likes
+   return {cut,cape,pal:[main,sleeve,vest,tr,bt,le,gold,shirt,hand,skirt,acc],trim:plain?main:acc};}
 // which of the four kinds of hair someone has
-function lookStyle(spec,fem,job){const st0=String(spec.hair_style||'long');return /bald/i.test(st0)?'bald':/bun|up|tied|pony/i.test(st0)&&fem?'buns':(!fem&&!job&&/long/i.test(st0)&&hashStr((spec.name||'')+'hr')%100<55)||/short|bob|crop/i.test(st0)||(!fem&&/bun|up|tied|pony/i.test(st0))?'short':'long';}
+function lookStyle(spec,fem,job){const st0=String(spec.hair_style||'long');return /buzz/i.test(st0)&&!job&&!fem?'buzz':/bald/i.test(st0)?'bald':/bun|up|tied|pony/i.test(st0)&&fem?'buns':(!fem&&!job&&/long/i.test(st0)&&hashStr((spec.name||'')+'hr')%100<55)||/short|bob|crop/i.test(st0)||(!fem&&/bun|up|tied|pony/i.test(st0))?'short':'long';}
 // puts the better body on. false: nothing was changed
 function lookBody(scn,bones,spec,fem,o){if(!LOOK.on||!LOOK.F)return false;o=o||{};const s=fem?'f':'m';const P=lookParts(s);if(!P)return false;
  let body=null,eyes=null;const old=[];scn.traverse(m=>{if(!m.isSkinnedMesh)return;const n=m.material.name||'';if(/Superhero/.test(n))body=m;else if(/Eyes/.test(n))eyes=m;else old.push(m);});if(!body||!eyes)return false;
  const style=lookStyle(spec,fem,o.job);
  const D=lookDress(spec,fem,o.job);const gS=lookSkinGeo(s),gE=lookEyeGeo(s),gH=lookHairGeo(s,style),gC=lookCloth(s,D.cut,D.cape),fc=P.face||(P.face=lookFace(s));
- const U={uEye:{value:fc.eye},uLip:{value:fc.lip},uBlink:{value:0},uJaw:{value:0},uSmile:{value:0},uBrow:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uBeard:{value:new THREE.Vector4(0,0,0,0)}};if(!fem&&spec.beard>0&&(spec.age_stage||'adult')==='adult'){const c=LC(spec.hair_color||'#5a3a22').multiplyScalar(.7);U.uBeard.value.set(c.r,c.g,c.b,Math.min(1,+spec.beard||0));}
+ const U={uEye:{value:fc.eye},uLip:{value:fc.lip},uBlink:{value:0},uJaw:{value:0},uSmile:{value:0},uBrow:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uBeard:{value:new THREE.Vector4(0,0,0,0)},uGoat:{value:0},uTat:{value:0},uBuzz:{value:new THREE.Vector4(0,0,0,0)}};if(style==='buzz'){const c=LC(o.hairColor||spec.hair_color||'#5a3a22').multiplyScalar(.8);U.uBuzz.value.set(c.r,c.g,c.b,1);}if(!fem&&spec.beard>0&&(spec.age_stage||'adult')==='adult'){const c=LC(spec.hair_color||'#5a3a22').multiplyScalar(.7);U.uBeard.value.set(c.r,c.g,c.b,Math.min(1,+spec.beard||0));if(spec.beard_style==='goatee')U.uGoat.value=1;}if(spec.tattoo&&(spec.age_stage||'adult')==='adult')U.uTat.value=1;
  const sk=body.skeleton,parent=body.parent,bm=body.bindMatrix;for(const m of old)if(m.parent)m.parent.remove(m);
  const mk=(g,mat,nm)=>{const m=new THREE.SkinnedMesh(g[0],mat);m.name=nm;m.userData.lod=g;m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;parent.add(m);m.bind(sk,bm);return m;};
  const srcHair=(P[style==='buns'?'hairbuns':'hairlong']||P.eyebrows).m.material;
