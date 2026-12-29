@@ -204,7 +204,7 @@ function pxHouseTick(){const m=plMem(),R=pxHouse();let rs=m.rs||null;
 {const _jh=rtnJobHome;rtnJobHome=function(){const r=_jh.apply(this,arguments);try{const m=mem.pol;if(m&&m.job&&m.head&&m.rs&&m.rs.n===PX_JOB&&(!r||!r.w)){const R=pxHouse();if(R&&!(r&&r.k==='b'&&r.B===R))return RTN.jobAt={k:'b',B:R,w:null,x:R.x,z:R.z};}}catch(e){}return r;};}
 /* a baby of the house has its crib between the big bed and the hearth, or between the hearth and the small beds */
 {const _cp=cribPlan;cribPlan=function(b,P,cnt){const r=_cp.apply(this,arguments);try{const R=r&&String(r.key)[0]==='h'?pxHouse():null;if(R){const q=bldLocal(R,r.c.x,r.c.z);
-    if(Math.abs(q[0])<R.hw+.6&&Math.abs(q[1])<R.hd+.6){const i=(+String(r.key).split(':').pop()||0)%2,c=bldWorld(R,i?1.0:-1.6,-2.55),d=bldWorld(R,i?.9:-.4,i?.1:-.9);return {c,d,rot:Math.atan2(R.sin,R.cos),hood:0,key:'b'+R.id+':'+i};}}}catch(e){}return r;};}
+    if(Math.abs(q[0])<R.hw+.6&&Math.abs(q[1])<R.hd+.6){const i=(+String(r.key).split(':').pop()||0)%2,c=bldWorld(R,i?1.0:-1.6,-2.55),d=bldWorld(R,i?.38:-.98,-2.45);return {c,d,rot:Math.atan2(R.sin,R.cos),hood:0,key:'b'+R.id+':'+i};}}}catch(e){}return r;};}
 
 /* ---------- what the player reads ---------- */
 {const _bi=bldInfo;bldInfo=function(B){const I=_bi.apply(this,arguments);try{if(!B||B.stage<5||!I||!Array.isArray(I.l))return I;const m=plMem();

@@ -4,11 +4,12 @@
    carries, lifts or lays a baby down does it as before; only the way a baby moves is its own. If anything here fails, they are drawn the old way. */
 const BB={on:true,geo:{},clips:null,rest:null,set:new Set(),t:0,err:0,K:.38};
 const BB_BONES=['pelvis','spine_01','spine_02','spine_03','neck_01','Head','upperarm_l','upperarm_r','lowerarm_l','lowerarm_r','hand_l','hand_r','thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r'];
-const BB_LEG=.6,BB_ARM=.62;                       // how much shorter a baby's legs and arms are
+const BB_LEG=.6,BB_LEG2=.74,BB_ARM=.62;           // how much shorter a baby's legs and arms are (and the legs of one that walks)
 const BB_CLOTH=['#9cc9f0','#f4b6cd','#f9de8c','#b2e0bb','#cfbcee','#f9c79c','#aedde0','#f1ede2'];
-const BB_AMAP={idle:'bb_sit',walk:'bb_sit',run:'bb_sit',attack:'bb_sit',death:'bb_lie',hit:'bb_sit',talk:'bb_sit',dance:'bb_sit',sit:'bb_sit',sitTalk:'bb_sit',work:'bb_sit',chop:'bb_sit',crouch:'bb_sit',pick:'bb_sit',interact:'bb_sit',lie:'bb_lie',flail:'bb_dangle',eat:'bb_sit',nod:'bb_sit',no:'bb_sit',getup:'bb_sit',cradle:'bb_cradle',back:'bb_back'};
+const BB_AMAP={idle:'bb_sit',walk:'bb_sit',run:'bb_sit',attack:'bb_sit',death:'bb_lie',hit:'bb_sit',talk:'bb_sit',dance:'bb_sit',sit:'bb_sit',sitTalk:'bb_sit',work:'bb_sit',chop:'bb_sit',crouch:'bb_sit',pick:'bb_sit',interact:'bb_sit',lie:'bb_lie',flail:'bb_dangle',eat:'bb_sit',nod:'bb_sit',no:'bb_sit',getup:'bb_sit',cradle:'bb_cradle',back:'bb_back',stand:'bb_stand',toddle:'bb_toddle'};
 const bbIs=s=>!!s&&(s.age_stage==='baby'||s.role==='baby');
-const bbKind=s=>s.born&&NOW()-s.born<2*864e5?'new':'inf';       // the first two days: wrapped up
+const BB_UP=4.5;                                  // days old when a baby gets up on its feet
+const bbKind=s=>{const d=s.born?(NOW()-s.born)/864e5:3;return d<2?'new':d<BB_UP?'inf':'tod';};       // the first two days: wrapped up; then it sits; the last two and a half it is learning to walk
 /* where every bone is when the body stands at rest */
 function bbRest(){if(BB.rest)return BB.rest;let sm=null,any=null;ASSETS.female.scene.traverse(m=>{if(!m.isSkinnedMesh)return;any=any||m;if(!sm&&/Superhero/.test(m.material&&m.material.name||''))sm=m;});sm=sm||any;if(!sm)throw new Error('no body');
  const sk=sm.skeleton,R={},ix={},S=new THREE.Vector3();sk.bones.forEach((b,i)=>{const p=new THREE.Vector3(),q=new THREE.Quaternion();new THREE.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,S);R[b.name]={p,q,par:b.parent&&b.parent.isBone?b.parent.name:null};ix[b.name]=i;});
@@ -33,7 +34,7 @@ function bbShape(kind){if(BB.geo[kind])return BB.geo[kind];const ix=bbRest().ix,
  // something small sitting on the face, a degrees round from the front and b degrees up
  const face=(a,b,r,zone,sink,n,m,off)=>{const q=new THREE.Quaternion().setFromEuler(E.set(-b*D,a*D,0,'YXZ')),c=pl(HC,rv(q,off?off[0]:0,off?off[1]:0,HR-sink+(off?off[2]:0)));ball(c,r,q,n,m,zone,wH);};
  // the head; its top is hair (thin, as a baby's is) or, on the very new, a little hat with a rolled edge
- const top=kind==='new'?[.035,.1]:[.06,.16];ball(HC,[.208,.2,.2],null,16,11,(k,p)=>p[1]-HC[1]>top[0]+top[1]*(p[2]-HC[2])/HR?HAIR:SKIN,wH);
+ const top=kind==='new'?[.035,.1]:kind==='tod'?[.03,.15]:[.06,.16];ball(HC,[.208,.2,.2],null,16,11,(k,p)=>p[1]-HC[1]>top[0]+top[1]*(p[2]-HC[2])/HR?HAIR:SKIN,wH);
  for(const s of [-1,1]){ball([s*.202,1.69,-.012],[.028,.046,.034],null,6,3,SKIN,wH);
   face(s*21,-7,[.034,.043,.014],k=>k<2?LASH:EYE,.006,10,5);face(s*21,-7,[.01,.011,.006],GLINT,.006,6,2,[.011,.016,.012]);
   face(s*40,-25,[.046,.034,.012],BLUSH,.007,8,3);}
@@ -67,6 +68,7 @@ function bbMat(pal){const m=new THREE.MeshStandardMaterial({skinning:true,roughn
  m.customProgramCacheKey=()=>'bbody1';return m;}
 /* ---------- how a baby moves: sitting up, in somebody's arms, held up by the hand, asleep on its back ---------- */
 function bbClips(){if(BB.clips)return BB.clips;const R=bbRest().R,D=Math.PI/180,E=new THREE.Euler(),q=new THREE.Quaternion(),ip=new THREE.Quaternion(),v=new THREE.Vector3(),s=Math.sin;
+ const HY=R.thigh_l.p.y,UP=R.pelvis.p.y-(HY+.03)*(1-BB_LEG2);             // how high the hips are on those shorter legs
  const mk=(name,dur,n,f)=>{const tm=[],Q={},pp=[];for(const b of BB_BONES)Q[b]=[];
   for(let i=0;i<=n;i++){const ph=i/n*Math.PI*2,P=f(ph);tm.push(i/n*dur);
    for(const b of BB_BONES){const a=P[b]||[0,0,0],r=R[b],rp=r.par?R[r.par]:null;q.setFromEuler(E.set(a[0]*D,a[1]*D,a[2]*D,'YXZ')).multiply(r.q);if(rp)q.premultiply(ip.copy(rp.q).invert());Q[b].push(q.x,q.y,q.z,q.w);}
@@ -81,7 +83,12 @@ function bbClips(){if(BB.clips)return BB.clips;const R=bbRest().R,D=Math.PI/180,
    upperarm_l:[0,-50,-62],lowerarm_l:[0,-75,0],upperarm_r:[0,50,62],lowerarm_r:[0,75,0],thigh_l:[-105,22,0],calf_l:[100,0,0],thigh_r:[-105,-22,0],calf_r:[100,0,0]})),
   bb_dangle:mk('bb_dangle',1.6,16,ph=>({at:[0,.932,-.046],Head:[-8,10*s(ph),0],upperarm_l:[0,-10,-20+18*s(2*ph)],lowerarm_l:[0,-25,0],upperarm_r:[0,10,20-18*s(2*ph+1.7)],lowerarm_r:[0,25,0],
    thigh_l:[-25+28*s(2*ph),12,0],calf_l:[35+20*s(2*ph+1),0,0],thigh_r:[-25-28*s(2*ph),-12,0],calf_r:[35+20*s(2*ph+2.6),0,0]})),
-  bb_lie:mk('bb_lie',4,8,lie(0)),bb_back:mk('bb_back',4,8,lie(.16))};}
+  bb_lie:mk('bb_lie',4,8,lie(0)),bb_back:mk('bb_back',4,8,lie(.16)),
+  // on its feet: knees a little bent, arms out for balance; and a few steps, rolling from side to side
+  bb_stand:mk('bb_stand',4,16,ph=>({at:[.02*s(ph),UP-.02,-.02],pelvis:[2,0,2.5*s(ph)],spine_02:[3,0,-2*s(ph)],Head:[-6,16*s(ph),0],upperarm_l:[0,-14,-34+9*s(2*ph)],lowerarm_l:[0,-30,0],upperarm_r:[0,14,34-9*s(2*ph+1.6)],lowerarm_r:[0,30,0],
+   thigh_l:[-10,6,3-2.5*s(ph)],calf_l:[14,0,0],foot_l:[-4,0,0],thigh_r:[-10,-6,-3-2.5*s(ph)],calf_r:[14,0,0],foot_r:[-4,0,0]})),
+  bb_toddle:mk('bb_toddle',.95,16,ph=>({at:[.045*s(ph),UP-.02+.022*s(2*ph+1.57),0],pelvis:[4,5*s(ph),-6*s(ph)],spine_02:[4,-4*s(ph),5*s(ph)],Head:[-8,0,3*s(ph)],upperarm_l:[0,-10+10*s(ph),-6],lowerarm_l:[0,-34,14],upperarm_r:[0,10+10*s(ph),6],lowerarm_r:[0,34,-14],
+   thigh_l:[-8-20*s(ph),6,3+6*s(ph)],calf_l:[16+16*Math.max(0,s(ph+1.3)),0,0],thigh_r:[-8+20*s(ph),-6,-3+6*s(ph)],calf_r:[16+16*Math.max(0,s(ph+1.3+Math.PI)),0,0]}))};}
 /* ---------- a baby's body ---------- */
 function bbBuild(o,spec){const fem=/f/i.test(spec.gender||'')&&!/^m/i.test(spec.gender||'');personLook(spec,fem);
  if(crwLazy(o,spec,fem))return true;          // far away in a big village: a stand-in, like anybody (33-crowd.js)
@@ -92,10 +99,10 @@ function bbBuild(o,spec){const fem=/f/i.test(spec.gender||'')&&!/^m/i.test(spec.
   const sk=body.skeleton,par=body.parent,bm=body.bindMatrix;for(const m of old)if(m.parent)m.parent.remove(m);
   const col=bbCols(spec,kind),mat=bbMat(col.slice(0,10).map(c=>c.clone())),mesh=new THREE.SkinnedMesh(g,mat);mesh.name='Baby';mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
   mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);mesh.scale.copy(body.scale);par.add(mesh);mesh.bind(sk,bm);
-  for(const n of ['thigh_l','thigh_r'])bones[n].scale.setScalar(BB_LEG);for(const n of ['upperarm_l','upperarm_r'])bones[n].scale.setScalar(BB_ARM);
-  const k=BB.K;scn.scale.setScalar(k);scn.position.y=.03*k;o.g.add(scn);o.model=scn;o.size=new THREE.Vector3(.6,1.8*k*(+spec.height||1),.4);o.human=true;o.ageStage='baby';o.fem=fem;
+  for(const n of ['thigh_l','thigh_r'])bones[n].scale.setScalar(kind==='tod'?BB_LEG2:BB_LEG);for(const n of ['upperarm_l','upperarm_r'])bones[n].scale.setScalar(BB_ARM);
+  const k=grwO(o,spec);o.__gk=k;scn.scale.setScalar(k);scn.position.y=.03*k;o.g.add(scn);o.model=scn;o.size=new THREE.Vector3(.6,1.8*k*(+spec.height||1),.4);o.human=true;o.ageStage='baby';o.fem=fem;
   o.mixer=new THREE.AnimationMixer(scn);o.clips=clips;o.amap=Object.assign({},BB_AMAP);o.curA=null;o.act=null;
-  o.bb={kind,scn,mesh,mat,col,sk,sl:0,cry:0,bl:0,st:''};BB.set.add(o);bbPaint(o);return true;
+  o.bb={kind,scn,mesh,mat,col,sk,lg:[bones.thigh_l,bones.thigh_r],sl:0,cry:0,bl:0,st:''};BB.set.add(o);bbPaint(o);return true;
  }catch(e){try{softErr('baby',e);}catch(_){}if(++BB.err>2)BB.on=false;try{if(scn&&scn.parent)scn.parent.remove(scn);}catch(_){}if(o.model===scn){o.model=null;o.mixer=null;}o.bb=null;BB.set.delete(o);return false;}}
 {const f=buildPersonModel;buildPersonModel=function(o,spec){
   if(BB.on&&bbIs(spec)&&!spec.incarnate&&!ppHas(spec)&&ASSETS.female){if(bbBuild(o,spec))return;
@@ -110,8 +117,8 @@ function bbOwn(spec){try{if(!Array.isArray(spec.parts))return false;if(spec.part
 {const f=playObj;playObj=function(o,kind,once){if(o&&o.bb){kind=kind==='flail'?'flail':o.carried&&!o.held&&!o.air?'cradle':kind==='lie'||kind==='death'?'lie':o.bb.kind==='new'?'back':kind;once=false;}return f.call(this,o,kind,once);};}
 /* a few times a second: eyes shut when asleep or crying, a blink now and then, the colours of the art style, and out of the wraps after two days */
 function bbTick(){if(RT<BB.t)return;BB.t=RT+.25;for(const o of BB.set){const b=o.bb;if(!b||!o.alive||o.model!==b.scn){BB.set.delete(o);if(b&&o.model!==b.scn)o.bb=null;continue;}
-  const k=bbKind(o.spec);if(k!==b.kind&&!o.carried&&!o.held&&!o.air){b.kind=k;b.mesh.geometry=bbShape(k);b.col=bbCols(o.spec,k);b.st='';o.curA=null;}
-  b.sl=o.lifeAnim==='lie'&&!o.held&&!o.air?1:0;b.cry=T<(o.speakUntil||0)?1:0;b.bl=!b.sl&&Math.random()<.05?1:0;
+  const k=bbKind(o.spec);if(k!==b.kind&&!o.carried&&!o.held&&!o.air){b.kind=k;b.mesh.geometry=bbShape(k);for(const j of b.lg)j.scale.setScalar(k==='tod'?BB_LEG2:BB_LEG);b.col=bbCols(o.spec,k);b.st='';o.curA=null;}
+  b.sl=(o.lifeAnim==='lie'||o.__doze)&&!o.held&&!o.air?1:0;b.cry=T<(o.speakUntil||0)?1:0;b.bl=!b.sl&&Math.random()<.05?1:0;
   if(b.st!==(typeof STYLE==='undefined'?'':STYLE)+(b.sl?1:0)+(b.cry?1:0)+(b.bl?1:0))bbPaint(o);}}
 /* a baby nobody gave birth to (made by the hand, or come with a family) grows up like the others: its days as a baby are counted from when it came,
    and one that has been here a long while already gets a few more days of it */

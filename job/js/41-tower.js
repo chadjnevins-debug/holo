@@ -205,8 +205,8 @@ function hrFrame(dt){if(!HR.list.length){if(HR.up.size)for(const o of [...HR.up]
 {const _h=startNpcHold0;startNpcHold0=function(o){try{const st=o&&o.__rise;if(st){const w=st.w;hrDown(o);o.g.position.y+=w;}}catch(e){}return _h.apply(this,arguments);};}
 /* a crib in a flat stands at the foot of the bed */
 {const _cp=cribPlan;cribPlan=function(b,P,cnt){const r=_cp.apply(this,arguments);try{if(r&&HR.list.length&&typeof r.key==='string'&&r.key[0]==='h'){const i=+r.key.slice(r.key.lastIndexOf(':')+1)||0,hx=r.c.x-(i?-.45:.45),hz=r.c.z-.35,B=hrAt(hx,hz);
-   if(B&&hrUp(B,hx,hz)){const l=bldLocal(B,hx,hz),s=hrSegAt(l[0],l[1]),x=clamp(l[0]+([0,.62,-.62,1.24][i]||0),-B.hw+.7,B.hw-.7),z=s.z+(s.z<0&&!(s.cx===0&&s.z>-.8)?.62:-2.05),c=bldWorld(B,x,z),d=bldWorld(B,x+(x>0?-.6:.6),z);
-    return {c,d,rot:Math.atan2(B.sin,B.cos),hood:0,key:'t'+B.id+':'+s.i+':'+Math.round(l[0]*4)+':'+i,rise:{id:B.id,f:s.f}};}}}catch(e){}return r;};}
+   if(B&&hrUp(B,hx,hz)){const l=bldLocal(B,hx,hz),s=hrSegAt(l[0],l[1]),fr=s.z<0&&!(s.cx===0&&s.z>-.8),z=s.z+(fr?.62:-2.24),xm=B.hw-(Math.abs(z)<1?1.5:.7),x=clamp(l[0],-xm,xm)+(l[0]>0?-.62:.62)*(i%4),c=bldWorld(B,x,z),d=bldWorld(B,x,z+(fr?.86:-.86));      // side by side, and each chair at the foot of its crib or behind its head
+    return {c,d,rot:Math.atan2(B.sin,B.cos),dr:Math.atan2(B.sin,B.cos)+(fr?0:Math.PI),hood:0,key:'t'+B.id+':'+s.i+':'+Math.round(l[0]*4)+':'+i,rise:{id:B.id,f:s.f}};}}}catch(e){}return r;};}
 {const _cs=cribSync;cribSync=function(){const r=_cs.apply(this,arguments);if(HR.list.length)hrCribs();return r;};}
 
 /* ---------- seen where they are: the marks over a head, the ring at the feet, and the finger that reaches for them ---------- */

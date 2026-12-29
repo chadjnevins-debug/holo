@@ -34,7 +34,7 @@ function crwStub(o,k,y){const st=new THREE.Group();st.name='standIn';st.userData
 // asked by buildPersonModel: true = a stand-in was made instead of a body
 function crwLazy(o,spec,fem){if(o._crwW||!o.g||!spec||spec.incarnate)return false;
  if(!crwReady()||CRW.full<CRW.cap||ppHas(spec)){CRW.full++;return false;}
- const age=spec.age_stage||'adult',adult=age==='adult'||age==='teen',k=age==='baby'?.38:age==='child'?.6:age==='teen'?.88:1;
+ const age=spec.age_stage||'adult',adult=age==='adult'||age==='teen',k=grwO(o,spec);o.__gk=k;
  crwStub(o,k*(adult?(+spec.height||1):1),.03*k);o.size=new THREE.Vector3(.6,1.8*k*(+spec.height||1),.4);o.human=true;o.ageStage=age;o.fem=fem;o.clips=CH.clips;o.amap=Object.assign({},CRW_AMAP);o._c.ld=9;CRW.n.lazy++;pplDirty();return true;}   // (their first step at once: it is what puts them on the map of bodies)
 // what only this one body owned goes back to the graphics chip; what all bodies share stays
 function crwFree(m){try{if(!CRW.keep){const S=CRW.keep=new Set();for(const k in ASSETS){const a=ASSETS[k];if(a&&a.scene)a.scene.traverse(x=>{if(x.geometry)S.add(x.geometry);});}}

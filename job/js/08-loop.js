@@ -147,7 +147,7 @@ function visitorLeaves(o){const v=o.spec.visitor;if(!v||!o.alive)return;const nm
   if(it){removeObj(it,false);note('🦹 '+nm+' slipped away with the '+(it.spec.name||'goods')+'!');addEvent(nm+' turned out to be a thief and stole the '+(it.spec.name||'goods')+'.');addGrudge(nm,'stole his '+(it.spec.name||'things'),2.5);setEmotion('betrayed',2,180);}
   else{note('👋 '+nm+' left in a hurry.');addEvent(nm+' left suddenly. Something felt off about them.');}
   removeObj(o,true);return;}
- if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){delete o.spec.visitor;o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');note('🏡 '+nm+' decided to stay!');reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
+ if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){delete o.spec.visitor;o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');note('🏡 '+nm+' decided to stay!');try{hiSay(o,pick(['I have thought about it. I am staying.','I have been walking for years. I think this is where I stop.','If nobody minds, I would like to live here.']));}catch(e){}reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
  if(v.kind==='trader'){note('👋 '+nm+' moved on, and left some goods behind.');addEvent(nm+' the trader moved on and left goods behind.');const p=o.g.position.clone();removeObj(o,true);createThing('a small wooden crate of trade goods: bread, cheese and apples, edible with several servings','world',p);return;}
  note('👋 '+nm+' moved on.');addEvent(nm+' moved on.');removeObj(o,true);}
 /* --- anniversaries --- */

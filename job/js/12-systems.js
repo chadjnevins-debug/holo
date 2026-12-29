@@ -1797,7 +1797,7 @@ function jcarryPick(){const c=jcarryCands();if(!c.length)return null;c.sort((a,b
 function jcarryAct(target){const o=target||jcarryPick();if(!o||JCARRY.o)return false;const baby=isBaby(o);const p=o.g.position;
  const away=()=>{const a=Math.random()*TAU,r=Rn(3,6);return [KS.pos.x+Math.sin(a)*r,KS.pos.z+Math.cos(a)*r];};const [x1,z1]=away(),[x2,z2]=away();
  Q(...toStand(),A.walk(p.x+.55,p.z+.35,.35),A.fn(()=>{if(!jcarryStart(o))setTimeout(()=>clearQ(),0);}),A.wait(1),A.walk(x1,z1,.3),A.wait(baby?3:1.5),A.walk(x2,z2,.3),A.wait(baby?4:2),A.fn(()=>jcarryEnd(true)));return true;}
-function jcarryStart(o){if(!o||!o.alive||o.held||o.air||JCARRY.o||o.__sea||o.__wet||Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)>3.2)return false;try{npcLeave(o);}catch(e){}o.carried=true;o.target=null;if(o.life){o.life.act='carried';o.life.stage='do';o.life.label=isBaby(o)?'in '+heirName()+'\'s arms':'riding on '+heirName()+'\'s shoulders';}
+function jcarryStart(o){if(!o||!o.alive||(!isBaby(o)&&o.__gk>.69)||o.held||o.air||JCARRY.o||o.__sea||o.__wet||Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)>3.2)return false;try{npcLeave(o);}catch(e){}o.carried=true;o.target=null;if(o.life){o.life.act='carried';o.life.stage='do';o.life.label=isBaby(o)?'in '+heirName()+'\'s arms':'riding on '+heirName()+'\'s shoulders';}
  JCARRY.o=o;JCARRY.mode=isBaby(o)?'cradle':'shoulders';JCARRY.t=T;JCARRY.w=0;JCARRY.max=60;o.lifeAnim='sit';try{playObj(o,'sit');}catch(e){}
  const kid=JCARRY.mode==='shoulders';say(pick(kid?['Up you go!','Hold on tight.','Ready? Up!']:['Hey, little one.','Come here, tiny.','Shh. I\'ve got you.']));
  setTimeout(()=>{try{if(JCARRY.o===o)npcSay(o,pick(kid?['Higher! Higher!','I can see everything!','Giddy-up!','Don\'t drop me!']:['Hee hee!','Ba!','Goo.']),2.4,true);}catch(e){}},1400);
@@ -2086,7 +2086,7 @@ function ageGuess(s,id){const h=(hashStr((s.name||'someone')+'age'+(id||0))%1000
  return 19+Math.floor(Math.pow(h,1.45)*38);}
 // the number never contradicts how they look: a child stays under 13 until they have actually grown
 function ageClamp(s,a){const st=s.age_stage||'adult';if(st==='baby'||s.role==='baby')return Math.min(a,2);if(st==='child'||s.role==='child')return clamp(a,3,12);if(st==='teen')return clamp(a,13,17);return Math.max(a,18);}
-function ageOfSpec(s,id){if(!s)return 0;if(s.born&&(NOW()-s.born)<45*864e5+400*AGE_YEAR)return ageClamp(s,ageFromBorn(s.born));
+function ageOfSpec(s,id){if(!s)return 0;const bo=s.born||s.gb;if(bo&&(NOW()-bo)<45*864e5+400*AGE_YEAR)return ageClamp(s,ageFromBorn(bo));
  if(typeof s.ageY0!=='number'){s.ageY0=ageGuess(s,id);s.ageT=NOW();}
  let a=s.ageY0+Math.floor(Math.max(0,NOW()-(s.ageT||NOW()))/AGE_YEAR);const st=s.age_stage||'adult';
  if(st==='adult'&&a<18)a=18;if(s.elder&&a<60)a=60+a%8;return ageClamp(s,a);}
@@ -4215,7 +4215,7 @@ async function ppJoin(o){if(!ppCanJoin(o)||o.__joining)return null;o.__joining=1
  try{removeObj(o,false);const n=await spawnObject(spec,p,{by,created,yaw,silent:true,landed:true});if(!n)return null;n.id=id;if(hp!=null)n.hp=hp;
   mem.people=mem.people||[];if(!mem.people.some(x=>x.id===id))mem.people.push({id,name:spec.name,rel:spec.relationship||'',personality:spec.personality||'',gender:spec.gender,age:'adult',since:NOW()});
   try{poof(p.clone().add(new THREE.Vector3(0,.8,0)),18,'#ffe9a8');sfx('magic');}catch(e){}
-  const nm=spec.name||'Someone';try{addNews('🏡',nm+' has joined the village.');}catch(e){}try{addEvent(nm+' joined the village as one of them.');addMajor(nm+' came into Job\'s life.');}catch(e){}
+  const nm=spec.name||'Someone';try{addNews('🏡',nm+' has joined the village.');}catch(e){}try{addEvent(nm+' joined the village as one of them.');addMajor(nm+' came into Job\'s life.');hiSay(n,spec.hello);}catch(e){}
   try{reactAI(nm+', who used to wander the meadow as a creature, has just been welcomed into the village as a villager by the god. '+nm+' can talk now and will live among them.',.3);}catch(e){}
   saveSoon();return n;}catch(e){softErr('join',e);return null;}}
 {const _ia47=inspectAt;inspectAt=function(x,y){const r=_ia47(x,y);try{const c=document.getElementById('insCard');const o=hitObj(x,y);if(c&&c.classList.contains('show')&&o&&ppCanJoin(o)){const b=document.createElement('button');b.className='ppJoin';b.textContent='🏡 Make a villager';

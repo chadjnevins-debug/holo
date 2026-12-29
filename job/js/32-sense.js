@@ -54,7 +54,7 @@ function snsTies(o,out){const baby=isBaby(o),kid=isKid(o),teen=snsTeen(o);if(!ba
 /* why somebody does what they do: a baby makes up no mind */
 {const f=ambWhy;ambWhy=function(o){try{if(isBaby(o))return '';if(isKid(o)&&o.life&&(o.life.stage==='idle'||!o.life.act))return '';}catch(e){}return f.apply(this,arguments);};}
 /* the head of the card: what they are */
-function snsHead(o){const s=o.spec,age=ageLabel(o);if(isBaby(o))return '👶 Baby · '+age;if(isKid(o))return '🧒 Child · '+age;
+function snsHead(o){const s=o.spec,age=ageLabel(o);if(isBaby(o))return nurHead(o,age);if(isKid(o))return '🧒 Child · '+age;
  if(snsTeen(o)){if(snsAge(o)<16||!snsWorkRole(s.role))return '🎒 '+(/^f/i.test(s.gender||'')?'Girl':'Lad')+', not yet in a trade · '+age;
   const r=ROLE_NAME[s.role]||NR_INFO[s.role]||['🧑',s.role];const nm=ROLE_NAME[s.role]?ROLE_NAME[s.role][1]:String(s.role);return r[0]+' Apprentice '+String(nm).toLowerCase()+' · '+age+' · '+faithWord(villagerFaith(o));}
  return null;}
@@ -160,42 +160,44 @@ function cribPlan(b,P,cnt){const n=famParents(b),par=q=>q!==b&&!isBaby(q)&&!isKi
  if(!p&&b.spec.fam)p=P.find(q=>!isBaby(q)&&!isKid(q)&&q.spec.fam===b.spec.fam&&q.spec.home);
  if(!p&&!b.spec.visitor){let bd=1e12;for(const q of P){if(isBaby(q)||isKid(q)||!q.spec.home||q.spec.visitor)continue;const d=(q.spec.home.x-b.g.position.x)**2+(q.spec.home.z-b.g.position.z)**2;if(d<bd){bd=d;p=q;}}}if(!p)return null;
  const rec=homeRec(p),i=cnt.get(rec||p)||0;cnt.set(rec||p,i+1);
- if(rec){const Y=YD.L.find(y=>y.rec===rec);if(!Y)return null;const c=i>1?ydW(Y,i%2?-1.1:1.12,i%2?1.3:1.18):ydW(Y,i%2?-.5:.52,i%2?1.6:1.45),d=ydW(Y,i%2?-.2:.12,1.5+(i>>1)*.5);return {c,d,rot:Y.rot,hood:1,key:'y'+Y.id+':'+i};}
+ if(rec){const Y=YD.L.find(y=>y.rec===rec);if(!Y)return null;return nurYard(Y,i);}
  const h=p.spec.home,B=bldHoused(p)&&BLD.byId.get(+p.spec.homeShared.slice(1));
- if(B&&B.stage>=5&&B.k==='home'){const c=i>1?bldWorld(B,i>2?-.42:.1,.22):bldWorld(B,i?.62:.6,i?.05:-.78),d=i>1?bldWorld(B,-.35*(i-1),1):bldWorld(B,i?.05:.2,i?.75:.2);return {c,d,rot:Math.atan2(B.sin,B.cos),hood:0,key:'b'+B.id+':'+i};}
+ if(B&&B.stage>=5&&B.k==='home'){const H=NUR_IN[i%4],c=bldWorld(B,H[0],H[1]),Q=NUR_AT[i%4],d=bldWorld(B,Q[0],Q[1]);return {c,d,rot:Math.atan2(B.sin,B.cos)+H[2],dr:Math.atan2(B.sin,B.cos)+Q[2],hood:0,key:'b'+B.id+':'+i};}
  {const hs=p.spec.homeShared;if(!hs||(typeof hs==='string'&&!/^[bo]\d+$/.test(hs)))return null;}   // a tent that is not up yet: the crib comes with it
- return {c:{x:h.x+(i?-.45:.45),z:h.z+.35},d:{x:h.x+(i?-.35:.35),z:h.z+1.1},rot:Math.atan2(-h.x,-h.z),hood:1,key:'h'+Math.round(h.x*5)+','+Math.round(h.z*5)+':'+i};}
+ const hr=Math.atan2(-h.x,-h.z),hc={x:h.x+(i?-.45:.45),z:h.z+.35},hs2=i?-.52:.52;return {c:hc,d:{x:hc.x+Math.cos(hr)*hs2,z:hc.z-Math.sin(hr)*hs2},rot:hr,hood:1,key:'h'+Math.round(h.x*5)+','+Math.round(h.z*5)+':'+i};}
 /* asleep at night, and at nap time: every baby keeps its own hours, a little off the others' */
 function cribSleepy(b){const r=routine(),hr=r.hr,o=((hashStr(String(b.spec.name||'')+'nap')%50)-25)/60;if(r.ph==='night'||hr>=19.3+o||hr<r.wake+.6+o)return true;return (hr>=9.6+o&&hr<10.5+o)||(hr>=12.9+o&&hr<14.7+o)||(hr>=16.6+o&&hr<17.1+o);}
-function cribLabel(o){if(o.held||o.carried)return 'in somebody\'s arms';if(o.air)return 'up in the air';return o.__crib?'asleep in the crib':SNS.cribs.has(o.id)?'on the blanket by the crib':'around';}
+function cribLabel(o){if(o.held||o.carried)return 'in somebody\'s arms';if(o.air)return 'up in the air';return nurWord(o);}
 function cribDrop(id){const C=SNS.cribs.get(id);if(!C)return;SNS.cribs.delete(id);try{if(C.m.parent)C.m.parent.remove(C.m);C.m.geometry.dispose();}catch(e){}}
 function cribMove(b,to,C,now){const c=b.g.position;if(!C.mv)c.y=gY(c.x,c.z);const far=Math.hypot(c.x-to.x,c.z-to.z);if(far<.04)return true;const seen=!now&&(homeSeen(c.x,c.z)||homeSeen(to.x,to.z));
  if(seen&&far>1.15)return false;                                         // a long way, in plain sight: when nobody looks
  if(seen&&running){C.mv={t:0,x0:c.x,z0:c.z,x1:to.x,z1:to.z};return true;}   // a short way: lifted over, as a mother would
  C.mv=null;c.x=to.x;c.z=to.z;c.y=gY(to.x,to.z);b._hx=null;b.target=null;return true;}
 function cribSync(){const P=people(),cnt=new Map(),live=new Set();
- for(const b of P){if(!isBaby(b)||!b.alive)continue;const o=typeof b.spec.homeShared==='string'&&/^o\d+$/.test(b.spec.homeShared);if(o)continue;let pl=null;try{pl=cribPlan(b,P,cnt);}catch(e){softErr('crib plan',e);}if(!pl)continue;live.add(b.id);
+ for(const b of P){if(!isBaby(b)||!b.alive)continue;const chair=bbKind(b.spec)!=='new',o=typeof b.spec.homeShared==='string'&&/^o\d+$/.test(b.spec.homeShared);if(o)continue;let pl=null;try{pl=cribPlan(b,P,cnt);}catch(e){softErr('crib plan',e);}if(!pl)continue;live.add(b.id);
   let C=SNS.cribs.get(b.id),fresh=false;if(C&&C.key!==pl.key&&!(b.held||b.air||b.carried)&&!(RT<(SNS.open||0))&&(homeSeen(C.m.position.x,C.m.position.z)||homeSeen(pl.c.x,pl.c.z)))continue;   // the family has moved: crib and child follow when nobody is looking, not before one's eyes
   if(C&&C.key!==pl.key){cribDrop(b.id);C=null;b.__crib=null;}
-  if(!C){const cloth=CRIB_COL[hashStr(String(b.spec.name||'')+b.id)%CRIB_COL.length],m=new THREE.Mesh(cribGeo(hashStr(String(b.spec.name||''))+3,pl.hood,cloth),bldMat('wall'));m.castShadow=true;m.receiveShadow=true;m.userData.crib=1;scene.add(m);C={m,key:pl.key,b};SNS.cribs.set(b.id,C);fresh=RT<(SNS.open||0);}
+  if(!C){const cloth=CRIB_COL[hashStr(String(b.spec.name||'')+b.id)%CRIB_COL.length],m=new THREE.Mesh(nurGeo(b,pl,cloth,chair),bldMat('wall'));m.castShadow=true;m.receiveShadow=true;m.userData.crib=1;scene.add(m);C={m,key:pl.key,b,cloth,chair};SNS.cribs.set(b.id,C);fresh=RT<(SNS.open||0);}
+  if(C.chair!==chair){C.chair=chair;const g=C.m.geometry;C.m.geometry=nurGeo(b,pl,C.cloth,chair);g.dispose();}       // two days old: the high chair comes out
   C.b=b;C.pl=pl;C.m.position.set(pl.c.x,gY(pl.c.x,pl.c.z),pl.c.z);C.m.rotation.y=pl.rot;
   if(b.held||b.air||b.carried||b.downT||b.__pair||b.__ev){b.__crib=null;C.mv=null;continue;}
-  const sleepy=cribSleepy(b),at={x:pl.c.x+Math.sin(pl.rot)*CRIB_AT,z:pl.c.z+Math.cos(pl.rot)*CRIB_AT},c=b.g.position;
+  const sleepy=!chair||cribSleepy(b),at={x:pl.c.x+Math.sin(pl.rot)*CRIB_AT,z:pl.c.z+Math.cos(pl.rot)*CRIB_AT},c=b.g.position;
   if(b.__crib&&!C.mv&&Math.hypot(c.x-at.x,c.z-at.z)>.45)b.__crib=null;       // put somewhere else in the meantime: not in the crib any more
   const in0=!!b.__crib;
+  if(b.__tod){if(sleepy)nurBack(b);continue;}                                // up on its feet just now: it comes back to its chair by itself
   if(sleepy){if(in0||cribMove(b,at,C,fresh))b.__crib={rot:pl.rot,x:at.x,z:at.z};}
   else if(cribMove(b,pl.d,C,fresh&&!in0))b.__crib=null;
   if(!!b.__crib!==in0)try{babyTick(b);}catch(e){}}
  for(const id of [...SNS.cribs.keys()])if(!live.has(id)){const C=SNS.cribs.get(id);if(C&&C.b)C.b.__crib=null;cribDrop(id);}}
 const CRIB_AT=.2,CRIB_UP=.3;
 /* the body's own turn would sit a baby up again every moment: in the crib it lies */
-{const f=npcTick0;npcTick0=function(o,dt){const r=f.apply(this,arguments);if(o.__crib&&o.lifeAnim==='sit')o.lifeAnim='lie';return r;};}
+{const f=npcTick0;npcTick0=function(o,dt){const r=f.apply(this,arguments);if(o.__crib&&o.lifeAnim==='sit'&&nurNaps(o))o.lifeAnim='lie';return r;};}
 {const f=homeBabies;homeBabies=function(){try{cribSync();}catch(e){softErr('cribs',e);try{f.apply(this,arguments);}catch(x){}}};}
-{const f=babyTick;babyTick=function(o){const c=o.__crib;if(!c||o.held||o.air||o.carried){if(c)o.__crib=null;try{if(o.life&&SNS.cribs.has(o.id))o.life.label=cribLabel(o);}catch(e){}return f.apply(this,arguments);}o.target=null;o.t=6;o.lifeAnim='lie';try{playObj(o,'lie');}catch(e){}o._yawT=c.rot;o.g.rotation.y=c.rot;try{if(o.life)o.life.label='asleep in the crib';}catch(e){}};}
+{const f=babyTick;babyTick=function(o){const c=o.__crib;if(!c||o.held||o.air||o.carried){if(c)o.__crib=null;try{if(o.life&&SNS.cribs.has(o.id))o.life.label=cribLabel(o);}catch(e){}return f.apply(this,arguments);}const z=nurNaps(o);o.target=null;o.t=6;o.lifeAnim=z?'lie':'sit';try{playObj(o,o.lifeAnim);}catch(e){}o._yawT=c.rot;o.g.rotation.y=c.rot;try{if(o.life)o.life.label=z?'asleep in the crib':'awake in the crib';}catch(e){}};}
 /* every frame, only for the babies there are: carried over to the crib in a little arc, and lying ON the mattress */
-{const f=updObjects;updObjects=function(dt){f.apply(this,arguments);if(!SNS.cribs.size)return;try{for(const C of SNS.cribs.values()){const b=C.b;if(!b||!b.alive||!b.model)continue;const k=b.model.scale.y||1;
+{const f=updObjects;updObjects=function(dt){f.apply(this,arguments);try{nurFrame(dt);}catch(e){softErr('nursery',e);}if(!SNS.cribs.size)return;try{for(const C of SNS.cribs.values()){const b=C.b;if(!b||!b.alive||!b.model)continue;const k=b.model.scale.y||1;
     if(C.mv){const m=C.mv;if(b.held||b.air||b.carried){C.mv=null;}else{m.t=Math.min(1,m.t+dt/.9);const e=m.t*m.t*(3-2*m.t),p=b.g.position;p.x=m.x0+(m.x1-m.x0)*e;p.z=m.z0+(m.z1-m.z0)*e;p.y=gY(p.x,p.z)+Math.sin(Math.PI*e)*.5;b.target=null;if(m.t>=1){C.mv=null;p.y=gY(p.x,p.z);}}}
-    const up=b.__crib&&!b.held&&!b.air&&!b.carried?CRIB_UP:0;if(up||C.up){const cur=C.up||0,v=Math.abs(up-cur)<.01?up:cur+(up-cur)*Math.min(1,dt*5);C.up=v;b.model.position.y=.03*k+(b.__lieY||0)*.12*k+v;}}}catch(e){softErr('crib frame',e);}};}
+    const up=b.held||b.air||b.carried?0:b.__crib?CRIB_UP:nurSits(b,C)?NUR_UP:nurBk(b)?NUR_BK:0;if(up||C.up){const cur=C.up||0,v=Math.abs(up-cur)<.01?up:cur+(up-cur)*Math.min(1,dt*5);C.up=v;b.model.position.y=.03*k+(b.__lieY||0)*.12*k+v;}}}catch(e){softErr('crib frame',e);}};}
 
 /* two more wishes: a child's, and one the sea can grant */
 function snsPeer(o){let b=null,bv=-99;for(const q of people()){if(q===o||isBaby(q)||!ambCan(q)||q.spec.visitor||snsMinor(q)!==snsMinor(o)||isKid(q)!==isKid(o))continue;const m=ambMut(o,q);if(m>bv){bv=m;b=q;}}return [b,bv];}
