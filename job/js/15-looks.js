@@ -153,7 +153,7 @@ const _lkh={h:0,s:0,l:0};
 function lkTone(hex,l0,l1,s1){const c=new THREE.Color(hex||'#8a6a4a');c.getHSL(_lkh);c.setHSL(_lkh.h,Math.min(s1==null?.62:s1,_lkh.s*1.05),Math.min(l1==null?.7:l1,Math.max(l0==null?.36:l0,_lkh.l)));return c.convertSRGBToLinear();}
 const LK_TROU=['#6b5a48','#55606e','#5f6650','#7a6a56','#4e4a58','#74573c'],LK_BOOT=['#6a4326','#4e3524','#7d5a38','#3f3430'],LK_LINEN=['#efe6d2','#e6dac0','#f4efe4','#dfe3dc'];
 function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec.created||'')),age=spec.age_stage||'adult',role=String(spec.role||'')+' '+String(spec.job||'');const P=a=>a[(h>>>3)%a.length];
- const plain=!job&&spec.wear==='plain',main=job?lkTone('#4a3026',.1,.5):lkTone(spec.outfit_color,plain?.05:.36,.66),acc=job?lkTone('#c79a4a',.4,.6):lkTone(spec.accC||spec.eye_color||'#c9822e',.42,.68),linen=job?lkTone('#d3c8a6',0,1,1).multiplyScalar(.6):lkTone(LK_LINEN[(h>>>7)%4],0,1,1).multiplyScalar(.6);
+ const jers=!job&&spec.wear==='jersey',plain=jers||!job&&spec.wear==='plain',main=job?lkTone('#4a3026',.1,.5):lkTone(spec.outfit_color,plain?.05:.36,.66),acc=job?lkTone('#c79a4a',.4,.6):lkTone(spec.accC||spec.eye_color||'#c9822e',.42,.68),linen=job?lkTone('#d3c8a6',0,1,1).multiplyScalar(.6):lkTone(LK_LINEN[(h>>>7)%4],0,1,1).multiplyScalar(.6);
  const tr=lkTone(job?'#3b2822':spec.legs||P(LK_TROU),job||spec.legs?.1:.3,.6),bt=lkTone(job?'#64452a':LK_BOOT[(h>>>5)%4],.22,.5),le=lkTone(['#8a5a32','#6b452a','#5a3f30'][(h>>>9)%3],.26,.5),gold=lkTone('#d9b45a',.5,.7,1),hand=LC(spec.skin_tone||'#f0c3a0').multiply(LC('#cf9a74'));
  let cut,cape=0,sleeve=linen,vest=main,skirt=main;const r=(h%100)/100,lead=/leader|mayor|king|queen|elder|chief|priest|prophet/i.test(role)||spec.elder;
  if(fem){cut=age==='child'?(r<.75?'dress':'trousers'):lead?'robe':/guard|soldier|hunter|smith|builder|woodcutter|athlete|firefighter|engineer|courier/i.test(role)?'trousers':r<.55?'dress':r<.85?'skirt':'trousers';
@@ -168,7 +168,7 @@ function lookDress(spec,fem,job){const h=hashStr((spec.name||'')+'|dress|'+(spec
  let shirt=linen;const lite=c=>c.clone().multiplyScalar(1.12);
   if(!fem&&!job){if(cut==='work'){if(r<.55){shirt=lite(main);vest=acc;sleeve=r<.3?shirt:linen;}else{vest=main;sleeve=linen;}}else{shirt=lite(main);if(sleeve!==linen)sleeve=shirt;vest=acc;}}
   if(plain){shirt=sleeve=vest=skirt=main;cape=0;}   // one plain colour from neck to hem, as dark as it likes
-   return {cut,cape,pal:[main,sleeve,vest,tr,bt,le,gold,shirt,hand,skirt,acc],trim:plain?main:acc};}
+   return {cut,cape,pal:[main,sleeve,vest,tr,bt,le,gold,shirt,hand,skirt,acc],trim:plain&&!jers?main:acc};}
 // which of the four kinds of hair someone has
 function lookStyle(spec,fem,job){const st0=String(spec.hair_style||'long');return /buzz/i.test(st0)&&!job&&!fem?'buzz':/bald/i.test(st0)?'bald':/bun|up|tied|pony/i.test(st0)&&fem?'buns':(!fem&&!job&&/long/i.test(st0)&&hashStr((spec.name||'')+'hr')%100<55)||/short|bob|crop/i.test(st0)||(!fem&&/bun|up|tied|pony/i.test(st0))?'short':'long';}
 // puts the better body on. false: nothing was changed

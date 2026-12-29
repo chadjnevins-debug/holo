@@ -61,8 +61,15 @@ function plcRing(o,h,r,n){let b=null,bs=1e9;const a0=Math.random()*TAU;for(let i
 /* at home there is always something to do, and room for it */
 function plcHome(o,act,lab,r0,r1){const l=o.life;l.act=act;l.with=null;l.place=null;const h=nearHome(o,r0||1.5,r1||3.2),s=plcSpot(o,h[0],h[1],.7,14)||h;plcGo(o,s[0],s[1],lab);}
 function plcDoor(o,act,lab){const l=o.life;l.act=act;l.with=null;const d=npcDoor(o);plcGo(o,d.x+Rn(-.35,.35),d.z+Rn(-.35,.35),lab);}
-/* children play in their own part of the village */
-function plcPlay(o){const h=plcMine(o)[0];for(let i=0;i<8;i++){const a=Math.random()*TAU,r=Rn(2.6,6.5),x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(!plcSolid(x,z,.2)&&!plcWet(x,z,.4))return [x,z];}return [h.x+Rn(-3,3),h.z+3];}
+/* children play round their own home, in small bunches, and stay with the game they started. They used to be sent to the fire of their part of the village, sixty of them to one fire
+   when a tower stands beside it, and after every round of the game back to the old fire in the middle of the land, wherever they lived. */
+function plcYard(o){const s=o.spec,h=s.home&&isFinite(s.home.x+s.home.z)?s.home:null;if(!h)return null;let cx=h.x,cz=h.z,r0=2.8,r1=9;try{const B=bldAt(h.x,h.z,.6);if(B){const R=Math.hypot(B.hw,B.hd);cx=B.x;cz=B.z;r0=R+2.2;r1=R+14;}}catch(e){}
+ const k=(hashStr(String(s.fam||s.name||''))+Math.floor(T/300))%9;                                                   // brothers and sisters share a corner for a while
+ for(let i=0;i<18;i++){const a=(k+Rn(-.4,.4))/9*TAU+(i>8?Rn(-1.8,1.8):0),r=Rn(r0,i>12?r1+6:r1),x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r;if(Math.hypot(x,z)>WR-2||plcSolid(x,z,.25)||plcWet(x,z,.5)||plcNear(x,z,3,o)>=5)continue;return [x,z];}return null;}
+function plcPlay(o){const l=o.life,y=plcYard(o);if(y){if(l)l.pl={x:y[0],z:y[1]};return y;}
+ const h=plcMine(o)[0];let q=null;for(let i=0;i<8&&!q;i++){const a=Math.random()*TAU,r=Rn(2.6,6.5),x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(!plcSolid(x,z,.2)&&!plcWet(x,z,.4))q=[x,z];}q=q||[h.x+Rn(-3,3),h.z+3];if(l)l.pl={x:q[0],z:q[1]};return q;}
+/* the next round of the same game: a few steps from where it is being played */
+function plcHop(o){const l=o.life,c=l&&l.pl;if(!c||Math.hypot(c.x-o.g.position.x,c.z-o.g.position.z)>14)return plcPlay(o);for(let i=0;i<9;i++){const a=Math.random()*TAU,r=Rn(1.2,3.4),x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r;if(!plcSolid(x,z,.2)&&!plcWet(x,z,.4)&&!plcNear(x,z,.7,o))return [x,z];}return [c.x,c.z];}
 /* a neighbour's place, for whoever has a pair of hands free */
 function plcNeighbour(o){const h=o.spec.home||o.g.position,L=people().filter(q=>q!==o&&q.alive&&q.spec.home&&!q.spec.visitor&&!q.spec.homeShared&&Math.hypot(q.spec.home.x-h.x,q.spec.home.z-h.z)<24&&bondOf(o,q)>-15&&!plcNear(q.spec.home.x,q.spec.home.z,2.2,o,w=>w.life&&/^(chores|helpout)$/.test(w.life.act||'')));return L.length?pickFriend(o,L):null;}
 function plcHelp(o,labs){const q=plcNeighbour(o),l=o.life;if(!q){plcHome(o,'chores',pick(['sweeping the doorstep','mending the fence','hanging laundry']));return;}const h=homeAnchor(q),a=Math.random()*TAU,s=plcSpot(o,h.x+Math.sin(a)*1.8,h.z+Math.cos(a)*1.8,.8,12);l.act='chores';l.with=null;l.place={face:h};if(s)plcGo(o,s[0],s[1],pick(labs)+' '+(q.spec.name||'a neighbour')+'\'s place');else plcHome(o,'chores','tidying up at home');bondAdd(q,o,1);}

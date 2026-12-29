@@ -360,7 +360,7 @@ function npcStart0(o){const l=o.life,s=o.spec,C=campState();npcLeave(o);l.act=np
    const tp=tgt?tgt.g.position:KS.pos;const a=Math.atan2(p.x-tp.x,p.z-tp.z);npcGo(o,tp.x+Math.sin(a)*1.05,tp.z+Math.cos(a)*1.05);break;}
   case 'worship':{l.label='praying at the shrine';const sp=SHRINE.pos;npcGo(o,sp.x+Rn(-.7,.7),sp.z+1.3+Rn(0,.5));break;}
   case 'dance':l.label='dancing by the fire';npcGo(o,CAMP.pos.x+Rn(-2.2,2.2),CAMP.pos.z+Rn(-2.2,2.2));break;
-  case 'play':l.label='playing';npcGo(o,CAMP.pos.x+Rn(-6,6),CAMP.pos.z+Rn(-6,6),true);l.hops=3+(Math.random()*3|0);break;
+  case 'play':{l.label='playing';let q=null;try{q=plcPlay(o);}catch(e){}q=q||[CAMP.pos.x+Rn(-6,6),CAMP.pos.z+Rn(-6,6)];npcGo(o,q[0],q[1],true);l.hops=3+(Math.random()*3|0);break;}
   default:{l.label='wandering';const [a,b]=Math.random()<.65?nearHome(o,1.5,8):diskPointR(2,13);npcGo(o,a,b);}}
  if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
 function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.stage='do';
@@ -381,7 +381,7 @@ function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.st
    else{face(KS.pos.x,KS.pos.z);o.lifeAnim='talk';npcSay(o,pick(NPC_LINES.toJob),3.5);}break;}
   case 'worship':l.until=T+Rn(14,24);o._yawT=Math.atan2(SHRINE.pos.x-p.x,SHRINE.pos.z-p.z);o.lifeAnim='work';break;
   case 'dance':l.until=T+Rn(10,18);o.lifeAnim='dance';break;
-  case 'play':if(--l.hops>0){l.stage='go';npcGo(o,CAMP.pos.x+Rn(-6,6),CAMP.pos.z+Rn(-6,6),true);if(Math.random()<.3)npcSay(o,pick(NPC_LINES.child),2);}else{l.until=T+Rn(4,8);o.lifeAnim='idle';}break;
+  case 'play':if(--l.hops>0){l.stage='go';let q=null;try{q=plcHop(o);}catch(e){}q=q||[p.x+Rn(-2.5,2.5),p.z+Rn(-2.5,2.5)];npcGo(o,q[0],q[1],true);if(Math.random()<.3)npcSay(o,pick(NPC_LINES.child),2);}else{l.until=T+Rn(4,8);o.lifeAnim='idle';}break;
   case 'home':{l.until=T+Rn(18,45);const h=homeAnchor(o);o._yawT=Math.atan2(p.x-h.x,p.z-h.z);o.lifeAnim=pick(['work','crouch','idle','interact','sit']);if(o.lifeAnim==='sit')o.lifeAnim='crouch';if(Math.random()<.3)npcSay(o,pick(HOME_LINES),2.6);break;}
   case 'shelter':l.until=T+Rn(25,50);o.lifeAnim='crouch';if(Math.random()<.4)npcSay(o,pick(['Ugh, this weather.','Staying in till it passes.','The god must be in a mood.']),2.6);break;
   case 'explore':l.until=T+Rn(14,30);o.lifeAnim=pick(['crouch','pick','idle']);if(Math.random()<.45)setTimeout(()=>{if(o.alive)npcSay(o,pick(EDGE_LINES),3);},2000);break;
