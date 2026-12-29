@@ -259,6 +259,24 @@ function speechStream(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
     setTimeout(()=>{if(JV.turn===st.turn&&c.currentTime>=st.t-.05){VOICE.speaking=false;duck(false);}},(st.t-c.currentTime)*1000+80);});}
   else if(VOICE.on)st.play=st.play.then(()=>speakLine(sent));};
  return st;}
+/* ---------- once said is said ----------
+   When his mind does something while he answers (his mood moves, he gets up, he notes something down), it often writes the whole answer a second
+   time afterwards, and he spoke both. And an answer that broke off half way was never written down: he did not know that he had said it, and said it
+   again. So every sentence is held against what he has said already before it is spoken, and what he did say is always noted. ---------- */
+const OC_TOLD='The words he has written are already spoken. He does not say them again, in these or other words. Write nothing more unless it is truly new.';
+const OC_AGAIN=/\b(?:again|repeat|once more|say that|what did you (?:just )?say|(?:didn'?t|couldn'?t|can'?t) (?:hear|catch|get) (?:you|that|it)|pardon|come again)\b/i;
+const ocWords=s=>String(s||'').toLowerCase().replace(/\[[^\]]*\]|\*[^*]*\*/g,' ').replace(/’/g,"'").replace(/[^\p{L}\p{N}' ]+/gu,' ').split(/\s+/).filter(Boolean);
+// how much of a line is already in what was said, 0 to 1, by the words that stand side by side
+function ocIn(line,said){const A=ocWords(line),B=ocWords(said);if(!A.length||!B.length)return 0;if((' '+B.join(' ')+' ').includes(' '+A.join(' ')+' '))return 1;if(A.length<3)return 0;
+ const Q=new Set();for(let i=0;i+1<B.length;i++)Q.add(B[i]+' '+B[i+1]);let n=0;for(let i=0;i+1<A.length;i++)if(Q.has(A[i]+' '+A[i+1]))n++;return n/(A.length-1);}
+// the same thing put another way: most of the words that carry it are in what was said
+function ocSame(line,said){const A=mndWords(line),B=mndWords(said);if(A.size<2||!B.size)return false;let n=0;for(const w of A)if(B.has(w))n++;return n>=2&&n/A.size>=.5;}
+const ocSplit=t=>(String(t||'').match(/[^.!?…]*[.!?…]+["”'’*)\]]*(?:\s+|$)|[^.!?…]+$/g)||[]);
+// a finished text without what it says twice
+function ocOnce(t){const P=ocSplit(t),h=P.length/2,k=x=>ocWords(x).join(' ');if(P.length<2)return t;if(h===Math.floor(h)&&P.slice(0,h).map(k).join('|')===P.slice(h).map(k).join('|'))return P.slice(0,h).join('').trim();
+ const out=[];for(const x of P)if(!(ocWords(x).length>3&&ocIn(x,out.join(' '))>=.85))out.push(x);return out.join('').trim();}
+// the first words of a line that are the last words of what was said: he had begun, and goes on from there
+function ocGoOn(line,said){const T2=String(line).trim().split(/\s+/),B=ocWords(said);for(let k=Math.min(T2.length,B.length,40);k>2;k--)if(ocWords(T2.slice(0,k).join(' ')).join(' ')===B.slice(-k).join(' '))return T2.slice(k).join(' ');return line;}
 const BEST_MODEL='claude-fable-5-2';
 // conversation needs speed to feel alive: talk on the default tier, quick thoughts on the quick tier, and keep the biggest model for slow, deep work (what happened while you were away)
 // whatever the god is waiting on (their own words to him, a thing they asked for) goes ahead of everything (2); what he owes them once, his greeting and the story of the time they were away, comes next (1); all the rest is background and lives on a small allowance
@@ -275,23 +293,35 @@ async function callAI(kind,p){
  let owed=false;
  if(kind!=='chat'&&kind!=='converse'&&kind!=='away'){if(AI.busy||AI.auto>=45||T<AI.pauseUntil||(document.hidden&&!PIP.active))return null;owed=kind==='greet'||(kind==='event'&&aiTouched());if(!(owed?aiOwed():aiRoom(kind==='event'?0:1)))return null;AI.auto++;}
  else if(kind==='converse'&&((AI.busy&&AI.kind==='chat')||!aiRoom(1)))return null;
- else if(AI.busy&&AI.kind!=='chat'&&kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}}
+ else if(AI.busy&&AI.kind!=='chat'&&kind==='chat'){try{AI.cut&&AI.cut();}catch(e){}try{AI.ctrl&&AI.ctrl.abort();}catch(e){}}
  if(kind==='chat'&&!(p&&p.again)){clearTimeout(AI.retryT);AI.retry=null;}
  if(kind==='chat')aiYieldNow();
  const ctrl=new AbortController();AI.ctrl=ctrl;AI.busy=true;AI.kind=kind;KS.thinking=true;let qT=0;
+ const oc={pre:(p&&p.said)||'',said:(p&&p.said)||'',out:[],held:[],round:p&&p.said?1:0,open:0,force:0,done:0,near:null,last:'',feed:null};
+ const ocText=()=>clean((oc.pre?oc.pre+' ':'')+oc.out.join(' ')),ocWhole=s=>/[.!?…]["”'’)]*$/.test(s)&&ocWords(s).length>3;
+ // he is cut short, by you or by a lost connection: what he did say is noted, so he knows it
+ const cut=()=>{if(oc.done)return;oc.done=1;const s=oc.out.length||oc.pre?ocText():'';if(s)logLine('knight',s+(ocWhole(s)?'':' —'));};if(kind!=='away'&&kind!=='dream'&&kind!=='converse')AI.cut=cut;
  if(kind==='chat'||kind==='greet')thinkingDots();
  try{
   let prompt,opts=Object.assign(brain(kind),{cache:false,signal:ctrl.signal});if(kind==='chat')aiNow(opts);else if(kind==='away'||owed)aiNow(opts,1);
   if(kind==='converse'){const o=p.o;prompt=buildPrompt('none',{})+`\nJob is talking face to face with ${o.spec.name||'someone'} (${[o.spec.relationship,o.spec.personality,ageWord(o),o.spec.gender].filter(Boolean).join(', ')}). Write their short, natural, real conversation: 2 to 6 lines, alternating, each under 22 words. Make it specific to their relationship, recent events, feelings and any story threads. Return ONLY a JSON array like [{"who":"Job","line":"..."},{"who":"${o.spec.name||'Them'}","line":"..."}].`;}
   else if(kind==='away'){prompt=p.prompt;}
   else if(kind==='dream'){prompt=p.prompt;}
-  else {prompt=buildPrompt(kind,p);opts.tools=kind==='thought'?TOOLS.filter(t=>/^(act|feel|write_diary|remember)$/.test(t.name)):TOOLS;}
+  else {prompt=buildPrompt(kind,p);opts.tools=(kind==='thought'?TOOLS.filter(t=>/^(act|feel|write_diary|remember)$/.test(t.name)):TOOLS).map(t=>Object.assign({},t,{execute:i=>{
+    try{clearTimeout(qT);if(oc.feed&&oc.last)oc.feed(oc.last,true);}catch(e){softErr('said once',e);}   // what he wrote before doing it is spoken first
+    const r=t.execute(i);if(!oc.out.length)return r;oc.round=1;const add=x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.assign({},x,{note:OC_TOLD}):x;return r&&typeof r.then==='function'?r.then(add):add(r);}}));
+   if(oc.pre)prompt+='\n\nHe has already begun his answer out loud: "'+oc.pre+'" and then broke off. Those words are out. Go on from exactly there and finish the thought; do not start over and do not say any of them again.\nJob, going on:';}
   const silent=kind==='event'&&!present();const live=(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event')&&!silent;let sp=null,idx=0;
-  const emit=seg=>{if(AI.ctrl!==ctrl)return;const r=voiceSplit(seg);if(r.thoughts.length){const th=r.thoughts.join(' ');setTimeout(()=>{if(!CAP.on)caption('',th,jobHeadAnchor,{thought:true});else CAP.q.push('💭 '+th);},400);}let t=segQ(r.spoken.replace(/^\s*(Job|Knight)\s*:\s*/i,'').replace(/\s+/g,' ').trim());if(!t||!/[a-z0-9]/i.test(t))return;
-   const first41=!sp;if(!sp)sp=speechStream();vcSpoken(t,first41);sp.push(t);};
-  const feed=(full,still)=>{let pend=full.slice(idx);const RX=/^[\s\S]*?[.!?…]+["”'*)\]]*\s+/;let m;while((m=pend.match(RX))){let seg=m[0];while(!balancedSeg(seg)){const m2=pend.slice(seg.length).match(RX);if(!m2){seg=null;break;}seg+=m2[0];}if(!seg)break;idx+=seg.length;pend=pend.slice(seg.length);emit(seg);}
+  // has he said it already? In this answer (after he did something in the middle of it, also in other words), or in this talk a moment ago
+  const asked=()=>!!(p&&p.text)&&(OC_AGAIN.test(p.text)||ocWords(p.text).length>2&&mem.log.filter(x=>x.r==='you'&&x.text&&NOW()-x.t<18e5).slice(-9,-1).some(x=>ocIn(p.text,x.text)>=.6));   // asked for it again: then he may
+  const near=()=>oc.near||(oc.near=asked()?[]:mem.log.filter(x=>x.r==='knight'&&x.text&&NOW()-x.t<(kind==='chat'?18e5:288e5)).slice(-14).map(x=>String(x.text)));
+  const twice=seg=>{const n=ocWords(seg).length,v=n?ocIn(seg,oc.said):0;return oc.round?v>=.5||n>3&&ocSame(seg,oc.said):n>3&&v>=.85;},before=seg=>ocWords(seg).length>3&&near().some(x=>ocIn(seg,x)>=.85);
+  const emit=(seg,part)=>{if(AI.ctrl!==ctrl||oc.done)return;if(oc.pre&&!oc.out.length)seg=ocGoOn(seg,oc.pre);const go=oc.open;oc.open=part?1:0;if(!go&&!part&&!oc.force){if(twice(seg))return;if(before(seg)){oc.held.push(seg);return;}}const r=voiceSplit(seg);if(r.thoughts.length){const th=r.thoughts.join(' ');setTimeout(()=>{if(!CAP.on)caption('',th,jobHeadAnchor,{thought:true});else CAP.q.push('💭 '+th);},400);}let t=segQ(r.spoken.replace(/^\s*(Job|Knight)\s*:\s*/i,'').replace(/\s+/g,' ').trim());if(!t||!/[a-z0-9]/i.test(t))return;
+   const first41=!sp;if(!sp)sp=speechStream();vcSpoken(t,first41);sp.push(t);oc.out.push(t);oc.said+=' '+t;};
+  const feed=oc.feed=(full,still)=>{{const k=Math.min(24,full.length,oc.last.length);if(idx&&full.slice(0,k)!==oc.last.slice(0,k))idx=0;oc.last=full;}let pend=full.slice(idx);   // (a text that starts afresh is read from its beginning)
+   const RX=/^[\s\S]*?[.!?…]+["”'*)\]]*\s+/;let m;while((m=pend.match(RX))){let seg=m[0];while(!balancedSeg(seg)){const m2=pend.slice(seg.length).match(RX);if(!m2){seg=null;break;}seg+=m2[0];}if(!seg)break;idx+=seg.length;pend=pend.slice(seg.length);emit(seg);}
    // the first words leave as soon as they can stand by themselves: at a comma, or at a full stop with nothing behind it yet (a one-sentence answer used to wait for the whole reply to end)
-   if(!sp&&pend&&(m=pend.match(/^\s*(?:\[[^\]]*\]\s*)?[^\[\]()*"“”.!?…]{24,}?[,;—]\s+(?=\S)/))){idx+=m[0].length;emit(m[0]);}
+   if(!sp&&pend&&(m=pend.match(/^\s*(?:\[[^\]]*\]\s*)?[^\[\]()*"“”.!?…]{24,}?[,;—]\s+(?=\S)/))&&!twice(m[0])&&!before(m[0])){idx+=m[0].length;emit(m[0],1);}
    else if(still&&/[.!?…]["”'*)\]]*\s*$/.test(pend)&&balancedSeg(pend)){idx+=pend.length;emit(pend);}};
   if(live){opts.onText=({text})=>{clearTimeout(qT);if(!text||/^\s*Thinking/.test(text))return;feed(text);if(AI.ctrl===ctrl)qT=setTimeout(()=>{if(AI.ctrl===ctrl)feed(text,true);},170);};}
   const res=await AI.fn(prompt,opts);clearTimeout(qT);
@@ -300,17 +330,24 @@ async function callAI(kind,p){
   if(kind==='converse'){const arr=parseJSON(txt);return Array.isArray(arr)?arr.filter(l=>l&&l.line).slice(0,6).map(l=>({who:String(l.who||''),line:clean(l.line)})):null;}
   if(kind==='away')return parseJSON(txt);
   if(kind==='dream')return txt.trim()||null;
-  const t=clean(txt);
+  let t=ocOnce(clean(txt));if(oc.done)return null;
   if(kind==='thought'){const m=t.match(/^(\p{Extended_Pictographic}[‍\p{Extended_Pictographic}️]*)\s*(.*)$/u);if(m)think(m[1],m[2]);else if(t)think('💭',t);}
-  else if(live&&sp){const rest=txt.slice(idx);if(rest.trim())emit(rest+' ');if(t)logLine('knight',t);}
-  else if(silent&&t){const th=splitThoughts(txt);const tt=(th.spoken+' '+th.thoughts.join(' ')).replace(/\s+/g,' ').trim()||t;caption('',tt,jobHeadAnchor,{thought:true});}
-  else if(t){showThoughts(txt);say(t);logLine('knight',t);}else if(kind==='chat'||kind==='greet'){BUB.until=T;}
+  else if(live&&(sp||idx)){feed(txt+' ');const rest=txt.slice(idx);if(rest.trim())emit(rest+' ');
+   if(!oc.out.length&&oc.held.length&&(kind==='chat'||kind==='greet')){oc.force=1;for(const s of oc.held.splice(0))emit(s);}   // nothing else to answer with: then he does say it again
+   t=oc.out.length?ocText():'';oc.done=1;if(t)logLine('knight',t);else if(kind==='chat'||kind==='greet')BUB.until=T;}
+  else if(silent&&t){const th=splitThoughts(txt);const tt=ocOnce((th.spoken+' '+th.thoughts.join(' ')).replace(/\s+/g,' ').trim())||t;caption('',tt,jobHeadAnchor,{thought:true});}
+  else if(t){showThoughts(txt);   // it came all at once: the same rules, then he says it
+   if(live){if(oc.pre)t=ocGoOn(t,oc.pre);const P=ocSplit(t),Q=P.filter(s=>!before(s));if(Q.length)t=Q.join('').trim();else if(kind!=='chat'&&kind!=='greet'){oc.done=1;return null;}}
+   oc.done=1;say(t);t=(oc.pre?oc.pre+' ':'')+t;logLine('knight',t);}else if(kind==='chat'||kind==='greet'){BUB.until=T;}
   AI.state='ok';updNote();return t||null;
- }catch(e){clearTimeout(qT);const code=e&&e.code;if(AI.ctrl!==ctrl)return null;
+ }catch(e){clearTimeout(qT);const code=e&&e.code;if(AI.ctrl!==ctrl||oc.done)return null;let begun='';
+  // the connection went while he was speaking: a whole sentence is an answer. Otherwise he goes on from where he was, once
+  if(oc.out.length){try{if(e&&typeof e.text==='string'&&e.text)oc.feed(e.text,true);}catch(e2){}begun=ocText();const ok=ocWhole(begun),deny=code==='not_granted'||code==='capability_disabled'||code==='capability_removed';
+   if(ok||kind!=='chat'||deny||code==='rate_limited'||code==='session_expired'||p.re)cut();if(ok&&!deny){if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;AI.state=code==='rate_limited'?'limited':'signin';updNote();}return begun;}}
   if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();}
   else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();if(p.again)BUB.until=T;else say(chatSorry(CHAT_WAIT));if(code==='rate_limited')chatRetry(p.text,(p.again||0)+1);}else BUB.until=T;}
-  else if(kind==='chat'){if(p&&p.text&&!p.re&&AI.fn){const n=mem.log.filter(x=>x.r==='you').length;setTimeout(()=>{if(!AI.busy&&mem.log.filter(x=>x.r==='you').length===n)callAI('chat',{text:p.text,re:1});},900);}else say(chatSorry(CHAT_LOST));}else BUB.until=T;return null;
- }finally{if(AI.ctrl===ctrl){AI.busy=false;AI.kind=null;AI.ctrl=null;KS.thinking=false;}}}
+  else if(kind==='chat'){if(p&&p.text&&!p.re&&AI.fn){const n=mem.log.filter(x=>x.r==='you').length;setTimeout(()=>{if(!AI.busy&&mem.log.filter(x=>x.r==='you').length===n)callAI('chat',{text:p.text,re:1,said:begun});},900);}else say(chatSorry(CHAT_LOST));}else BUB.until=T;return null;
+ }finally{if(AI.cut===cut)AI.cut=null;if(AI.ctrl===ctrl){AI.busy=false;AI.kind=null;AI.ctrl=null;KS.thinking=false;}}}
 function reactAI(desc,delay,force){if(!AI.fn||(AI.busy&&!force)||(!force&&T-AI.lastEvent<14)||T<AI.pauseUntil)return false;AI.lastEvent=T;setTimeout(()=>{if(!AI.busy||force)callAI('event',{desc});},(delay||0)*1000);return true;}
 function updNote(){const n=$('#note');if(AI.state==='limited'||AI.state==='signin'){n.textContent=AI.state==='signin'?"Job can't hear you: your Claude sign-in has expired. Sign in again, then reload.":"Job can't think right now: Claude is busy, or your usage limit is used up. He'll answer again once it frees up.";n.style.display='block';}else if(AI.state==='denied'){n.textContent="Job can't think without permission to use Claude. Reload and allow it.";n.style.display='block';}else if(AI.state==='none'&&aiChecked){n.textContent='Open this in the Claude app to give Job a mind. Everything else works.';n.style.display='block';}else n.style.display='none';}
 let aiChecked=false;
@@ -318,7 +355,7 @@ const CHAT_LOST=['Sorry, lost my train of thought. Say that again?','Wait, the w
 function chatSorry(L){const t=pick(L.filter(x=>x!==chatLast));chatLast=t;return t;}
 const CANNED_REPLY=['…Was that you? Up there?','I hear you. I always hear you.','Okay. Okay. I\'m listening.','You could just send a sign, you know.','Huh. The sky talks again.'];
 async function sendMsg0(text){text=text.trim();if(!text||S.dead)return;try{CONVX.stop=performance.now();}catch(e){}try{godLog('talk');eveAnswered(text);}catch(e){}
- if(DRM.on){addEvent('While he slept, the god whispered into his dream: "'+text.slice(0,160)+'"');think('💤','…a voice, in the dream: "'+text.slice(0,90)+'"');lifeInit().dreamWhisper=text.slice(0,160);toast('🌙 He heard you in his dream.');setTimeout(()=>{if(DRM.on)leaveDream();},6000);return;}try{TALK.chatT=RT;for(const b of NB){b.el.classList.remove('show');b.until=0;}}catch(e){}try{notePromise(text);}catch(e){}if(AI.busy&&AI.kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}AI.ctrl=null;AI.busy=false;try{jvStop();}catch(e){}CAP.q.length=0;try{vcReset();}catch(e){}}audioInit();
+ if(DRM.on){addEvent('While he slept, the god whispered into his dream: "'+text.slice(0,160)+'"');think('💤','…a voice, in the dream: "'+text.slice(0,90)+'"');lifeInit().dreamWhisper=text.slice(0,160);toast('🌙 He heard you in his dream.');setTimeout(()=>{if(DRM.on)leaveDream();},6000);return;}try{TALK.chatT=RT;for(const b of NB){b.el.classList.remove('show');b.until=0;}}catch(e){}try{notePromise(text);}catch(e){}try{if(AI.busy&&AI.cut)AI.cut();}catch(e){softErr('cut short',e);}if(AI.busy&&AI.kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}AI.ctrl=null;AI.busy=false;try{jvStop();}catch(e){}CAP.q.length=0;try{vcReset();}catch(e){}}audioInit();
  userAct();logLine('you',text);stat('talks');godSpeaks(text);
  const n=S.needs;n.social=Math.min(100,n.social+7);n.fun=Math.min(100,n.fun+2);addFriend((mem.stats.talks||0)<60?.5:.2);
  if(KS.mode==='normal'){if(KS.sleeping){KS.sleeping=false;clearQ();Q(A.base('stand'));setEmotion('sleepy',1,25);}attend(60);}

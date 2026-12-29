@@ -1576,15 +1576,18 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{STORY,THREADS,storyStart,storyBe
 /* ---- varied lines: Job never says the exact same canned line twice in a row ----
    When a line he already said recently comes up again, he says a variant instead. Variants are written in the
    background by the AI, in his own voice (it's shown his recent real lines), and kept on this phone. */
-const VARY={hist:[],pend:new Map(),busy:false,last:0};
+const VARY={hist:[],pend:new Map(),busy:false,last:0,put:0};
+// which of his fixed lines he used lately is kept from one opening to the next: he used to begin afresh, with the same ones
+try{const L=JSON.parse(localStorage.getItem('job.varyH')||'[]');if(Array.isArray(L))for(const h of L)if(Array.isArray(h)&&typeof h[0]==='string'&&Date.now()-h[2]<864e5)VARY.hist.push({k:h[0],x:String(h[1]),t:RT-(Date.now()-h[2])/1000});}catch(e){}
+function vhSave(){if(VARY.put)return;VARY.put=1;setTimeout(()=>{VARY.put=0;try{localStorage.setItem('job.varyH',JSON.stringify(VARY.hist.slice(-80).map(h=>[h.k,h.x,Math.round(Date.now()-(RT-h.t)*1000)])));}catch(e){}},4000);}
 let VBANK=null;function VB(){if(!VBANK){try{VBANK=JSON.parse(localStorage.getItem('job.vary')||'{}')||{};}catch(e){VBANK={};}}return VBANK;}
 function vbSave(){try{const b=VB();const ks=Object.keys(b);if(ks.length>90){ks.sort((x,y)=>(b[x].t||0)-(b[y].t||0)).slice(0,ks.length-90).forEach(k=>delete b[k]);}localStorage.setItem('job.vary',JSON.stringify(b));}catch(e){}}
 function vKey(t){return String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,90);}
 function varyLine(t,kind){const raw=String(t||'');const k=vKey(raw);if(k.length<6||k.length>160)return t;const now=RT;const b=VB();
- const seen=VARY.hist.filter(h=>h.k===k);const recent=seen.some(h=>now-h.t<1800)||VARY.hist.slice(-25).some(h=>h.k===k);
+ const seen=VARY.hist.filter(h=>h.k===k);const recent=seen.some(h=>now-h.t<14400)||VARY.hist.slice(-25).some(h=>h.k===k);
  let out=raw;if(recent){const e=b[k];if(e&&e.v&&e.v.length){const used=new Set(VARY.hist.slice(-40).map(h=>h.x));const fresh=e.v.filter(v=>!used.has(v));out=pick(fresh.length?fresh:e.v);e.t=Date.now();}else if(!VARY.pend.has(k))VARY.pend.set(k,{text:raw,kind});}
  else if(seen.length>=1&&!(b[k]&&b[k].v&&b[k].v.length)&&!VARY.pend.has(k))VARY.pend.set(k,{text:raw,kind});
- VARY.hist.push({k,t:now,x:out});if(VARY.hist.length>120)VARY.hist.shift();return out;}
+ VARY.hist.push({k,t:now,x:out});if(VARY.hist.length>120)VARY.hist.shift();vhSave();return out;}
 async function varyGen(){if(VARY.busy||!VARY.pend.size||!AI.fn||AI.busy||RT-VARY.last<300||!aiRoom(1))return;VARY.busy=true;VARY.last=RT;const batch=[...VARY.pend.entries()].slice(0,5);batch.forEach(([k])=>VARY.pend.delete(k));
  try{const voice=(mem.log||[]).filter(x=>x.r==='knight'&&x.text&&x.text.length>20).slice(-6).map(x=>'"'+String(x.text).slice(0,140)+'"').join('\n');
   const list=batch.map(([k,v],i)=>`${i+1}. (${v.kind==='think'?'a private thought':'said out loud'}) "${v.text}"`).join('\n');
@@ -2789,7 +2792,7 @@ function incSpeak(text,sm){text=String(text||'').trim();if(!text||!INC.on||!INC.
 const INC_JOB_CANNED=['Don\'t think we\'ve met. I\'m Job.','Long way from anywhere, this place. What brings you?','You hungry? There\'s usually something in the pot.','Huh. Fair enough.','You picked a strange place to stop, friend.'];
 async function incToJob(text){if(DRM.on){toast(heirName()+' is asleep and dreaming.');return;}INC.talk='job';INC.talkO=null;INC.talkUntil=T+45;userAct();audioInit();
  try{CONVX.stop=performance.now();}catch(e){}try{TALK.chatT=RT;for(const b of NB){if(b.o!==INC.o){b.el.classList.remove('show');b.until=0;}}}catch(e){}
- if(AI.busy&&AI.kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}AI.ctrl=null;AI.busy=false;try{jvStop();}catch(e){}CAP.q.length=0;try{vcReset();}catch(e){}}
+ try{if(AI.busy&&AI.cut)AI.cut();}catch(e){}if(AI.busy&&AI.kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}AI.ctrl=null;AI.busy=false;try{jvStop();}catch(e){}CAP.q.length=0;try{vcReset();}catch(e){}}
  incLog(text);if(jOpen)try{renderJ();}catch(e){}
  const n=S.needs;n.social=Math.min(100,n.social+6);n.fun=Math.min(100,n.fun+2);incFamJob(4);
  if(KS.mode==='normal'){if(KS.sleeping){KS.sleeping=false;clearQ();Q(A.base('stand'));setEmotion('sleepy',1,25);}try{facePoint(INC.o.g.position);}catch(e){}}

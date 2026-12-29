@@ -48,7 +48,7 @@ async function tlkSay(sl,text,alt,o){const id=++TLK.id,t0=performance.now(),gree
 {const _ca=callAI;callAI=async function(kind){if((kind==='muse'||kind==='event'||kind==='greet')&&tlkOn()&&!tlkJobFree()){TLK.held++;return null;}if(kind==='chat')TLK.chat=true;else if(kind==='muse'||kind==='event')TLK.chat=false;return _ca.apply(this,arguments);};}
 {const _st=startTalk;startTalk=function(o){TLK.t=RT;TLK.u=T;TLK.due=null;return _st.apply(this,arguments);};}
 {const _vh=villagerHear;villagerHear=async function(o){const my=TLK.dueT=RT+Math.random()*1e-6;TLK.due=o;TLK.t=RT;TLK.u=T;
-  try{if(AI.busy&&(AI.kind==='muse'||AI.kind==='event'||AI.kind==='thought')&&AI.ctrl)AI.ctrl.abort();}catch(e){}                       // what Job was about to say by himself can wait
+  try{if(AI.busy&&(AI.kind==='muse'||AI.kind==='event'||AI.kind==='thought')&&AI.ctrl){if(AI.cut)AI.cut();AI.ctrl.abort();}}catch(e){}                       // what Job was about to say by himself can wait
   try{if(JV.state!=='ready'&&!VOICE.tts&&window.speechSynthesis&&!speechSynthesis.speaking&&!VFIX.devDead){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch(e){}   // your press is what lets the phone's own voice speak, should it be needed
   try{return await _vh.apply(this,arguments);}
   finally{(async()=>{const t0=performance.now();await tlkWait(300);while(SPK.cur===o&&performance.now()-t0<25000)await tlkWait(200);if(TLK.dueT===my&&!TALKTO.busy)TLK.due=null;TLK.t=RT;})();}};}
