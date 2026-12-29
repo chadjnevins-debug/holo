@@ -225,7 +225,7 @@ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const hy=heightAt(x,z);
   tmp.lerp(beach,smooth(COAST.y+2.3,COAST.y+.7,hy)*.92).lerp(sand,smooth(COAST.y,COAST.y-3,hy)*.7);}
  const dp=Math.hypot(x-PONDC.x,z-PONDC.z);if(dp<PONDC.r+1.4)tmp.lerp(dp<PONDC.r-.3?mud:sand,smooth(PONDC.r+1.4,PONDC.r-.2,dp)*.85);const dl=Math.hypot(x-LAKEC.x,z-LAKEC.z);if(dl<LAKEC.r+2.2)tmp.lerp(dl<LAKEC.r-.4?mud:sand,smooth(LAKEC.r+2.2,LAKEC.r-.2,dl)*.9);col.push(tmp.r,tmp.g,tmp.b);}
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));groundGeo.computeVertexNormals();}
-const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const im=x.createImageData(128,128);for(let i=0;i<128*128;i++){const v=222+Math.random()*33;im.data[i*4]=v;im.data[i*4+1]=v;im.data[i*4+2]=v;im.data[i*4+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(140,140);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():1);return t;})()}));
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const im=x.createImageData(128,128);for(let i=0;i<128*128;i++){const v=222+Math.random()*33;im.data[i*4]=v;im.data[i*4+1]=v;im.data[i*4+2]=v;im.data[i*4+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(140,140);t.anisotropy=Math.min(MOBILE?4:8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():1);return t;})()}));
 ground.receiveShadow=true;scene.add(ground);
 
 ground.material.onBeforeCompile=sh=>{sh.uniforms.uEdge=EDGE.u;sh.vertexShader='uniform vec4 uEdge;varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -234,7 +234,10 @@ ground.material.onBeforeCompile=sh=>{sh.uniforms.uEdge=EDGE.u;sh.vertexShader='u
 #ifdef USE_FOG
  gl_FragColor.rgb=mix(gl_FragColor.rgb,${LT.on?'mix(fogColor,uLs.rgb,uLs.a*ltS*ltS*ltS*ltS)':'fogColor'},smoothstep(uEdge.x,uEdge.y,vEdge)*(1.-uEdge.z));
 #endif
- if(uEdge.z>.02&&vEdge>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;`);};ground.material.customProgramCacheKey=()=>'ground17';
+#ifdef EDGE_CUT
+ if(uEdge.z>.02&&vEdge>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;
+#endif
+`);};ground.material.customProgramCacheKey=()=>'ground18';   // (the cut at the rim of the land is only compiled in while you look from space: a pixel program that may throw pixels away keeps a phone's chip from skipping the ground hidden behind houses and people)
 
 /* ================= wind shader injection ================= */
 const WIND={uTime:{value:0},uWind:{value:1},uJob:{value:new THREE.Vector3(0,0,0)},uCam:{value:new THREE.Vector3(0,9,9)},uSnowG:{value:0}};   // uSnowG: how deep the meadow lies under snow (0..1): blades stand shorter and stiffer
@@ -291,10 +294,11 @@ for(let i=0;i<N;i++){const [x,z]=i<10000?diskPoint(0,8.5):diskPoint(8.5,Math.min
 dummy.position.set(x,gY(x,z),z);dummy.rotation.set(0,rnd()*TAU,0);const s=R(.6,1.55);dummy.scale.set(1,s,1);c.copy(cols[Math.floor(rnd()*cols.length)]);const sh=Math.sin(i*127.1+3.7)*43758.5453%1;c.multiplyScalar(Math.abs(sh)<.58?.08+Math.abs(sh)*.36:1);   // some blades stand in the shade of others
 if(pondVeg(x,z,.38))continue;   // nothing grows in the pond or through its rim (the dice are rolled all the same, so every other blade stands where it always did)
 dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
-im.count=k;im.receiveShadow=true;scene.add(im);vegAdd(im,'grass');}
+im.count=k;im.receiveShadow=true;scene.add(im);vegAdd(im,'grass');im.userData.lod=[gg,vegBlade(2),vegBlade(1)];im.userData.ld=[14,12];im.userData.vr=Math.min(WR+6,40);im.userData.vc=8.5;}
 
 /* flowers */
-function flowerGeo(petals,r){const segs=petals*(MOBILE?4:6);const pos=[0,.004,0],col=[1,.78,.32];
+function vegBlade(h){const g=new THREE.PlaneGeometry(.04,.46,1,h);g.translate(0,.23,0);const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),t=y/.46;p.setX(i,p.getX(i)*(1-t*.8));p.setZ(i,t*t*.07);}const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g;}
+function flowerGeo(petals,r,k){const segs=petals*(k||(MOBILE?4:6));const pos=[0,.004,0],col=[1,.78,.32];
 for(let i=0;i<=segs;i++){const a=i/segs*TAU;const rr=r*(.42+.58*Math.pow(Math.abs(Math.cos(a*petals/2)),.7));pos.push(Math.cos(a)*rr,rr*.18,Math.sin(a)*rr);col.push(1,1,1);}
 const idx=[];for(let i=1;i<=segs;i++)idx.push(0,i+1,i);
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
@@ -308,11 +312,11 @@ function placeFlowers(geo,mat,N,palette,area,hmin,hmax,scaleR){
   im.count=k;scene.add(im);vegAdd(im,'flower');return im;}
 const fMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});addWind(fMat,.035,true,'flower');
 const palReg=[LC('#ff8fc2'),LC('#f7a6c9'),LC('#f4efe8'),LC('#f4efe8'),LC('#7aa3ff'),LC('#b9a0ff'),LC('#e8322a'),LC('#ff6b9a')];
-const fg5=flowerGeo(5,.05),fg8=flowerGeo(8,.04);
-placeFlowers(fg5,fMat,2300,palReg,()=>diskPoint(0,10),.1,.5,[.7,1.35]);
-placeFlowers(fg8,fMat,1500,palReg,()=>diskPoint(10,19),.1,.45,[.8,1.5]);
+const fg5=flowerGeo(5,.05),fg8=flowerGeo(8,.04),fg5b=flowerGeo(5,.05,2),fg8b=flowerGeo(8,.04,2);const vegL=(im,a,b)=>{im.userData.lod=[a,b];im.userData.ld=[14];im.userData.vr=20;im.userData.vc=20;};
+vegL(placeFlowers(fg5,fMat,2300,palReg,()=>diskPoint(0,10),.1,.5,[.7,1.35]),fg5,fg5b);
+vegL(placeFlowers(fg8,fMat,1500,palReg,()=>diskPoint(10,19),.1,.45,[.8,1.5]),fg8,fg8b);
 const glowMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:LC('#3d8dff'),emissiveIntensity:0});addWind(glowMat,.035,true,'flower');
-placeFlowers(fg5,glowMat,1500,[LC('#7ab8ff'),LC('#a8d4ff'),LC('#ffffff'),LC('#5d7dff'),LC('#9bc0ff')],()=>diskPoint(0,13),.08,.42,[.55,1.1]);
+vegL(placeFlowers(fg5,glowMat,1500,[LC('#7ab8ff'),LC('#a8d4ff'),LC('#ffffff'),LC('#5d7dff'),LC('#9bc0ff')],()=>diskPoint(0,13),.08,.42,[.55,1.1]),fg5,fg5b);
 /* lavender */
 function mergeGeos(list){const pos=[],nor=[],col=[],idx=[];let off=0;for(const {g,c} of list){const p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(c.r,c.g,c.b);}if(g.index){for(let i=0;i<g.index.count;i++)idx.push(g.index.getX(i)+off);}else{for(let i=0;i<p.count;i++)idx.push(i+off);}off+=p.count;}
 const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));o.setAttribute('color',new THREE.Float32BufferAttribute(col,3));o.setIndex(idx);return o;}
@@ -322,13 +326,24 @@ const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});addWi
 const centers=[];for(let i=0;i<16;i++)centers.push(diskPoint(1.5,12));
 const im=new THREE.InstancedMesh(lg,mat,800);const c=new THREE.Color();let k=0;
 for(let i=0;i<800;i++){const ce=centers[i%16];const x=ce[0]+R(-1.2,1.2),z=ce[1]+R(-1.2,1.2);dummy.position.set(x,gY(x,z),z);dummy.rotation.set(R(-.2,.2),rnd()*TAU,R(-.2,.2));const s=R(.75,1.35);dummy.scale.set(s,s,s);const v=R(.75,1.05);c.setRGB(v,v,v);if(pondVeg(x,z,.38))continue;dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,c);k++;}
-im.count=k;scene.add(im);vegAdd(im,'flower');}
+im.count=k;scene.add(im);vegAdd(im,'flower');{const sp2=new THREE.CylinderGeometry(.011,.022,.17,3,1);sp2.translate(0,.42,0);const st2=new THREE.CylinderGeometry(.003,.004,.36,3,1,true);st2.translate(0,.18,0);vegL(im,lg,mergeGeos([{g:sp2,c:LC('#7d5bd6')},{g:st2,c:LC('#4d6b2e')}]));}}
 /* snow on the meadow: the grass turns to short pale straw and thins out, flowers and lavender go under. q is the snow cover, 0..1 in steps.
    This is the one place that says how many of each are drawn: thinGrass and the snow both come through here, so nothing is ever lost for spring. */
 const STRAW=['#b9a777','#a8996b','#cfc59c','#8f8a5c','#d8d6c2','#9c8f62'];VEG.q=0;
+function vegCount(o){const u=o.userData,q=VEG.q||0,f=u.farK==null?1:u.farK;o.count=u.veg!=='grass'?Math.round(u.n0*(1-q)*f):Math.round(u.n0*(u.thinK||1)*(1-.6*q)*f);}
+/* the meadow from far off, or not in the picture at all. Every blade and petal (about 190,000 triangles) used to be handed to the drawing chip in full detail every frame, wherever the
+   camera stood: from the far end of the village, where a blade is thinner than a dot on the screen, and even with the meadow behind the camera. Now: nothing when it is out of view;
+   plainer blades and petals from a little way off (the shapes are too small to tell apart there); thinning out to nothing in the far distance, a few at a time so nothing pops. */
+const VEGF={s:new THREE.Sphere(),m:new THREE.Matrix4(),f:new THREE.Frustum(),y0:null};
+function vegFar(){if(!VEG.length)return;const cp=camera.position;if(VEGF.y0==null)VEGF.y0=gY(0,0);camera.updateMatrixWorld();VEGF.m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);VEGF.f.setFromProjectionMatrix(VEGF.m);
+ const dh=Math.hypot(cp.x,cp.z),dy=Math.abs(cp.y-VEGF.y0);
+ for(const o of VEG){const u=o.userData,R=u.vr||40,d=Math.hypot(Math.max(0,dh-R),dy),grass=u.veg==='grass',f0=grass?110:80,f1=grass?190:150;
+  const k=d<=f0?1:d>=f1?0:Math.ceil((1-(d-f0)/(f1-f0))*16)/16;VEGF.s.center.set(0,VEGF.y0,0);VEGF.s.radius=R+9;
+  const vis=k>0&&VEGF.f.intersectsSphere(VEGF.s);if(o.visible!==vis)o.visible=vis;if(u.farK!==k){u.farK=k;vegCount(o);}
+  if(u.lod&&vis){const L=u.lod,dd=Math.hypot(Math.max(0,dh-(u.vc||R)),dy);let i=0;while(i<L.length-1&&(i?d:dd)>u.ld[i]*((u.li||0)>i?.92:1.08))i++;if(u.li!==i){u.li=i;o.geometry=L[i];}}}}   // (the first step counts from the thick middle of the meadow, the plainest shape only from well outside its last blades: nothing right in front of the camera is ever the plain one)
 function vegSnow(q){VEG.q=q;for(const o of VEG){const u=o.userData;
-  if(u.veg!=='grass'){o.count=Math.round(u.n0*(1-q));continue;}
-  o.count=Math.round(u.n0*(u.thinK||1)*(1-.6*q));const ic=o.instanceColor;if(!ic||(!o._g0&&!q))continue;
+  if(u.veg!=='grass'){vegCount(o);continue;}
+  vegCount(o);const ic=o.instanceColor;if(!ic||(!o._g0&&!q))continue;
   if(!o._g0){o._g0=ic.array.slice();const g1=o._g1=new Float32Array(ic.array.length),st=STRAW.map(LC);for(let i=0;i<g1.length;i+=3){const c=st[Math.floor(h2(i,7.3)*st.length)%st.length];g1[i]=c.r;g1[i+1]=c.g;g1[i+2]=c.b;}}
   if(o._gq!==q){o._gq=q;const a=ic.array,g0=o._g0,g1=o._g1;for(let i=0;i<a.length;i++)a[i]=g0[i]+(g1[i]-g0[i])*q;ic.needsUpdate=true;}}}
 

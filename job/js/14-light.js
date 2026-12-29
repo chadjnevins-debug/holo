@@ -69,3 +69,32 @@ function ltBlobs(){if(++LT.n%3)return;let m=LT.blob;if(!m){const g=new THREE.Cir
   const s=o.person?.42:clamp(o.size?Math.max(o.size.x,o.size.z)*.5:.4,.15,1.2);const y=heightAt(p.x,p.z);if(p.y-y>1.2)continue;LT.m.makeScale(s,1,s);LT.m.setPosition(p.x,Math.max(y,p.y)+.03,p.z);m.setMatrixAt(n++,LT.m);}
  m.count=n;m.instanceMatrix.needsUpdate=true;m.material.uniforms.k.value=(.42*W.day+.34*W.dusk+.3*W.night)*(1-SNW.k*.5);}
 setTimeout(()=>{try{Object.assign(window.__JOB,{LT});}catch(e){}},0);
+/* ---- the sky's fill light by a short sum ----
+   Every lit pixel used to look up the blurred picture of the sky twice: eight to sixteen reads from a texture, each one unpacked. All that came back was a colour that runs smoothly from
+   "sky above" to "ground below", with a warm glow toward the sun. Measured, that was about a quarter of all the work of drawing a frame, and so a good share of a warm phone.
+   The same colour now comes from a few multiplications per pixel, fitted against the real blurred picture (the numbers below are that fit: a how much of the sky's top a surface facing
+   that way receives, b how much of the horizon, the rest is the ground; s the glow around the sun). Only what really mirrors (water, ice, glass, metal) still reads the picture.
+   Two spare lights (lightning, the campfire) were also worked out in full for every pixel while they were dark: now only where they shine.
+   window.__noSkyQ=1 before the start brings the old way back. */
+const SKQ={on:!window.__noSkyQ,u:new Float32Array(15),amp:[0.0,0.0017,0.0125,0.0389,0.0846,0.1504,0.2343,0.3325,0.4401,0.5509,0.659,0.7587,0.8457,0.9165,0.97,0.9972,1.0095,1.0113,1.0078,1.0039,1.0138],axy:[1.0,-0.0343,-0.017,0.0026,0.0236,0.0462,0.0708,0.0978,0.1278,0.1615,0.1996,0.2496,0.3059,0.3694,0.4412,0.5217,0.6113,0.7023,0.7995,0.8997,1.0]};
+function skqSet(){if(window.__noenvupd||window.__inSpace)return;const u=SKQ.u,t=SU.uTop.value,h=SU.uHorizon.value,g=envGroundMat.color,sc=SU.uSunColor.value,sd=SU.uSunDir.value;
+ const len=Math.hypot(sd.x,sd.y,sd.z)||1,sy=clamp(sd.y/len,-1,1),hn=Math.hypot(sd.x,sd.z)/len;if(!(t.r+h.r+g.r+sc.r+sy>=-9))return;   // (never a broken number into the light)
+ u[0]=t.r;u[1]=t.g;u[2]=t.b;u[3]=h.r;u[4]=h.g;u[5]=h.b;u[6]=g.r;u[7]=g.g;u[8]=g.b;
+ // a low sun's glow is cut by the horizon: weaker, and its middle stands higher than the sun itself
+ const q=(sy+1)*10,i=Math.min(19,Math.floor(q)),f=q-i,a=SKQ.amp[i]+(SKQ.amp[i+1]-SKQ.amp[i])*f,ay=clamp(SKQ.axy[i]+(SKQ.axy[i+1]-SKQ.axy[i])*f,-1,1),w=Math.sqrt(Math.max(0,1-ay*ay));
+ u[9]=sc.r*a;u[10]=sc.g*a;u[11]=sc.b*a;if(hn>1e-4){u[12]=sd.x/len/hn*w;u[13]=ay;u[14]=sd.z/len/hn*w;}else{u[12]=0;u[13]=1;u[14]=0;}}
+if(SKQ.on){(()=>{const C=THREE.ShaderChunk,L=THREE.ShaderLib,k='envmap_physical_pars_fragment',a1='vec4 envMapColor = textureCubeUV( envMap, worldNormal, 1.0 );',a2='vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );',h0='#if defined( USE_ENVMAP )';
+ if(!C[k]||!C[k].includes(a1)||!C[k].includes(a2)||!C[k].startsWith(h0)){softErr('light',new Error('piece '+k));SKQ.on=false;return;}
+ for(const n of ['physical','standard'])if(L[n])L[n].uniforms.uSq={value:SKQ.u};
+ C[k]=C[k].replace(h0,h0+`
+	uniform vec3 uSq[5];
+	vec3 skqFill( vec3 d ) { float y = d.y, u = dot( d, uSq[4] );
+		float a = ((((((0.00350*y-0.00585)*y-0.05615)*y-0.07851)*y+0.21190)*y+0.54138)*y+0.30389);
+		float b = ((((((0.00184*y+0.01093)*y+0.09449)*y-0.07753)*y-0.34207)*y+0.08818)*y+0.29617);
+		float s = max( 0., ((((((-0.00524*u-0.00130)*u+0.04035)*u+0.10103)*u+0.13843)*u+0.10415)*u+0.03070) );
+		return uSq[0] * a + uSq[1] * b + uSq[2] * ( 1. - a - b ) + uSq[3] * s; }`).replace(a1,'vec4 envMapColor = vec4( skqFill( worldNormal ), 1.0 );').replace(a2,`vec4 envMapColor;
+			if ( roughness > 0.5 && metalness < 0.3 ) envMapColor = vec4( skqFill( reflectVec ), 1.0 ); else envMapColor = textureCubeUV( envMap, reflectVec, roughness );`);
+ const p='lights_fragment_begin',r0='RE_Direct( directLight, geometry, material, reflectedLight );',ip=C[p].indexOf(r0);
+ if(ip>C[p].indexOf('NUM_POINT_LIGHTS')&&ip<C[p].indexOf('NUM_SPOT_LIGHTS'))C[p]=C[p].replace(r0,'if ( directLight.visible ) { '+r0+' }');else softErr('light',new Error('piece '+p));
+ try{skqSet();}catch(e){}
+ const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{skqSet();}catch(e){if(!SKQ.bad){SKQ.bad=1;softErr('light',e);}}return r;};})();}

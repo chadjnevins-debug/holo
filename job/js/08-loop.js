@@ -3,10 +3,25 @@ const DPR_MAX=Math.min(window.devicePixelRatio||1,GFX==='smooth'?1.5:GFX==='shar
 function fitDpr(w,h){return Math.max(DPR_MIN,Math.min(dprCap,Math.sqrt(PIX_BUDGET/(w*h))));}
 dprCur=Math.max(DPR_MIN,Math.min(DPR_MAX,GFX==='sharp'?3:MOBILE?1.75:2,Math.sqrt(PIX_BUDGET/Math.max(1,innerWidth*innerHeight))));
 function resize(){if(PIP.active){renderer.setPixelRatio(1);renderer.setSize(PIP.w,PIP.h,false);camera.aspect=PIP.w/PIP.h;camera.fov=44;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(1);composer.setSize(PIP.w,PIP.h);}return;}const w=innerWidth,h=innerHeight;dprCur=Math.min(dprCur,fitDpr(w,h));if(!(dprCur>0))dprCur=fitDpr(w,h);if(QG.lad){const keep=QG.lad[QG.lvl];QG.lad=qgLadder();QG.lvl=qgNear(Math.min(keep,dprCur));dprCur=QG.lad[QG.lvl];QG.hold=Math.max(QG.hold,1500);qgReset();}renderer.setPixelRatio(dprCur);renderer.setSize(w,h,false);const a=w/h;camera.aspect=a;CAMFOV=clamp(45+(.75-a)*38,40,56);camera.fov=CAMFOV;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(dprCur);composer.setSize(w,h);}document.documentElement.classList.toggle('big',Math.min(w,h)>=600);document.documentElement.classList.toggle('wide',a>1.05);}
-function fpsTick(dtms){if(!FPSM.on)return;if(!FPSM.el){FPSM.el=document.createElement('div');FPSM.el.id='fpsM';document.body.appendChild(FPSM.el);}FPSM.n++;FPSM.t+=dtms;if(FPSM.t>500){const f=FPSM.n*1000/FPSM.t;FPSM.el.textContent=Math.round(f)+' fps · '+dprCur.toFixed(2)+'x';FPSM.el.style.color=f<28?'#ff6b6b':f<45?'#ffd166':'#7dff9a';FPSM.n=0;FPSM.t=0;}}
+function fpsTick(dtms){if(!FPSM.on)return;if(!FPSM.el){FPSM.el=document.createElement('div');FPSM.el.id='fpsM';document.body.appendChild(FPSM.el);}FPSM.n++;FPSM.t+=dtms;if(FPSM.t>500){const f=FPSM.n*1000/FPSM.t;FPSM.el.textContent=Math.round(f)+' fps · '+dprCur.toFixed(2)+'x'+(HEAT.on?' · '+heatText():'');FPSM.el.style.color=f<28?'#ff6b6b':f<45?'#ffd166':'#7dff9a';FPSM.n=0;FPSM.t=0;}}
+/* how hard the phone works. The governor below only ever asked "are the frames on time?", and as long as they were it climbed to the sharpest picture: a phone that just manages
+   is a phone that runs flat out, and gets hot. Now the work itself is measured: every few seconds the game waits once for the drawing chip to finish the frame it was just handed
+   and notes how long that took. With "Keep cool" on, the chip should stand idle for about half of every frame: above that the picture goes one step softer (never below a floor
+   that still looks right), and it only goes sharper again when there is plainly room. The numbers are in the frame meter and in the bug report. */
+const HEAT={on:MOBILE&&!window.__noHeat,g:[],med:-1,js:0,t:0,hot:0,px:new Uint8Array(4),lvlAt:-2,n:0,w:0};
+function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document.hidden||PIP.active||!QG.lad)return;HEAT.t=ts+(HEAT.g.length<3?1500:4000);
+ try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,HEAT.px);}catch(e){HEAT.on=false;return;}
+ const w=performance.now()-ts;HEAT.w=w;if(!(w>=0)||w>400)return;                    // (a wait that long is something else: a tab coming back, a first-time compile)
+ if(HEAT.lvlAt!==QG.lvl){HEAT.lvlAt=QG.lvl;HEAT.g.length=0;HEAT.hot=0;}
+ const a=HEAT.g;a.push(w);if(a.length>5)a.shift();const s=a.slice().sort((x,y)=>x-y);HEAT.med=s[s.length>>1];HEAT.n++;
+ if(!COOL.on||!coolPaced()||a.length<3||QG.probe)return;const per=1000/(COOL.rate||30);
+ if(HEAT.med>per*.52&&QG.lvl<qgNear(1.2)){if(++HEAT.hot>=2){HEAT.hot=0;qgLevel(QG.lvl+1);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}else HEAT.hot=0;}
+// may the picture go one step sharper? With "Keep cool" on, only if the chip would still idle for more than half of each frame afterwards
+function heatRoom(){if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,k=L[QG.lvl-1]/L[QG.lvl];return HEAT.med*k*k<1000/(COOL.rate||30)*.42;}
+function heatText(){return 'work '+(HEAT.js>0?HEAT.js.toFixed(1):'?')+'+'+(HEAT.med>=0?HEAT.med.toFixed(1):'?')+' of '+(1000/(coolPaced()?COOL.rate||30:60)).toFixed(0)+' ms';}
 /* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
 const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0};
-function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GFX==='auto'?2:DPR_MAX),L=[+top.toFixed(2)];for(let d=top*.85;d>DPR_MIN*1.1;d*=.85)L.push(+d.toFixed(2));if(L[L.length-1]>DPR_MIN+.04)L.push(DPR_MIN);if(GFX==='auto')L.push(+Math.max(.9,L[L.length-1]*.85).toFixed(2));return L;}
+function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GFX==='auto'?(COOL.on?1.7:2):DPR_MAX),L=[+top.toFixed(2)];for(let d=top*.85;d>DPR_MIN*1.1;d*=.85)L.push(+d.toFixed(2));if(L[L.length-1]>DPR_MIN+.04)L.push(DPR_MIN);if(GFX==='auto')L.push(+Math.max(.9,L[L.length-1]*.85).toFixed(2));return L;}
 function qgNear(v){let b=0;for(let i=1;i<QG.lad.length;i++)if(Math.abs(QG.lad[i]-v)<Math.abs(QG.lad[b]-v))b=i;return b;}
 function qgReset(){QG.winT=0;QG.iv=[];}
 function qgInit(){QG.lad=qgLadder();QG.map0=sun.shadow.mapSize.x;let l=qgNear(dprCur);const t=performance.now();QG.upAt=t+30000;QG.rAt=t+12000;
@@ -39,7 +54,7 @@ function adaptRes(dtms){fpsTick(dtms);if(PIP.active)return;if(!QG.lad)qgInit();
  if(QG.clean<20000)return;
  if(COOL.rate===20&&ts>=QG.rAt){QG.probe={kind:'rate',from:20,to:30,t:0};qgRate(30);return;}
  if(auto&&COOL.rate===30&&QG.lvl<=qgNear(1.75)&&ts>=QG.rAt&&per<20){QG.probe={kind:'rate',from:30,to:60,t:0};qgRate(60);return;}
- if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0};qgLevel(QG.lvl-1);}}
+ if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&heatRoom()&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0};qgLevel(QG.lvl-1);}}
 function thinGrass(k){for(const o of VEG)if(o.userData.veg==='grass'){o.userData.thin=k<1?1:0;o.userData.thinK=k;}vegSnow(VEG.q);}   // only notes the wish (1 brings every blade back): vegSnow sets the count, so snow and thinning never fight over it
 let rzT=0;const rz=()=>{clearTimeout(rzT);rzT=setTimeout(()=>{dprCur=Math.min(fitDpr(innerWidth,innerHeight),Math.max(dprCur,DPR_MIN));resize();},60);};
 addEventListener('resize',rz);addEventListener('orientationchange',rz);if(window.visualViewport)visualViewport.addEventListener('resize',rz);try{new ResizeObserver(rz).observe(document.documentElement);}catch(e){}
@@ -48,7 +63,7 @@ resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
 /* how close to the lens things may come: with a hair's breadth for a camera that stands twenty metres back, two surfaces a finger apart could not be told apart across the village, and flickered */
 function camNear(){let n=.05;if(!INC.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>12?.3:d>7?.2:d>4?.1:.05;}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
-function render(){if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else renderer.render(scene,camera);}
+function render(){if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();vegFar();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0)+(MOBILE&&LT.on&&LT.ext>21?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else{renderer.render(scene,camera);heatProbe();}}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
 function skillWord(v){return v<20?'novice':v<40?'learning':v<60?'capable':v<80?'skilled':'master';}

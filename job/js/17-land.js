@@ -182,7 +182,7 @@ function deepTick(dt){const f=LND.v,see=f.x*SET.x+f.z*SET.z>.8&&f.y>-.5&&W.fog<.
 const LND_L={sd:new THREE.Color(.95,.88,.74),sk:new THREE.Color(1,.56,.32),sn:new THREE.Color(.17,.25,.46),ad:new THREE.Color(.44,.52,.62),ak:new THREE.Color(.42,.34,.47),an:new THREE.Color(.1,.15,.29)};
 function mix3(o,a,b,c){const d=W.day,k=W.dusk,n=W.night;return o.setRGB(a.r*d+b.r*k+c.r*n,a.g*d+b.g*k+c.g*n,a.b*d+b.b*k+c.b*n);}
 function landTick(dt){const U=LND.u,cp=camera.position,gray=Math.max(W.rain*.8,W.fog,W.snow*.75),alt=SPACE.alt||0,sp=smooth(22,150,alt);
- EDGE.u.value.z=sp;EDGE.u.value.w=Math.max(WR*3,100);SU.uSpace.value=clamp(SPACE.k||0,0,1);U.uGray.value=gray;U.uDay.value=W.day;U.uLin.value=(composer&&PERF.tier>0)?1:0;
+ EDGE.u.value.z=sp;EDGE.u.value.w=Math.max(WR*3,100);{const m=ground.material,d=m.defines||(m.defines={}),has=d.EDGE_CUT!==undefined,on=sp>.02||(has&&sp>.004);if(has!==on){if(on)d.EDGE_CUT=1;else delete d.EDGE_CUT;m.needsUpdate=true;}}SU.uSpace.value=clamp(SPACE.k||0,0,1);U.uGray.value=gray;U.uDay.value=W.day;U.uLin.value=(composer&&PERF.tier>0)?1:0;
  LND.sun.copy(sun.position).sub(sun.target.position).normalize();mix3(U.uSunC.value,LND_L.sd,LND_L.sk,LND_L.sn).multiplyScalar(1-gray*.8);mix3(U.uAmb.value,LND_L.ad,LND_L.ak,LND_L.an).multiplyScalar(1+gray*.25*W.day);
  const L=.85,F=FAR.g;F.visible=sp<.34;if(F.visible){F.matrix.makeTranslation(cp.x*L,cp.y*L,cp.z*L);F.matrixWorldNeedsUpdate=true;}
  const nl=LND.lights,on=smooth(.25,.8,W.night+W.dusk*.35)*(1-gray*.8);nl.visible=on>.02&&F.visible;if(nl.visible){nl.matrix.copy(F.matrix);nl.matrixWorldNeedsUpdate=true;nl.material.uniforms.uOn.value=on;nl.material.uniforms.uPx.value=Math.max(2,renderer.domElement.height/330);}

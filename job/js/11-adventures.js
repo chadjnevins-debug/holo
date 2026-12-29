@@ -444,7 +444,7 @@ try{const f=propose;propose=function(){SCORE.romUntil=RT+180;try{scoreSting('lov
 
 
 function bugReport(){const st=(()=>{try{return townStats();}catch(e){return {};}})();const C=(()=>{try{return campState();}catch(e){return {};}})();
- const lines=['THE BOOK OF JOB — bug report',new Date().toString(),navigator.userAgent,'screen '+innerWidth+'x'+innerHeight+' dpr '+(devicePixelRatio||1)+' gfx '+(localStorage.getItem('job.gfx')||'auto')+' fps '+(window.__fpsE?Math.round(window.__fpsE):'?'),
+ const lines=['THE BOOK OF JOB — bug report',new Date().toString(),navigator.userAgent,'screen '+innerWidth+'x'+innerHeight+' dpr '+(devicePixelRatio||1)+' gfx '+(localStorage.getItem('job.gfx')||'auto')+' fps '+(window.__fpsE?Math.round(window.__fpsE):'?')+(()=>{try{return ' · drawn at '+dprCur.toFixed(2)+'x · '+heatText()+' · keep cool '+(COOL.on?'on':'off');}catch(e){return '';}})(),
   'AI '+(AI.fn?'on':'off')+' · voice '+(VOICE.tts?'claude':VOICE.mode||'web')+' · cloud '+(sharedRef?'yes':'no')+' · visits '+(mem.visits||0)+' · played '+Math.round((mem.playSec||0)/60)+' min',
   'Job: mode '+KS.mode+' base '+KS.base+' sleeping '+!!KS.sleeping+' pos '+KS.pos.x.toFixed(1)+','+KS.pos.z.toFixed(1)+' health '+Math.round(S.health)+' dead '+!!S.dead+' cur '+(KS.cur&&KS.cur.name||'-')+' queue '+KS.queue.length,
   'app hand-over: '+(()=>{try{return JSON.stringify(window.__HAND||null);}catch(e){return '?';}})(),

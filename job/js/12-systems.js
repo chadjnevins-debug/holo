@@ -6889,7 +6889,8 @@ function frame(ts){requestAnimationFrame(frame);if(!(ts>0))ts=performance.now();
  if(!coolPaced()){COOL.step=0;COOL.k=1;COOL.n++;tick(ts);return;}
  const step=Math.max(1,Math.round(1000/COOL.rate/COOL.per))*COOL.per;if(ts<COOL.next-COOL.per*.5)return;{const e=ts-COOL.next;COOL.next=(e>step)?ts+step:COOL.next+step+(Math.abs(e)<COOL.per*.5?e*.15:0);}
  COOL.step=step;COOL.k=step/16.667;COOL.lastF=ts;COOL.n++;tick(ts);}
-function tick(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,now-last);if(!document.hidden&&last)adaptRes(el*1000);{const p=COOL.per/1000;if(COOL.step&&el>p*.5&&el<p*6.5)el=Math.round(el/p)*p;}const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),el);last=now;RT+=dt0;
+function tick(ts){const t0=performance.now();try{tick0(ts);}finally{const d=performance.now()-t0-(HEAT.w||0);HEAT.w=0;if(d>=0&&d<250)HEAT.js+=(d-HEAT.js)*(HEAT.js?.04:1);}}
+function tick0(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,now-last);if(!document.hidden&&last)adaptRes(el*1000);{const p=COOL.per/1000;if(COOL.step&&el>p*.5&&el<p*6.5)el=Math.round(el/p)*p;}const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),el);last=now;RT+=dt0;
  const sp=WATCH.speed||1,ag=Math.min(sp,4),steps=Math.max(ag>1?Math.round(ag):1,Math.ceil(dt0*ag/(.0501*(window.__dtScale||1))-1e-6)),dt=dt0*ag/steps;if(sp>1)SKEW+=dt0*(sp-1)*1000;
  for(let i=0;i<steps;i++){T+=dt;
  safeStep('world',updWorld,dt);safeStep('job',updJob,dt);safeStep('objects',updObjects,dt);safeStep('butterflies',updButterflies,dt);try{if(running&&!startOpen&&Math.random()<dt/20)situationCheck(false);}catch(e){stepErr('situation',e);}safeStep('apples',updApples,dt);safeStep('particles',updParticles,dt);
