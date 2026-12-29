@@ -121,6 +121,7 @@ function nurGrow(){if(!running||S.dead)return;try{if(!WORLDOK.ready||WORLDOK.loa
   const k=grwK(s),k0=o.__gk;if(!k0||Math.abs(k-k0)<.004||k<k0&&k0-k<.02)continue;nurScale(o,k/k0);o.__gk=k;}}
 function nurScale(o,r){const m=o.model;if(!m||!(r>.2&&r<5))return;m.scale.multiplyScalar(r);if(o._crw)m.position.y*=r;if(o.size)o.size.y*=r;if(o.hit){o.hit.scale.y*=r;o.hit.position.y*=r;}}
 function nurFit(o){const l=o.life;if(o.held||o.air||o.carried||o.__ev||o.__pair||o.__bb||o.__bx||o.__story||o.talking||o.downT>0||o.dying>0||o.__sea||o.__wet||o.__tod||o.seated||TALKTO.o===o||INC.o===o||(l&&/^(carried|birth|birthwait|crime|crimeflee|arrest|jail|help)$/.test(l.act||'')))return false;
+ if(l&&l.stage==='do'&&(l.act==='sleep'||l.act==='nap')&&o.lifeAnim==='lie')return false;      // not in their sleep: they would be stood up in bed and left standing there, asleep, till morning
  if(o.__grT==null)o.__grT=RT;return !homeSeen(o.g.position.x,o.g.position.z)||RT-o.__grT>240;}       // best when nobody is looking; but not put off for ever
 function nurUp(o){const s=o.spec,was=s.age_stage||'baby',h0=o.__gk||1;if(!lvGrowUp(s))return false;const st=s.age_stage,nm=s.name||'Somebody';o.__grT=null;o.__crib=null;o.__tod=null;o.__nb=0;o.__cry=0;o.__doze=0;o.lifeAnim=null;o.lifeOnce=false;o.target=null;
  if(was==='baby'){o.move=s.movement||'walk';cribDrop(o.id);const p=o.g.position;p.y=gY(p.x,p.z);o._hx=null;}

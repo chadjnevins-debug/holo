@@ -83,7 +83,7 @@ function overlays(dt){if(window.__noOv)return;
    rotWorld(B.Head,feet,.5*lieW*(KS.sleepSide||1));}
   else{const hd=feet.clone().multiplyScalar(-1);aimBone(B.upperarm_l,CH.axis.upperarm_l,sl.clone().addScaledVector(hd,.55).addScaledVector(up,.15),lieW);aimBone(B.lowerarm_l,CH.axis.lowerarm_l,sl.clone().multiplyScalar(-.85).addScaledVector(hd,.6).addScaledVector(up,-.1),lieW);
    aimBone(B.upperarm_r,CH.axis.upperarm_r,sr.clone().addScaledVector(hd,.55).addScaledVector(up,.15),lieW);aimBone(B.lowerarm_r,CH.axis.lowerarm_r,sr.clone().multiplyScalar(-.85).addScaledVector(hd,.6).addScaledVector(up,-.1),lieW);}}
- else if(KS.sleeping)rotWorld(B.Head,fwd,.35);
+ else if(KS.sleeping&&!SLP.J.on)rotWorld(B.Head,fwd,.35);
  // looking
  if(attW>.01){const tp=KS.lookAt?KS.lookAt.clone():camera.position.clone();lookAtPoint(tp,attW*(KS.base==='lie'?.4:1));}
  if(skyW>.01&&KS.base!=='lie')rotWorld(B.Head,right,-.55*skyW);

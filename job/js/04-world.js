@@ -271,10 +271,10 @@ function updObjects(dt0){
  _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);THRONG.f++;if(RT>=THRONG.t||RT<THRONG.t-1)throngRank();nearFill();const TE=coolPaced()&&COOL.rate<=30?THRONG.ev30:THRONG.ev;
  for(const o of crwSteps(dt0)){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
   if(o.mixer){o._mt=(o._mt||0)+dt;_osph.center.copy(o.g.position);if(o.model&&o.model.position.y>1)_osph.center.y+=o.model.position.y;const dc=camera.position.distanceTo(_osph.center);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
-   let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;   // nothing of them drawn: the animation only ticks over
+   let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;else if(ev<4&&o._zz&&o.lifeAnim==='lie'&&!throngBusy(o))ev=4;   // nothing of them drawn: the animation only ticks over
    {const sl=THRONG.slow&&ev>=4&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
    // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
-   if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=ev===1||!o._far||_ofr.intersectsSphere(_osph);_osph.radius=1.4;o._on=on;
+   if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=(ev===1||!o._far||_ofr.intersectsSphere(_osph))&&!(o.__rise&&hrAbove(o));_osph.radius=1.4;o._on=on;
     const mv=on&&!(o.pp&&o._fl&&!o._bk&&o._cm===o.model);if(o.model.visible!==mv)o.model.visible=mv;if(o.pp&&o.pp.H&&o.pp.H.visible!==on)o.pp.H.visible=on;}
    if((THRONG.f+(o._ph||0))%ev===0){o.mixer.update(Math.min(o._mt,.25));o._mt=0;o._pf=1;o._bw=0;}else o._pf=0;}
   if(o.flash>0){o.flash-=dt;o.g.position.x+=Math.sin(T*90)*.004;}
@@ -341,7 +341,7 @@ function solidObstacles(){if(RT<COL.t)return COL.list;COL.t=RT+.4;const L=[{x:OA
  for(const q of CAMP.seats){const ax=Math.cos(q.yaw),az=-Math.sin(q.yaw);for(const k of [-.42,0,.42])L.push({x:q.p.x+ax*k,z:q.p.z+az*k,r:.2,s:1});}
  if(CAMPV.n>0)for(const k of [-.25,.25])L.push({x:CAMP.block.x+.35+k,z:CAMP.block.z-.88,r:.36,s:1});
  if(BENCH.pos)L.push({x:BENCH.pos.x,z:BENCH.pos.z,r:.6});
- for(const h of HOMES.values())L.push({x:h.pos.x,z:h.pos.z,r:h.lvl>=3?1.15:1,s:1});
+ for(const h of HOMES.values())L.push({x:h.pos.x,z:h.pos.z,r:(h.lvl>=3?1.15:1)*(h.f||1),s:1});
  for(const o of OBJ.list){if(!o.alive||o.dying>0||o.person||KS.riding===o||(o.move&&o.move!=='none')||o.spec.edible||o.spec.holdable||o.spec.category==='food')continue;
   if(o._colR==null||RT>(o._colT||0)){o._colT=RT+8;const b=new THREE.Box3().setFromObject(o.g),sz=b.getSize(new THREE.Vector3());o._colH=sz.y;o._colR=Math.min(3,Math.max(sz.x,sz.z)*.42);}
   if(o._colH<.45||o._colR<.18)continue;L.push({x:o.g.position.x,z:o.g.position.z,r:o._colR,o,f:o.__sol?1:0});}   // f: its real shape is known (29-solid.js), nobody is kept out by the round spot any more

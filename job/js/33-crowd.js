@@ -258,7 +258,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
  let inst=0;const k8=Math.min(1,dt*8),k6=Math.min(1,dt*6);
  const RC=crwRecs();for(let i=0;i<RC.length;i++){const c=RC[i],o=c.o;if(!c.on)continue;const st=c.st,g=c.g,p=c.p,k=st.scale.y*(g.scale.y||1);
   S.center.set(p.x,p.y+.9*k+(st.position.y>1?st.position.y:0),p.z);S.radius=k>1?1.3*k:1.3;
-  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
+  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))||o.__rise&&hrAbove(o)){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
   if(!c.vis){c.vis=true;o._vis=true;}
   if(o.rprop&&o.rprop.visible)o.rprop.visible=false;if(o.wmesh&&o.wmesh.visible)o.wmesh.visible=false;
   // where they are drawn glides after where they really are, at their own pace

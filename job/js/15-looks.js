@@ -205,7 +205,7 @@ function lookNpcMood(o){if(o.hostile)return 'angry';if(o.held||o.air||o.flash>0)
 function zoomK(){const f=camera.fov||50;return Math.max(.25,Math.min(3,(50/f)*(50/f)));}
 {const _uo=updObjects;updObjects=function(dt){const r=_uo.apply(this,arguments);if(LOOK.n){try{lookTick(dt);}catch(e){if(!LKT.bad){LKT.bad=1;softErr('faces',e);}}}return r;};}
 function lookTick(dt){LOOK.T.value=T;const who=typeof tkWho==='function'?tkWho():null;
- for(const o of LKT.L){const k=lookOf(o);if(!k||!o.alive)continue;const asleep=!!(o.life&&o.life.act==='sleep')||o.dying>0;if(!(asleep&&k.b>.99))lookFaceTick(k,dt,who===o,lookNpcMood(o),asleep);}
+ for(const o of LKT.L){const k=lookOf(o);if(!k||!o.alive)continue;const asleep=!!(o.life&&(o.life.act==='sleep'||o.life.act==='nap'&&o.life.stage==='do'&&o.lifeAnim==='lie'))||o.dying>0;if(!(asleep&&k.b>.99))lookFaceTick(k,dt,who===o,lookNpcMood(o),asleep);}
  const J=LKT.job;if(J&&J.d2<110&&!ARMOR.on||J&&J.d2<110&&!CH.hairMeshes.some(h=>!h.visible)){lookFaceTick(J,dt,who==='job',lookMood((emotion()||{}).name),!!KS.sleeping||!!mem.dead);}}
 // a hat of six pieces is drawn as one
 let LK_ACC=null;function lookAcc(o){if(!o._acc)return;for(let q=0;q<o._acc.length;q++){const g=o._acc[q];if(!g||!g.parent||g.isMesh||g.userData.one)continue;const ms=[];g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),M=new THREE.Matrix4(),N=new THREE.Matrix3(),v=new THREE.Vector3();g.traverse(m=>{if(m.isMesh)ms.push(m);});if(ms.length<2)continue;

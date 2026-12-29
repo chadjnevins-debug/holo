@@ -361,7 +361,9 @@ function hrCut(){const cam=camera.position,tg=controls.target,vx=tg.x-cam.x,vz=t
    if(Math.hypot(tg.x-B.x,tg.z-B.z)<(r+1.4)*hy){if(cd<HR.peek*hy){sh=.14;lev=ls&&ls.id===B.id&&ls.f?ls.f:jb===B&&Math.hypot(tg.x-KS.pos.x,tg.z-KS.pos.z)<2.5?0:-1;}}           // looking at the tower itself: solid from afar, open from near
    else if(along>-r&&along<L+r*.3&&lat<r*1.15*hy){const t=clamp(along/L,0,1);if(cam.y+(tg.y-cam.y)*t<top+1.5){sh=.14;lev=-2;}}                                               // it stands between the eye and what is looked at
    if(sh===1&&Math.hypot(bx,bz)<r*1.5+1&&cam.y<top+2){sh=.14;lev=-2;}}
-  B.__cw=sh<1;hrCutOne(B,sh,lev);}}
+  B.__cw=sh<1;B.__lv=lev;hrCutOne(B,sh,lev);}}
+/* somebody (or something) on a storey that is see-through just now is not left hanging in the air */
+function hrAbove(o,t){t=t||o.__rise;if(!t||!t.f)return false;const B=BLD.byId.get(t.id),v=B&&B.__lv!=null?B.__lv:-1;return v===-2||v>=0&&t.f>v;}
 {const _bc=bldCut;bldCut=function(){const due=RT>=BLD.cutT,H=[];for(const B of BLD.list)if(B.k==='tower'&&B.g){H.push(B,B.g);B.g=null;}try{_bc.apply(this,arguments);}finally{for(let i=0;i<H.length;i+=2)H[i].g=H[i+1];}
   if(due&&H.length)try{hrCut();}catch(e){if(!HR.badC){HR.badC=1;softErr('tower cut',e);}}};}
 

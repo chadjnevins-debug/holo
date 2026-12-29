@@ -1351,21 +1351,19 @@ setTimeout(cam17Init,400);setTimeout(cam17Init,2500);
 
 // --- see inside buildings: whatever you point the camera at (or whatever is in the way) turns see-through
 const CUT={t:0,list:[]};
-function cutShells(g){if(g.userData.shells)return g.userData.shells;const out=[];g.traverse(m=>{if(!m.isMesh||!m.geometry||m.userData.mgh)return;if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const r=m.geometry.boundingSphere?m.geometry.boundingSphere.radius*Math.max(m.scale.x,m.scale.y,m.scale.z):0;if(r>.75){if(!m.userData.cutM){m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();m.userData.cutM=1;}out.push(m);}});g.userData.shells=out;return out;}
+function cutShells(g){if(g.userData.shells)return g.userData.shells;const out=[];g.traverse(m=>{if(!m.isMesh||!m.geometry||m.userData.mgh||m.userData.flo)return;if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const r=m.geometry.boundingSphere?m.geometry.boundingSphere.radius*Math.max(m.scale.x,m.scale.y,m.scale.z):0;if(r>.75){if(!m.userData.cutM){m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();m.userData.cutM=1;}out.push(m);}});g.userData.shells=out;return out;}
 function cutSet(g,a){const sh=cutShells(g);for(const m of sh){const ms=Array.isArray(m.material)?m.material:[m.material];for(const x of ms){if(a<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=a;x.depthWrite=a>.6;}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;}}}}
 function cutTick(dt){if(RT<CUT.t)return;CUT.t=RT+.12;const cam=camera.position,tg=controls.target;const B=[];
- for(const h of HOMES.values())B.push({g:h.g,x:h.pos.x,z:h.pos.z,r:1.25});
+ for(const h of HOMES.values())B.push({g:h.g,x:h.pos.x,z:h.pos.z,r:1.25*(h.f||1)});
  try{for(const k in TOWNG){const g=TOWNG[k];if(!g||k==='statue'||k==='well')continue;if(!g.userData.cutR){const bb=new THREE.Box3().setFromObject(g),sz=bb.getSize(new THREE.Vector3());g.userData.cutR=Math.max(1,Math.min(4,Math.max(sz.x,sz.z)*.5));}B.push({g,x:g.position.x,z:g.position.z,r:g.userData.cutR});}}catch(e){}
  const vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1;
  for(const b of B){const bx=b.x-cam.x,bz=b.z-cam.z,along=(bx*vx+bz*vz)/L;const lat=Math.abs(bx*vz-bz*vx)/L;
   const inWay=along>0&&along<L+b.r*.5&&lat<b.r+.35;const focused=Math.hypot(tg.x-b.x,tg.z-b.z)<b.r+1.4&&Math.hypot(bx,bz)<26;
   const want=(inWay||focused)&&!CAVE.on&&!DRM.on?.16:1;const cur=b.g.userData.cutA==null?1:b.g.userData.cutA;const nx=cur+(want-cur)*.45;const v=Math.abs(nx-want)<.03?want:nx;if(v!==cur){b.g.userData.cutA=v;cutSet(b.g,v);}}}
 {const _ct17=carryTick;carryTick=function(dt){_ct17(dt);try{cutTick(dt);}catch(e){}};}
-// a few things inside every home, so there's something to see: a bed, a lantern, a little table
-{const _bh=buildHome;buildHome=function(o){const rec=_bh(o);try{const g=rec.g,lvl=o.spec.homeLvl||0;const bedM=new THREE.MeshStandardMaterial({color:LC(pick(['#8a5a4a','#5d6b7a','#7a6a3a','#6a4a6a'])),roughness:1});
-  const bed=new THREE.Mesh(new THREE.BoxGeometry(.55,.1,1.05),bedM);bed.position.set(lvl>=3?-.45:-.22,.05,-.15);bed.receiveShadow=true;g.add(bed);const pil=new THREE.Mesh(new THREE.BoxGeometry(.4,.08,.22),new THREE.MeshStandardMaterial({color:LC('#e8dfcf'),roughness:1}));pil.position.set(bed.position.x,.12,-.55);g.add(pil);
-  const tb=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.04,10),new THREE.MeshStandardMaterial({color:LC('#6b4a2e'),roughness:.9}));tb.position.set(lvl>=3?.45:.32,.32,-.05);g.add(tb);const leg=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.3,5),tb.material);leg.position.set(tb.position.x,.15,tb.position.z);g.add(leg);
-  const lan=new THREE.Mesh(new THREE.BoxGeometry(.08,.11,.08),rec.lampM);lan.position.set(tb.position.x,.4,tb.position.z);g.add(lan);}catch(e){}return rec;};}
+// something inside every home: a lantern that hangs from the top (the mats and blankets are 63-sleep.js)
+{const _bh=buildHome;buildHome=function(o){const rec=_bh(o);try{const g=rec.g,lvl=o.spec.homeLvl||0;const F=rec.f||1,y=(lvl>=3?.98:1.12)*F,cord=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.34*F,4),new THREE.MeshStandardMaterial({color:LC('#4a3525'),roughness:1}));cord.position.set(0,y+.05+.17*F,0);g.add(cord);
+  const lan=new THREE.Mesh(new THREE.BoxGeometry(.08,.11,.08),rec.lampM);lan.position.set(0,y,0);g.add(lan);}catch(e){}return rec;};}
 // sleeping, napping, sheltering and eating at home now happen INSIDE the home
 const INSIDE={who:null,acts:{sleep:1,home:1,shelter:1,nap:1,eathome:1}};
 {const _nd=npcDoor;npcDoor=function(o){if(INSIDE.who===o&&o&&o.life&&INSIDE.acts[o.life.act]&&o.spec.home&&!o.spec.homeShared&&HOMES.has(o.id)){const h=o.spec.home;return {x:h.x+Rn(-.15,.15),z:h.z+Rn(-.15,.15)};}return _nd(o);};}
@@ -1845,7 +1843,7 @@ rimPatch=function(m,skinned){if(!skinned||!m||RIM.seen.has(m)||!(m.isMeshStandar
  const pk=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):null;const ph=prev?hashStr(prev.toString()):0;m.customProgramCacheKey=function(){return (pk?pk():'')+'|rim2|'+ph;};m.needsUpdate=true;};
 rimScan=function(){const roots=[K.anchor,...people().map(o=>o.g)];for(const r of roots){if(!r)continue;r.traverse(x=>{if(!x.isSkinnedMesh||!x.material)return;(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>rimPatch(m,true));});}const n=Math.min(1,Math.max(0,W.night||0));RIM.k.value=.3-.14*n;};
 /* ---- people lying down rest ON the ground, not half inside it ---- */
-{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{for(const o of crwNow()){if(!o.person||!o.model||!o.human)continue;const k=o.model.scale.y||1;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried)?1:0;const cur=o.__lieY||0;if(cur===want)continue;const v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}}catch(e){}};}
+{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{for(const o of crwNow()){if(!o.person||!o.model||!o.human)continue;const k=o.model.scale.y||1;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried&&!slpLies(o))?1:0;const cur=o.__lieY||0;if(cur===want)continue;const v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}}catch(e){}};}
 /* ---- a sense of space: when someone is walking but getting nowhere, they pick a way around instead of pushing into the thing ---- */
 {const _nw29=npcWalk;npcWalk=function(o,p,d,dist,dt){const N=o.__nav||(o.__nav={t:T,x:p.x,z:p.z,wp:null,until:0,n:0});
  if(N.wp){if(T>N.until||Math.hypot(N.wp.x-p.x,N.wp.z-p.z)<.35){N.wp=null;N.t=T;N.x=p.x;N.z=p.z;}else{const dx=N.wp.x-p.x,dz=N.wp.z-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}}
@@ -1862,12 +1860,13 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{solidObstacles});}catch(e){}},0)
 
 /* ---- homes have a way in: people go in and out through the front instead of through the walls ---- */
 function homeDoor(o){const h=o.spec.home;const l=Math.hypot(h.x,h.z)||1;return {x:h.x-h.x/l*1.3,z:h.z-h.z/l*1.3};}
-{const _nw29b=npcWalk;npcWalk=function(o,p,d,dist,dt){try{const h=o.spec&&o.spec.home,N=o.__nav;if(h&&o.target&&!o.spec.homeShared&&HOMES.has(o.id)&&!(N&&N.wp)){const dh=Math.hypot(p.x-h.x,p.z-h.z),th=Math.hypot(o.target.x-h.x,o.target.z-h.z);
-   if((th<.75&&dh>1.0&&dh<9)||(th>1.25&&dh<1.0)){const dr=homeDoor(o);const dd=Math.hypot(p.x-dr.x,p.z-dr.z);const goingIn=th<.75;const df=wrapA(Math.atan2(dr.x-h.x,dr.z-h.z)-Math.atan2(p.x-h.x,p.z-h.z));
-    if(goingIn&&Math.abs(df)>.9&&!(o.__doorT>T)){const a=Math.atan2(p.x-h.x,p.z-h.z)+Math.sign(df)*.8,R=Math.max(1.95,Math.min(dh,3));const dx=h.x+Math.sin(a)*R-p.x,dz=h.z+Math.cos(a)*R-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}
+{const _nw29b=npcWalk;npcWalk=function(o,p,d,dist,dt){try{const N=o.__nav,hr=o.spec&&o.spec.home&&o.target&&!(N&&N.wp)?homeRec(o):null;if(hr){const h=hr.pos,k=hr.f||1,dh=Math.hypot(p.x-h.x,p.z-h.z),th=Math.hypot(o.target.x-h.x,o.target.z-h.z);
+   if((th<.75*k&&dh>1.0*k&&dh<9)||(th>1.25*k&&dh<1.0*k)){const hl=Math.hypot(h.x,h.z)||1,dr={x:h.x-h.x/hl*1.3*k,z:h.z-h.z/hl*1.3*k};const dd=Math.hypot(p.x-dr.x,p.z-dr.z);const goingIn=th<.75*k;const df=wrapA(Math.atan2(dr.x-h.x,dr.z-h.z)-Math.atan2(p.x-h.x,p.z-h.z));
+    if(goingIn&&Math.abs(df)>.9&&!(o.__doorT>T)){const a=Math.atan2(p.x-h.x,p.z-h.z)+Math.sign(df)*.8,R=Math.max(1.95*k,Math.min(dh,3*k));const dx=h.x+Math.sin(a)*R-p.x,dz=h.z+Math.cos(a)*R-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}
     else{if(dh<2)o.__viaDoor=T+2.5;if(goingIn?(dd>.4&&!(o.__doorT>T)):(dd>.35)){const dx=dr.x-p.x,dz=dr.z-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}else if(goingIn)o.__doorT=T+8;}}}}catch(e){}
  return _nw29b(o,p,d,dist,dt);};}
-{const _po29=pushOut;pushOut=function(p,rad,skip,tx,tz){try{if(skip&&skip.person&&skip.__viaDoor>T&&skip.spec&&skip.spec.home){tx=skip.spec.home.x;tz=skip.spec.home.z;}}catch(e){}return _po29(p,rad,skip,tx,tz);};}
+{const _po29=pushOut;pushOut=function(p,rad,skip,tx,tz){try{if(skip&&skip.person&&skip.spec&&skip.spec.home){if(skip.__viaDoor>T){tx=skip.spec.home.x;tz=skip.spec.home.z;}
+   else if(tx==null){const l=skip.life;if(l&&l.act==='shelter'&&l.stage==='do'&&!skip.held&&!skip.air){const r=homeRec(skip);if(r){const k=r.f||1,dx=p.x-r.pos.x,dz=p.z-r.pos.z;if(dx*dx+dz*dz<2.6*k*k){if(!l.hs||l.hsR!==r){l.hs=homeSlot(skip,r);l.hsR=r;skip._yawT=l.hs.rot;}p.x+=(l.hs.x-p.x)*.07;p.z+=(l.hs.z-p.z)*.07;tx=r.pos.x;tz=r.pos.z;}}}}}}catch(e){}return _po29(p,rad,skip,tx,tz);};}
 /* ---- trees are solid too ---- */
 function treeObstacles(){let n=0;const b=new THREE.Box3(),sz=new THREE.Vector3(),ct=new THREE.Vector3();for(const c of scene.children){if(c.userData.__trChk||c.isLight||c.isSprite||c.isPoints||c.isMesh||c===K.anchor)continue;c.userData.__trChk=1;if(!c.children||!c.children.length)continue;try{b.setFromObject(c);b.getSize(sz);b.getCenter(ct);if(sz.y>4.5&&sz.y<16&&Math.max(sz.x,sz.z)<12&&Math.min(sz.x,sz.z)>1.2&&!OBJ.list.some(o=>o.g===c)&&!bldAt(ct.x,ct.z,0)&&!SCENCOL.some(q=>Math.hypot(q.x-ct.x,q.z-ct.z)<1)){SCENCOL.push({x:ct.x,z:ct.z,r:.5,s:1,h:sz.y,tree:1});n++;}}catch(e){}}return n;}
 setTimeout(()=>{try{treeObstacles();}catch(e){}},20000);setTimeout(()=>{try{treeObstacles();}catch(e){}},60000);
@@ -4007,7 +4006,7 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 /* ---------- every frame, and once a second ---------- */
 function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
  for(const o of crwNow()){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
-  if(o.__sy&&(o.held||o.air||o.carried||!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
+  if(o.__sy&&(o.held||o.air||o.carried||(!o.__dkT&&(!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
    else if(l.act==='build'&&!l.ham&&T>l.hT){l.hT=T+Rn(1.6,2.6);try{const p=o.g.position;sfxAt('step',.3,p);emit('puff',new THREE.Vector3(p.x,p.y+.15,p.z),new THREE.Vector3(Rn(-.4,.4),Rn(.3,.7),Rn(-.4,.4)),.6,.05,'#a89878',0,.9);}catch(e){}const B=BLD.byId.get(l.b);if(!B||B.stage>=5)l.until=Math.min(l.until,T+.2);}
    else if(l.act==='bgo'){const B=BLD.byId.get(l.b);if(!B){l.until=Math.min(l.until,T);}else try{bldUseTick(o,l,B,dt);}catch(e){}}}
@@ -4015,7 +4014,7 @@ function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCu
 function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();const night=W.night||0,ph=routine().ph;
  for(const B of BLD.list)B.crew=0;for(const o of people()){const l=o.life;if(l&&l.act==='build'&&l.stage==='do'){const B=BLD.byId.get(l.b);if(B)B.crew++;}if(l&&l.bn&&l.act!=='sleep')l.bn=0;
   // someone with a home who nodded off on the way gets up and goes the rest of the way to bed
-  if(l&&l.act==='sleep'&&l.stage==='do'&&l.label==='asleep at home'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.__ev&&(l.bn||0)<3&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)>1.6){l.bn=(l.bn||0)+1;l.stage='go';o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;npcGo(o,o.spec.home.x,o.spec.home.z);l.until=T+50;}
+  if(l&&l.act==='sleep'&&l.stage==='do'&&l.label==='asleep at home'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.__ev&&(l.bn||0)<3&&slpFar(o)>1.6){l.bn=(l.bn||0)+1;l.stage='go';o.lifeAnim=null;o.lifeOnce=false;o.__sy=0;npcGo(o,o.spec.home.x,o.spec.home.z);l.until=T+50;}
   // asleep at home in a real bed
   if(l&&l.stage==='do'&&o.lifeAnim==='lie'&&!o.__sy&&l.act!=='bgo'&&bldHoused(o)&&o.spec.home&&!o.held&&!o.air&&!o.carried&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)<1.6){const B=BLD.byId.get(+o.spec.homeShared.slice(1));if(B&&B.stage>=5&&bldAt(o.g.position.x,o.g.position.z,0)===B){o.g.position.x=o.spec.home.x;o.g.position.z=o.spec.home.z;o.target=null;o.__sy=jhLieY(o,B);o.g.rotation.y=B.rot;o._yawT=null;}}}
  for(const B of BLD.list){if(!B.glass)continue;let want=0;                                                                                          // (the light itself follows in bldFrame)
@@ -4715,7 +4714,7 @@ function mghOk(o,g,win,any){if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.
  const ge=o.geometry;if(!ge||!ge.attributes)return false;const P=ge.attributes.position,N=ge.attributes.normal;
  if(!P||!N||P.isInterleavedBufferAttribute||N.isInterleavedBufferAttribute||P.itemSize!==3||N.itemSize!==3||P.count!==N.count||!P.count||(ge.morphAttributes&&ge.morphAttributes.position)||(ge.drawRange&&(ge.drawRange.start!==0||ge.drawRange.count!==Infinity)))return false;
  for(let p=o.parent;p!==g;p=p.parent){if(!p||!p.visible||p.isMesh||p.isBone||p.isSprite||p.userData.keep)return false;}
- if(!ge.boundingSphere)ge.computeBoundingSphere();return !!ge.boundingSphere&&(!!any||ge.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<=.75);}   // the tent, the walls and the roof stay themselves: they are what turns see-through
+ if(!ge.boundingSphere)ge.computeBoundingSphere();return !!ge.boundingSphere&&(!!any||!!o.userData.flo||ge.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<=.75);}   // the tent, the walls and the roof stay themselves: they are what turns see-through (the floor of a home on a slope does not: it joins the small things)
 // one thing's shape, placed as it stands in the home
 function mghPiece(o,g){const m=o.material,src=o.geometry,M4=new THREE.Matrix4();o.updateMatrix();M4.copy(o.matrix);for(let p=o.parent;p&&p!==g;p=p.parent){p.updateMatrix();M4.premultiply(p.matrix);}
  if(!(M4.determinant()>1e-12))return null;
