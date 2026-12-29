@@ -119,4 +119,55 @@ async function wyGuests(L){const done=Array.isArray(mem.gst)?mem.gst:(mem.gst=[]
  if(n){saveWorldSoon();saveSoon();}return n;}
 async function wyBox(){if(WY.box)return;WY.box=1;if(!DBH)return;let d=null;try{const r=await withTO(DBH.doc('guests/book').get(),9000);if(!r){WY.box=0;WY.boxT=RT+240;return;}d=r.exists?r.data():null;}catch(e){return;}        // no answer: asked again later. Not theirs to read: never again
  try{if(d&&Array.isArray(d.list)&&d.list.length&&!S.dead)await wyGuests(d.list);}catch(e){softErr('guests',e);}}
-setTimeout(()=>{try{Object.assign(window.__JOB,{WY,wyGuests,wyPlay,wyTick,wyUse,wyHabOf,wyRead,wyNext,wyOut});}catch(e){}},0);
+/* ---------- Job keeps to where his day is ----------
+   His little things to do (a flower, a stroll, pacing, a run, foraging) were all measured from the old meadow in the middle of the land, and whom he went to talk to was drawn from
+   the whole village. With a home far from the meadow that made a day of marching: there for a flower, home again, there for the pond, home again, straight through the water.
+   Now the little things happen where he is, a far errand is something he does now and then, and he walks round the pond. What the player asks of him is not touched. */
+const JW={in:0,dec:0,mIn:0,R:55,next:0,gNext:0,cut:0,log:[],hold:[],u:null,m:0,g:0,h:0,skip:0};
+function jwFar(){return Math.hypot(KS.pos.x,KS.pos.z)>45;}
+function jwOpen(r0,r1){const p=KS.pos;for(let t=0;t<30;t++){const a=Math.random()*TAU,r=r0+Math.random()*(r1-r0),x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;try{if(Math.hypot(x,z)>WR-2||bldAt(x,z,.9)||plcWet(x,z,.7)||solShut(x,z,.35,p.x,p.z,x,z))continue;if(t<18&&solCross(p.x,p.z,x,z,r+1,.18))continue;}catch(e){continue;}return [x,z];}return null;}
+{const _dp=diskPointR;diskPointR=function(r0,r1){if(JW.in&&!JW.off&&jwFar()){const q=jwOpen(Math.max(1,r0||0),Math.max(r1||0,(r0||0)+3));if(q)return q;}return _dp.apply(this,arguments);};}
+{const _da=doAct;doAct=function(){const was=JW.in;JW.in=1;try{return _da.apply(this,arguments);}finally{JW.in=was;}};}
+{const _g=gatherPoint;gatherPoint=function(){if(JW.dec)JW.g=1;return _g.apply(this,arguments);};}
+{const _h=heartAct;heartAct=function(){const r=_h.apply(this,arguments);if(r&&JW.dec)JW.h=1;return r;};}   // a grave he means to visit, somebody dear he goes up to: that is not a whim
+{const _m=mndDo;mndDo=function(){JW.mIn++;let r;try{r=_m.apply(this,arguments);}finally{JW.mIn--;}if(r&&JW.dec)JW.m=1;return r;};}
+/* may he set out for a far place now? The way home in the hours that belong to home, an empty belly, a roof in the rain: always. A plan he made himself: yes.
+   Wood and stones from the trees: every few minutes by day. Anything else: one errand now and then, in the hours that are his own or his work's. */
+function jwMay(x,z,take){if(!JW.next)JW.next=T+Rn(120,300);const n=S.needs;let blk='free',H=null,early=false;try{blk=rtnJobBlock();}catch(e){}try{H=rtnJobHome();}catch(e){}
+ const out=blk==='work'||blk==='free',home=!!(H&&Math.hypot(x-H.x,z-H.z)<18);
+ if(n.hunger<35||n.energy<20||(n.thirst!=null&&n.thirst<30)||W.rain>.5||(home&&!out))return true;
+ if(JW.m||JW.mIn||JW.h){if(take)JW.next=Math.max(JW.next,T+Rn(240,420));return true;}
+ if(JW.g){try{early=colonyInit().stage<LIFE_PLAN.length+5;}catch(e){}if((out||early)&&T>=JW.gNext){if(take)JW.gNext=T+Rn(200,320);return true;}return false;}
+ if(out&&T>=JW.next){if(take)JW.next=T+Rn(480,720);return true;}return false;}
+/* somebody or something far away that he was about to walk to on a whim: not now, and nothing is felt or counted for a visit that does not happen */
+{const _u=useObject;useObject=function(o,how){if(JW.dec&&!JW.off){JW.u=how;try{const p=o&&o.g&&o.g.position;if(p&&how!=='romance'&&Math.hypot(p.x-KS.pos.x,p.z-KS.pos.z)>JW.R&&!jwMay(p.x,p.z,false)){JW.skip=1;if(o.spec&&o.spec.edible&&!o.claimed){o.claimed=true;JW.hold.push(o);}return false;}}catch(e){}}return _u.apply(this,arguments);};}
+/* the beach on a whim: only when a far errand is his to make (a called-off trip used to start itself again, and a boat was called for nothing) */
+{const _b=bchJob;bchJob=function(what,who,asked){if(JW.dec&&!JW.off&&!asked){try{const q=bchXZ(bchWater(0)-3,0);if(Math.hypot(q.x-KS.pos.x,q.z-KS.pos.z)>JW.R&&!jwMay(q.x,q.z,false)){JW.skip=1;return false;}}catch(e){}}return _b.apply(this,arguments);};}
+function jwNear(){const p=KS.pos;let b=null,bd=34;for(const o of people()){if(!o.alive||o.hostile||o.__sea||o.held||o.air||o.carried||o.g.visible===false)continue;const l=o.life;if(l&&/sleep|birth|dead|event/.test(l.act||''))continue;try{if(lwIn(o)||isBaby(o))continue;}catch(e){}const d=Math.hypot(o.g.position.x-p.x,o.g.position.z-p.z);if(d<bd){bd=d;b=o;}}return b;}
+/* is what he just made up his mind to do a march? '' = let him, 'no' = not now */
+function jwJudge(){const p=KS.pos,L=(KS.cur?[KS.cur]:[]).concat(KS.queue);let far=null;for(const a of L){if(a&&a.t==='walk'&&typeof a.x==='number'&&Math.hypot(a.x-p.x,a.z-p.z)>JW.R){far=a;break;}}if(!far)return '';
+ if(L.some(a=>a&&a.home))return '';return jwMay(far.x,far.z,true)?'':'no';}
+/* something to do right here instead */
+function jwLocal(talk){const n=S.needs,was=JW.in,wd=JW.dec;JW.in=1;JW.dec=0;try{
+  if(talk||n.social<35){const b=jwNear();if(b&&useObject(b,'talk')!==false)return 'talk';}
+  const r=Math.random(),dusk=W.night>.3||W.dusk>.5,wet=W.rain>.5||W.snow>.5;
+  if(r<.3){const q=jwOpen(2,11);if(q){Q(...toStand(),A.walk(q[0],q[1]),A.g('lookaround'));return 'stroll';}}
+  if(r<.5&&!wet&&W.night<.6){doAct('pick_flowers');return 'flowers';}
+  if(r<.62&&dusk&&!wet){Q(...toStand(),A.base('lie'),A.fn(()=>{KS.lookSkyUntil=T+40;}));return 'sky';}
+  if(r<.84){Q(...toStand(),A.base('sit'),A.wait(Rn(12,22)));return 'sit';}
+  Q(...toStand(),A.g('stretch'),A.wait(.6),A.g('lookaround'));return 'look';}finally{JW.in=was;JW.dec=wd;}}
+{const _d=decide;decide=function(){if(JW.off||KS.cur||KS.queue.length||T<KS.nextAuto||KS.mode!=='normal'||KS.sleeping||KS.riding||KS.fight||KS.convo)return _d.apply(this,arguments);
+  let ca=null,co=null,r,bt=null,rb=false,jc=null;const was=JW.in;try{bt=BCH.trip;rb=!!ROM.busy;jc=JCARRY.o;}catch(e){}try{ca=new Set(apples.filter(a=>a.claimed));co=new Set(OBJ.list.filter(o=>o.claimed));}catch(e){}
+  try{for(let i=0;i<3;i++){JW.in=1;JW.dec=1;JW.u=null;JW.m=0;JW.g=0;JW.h=0;JW.skip=0;try{r=_d.apply(this,arguments);}finally{JW.in=was;JW.dec=0;}
+    let v='';try{if((!rb&&ROM.busy)||(!jc&&JCARRY.o))break;v=jwJudge();}catch(e){softErr('job way',e);}if(v!=='no'&&!(JW.skip&&!KS.cur&&!KS.queue.length))break;   // courting, or a child he has gone to pick up: somebody is waiting for him
+    try{if(BCH.trip&&BCH.trip!==bt)BCH.trip=null;}catch(e){}
+    try{if(ca)for(const a of apples)if(a.claimed&&!ca.has(a))JW.hold.push(a);if(co)for(const o of OBJ.list)if(o.claimed&&!co.has(o)&&!JW.hold.includes(o))JW.hold.push(o);}catch(e){}   // what he had his eye on stays spoken for while he thinks again
+    const talk=JW.u==='talk';clearQ();JW.cut++;
+    if(i<2&&!talk)KS.nextAuto=T;else{try{const k=jwLocal(talk);for(const a of KS.queue)a.aut=1;JW.log.push(k);if(JW.log.length>80)JW.log.splice(0,40);}catch(e){softErr('job way',e);}break;}}}
+  finally{for(const h of JW.hold)h.claimed=false;JW.hold.length=0;}
+  return r;};}
+/* round the water, not through it */
+function jwWet(x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,d=Math.hypot(dx,dz);if(d<.6)return false;const n=Math.min(16,Math.floor(Math.min(d,8)/.5));for(let i=1;i<=n;i++){const k=i*.5/d;if(plcWet(x0+dx*k,z0+dz*k,.15))return true;}return false;}
+{const _bj=bldJobWay;bldJobWay=function(){try{const c=KS.cur;if(!JW.off&&c&&c.t==='walk'&&KS.mode==='normal'&&!KS.riding&&!KS.swim&&typeof c.x==='number'&&!c.__path&&T>(c.__jwT||0)&&RT>=PTH.jt){c.__jwT=T+.6;const fresh=c.__ox==null||(c.__wx!=null&&(c.x!==c.__wx||c.z!==c.__wz)),gx=fresh?c.x:c.__ox,gz=fresh?c.z:c.__oz,p=KS.pos;
+   if(!plcWet(gx,gz,.25)&&!plcWet(p.x,p.z,.05)&&jwWet(p.x,p.z,gx,gz)){const L=gridPath(null,p.x,p.z,gx,gz,.26);PTH.t=RT+.1;PTH.jt=RT+.3;if(L&&L.length){c.__path={L,i:0};c.__ox=gx;c.__oz=gz;c.__wx=c.x;c.__wz=c.z;c.bestD=null;}else c.__jwT=T+4;}}}catch(e){softErr('job water',e);}return _bj.apply(this,arguments);};}
+setTimeout(()=>{try{Object.assign(window.__JOB,{JW,jwOpen,jwJudge,WY,wyGuests,wyPlay,wyTick,wyUse,wyHabOf,wyRead,wyNext,wyOut});}catch(e){}},0);

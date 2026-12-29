@@ -161,7 +161,7 @@ function bnSit(b){if(b.__bnA!=='sit'){b.__bnA='sit';b.lifeAnim='sit';try{playObj
 function bnMine(b){return !(typeof JCARRY!=='undefined'&&JCARRY.o===b);}
 function bnDrop(o){const M=o.__bb;o.__bb=null;BN.car.delete(o);bnOff(o);if(!M)return;if(o.lpose==='hold')o.lpose=null;
  if(M.st!=='home'&&o.life&&o.life.act==='rest')o.life.until=Math.min(o.life.until||0,T+Rn(2,4));const K=M.kids;M.kids=[];for(const b of K)b.__bx=null;bxOff(M);
- {const x=M.mw,xl=x&&x.life;if(xl&&xl.act==='birthwait'&&xl.with===o&&!M.keep)xl.until=Math.min(xl.until||0,T+Rn(2,4));}                       // whoever was delivering has nothing left to do here
+ if(!M.keep)for(const x of people()){const xl=x.life;if(xl&&xl.act==='birthwait'&&xl.with===o)xl.until=Math.min(xl.until||0,T+Rn(2,4));}                       // whoever was delivering has nothing left to do here
  K.forEach((b,i)=>{if(!b.alive||!b.carried||b.held||b.air||!bnMine(b))return;b.carried=false;b.g.rotation.order='XYZ';b.g.rotation.x=0;b.g.rotation.z=0;let x,z;
   if(M.st==='rest'){const w=bldWorld(M.H,M.sp[0]+(i%2?-.5:.5),M.sp[1]+.7+(i>>1)*.35);x=w.x;z=w.z;}else{const y=o.g.rotation.y+(i?.8:0);x=o.g.position.x+Math.sin(y)*.45;z=o.g.position.z+Math.cos(y)*.45;}
   b.g.position.set(x,gY(x,z),z);b.target=null;b.__bnA=null;b.lifeAnim='sit';try{playObj(b,'sit');}catch(e){}if(b.life){b.life.stage='idle';b.life.act=null;b.life.wait=T+Rn(1,3);}});}
@@ -233,7 +233,7 @@ function bnCarry(){for(const o of BN.car){const M=o.__bb;if(!M){BN.car.delete(o)
   else if(l.act!=='bnhome'){if(!M.off)M.off=T;if(T-M.off>90||o.seated||l.act==='sleep'||o.g.visible===false){bnDrop(o);continue;}       // called away on the way home: the baby stays on her arm,
    if(l.stage==='idle'&&!o.talking){M.off=0;bnGoHome(o);}}                                                                       // and she goes on as soon as she is free
   else M.off=0;
-  if(!M.kids.length)continue;if(M.kids.some(b=>!b.alive||b.held||b.air||!b.carried||!bnMine(b))){for(const b of M.kids)if(b.__bx&&(!b.alive||b.held||b.air||!b.carried||!bnMine(b))){b.__bx=null;bxOff(M);}M.kids=M.kids.filter(b=>b.alive&&!b.held&&!b.air&&b.carried&&bnMine(b));if(!M.kids.length){if(o.lpose==='hold')o.lpose=null;continue;}}
+  if(!M.kids.length)continue;if(M.kids.some(b=>!b.alive||b.held||b.air||!b.carried||!bnMine(b))){for(const b of M.kids)if(b.__bx&&(!b.alive||b.held||b.air||!b.carried||!bnMine(b))){b.__bx=null;bxOff(M);}for(const b of M.kids)if(b.alive&&(b.held||b.air)&&bnMine(b))b.carried=false;M.kids=M.kids.filter(b=>b.alive&&!b.held&&!b.air&&b.carried&&bnMine(b));if(!M.kids.length){if(o.lpose==='hold')o.lpose=null;continue;}}
   let V=null;try{V=o.model?vBones(o):null;}catch(e){}const bo=V&&(M.st==='rest'?(V.b.spine_01||V.b.spine_02):(V.b.spine_03||V.b.spine_02)),K=M.kids,n=K.length,y=o.g.rotation.y,sy=Math.sin(y),cy=Math.cos(y);
   if(!bo){const p=o.g.position;for(const b of K){b.target=null;b.g.position.set(p.x,p.y+(M.st==='rest'?.5:.95),p.z);}continue;}const c=bo.getWorldPosition(BN.v||(BN.v=new THREE.Vector3())),k=(o.model.scale.y||1);
   if(M.st==='rest')K.forEach((b,i)=>{const e=(i-(n-1)/2)*.27*k;b.target=null;b.g.rotation.order='YXZ';b.g.rotation.set(-1.32,y,0);const dn=b.bb?.2*k:0,up=b.bb?.06*k:0;b.g.position.set(c.x+cy*e+sy*dn,c.y+(n>1&&Math.abs(e)>.05?.05:.11)*k+up,c.z-sy*e+cy*dn);bnSit(b);if(b.__bx)try{bnOut(o,M,b,V,k,y);}catch(er){b.__bx=null;softErr('born',er);}});       // lying on her, head toward hers (under her chin, not on her face), side by side

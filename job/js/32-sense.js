@@ -158,7 +158,7 @@ function cribGeo(seed,hood,cloth){const k=bldKit(seed||7),W='#b98d5a',D='#8f6a42
 function cribPlan(b,P,cnt){const n=famParents(b),par=q=>q!==b&&!isBaby(q)&&!isKid(q)&&n.includes(q.spec.name)&&q.spec.home;let p=P.find(q=>par(q)&&n.includes(q.spec.partner))||P.find(par);   // two people of one name: the one whose partner is the other parent
  if(!p&&!n.length&&/^(son|daughter|child)$/i.test(b.spec.relationship||'')){const w=bnMomOf(b)||rtnSpouse();if(!w||!w.spec.home)return null;p=w;}
  if(!p&&b.spec.fam)p=P.find(q=>!isBaby(q)&&!isKid(q)&&q.spec.fam===b.spec.fam&&q.spec.home);
- if(!p){let bd=30*30;for(const q of P){if(isBaby(q)||isKid(q)||!q.spec.home||q.spec.visitor)continue;const d=(q.spec.home.x-b.g.position.x)**2+(q.spec.home.z-b.g.position.z)**2;if(d<bd){bd=d;p=q;}}}if(!p)return null;
+ if(!p&&!b.spec.visitor){let bd=1e12;for(const q of P){if(isBaby(q)||isKid(q)||!q.spec.home||q.spec.visitor)continue;const d=(q.spec.home.x-b.g.position.x)**2+(q.spec.home.z-b.g.position.z)**2;if(d<bd){bd=d;p=q;}}}if(!p)return null;
  const rec=homeRec(p),i=cnt.get(rec||p)||0;cnt.set(rec||p,i+1);
  if(rec){const Y=YD.L.find(y=>y.rec===rec);if(!Y)return null;const c=i>1?ydW(Y,i%2?-1.1:1.12,i%2?1.3:1.18):ydW(Y,i%2?-.5:.52,i%2?1.6:1.45),d=ydW(Y,i%2?-.2:.12,1.5+(i>>1)*.5);return {c,d,rot:Y.rot,hood:1,key:'y'+Y.id+':'+i};}
  const h=p.spec.home,B=bldHoused(p)&&BLD.byId.get(+p.spec.homeShared.slice(1));
@@ -169,7 +169,7 @@ function cribPlan(b,P,cnt){const n=famParents(b),par=q=>q!==b&&!isBaby(q)&&!isKi
 function cribSleepy(b){const r=routine(),hr=r.hr,o=((hashStr(String(b.spec.name||'')+'nap')%50)-25)/60;if(r.ph==='night'||hr>=19.3+o||hr<r.wake+.6+o)return true;return (hr>=9.6+o&&hr<10.5+o)||(hr>=12.9+o&&hr<14.7+o)||(hr>=16.6+o&&hr<17.1+o);}
 function cribLabel(o){if(o.held||o.carried)return 'in somebody\'s arms';if(o.air)return 'up in the air';return o.__crib?'asleep in the crib':SNS.cribs.has(o.id)?'on the blanket by the crib':'around';}
 function cribDrop(id){const C=SNS.cribs.get(id);if(!C)return;SNS.cribs.delete(id);try{if(C.m.parent)C.m.parent.remove(C.m);C.m.geometry.dispose();}catch(e){}}
-function cribMove(b,to,C,now){const c=b.g.position,far=Math.hypot(c.x-to.x,c.z-to.z);if(far<.04)return true;const seen=!now&&(homeSeen(c.x,c.z)||homeSeen(to.x,to.z));
+function cribMove(b,to,C,now){const c=b.g.position;if(!C.mv)c.y=gY(c.x,c.z);const far=Math.hypot(c.x-to.x,c.z-to.z);if(far<.04)return true;const seen=!now&&(homeSeen(c.x,c.z)||homeSeen(to.x,to.z));
  if(seen&&far>1.15)return false;                                         // a long way, in plain sight: when nobody looks
  if(seen&&running){C.mv={t:0,x0:c.x,z0:c.z,x1:to.x,z1:to.z};return true;}   // a short way: lifted over, as a mother would
  C.mv=null;c.x=to.x;c.z=to.z;c.y=gY(to.x,to.z);b._hx=null;b.target=null;return true;}

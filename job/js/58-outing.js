@@ -22,10 +22,10 @@ const OUT_W={
 function outGuest(w){return !!(OUT_WHY[w]||NL_GUEST.test(w));}
 const OUT_WHY={};for(const k in OUT_W)for(const w of OUT_W[k][1])if(typeof w==='string')OUT_WHY[w]=k;for(const w of ['ebuy','phbuy'])OUT_WHY[w]='elec';
 /* who has the time: whoever is idling about, and in the evening the ones without children at home */
-function outFree(o,eve){if(!mdGrown(o)||!twFree(o)||!rtnFree(o)||o.forcePlan||o.seated&&!eve||o.__wet||o.__sea||o.__box||NL_STAFF.test(o.spec.role||''))return false;const l=o.life,n=npcNeeds(o);if(l.stage==='go'||n.food<30||n.rest<22)return false;const t=OUT.last.get(o.id);if(t&&T-t<700)return false;
+function outFree(o,eve){if(!mdGrown(o)||!twFree(o)||!rtnFree(o)||o.forcePlan||(o.__rb==='family'&&rtnFam(o).length)||o.seated&&!eve||o.__wet||o.__sea||o.__box||NL_STAFF.test(o.spec.role||''))return false;const l=o.life,n=npcNeeds(o);if(l.stage==='go'||n.food<30||n.rest<22)return false;const t=OUT.last.get(o.id);if(t&&T-t<700)return false;
  if(mdLoose(o)&&mdSpare(o))return true;if(!eve||!/^(home|out|free)$/.test(rtnBlock(o))||!(l.stage==='idle'||/^(fam|home|visit|social|rest|alone|stroll|wander)$/.test(l.act||'')))return false;return !rtnFam(o).some(q=>isKid(q)||isBaby(q));}
 function outPick(L,o){let t=0;for(let i=1;i<L.length;i+=2)t+=L[i];let r=Math.random()*t;for(let i=0;i<L.length;i+=2){r-=L[i+1];if(r<=0)return L[i]==='efix'&&!mdHas(o,'p')?'elook':L[i];}return L[0];}
-function outSpot(B,why,o){const sp=BGO[why]&&BGO[why].sp,S=sp&&B.K.spots&&B.K.spots[sp];return !!(S&&S.some((q,i)=>bldSpotFree(B,sp+i,o)));}
+function outSpot(B,why,o){if(o.spec.age_stage==='teen'&&/^(drink|cocktail|bartable)$/.test(why))return false;const sp=BGO[why]&&BGO[why].sp,S=sp&&B.K.spots&&B.K.spots[sp];return !!(S&&S.some((q,i)=>bldSpotFree(B,sp+i,o)));}
 function outTick(){if(RT<OUT.t)return;OUT.t=RT+1.6;if(!running||S.dead||window.__NOAUTO||!BLD.ready)return;const r=routine(),h=r.hr,H=nlH();outJump(h);if((W.rain||0)>.5||(W.snow||0)>.55)return;
  const P=people(),N=P.length,cur={};let g=0,nl=0;for(const o of P){if(nlGrown(o))g++;const l=o.life;if(!l||l.act!=='bgo'||l.b==null)continue;const w=l.why;if(NL_GUEST.test(w))nl++;if(outGuest(w))cur[l.b]=(cur[l.b]||0)+1;}
  OUT.on=cur;if(g<14)return;const sc=clamp(g/150,.25,1.25),eve=h>=17&&h<23.5;let sent=0;

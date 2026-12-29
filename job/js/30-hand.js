@@ -149,12 +149,13 @@ function jhEvening(){if(T<KS.nextAuto||T-lastUser<=14||(window.__NOAUTO&&!RTN.te
  const c=CONV.on||CONV.plan;if(c&&(c.a==='job'||c.b==='job')){KS.nextAuto=T+3;return true;}                        // somebody is talking with him, or on the way to
  if(T<(JH.outT||0))return false;const n=S.needs,rain=(W.rain||0)>.5;if(n.hunger<20||n.energy<14||lifeInit().body.sick>60||(rain&&H.k!=='b'))return false;
  if(RTN.jin&&!KS.sleeping&&KS.base!=='lie'){const j=RTN.jin;RTN.jin=null;if(Math.hypot(KS.pos.x-j.bx,KS.pos.z-j.bz)<1){KS.pos.x=j.x;KS.pos.z=j.z;}}
- const out=b==='family'&&!rain?jhOuting(H):null;if(out){const d=Math.hypot(out.x-KS.pos.x,out.z-KS.pos.z);if(d<130&&d>3.2){const a=Math.atan2(KS.pos.x-out.x,KS.pos.z-out.z),x=out.x+Math.sin(a)*1.5,z=out.z+Math.cos(a)*1.5,q0=KS.queue.length;
+ const out0=b==='family'&&!rain?jhOuting(H):null,oK=out0?Math.round(out0.x)+':'+Math.round(out0.z):'',out=out0&&!(JH.oK===oK&&T<(JH.oT||0))?out0:null;if(out){const d=Math.hypot(out.x-KS.pos.x,out.z-KS.pos.z);if(d<130&&d>3.2){JH.oK=oK;JH.oT=(out.until||T)+30;const a=Math.atan2(KS.pos.x-out.x,KS.pos.z-out.z),x=out.x+Math.sin(a)*1.5,z=out.z+Math.cos(a)*1.5,q0=KS.queue.length;
    Q(...toStand(),A.walk(x,z,.3),A.fn(()=>facePoint(new THREE.Vector3(out.x,0,out.z))),A.base('sit'),A.wait(Rn(24,40)),A.fn(()=>jhGood(jhNear(H,6))));rtnMine(q0);KS.nextAuto=T+6;rtnLog('job home','out');return true;}}
  const d=Math.hypot(H.x-KS.pos.x,H.z-KS.pos.z),home=d<=jhAt(H),F=jhNear(H,10);
  if(Math.random()<(b==='family'?.05:.03)){JH.outT=T+Rn(60,130);rtnLog('job home','off');return false;}                 // now and then something else comes first
- if(F.length&&(home||(JH.away||0)<2)){JH.away=home?0:(JH.away||0)+1;return jhScene(H,b,F,home);}                      // they are here: he is with them, at home or wherever he met them
+ if(F.length&&(home||b==='family'||(JH.away||0)<2)){JH.away=home?0:(JH.away||0)+1;return jhScene(H,b,F,home);}                      // they are here: he is with them, at home or wherever he met them
  JH.away=0;const in1=jhFamily(H).some(o=>o.alive&&o.life&&o.life.act!=='sleep'&&Math.hypot(o.g.position.x-H.x,o.g.position.z-H.z)<12);
+ if(b==='family'&&!home&&!in1){const F2=jhNear(H,30);if(F2.length)return jhScene(H,b,F2,false);}                        // a family afternoon out: they have only drifted a little way off, so he goes over to them, not home to an empty house
  if(!in1&&!rain&&jhVisit(H,b==='family'?Rn(70,120):Rn(150,260)))return true;                                             // nobody is at home: he goes to where they are
  if(!home)return rtnJobFam(b);return jhScene(H,b,F,true);}
 /* rain: under his own roof, if he has one within reach */

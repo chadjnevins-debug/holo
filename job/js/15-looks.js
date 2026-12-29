@@ -24,6 +24,7 @@ function lookParts(s){if(LOOK.P[s])return LOOK.P[s];const F=LOOK.F,out={},A=s===
    if(same){X=x;Y=y;Z=z;A1=a;B1=b;C1=c;}const l=Math.hypot(A1,B1,C1)||1;pos[i*3]=X;pos[i*3+1]=Y;pos[i*3+2]=Z;nor[i*3]=A1/l;nor[i*3+1]=B1/l;nor[i*3+2]=C1/l;uv[i*2]=U.getX(i);uv[i*2+1]=U.getY(i);}
   const idx=f.L[0]?lookB64(f.L[0],Uint16Array):g.index.array;
   out[k.slice(2)]={n,pos,nor,uv,si,sw,ao:lookB64(f.a,Uint8Array),z:f.z?lookB64(f.z,Uint8Array):null,L:[idx,lookB64(f.L[1],Uint16Array),lookB64(f.L[2],Uint16Array)],m};}
+ if(s==='m'&&out.superhero){const p=out.superhero.pos;for(let i=0;i<out.superhero.n;i++){const y=p[i*3+1],z=p[i*3+2];if(y>1.4&&y<1.55&&z<-.04){const x=p[i*3],dz=z+.05,r=Math.hypot(x,dz)||1,k=Math.min(1,(1.55-y)/.025)*Math.min(1,(-.04-z)/.03),t=Math.max(0,r-.014*k)/r;p[i*3]=x*t;p[i*3+2]=-.05+dz*t;}}}   // the nape of a man's neck stood a few millimetres outside his collar, and its ragged lower edge showed on a light shirt: tucked under
  out.bones=base[1].skeleton.bones.map(b=>b.name);return LOOK.P[s]=out;}
 // how light or dark each kind of cloth is in the picture it is painted with, so any colour comes out as chosen
 const LK_REF={m:{1:.2,2:.16,3:.1,4:.2,5:.17,6:.68,8:.5},f:{1:.56,2:.25,3:.115,4:.2,5:.14,6:.68,8:.125}};

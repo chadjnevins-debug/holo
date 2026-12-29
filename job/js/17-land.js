@@ -91,8 +91,10 @@ void main(){if(uEdge.z>.02&&vE>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;
  const mesh=new THREE.Mesh(g,m);mesh.position.y=COAST.y;mesh.frustumCulled=false;mesh.renderOrder=1;mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.noGrass=1;scene.add(mesh);LND.sea=mesh;}
 
 /* ---------- trees never stand between you and what you look at ----------
-   A tree past the village edge that comes between the camera and the middle of the view turns to a fine sieve and lets you see through. */
-const CLR={u:{value:new THREE.Vector4(10,RCORE,1,0)}};
+   A tree past the village edge that comes between the camera and the middle of the view lets you see through. Where the screen is drawn with several samples to a dot (every phone),
+   the tree simply thins out evenly; the old fine sieve of single dots glittered whenever the camera or the leaves moved, and is kept only where there is nothing better, in a narrow rim. */
+const CLR={u:{value:new THREE.Vector4(10,RCORE,1,0)},a2c:false};
+try{const gl=renderer.getContext();CLR.a2c=!composer&&gl.getParameter(gl.SAMPLES)>=4;}catch(e){CLR.a2c=false;}CLR.u.value.w=CLR.a2c?1:0;
 function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
  m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uClr=CLR.u;
   sh.vertexShader='uniform vec4 uClr;varying vec4 vClr;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -102,9 +104,11 @@ function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('
 #endif
   cw=modelMatrix*cw;vClr=vec4((viewMatrix*cw).xyz,step(uClr.y,length(cw.xz)));}`);
   sh.fragmentShader='uniform vec4 uClr;varying vec4 vClr;\n'+sh.fragmentShader.replace('void main() {',`void main() {
+ float clrK=1.;
  if(vClr.w>.5){float z=-vClr.z,q=length(vClr.xy)/max(z,.01);float k=max(smoothstep(uClr.x*.6,uClr.x*.96,z),smoothstep(.26,.62,q));k=min(k,smoothstep(2.5,8.,z));
-  if(k<.995&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>k)discard;}`);};
- m.customProgramCacheKey=()=>pk+'|clr';m.needsUpdate=true;return m;}
+  if(k<.995){if(uClr.w>.5){if(k<.07)discard;clrK=k;}else{k=smoothstep(.36,.64,k);if(k<.995&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>k)discard;}}}`).replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.a*=clrK;');};
+ if(CLR.a2c)m.alphaToCoverage=true;
+ m.customProgramCacheKey=()=>pk+'|clr2';m.needsUpdate=true;return m;}
 
 /* ---------- the far woods: two shapes of tree, drawn in two goes ---------- */
 {const tri=(P,C,a,b,c,ca,cb,cc)=>{P.push(...a,...b,...c);C.push(...ca,...cb,...cc);};const mk=f=>{const P=[],C=[];f(P,C);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return g;};

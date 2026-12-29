@@ -110,7 +110,7 @@ function rtnWith(o,H){const me=o.spec.partner,P=H.find(q=>q.spec.name===me)||H.f
 /* what the household is doing at the moment; whoever comes home joins in */
 function rtnScene(o,key,H){let S=RTN.fs.get(key);const h=routine().hr,b=o.__rb;if(S&&T<S.until&&!(S.k==='out'&&b!=='family')&&!(S.k!=='out'&&b==='family'&&S.b!=='family'))return S;
  const kids=H.concat(o).some(isKid),n=H.length,L=[],add=(k,w)=>L.push([k,w]),meal=T-(RTN.meal&&RTN.meal.get(key)||-9999)>1500;
- if(b==='family'&&n&&(!S||S.k!=='out')&&Math.random()<.65){const c=rtnOuting(o);if(c){S={k:'out',b,t:T,until:T+Rn(120,200),x:c[0],z:c[1],lab:c[2],at:[]};RTN.fs.set(key,S);return S;}}
+ if(b==='family'&&n&&(!S||S.k!=='out')&&Math.random()<.65){const c=rtnOuting(o);if(c){S={k:'out',b,t:T,until:T+(LBIG?Rn(480,720):Rn(120,200)),x:c[0],z:c[1],lab:c[2],at:[]};RTN.fs.set(key,S);return S;}}
  if(meal&&(h<9.4||(h>11.4&&h<14)||(h>16.8&&h<20.4)))add('meal',9);
  if(kids&&h>18)add('story',2.4);if(kids&&h<20)add('play',2);if(n)add('sit',h>19?3:1.8);if(h<20.4)add('chores',n?1.3:2.6);add('quiet',n?.6:2);
  let r=Math.random()*L.reduce((a,q)=>a+q[1],0),k=L[0][0];for(const q of L){r-=q[1];if(r<=0){k=q[0];break;}}
