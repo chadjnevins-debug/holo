@@ -266,7 +266,7 @@ function spWhistle(n){try{if(!twSnd()||!SPT.B)return;const v=twVol(SPT.B,40);if(
 function spRoar(k){try{if(!twSnd()||!SPT.B)return;const v=twVol(SPT.B,44)*clamp(k,0,1);if(v<.03)return;sfx('clap',.7*v);setTimeout(()=>{try{sfx('clap',.6*v);}catch(e){}},260);setTimeout(()=>{try{sfx('clap',.45*v);}catch(e){}},640);}catch(e){}}
 /* the stand rises: the side that scored, or everybody at the end */
 function spCheer(E,t,sec){const B=SPT.B;if(!B)return 0;let n=0;for(const o of spAt(B)){const w=o.life.why;if(SP_FAN.test(w)){if(t!=null&&w.slice(-1)!==(t?'A':'H'))continue;lpSet(o,Math.random()<.6?'cheer':'clap');o.__lpEnd=T+(sec||2.6)+Rn(0,.9);n++;}else if(SP_BENCH.test(w)){if(t==null||w===(t?'benchA':'benchH')){lpSet(o,'cheer');o.__lpEnd=T+(sec||2.6);}else{lpSet(o,'fists');o.__lpEnd=T+2;}}}return n;}
-{const _et=evTick;evTick=function(dt){const r=_et.apply(this,arguments);try{if(SPT.B)for(const o of spAt(SPT.B))if(o.__lpEnd===0&&o.lpose==='fists')o.lpose=null;}catch(e){}return r;};}
+{const _et=evTick;evTick=function(dt){const r=_et.apply(this,arguments);try{if(SPT.B&&(RT>=(SPT.fzT||0)||SPT.fzT>RT+2)){SPT.fzT=RT+.3;for(const o of spAt(SPT.B))if(o.__lpEnd===0&&o.lpose==='fists')o.lpose=null;}}catch(e){}return r;};}   // (a few times a second, not every frame: it asks everybody in the village whether they are at the ground)
 
 /* ---------- the match ---------- */
 const spIn=(E,t)=>E.team[t].filter(o=>E.parts.includes(o));

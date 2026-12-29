@@ -371,7 +371,12 @@ function npcStart0(o){const l=o.life,s=o.spec,C=campState();npcLeave(o);l.act=np
    else{const [a,b]=diskPointR(6,12);x=a;z=b;}
    npcGo(o,x,z);break;}
   case 'eat':case 'rest':{const seat=freeSeat(o);l.label=l.act==='eat'?'eating by the fire':'sitting by the fire';if(seat){seat.by=o;l.seat=seat;const fwd=new THREE.Vector3(Math.sin(seat.yaw),0,Math.cos(seat.yaw));const f=seat.p.clone().add(fwd.multiplyScalar(.58));npcGo(o,f.x,f.z);}else{npcGo(o,CAMP.pos.x+Rn(-1.8,1.8),CAMP.pos.z+Rn(-1.8,1.8));}break;}
-  case 'social':{const cands=people().filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&q.life.stage!=='talk');const near=cands.filter(q=>Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<vilR()*.7);const useJob=!near.length||Math.random()<.25;const tgt=useJob?null:pickFriend(o,near);l.with=tgt;l.label=tgt?'talking with '+(tgt.spec.name||'someone'):'hanging around Job';
+  case 'social':{const cands=people().filter(q=>q!==o&&q.life&&q.life.act!=='sleep'&&q.life.stage!=='talk');const near=cands.filter(q=>Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<vilR()*.7);
+   // a chat is with somebody who is there: with the people close by when there are a few of them (a friend on the far side of a large village is gone long before one gets there), and with Job only while he is up and within reach
+   const close=near.filter(q=>(q.g.position.x-p.x)**2+(q.g.position.z-p.z)**2<784),jobOk=!KS.sleeping&&Math.hypot(KS.pos.x-p.x,KS.pos.z-p.z)<45;
+   const useJob=jobOk&&(!near.length||Math.random()<.25);const tgt=useJob?null:pickFriend(o,close.length>2?close:near);l.chT=0;
+   if(!tgt&&!useJob){l.act='wander';l.with=null;l.label='wandering';const [a,b]=nearHome(o,1.5,8);npcGo(o,a,b);break;}
+   l.with=tgt;l.label=tgt?'talking with '+(tgt.spec.name||'someone'):'hanging around Job';
    const tp=tgt?tgt.g.position:KS.pos;const a=Math.atan2(p.x-tp.x,p.z-tp.z);npcGo(o,tp.x+Math.sin(a)*1.05,tp.z+Math.cos(a)*1.05);break;}
   case 'worship':{l.label='praying at the shrine';const sp=SHRINE.pos;npcGo(o,sp.x+Rn(-.7,.7),sp.z+1.3+Rn(0,.5));break;}
   case 'dance':l.label='dancing by the fire';npcGo(o,CAMP.pos.x+Rn(-2.2,2.2),CAMP.pos.z+Rn(-2.2,2.2));break;
@@ -392,7 +397,11 @@ function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.st
    break;
   case 'eat':case 'rest':l.until=T+Rn(18,40);if(l.seat){const seat=l.seat,fwd=new THREE.Vector3(Math.sin(seat.yaw),0,Math.cos(seat.yaw));const q=seat.p.clone().add(fwd.multiplyScalar(-(CH.sitPelvisZ||0)+.04));p.x=q.x;p.z=q.z;o.g.rotation.y=seat.yaw;o.lifeAnim='sit';o.seated=true;}else{face(CAMP.pos.x,CAMP.pos.z);o.lifeAnim=l.act==='eat'&&o.clips.Consume?'eat':'crouch';}
    if(l.act==='eat'){if(C.meals>0)C.meals--;else if(C.food>0)C.food=Math.max(0,C.food-.5);}break;
-  case 'social':{const t=l.with;l.until=T+Rn(12,20);if(t&&t.alive&&t.life){face(t.g.position.x,t.g.position.z);if(t.life.stage==='do'&&!t.seated&&t.life.act!=='sleep'&&t.life.act!=='work'){t._yawT=Math.atan2(p.x-t.g.position.x,p.z-t.g.position.z);t.lifeAnim='talk';t.life.until=Math.max(t.life.until,l.until);}o.lifeAnim='talk';bondAdd(o,t,3);npcConversation(o,t);}
+  case 'social':{const t=l.with,tOk=!!(t&&t.alive&&t.life),toJob=!t&&l.label==='hanging around Job',tp=tOk?t.g.position:toJob?KS.pos:null,td=tp?Math.hypot(tp.x-p.x,tp.z-p.z):0;
+   if(t&&!tOk||td>(tOk?2.7:3.4)){   // whoever they came to see is not here (gone on since, or the way was too long): after them once or twice while they are near, and otherwise no speech to the empty air
+    if(!(l.chT>T))l.ch=0;l.chT=T+90;if(tp&&td<34&&++l.ch<3&&!(tOk?t.life.act==='sleep':KS.sleeping)){l.stage='go';l.until=T+Math.min(45,10+td*1.5);const a=Math.atan2(p.x-tp.x,p.z-tp.z);npcGo(o,tp.x+Math.sin(a)*1.05,tp.z+Math.cos(a)*1.05);break;}
+    l.until=T+Rn(1,3);o.lifeAnim='idle';break;}
+   l.until=T+Rn(12,20);if(tOk){face(t.g.position.x,t.g.position.z);if(t.life.stage==='do'&&!t.seated&&t.life.act!=='sleep'&&t.life.act!=='work'){t._yawT=Math.atan2(p.x-t.g.position.x,p.z-t.g.position.z);t.lifeAnim='talk';t.life.until=Math.max(t.life.until,l.until);}o.lifeAnim='talk';bondAdd(o,t,3);npcConversation(o,t);}
    else{face(KS.pos.x,KS.pos.z);o.lifeAnim='talk';npcSay(o,pick(NPC_LINES.toJob),3.5);}break;}
   case 'worship':l.until=T+Rn(14,24);o._yawT=Math.atan2(SHRINE.pos.x-p.x,SHRINE.pos.z-p.z);o.lifeAnim='work';break;
   case 'dance':l.until=T+Rn(10,18);o.lifeAnim='dance';break;

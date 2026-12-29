@@ -102,7 +102,8 @@ function zooTick(){if(!running||!BLD.ready||!FD.ready||RT<ZOO.t)return;ZOO.t=RT+
  zooFox();}
 function zooBirths(B,F){const A=zooHerd();if(A.length>=(MOBILE?12:15))return;for(const k in HERD){const n=A.filter(a=>a.k===k&&zooGrown(a)>=1).length,all=A.filter(a=>a.k===k).length;if(all>=HERD[k][1])continue;if(k==='chicken'?n>=2&&Math.random()<.45:n>=2&&Math.random()<.22){zooAdd(k,NOW());const y=HERD_YOUNG[k],x='A '+y+' was born in the pasture.';fdLog('born',x);try{drama(x,true,{chicken:'🐥',goat:'🐐',sheep:'🐑',cow:'🐄',pig:'🐖'}[k]);}catch(e){}break;}
    if(all===1&&k!=='chicken'&&Math.random()<.12){zooAdd(k,NOW()-6*864e5);try{addEvent('Somebody traded for a second '+HERD[k][0]+', so the first one would have company.');}catch(e){}break;}}zooYield();}
-function zooFrame(dt){if(!running)return;const c=camera.position;for(const o of OBJ.list){if(!o.zoo||!o.alive)continue;const d=c.distanceToSquared(o.g.position),v=d<(o.wildZ==='deer'?12000:6400);if(o.model.visible!==v)o.model.visible=v;if(v&&d<2500&&!o.oheld)zooPose(o,dt);}}
+function zooFrame(dt){if(!running)return;const c=camera.position;if(ZOO.flN!==OBJ.list.length||RT>=ZOO.flT||ZOO.flT>RT+4){ZOO.flN=OBJ.list.length;ZOO.flT=RT+2;ZOO.fl=OBJ.list.filter(o=>o.zoo);}   // the animals, picked out of everything there is every now and then and not every frame
+ for(const o of ZOO.fl){if(!o.alive)continue;const d=c.distanceToSquared(o.g.position),v=d<(o.wildZ==='deer'?12000:6400);if(o.model.visible!==v)o.model.visible=v;if(v&&d<2500&&!o.oheld)zooPose(o,dt);}}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);try{zooTick();zooFrame(dt);}catch(e){softErr('zoo',e);}return r;};}
 /* they are never written into the saved world, and Job hears of them as a herd, not one by one */
 {const _wl=worldLive;worldLive=function(){return _wl().filter(w=>!(w.spec&&w.spec.flk));};}

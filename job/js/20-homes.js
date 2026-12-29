@@ -28,6 +28,9 @@ function homeNotIn(o){const h=homeRec(o),l=o.life;if(!h||/beside/.test(l.label||
 function homeBeds(){for(const o of people()){const l=o.life;if(!l||l.stage!=='do'||l.act!=='sleep'||o.lifeAnim!=='lie'||isBaby(o)||T<(o.__hbT||0))continue;o.__hbT=T+2;const h=homeRec(o);if(!h||o.held||o.air||o.carried||/beside/.test(l.label||''))continue;if(Math.hypot(o.g.position.x-h.pos.x,o.g.position.z-h.pos.z)<1.12*(h.f||1))continue;if(homeNotIn(o)){o.lifeAnim=null;o.lifeOnce=false;}}}
 
 /* ---------- a place with room for a home ---------- */
+/* the things a home must keep clear of: the same few things for every home that is looked at, so they are picked out of all there is once every few seconds and not once for every home (in a village of two thousand that was the whole village gone through two thousand times, in one go) */
+const HTH={n:-1,t:0,L:[]};
+function homeThings(){if(HTH.n!==OBJ.list.length||RT>=HTH.t||HTH.t>RT+4){HTH.n=OBJ.list.length;HTH.t=RT+2.5;HTH.L=OBJ.list.filter(o=>o.alive&&!o.person&&!(o.move&&o.move!=='none')&&!o.spec.edible&&!o.spec.holdable&&!(o._colH!=null&&o._colH<.45));}return HTH.L;}
 function homeClash(x,z,me,all){const no=k=>k;const r=Math.hypot(x,z);if(r>WR-3.6)return no('edge');if(r<7)return no('middle');
  const at=me&&me.spec&&me.spec.home&&me.spec.home.x===x&&me.spec.home.z===z,mp=at&&me.spec.homePin;   /* at: is it all right where it stands already? */
  for(const h of (all||HOMES).values()){if(h.owner===me||h===me)continue;const m=at&&(mp||(h.owner&&h.owner.spec&&h.owner.spec.homePin))?2.6:5.3;if((h.pos.x-x)**2+(h.pos.z-z)**2<m*m)return no('home');}
@@ -36,7 +39,7 @@ function homeClash(x,z,me,all){const no=k=>k;const r=Math.hypot(x,z);if(r>WR-3.6
  for(const B of BLD.list){if(Math.abs(B.x-x)>B.R+4||Math.abs(B.z-z)>B.R+4)continue;if(bldInside(B,x,z,2.5))return no('building');const f=bldWorld(B,B.K.doorX||0,B.hd+1.8);if(!B.K.open&&d(f,2.9))return no('door');}
  const gx=x-x/r*3,gz=z-z/r*3;if(bldAt(gx,gz,.3))return no('gate');
  try{const t=mem.town;if(t&&t.spots)for(const k in t.spots)if(d(t.spots[k],4.6))return no('town');for(const k in WS.g){const g=WS.g[k];if(g&&g.position&&d(g.position,3.8))return no('town');}for(const q of PLC.L.length?PLC.L:plcMem().map(q=>({x:q[0],z:q[1]})))if(d(q,at?3.7:4.5))return no('hearth');for(const g of graves())if(g&&g.x!=null&&d(g,3))return no('grave');}catch(e){}
- for(const o of OBJ.list){if(!o.alive||o.person||(o.move&&o.move!=='none')||o.spec.edible||o.spec.holdable||(o._colH!=null&&o._colH<.45))continue;if(d(o.g.position,Math.min(3.4,o._colR||.5)+1.45))return no('thing');}
+ for(const o of homeThings()){if(!o.alive)continue;if(d(o.g.position,Math.min(3.4,o._colR||.5)+1.45))return no('thing');}
  for(const q of SCENCOL)if(q&&d(q,(q.r||.5)+1.45))return no('tree');
  return '';}
 function homeSteep(x,z){const y=gY(x,z);let m=0;for(let i=0;i<6;i++){const a=i/6*TAU;m=Math.max(m,Math.abs(gY(x+Math.sin(a)*1.5,z+Math.cos(a)*1.5)-y));}return m>.55;}

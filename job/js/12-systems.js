@@ -1860,13 +1860,13 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{solidObstacles});}catch(e){}},0)
 
 /* ---- homes have a way in: people go in and out through the front instead of through the walls ---- */
 function homeDoor(o){const h=o.spec.home;const l=Math.hypot(h.x,h.z)||1;return {x:h.x-h.x/l*1.3,z:h.z-h.z/l*1.3};}
-{const _nw29b=npcWalk;npcWalk=function(o,p,d,dist,dt){try{const N=o.__nav,hr=o.spec&&o.spec.home&&o.target&&!(N&&N.wp)?homeRec(o):null;if(hr){const h=hr.pos,k=hr.f||1,dh=Math.hypot(p.x-h.x,p.z-h.z),th=Math.hypot(o.target.x-h.x,o.target.z-h.z);
+{const _nw29b=npcWalk;npcWalk=function(o,p,d,dist,dt){try{const N=o.__nav,h0=o.target&&o.spec&&o.spec.home,hr=h0&&!(N&&N.wp)&&Math.abs(p.x-h0.x)<14&&Math.abs(p.z-h0.z)<14?homeRec(o):null;if(hr){const h=hr.pos,k=hr.f||1,dh=Math.hypot(p.x-h.x,p.z-h.z),th=Math.hypot(o.target.x-h.x,o.target.z-h.z);
    if((th<.75*k&&dh>1.0*k&&dh<9)||(th>1.25*k&&dh<1.0*k)){const hl=Math.hypot(h.x,h.z)||1,dr={x:h.x-h.x/hl*1.3*k,z:h.z-h.z/hl*1.3*k};const dd=Math.hypot(p.x-dr.x,p.z-dr.z);const goingIn=th<.75*k;const df=wrapA(Math.atan2(dr.x-h.x,dr.z-h.z)-Math.atan2(p.x-h.x,p.z-h.z));
     if(goingIn&&Math.abs(df)>.9&&!(o.__doorT>T)){const a=Math.atan2(p.x-h.x,p.z-h.z)+Math.sign(df)*.8,R=Math.max(1.95*k,Math.min(dh,3*k));const dx=h.x+Math.sin(a)*R-p.x,dz=h.z+Math.cos(a)*R-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}
     else{if(dh<2)o.__viaDoor=T+2.5;if(goingIn?(dd>.4&&!(o.__doorT>T)):(dd>.35)){const dx=dr.x-p.x,dz=dr.z-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}else if(goingIn)o.__doorT=T+8;}}}}catch(e){}
  return _nw29b(o,p,d,dist,dt);};}
-{const _po29=pushOut;pushOut=function(p,rad,skip,tx,tz){try{if(skip&&skip.person&&skip.spec&&skip.spec.home){if(skip.__viaDoor>T){tx=skip.spec.home.x;tz=skip.spec.home.z;}
-   else if(tx==null){const l=skip.life;if(l&&l.act==='shelter'&&l.stage==='do'&&!skip.held&&!skip.air){const r=homeRec(skip);if(r){const k=r.f||1,dx=p.x-r.pos.x,dz=p.z-r.pos.z;if(dx*dx+dz*dz<2.6*k*k){if(!l.hs||l.hsR!==r){l.hs=homeSlot(skip,r);l.hsR=r;skip._yawT=l.hs.rot;}p.x+=(l.hs.x-p.x)*.07;p.z+=(l.hs.z-p.z)*.07;tx=r.pos.x;tz=r.pos.z;}}}}}}catch(e){}return _po29(p,rad,skip,tx,tz);};}
+{const _po29=pushOut;pushOut=function(p,rad,skip,tx,tz){try{if(skip&&skip.person){if(skip.__viaDoor>T){const h=skip.spec&&skip.spec.home;if(h){tx=h.x;tz=h.z;}}
+   else if(tx==null){const l=skip.life;if(l&&l.act==='shelter'&&l.stage==='do'&&!skip.held&&!skip.air&&skip.spec&&skip.spec.home){const r=homeRec(skip);if(r){const k=r.f||1,dx=p.x-r.pos.x,dz=p.z-r.pos.z;if(dx*dx+dz*dz<2.6*k*k){if(!l.hs||l.hsR!==r){l.hs=homeSlot(skip,r);l.hsR=r;skip._yawT=l.hs.rot;}p.x+=(l.hs.x-p.x)*.07;p.z+=(l.hs.z-p.z)*.07;tx=r.pos.x;tz=r.pos.z;}}}}}}catch(e){}return _po29(p,rad,skip,tx,tz);};}
 /* ---- trees are solid too ---- */
 function treeObstacles(){let n=0;const b=new THREE.Box3(),sz=new THREE.Vector3(),ct=new THREE.Vector3();for(const c of scene.children){if(c.userData.__trChk||c.isLight||c.isSprite||c.isPoints||c.isMesh||c===K.anchor)continue;c.userData.__trChk=1;if(!c.children||!c.children.length)continue;try{b.setFromObject(c);b.getSize(sz);b.getCenter(ct);if(sz.y>4.5&&sz.y<16&&Math.max(sz.x,sz.z)<12&&Math.min(sz.x,sz.z)>1.2&&!OBJ.list.some(o=>o.g===c)&&!bldAt(ct.x,ct.z,0)&&!SCENCOL.some(q=>Math.hypot(q.x-ct.x,q.z-ct.z)<1)){SCENCOL.push({x:ct.x,z:ct.z,r:.5,s:1,h:sz.y,tree:1});n++;}}catch(e){}}return n;}
 setTimeout(()=>{try{treeObstacles();}catch(e){}},20000);setTimeout(()=>{try{treeObstacles();}catch(e){}},60000);
@@ -3143,7 +3143,7 @@ function evTick(dt){const all=[...VLF.games];if(VLF.ev)all.push(VLF.ev);for(cons
   E.parts=E.parts.filter(o=>{if(o.alive&&!o.held&&!o.air&&!o.carried&&o.__ev===E&&o.life&&!(o.dying>0))return true;if(o.__ev===E)evRelease(o);return false;});
   if(E.parts.length<E.min||T-E.t0>(E.big?210:120)){evEnd(E,E.parts.length<E.min);continue;}
   try{EVK[E.k].tick(E,dt);}catch(e){softErr('ev '+E.k,e);evEnd(E,true);}}
- for(const o of OBJ.list){if(o.__lpEnd&&T>o.__lpEnd){o.__lpEnd=0;if(o.lpose==='cheer'||o.lpose==='clap')o.lpose=null;}}}
+ if(RT>=(VLF.lpT||0)||VLF.lpT>RT+2){VLF.lpT=RT+.2;for(const o of OBJ.list){if(o.__lpEnd&&T>o.__lpEnd){o.__lpEnd=0;if(o.lpose==='cheer'||o.lpose==='clap')o.lpose=null;}}}}   // (five times a second is soon enough for a hand to come down: every frame, this went through everything there is)
 {const _nt43=npcTick;npcTick=function(o,dt){if(o&&o.__ev){if(o.__ev.over){evRelease(o);return _nt43(o,dt);}return true;}return _nt43(o,dt);};}
 {const _na43=npcArrive;npcArrive=function(o){const l=o&&o.life;if(l&&l.act==='watch'){l.stage='do';const E=l.ev;if(!E||E.over){l.until=T+1;o.lifeAnim='idle';return;}const p=o.g.position;o._yawT=Math.atan2(E.c.x-p.x,E.c.z-p.z);o.lifeAnim='idle';l.until=T+240;return;}return _na43(o);};}
 const evNear=(o,x,z,d)=>Math.hypot(o.g.position.x-x,o.g.position.z-z)<(d||.6);
@@ -3834,7 +3834,7 @@ const BLD_KINDS=['home','eat','shop','hosp','play','school','smith','bake','barn
 const BLD_FOUND={eat:['cook'],shop:['merchant'],hosp:['doctor'],school:['teacher'],smith:['smith'],bake:['cook'],barn:['gardener','forager'],stage:['actor','musician'],field:['athlete'],lib:['teacher']};
 const BLD_WORKLBL=['marking out the ground for','laying the foundation of','raising the frame of','putting up the walls of','working on the roof of'];
 function bldName(B,the){const n=B.K.n.toLowerCase();if(B.k==='home'){const r=bldResidents(B);const f=B.founder||(r[0]&&r[0].spec.name);return f?f+"'s home":'a home';}return (the===false?'':'the ')+n;}
-function bldResidents(B){const tag='b'+B.id;return people().filter(o=>o.spec.homeShared===tag);}
+function bldResidents(B){const tag='b'+B.id,P=pplAll(),R=[];for(let i=0;i<P.length;i++){const o=P[i];if(o.spec.homeShared===tag)R.push(o);}return R;}
 function bldHoused(o){return typeof o.spec.homeShared==='string'&&/^b\d+$/.test(o.spec.homeShared)&&BLD.byId.has(+o.spec.homeShared.slice(1));}
 function bldCtx(){const ps=people().filter(o=>!o.spec.visitor&&!o.spec.incarnate);const ad=ps.filter(o=>!isKid(o)&&!isBaby(o)),kids=ps.filter(isKid);const roles={};for(const o of ad)roles[o.spec.role]=(roles[o.spec.role]||0)+1;
  const has={},act={};for(const B of BLD.list){const t=B.stage>=5?has:act;t[B.k]=(t[B.k]||0)+1;}const tents=ad.filter(o=>!bldHoused(o)&&!/^o\d+$/.test(String(o.spec.homeShared)));return {ps,ad,kids,roles,has,act,tents,n:ad.length,sick:ps.filter(nrSick).length};}

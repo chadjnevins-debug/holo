@@ -55,10 +55,10 @@ function slpHouse(B){let H=SLP.hs.get(B.id);if(H&&RT<H.t&&H.t<RT+9)return H.m;co
  else if(slpBeds(B).length)m=slpShare(B,R,slpBeds(B),job);
  SLP.hs.set(B.id,{m,t:RT+2.4+(B.id%5)*.1});return m;}
 /* everybody of every tent and cabin, looked up once for a whole round */
-function slpFolk(rec){if(RT>=SLP.fkT||SLP.fkT>RT+9){SLP.fkT=RT+2.5;SLP.fk.clear();for(const o of people()){if(!o.alive||isBaby(o))continue;const r=homeRec(o);if(!r)continue;const L=SLP.fk.get(r);if(L)L.push(o);else SLP.fk.set(r,[o]);}for(const r of HOMES.values())r.__slL=null;}return SLP.fk.get(rec)||[];}
+function slpFolk(rec){const P=pplAll();if(RT>=SLP.fkT||SLP.fkT>RT+13||SLP.fkN!==P.length||SLP.fkH!==HOMES.size){SLP.fkT=RT+8;SLP.fkN=P.length;SLP.fkH=HOMES.size;SLP.fkV=(SLP.fkV||0)+1;SLP.fk.clear();for(const o of P){if(!o.alive||isBaby(o))continue;const r=homeRec(o);if(!r)continue;const L=SLP.fk.get(r);if(L)L.push(o);else SLP.fk.set(r,[o]);}for(const r of HOMES.values())r.__slL=null;}return SLP.fk.get(rec)||[];}
 /* the little ones of a tent */
 /* who lives with whom is looked up once for all the tents that go up in the same moment (two thousand of them, when a very large village comes back from a month away) */
-function slpKin(){const A=pplAll();let K=SLP.kin;if(K&&K.A===A&&RT<K.t&&K.t<RT+3)return K;K=SLP.kin={A,t:RT+1,sh:new Map(),ba:[]};
+function slpKin(){const A=pplAll();let K=SLP.kin;if(K&&K.n===A.length&&RT<K.t&&K.t<RT+9)return K;K=SLP.kin={n:A.length,t:RT+6,sh:new Map(),ba:[]};
  for(const q of A){const s=q.spec;if(!q.alive||!s)continue;if(isBaby(q)){if(!(typeof s.homeShared==='string'&&/^[bo]\d+$/.test(s.homeShared)))K.ba.push({h:s.homeShared,f:famParents(q)});}else if(s.homeShared&&s.home){const L=K.sh.get(s.homeShared);if(L)L.push(q);else K.sh.set(s.homeShared,[q]);}}
  return K;}
 function slpTiny(o){const n=o.spec.name,q=o.spec.partner;let c=0;if(!n)return 0;for(const b of slpKin().ba)if(b.h===n||q&&b.h===q||b.f.includes(n)||q&&b.f.includes(q))c++;return c;}
@@ -201,7 +201,8 @@ function slpJobDraw(near,bd){const J=SLP.J;if(!J.on||!near(KS.pos.x,KS.pos.z))re
 /* whoever is in their own tent stands on its floor: up the step and in, down the step and out. (Those lying in their place are held there by the sleep itself) */
 /* (with two thousand tents this used to go over every tent and everybody in it on every frame. Now a tent with nobody near it, or with only settled sleepers in it, is looked at
    every eighth frame: nobody covers the last step and a half to their door faster than that) */
-function slpDeck(){let any=false,D=SLP.dk;if(!D||D.n!==HOMES.size||D.t!==SLP.fkT||RT>=SLP.fkT||SLP.fkT>RT+9){slpFolk(null);const A=[];for(const r of HOMES.values()){if(!r.fl)continue;const L=slpFolk(r);if(L.length)A.push(r,L);}D=SLP.dk={t:SLP.fkT,n:HOMES.size,L:A,st:new Uint8Array(A.length>>1).fill(1),f:0};}
+function slpDeck(){let any=false,D=SLP.dk;slpFolk(null);if(!D||D.v!==SLP.fkV){const A=[],was=new Map();if(D)for(let k=0,j=0;k<D.L.length;k+=2,j++)was.set(D.L[k],D.st[j]);for(const r of HOMES.values()){if(!r.fl)continue;const L=slpFolk(r);if(L.length)A.push(r,L);}
+  const st=new Uint8Array(A.length>>1);for(let k=0,j=0;k<A.length;k+=2,j++){const w=was.get(A[k]);st[j]=w===undefined?1:w;}D=SLP.dk={v:SLP.fkV,L:A,st,f:D?D.f:0};}   // (a quiet tent stays a quiet tent when the list is made anew)
  const A=D.L,st=D.st,fr=D.f=(D.f+1)&7;for(let k=0,j=0;k<A.length;k+=2,j++){const s0=st[j];if(s0!==1&&((j+fr)&7)){if(s0)any=true;continue;}
   const r=A[k],L=A[k+1],f=r.f||1,R2=1.17*f,R22=R2*R2,N2=(R2+1.6)*(R2+1.6),rx=r.pos.x,rz=r.pos.z;let pf=0,ly=0;
   for(let i=0;i<L.length;i++){const o=L[i],p=o.g.position,dx=p.x-rx,dz=p.z-rz,d2=dx*dx+dz*dz;let up=0;
@@ -256,6 +257,6 @@ function slpTents(){const L=[...HOMES.entries()];for(let i=0;i<4&&L.length;i++){
 /* anything that lies on a house's floor lies in its own place, however the rest of the village moves */
 {const f=enterGame;enterGame=function(){try{for(const s of [...SLP.lg])slpUntuck(s);}catch(e){}SLP.up.length=0;SLP.gs.clear();SLP.kin=null;SLP.dk=null;SLP.S.clear();SLP.mv.length=0;SLP.hs.clear();SLP.fkT=-1;SLP.ri=0;SLP.t=SLP.tI=SLP.tF=0;return f.apply(this,arguments);};}
 /* the little sleeping sign is for seeing it from afar: close by one sees that they sleep, and the sign was in front of their faces */
-{const f=vIconTick;vIconTick=function(o){const r=f.apply(this,arguments);try{const sp=o._ico;if(sp&&sp.visible&&o.lifeAnim==='lie'&&SLP.S.has(o.id)){const d=camera.position.distanceTo(sp.position),h=o.size?Math.min(o.size.y,2.2):1.8;sp.position.y-=h-.75;const a=clamp((d-8.5)/3.5,0,1);if(a<=0)sp.visible=false;else sp.material.opacity*=a;}}catch(e){}return r;};}
+{const f=vIconTick;vIconTick=function(o){const r=f(o);try{const sp=o._ico;if(sp&&sp.visible&&o.lifeAnim==='lie'&&SLP.S.has(o.id)){const d=camera.position.distanceTo(sp.position),h=o.size?Math.min(o.size.y,2.2):1.8;sp.position.y-=h-.75;const a=clamp((d-8.5)/3.5,0,1);if(a<=0)sp.visible=false;else sp.material.opacity*=a;}}catch(e){}return r;};}
 /* the cribs of the floors above the one that is looked at */
 function slpCribs(){for(const C of SNS.cribs.values()){const t=C.pl&&C.pl.rise;if(!t||!C.m)continue;const v=!hrAbove(null,t);if(C.m.visible!==v)C.m.visible=v;}}

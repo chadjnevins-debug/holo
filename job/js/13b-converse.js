@@ -48,7 +48,8 @@ const CV_BIG=[[/murder/i,'murder',100],[/\b(has died|died|passed away|was killed
  [/\b(found guilty|hanged|sentenced|innocent|pardoned|could not prove|arrested)\b/i,'verdict',86],[/\b(elected|chosen again|stepped down)\b/i,'elect',64],[/\b(broke up|left (him|her))\b/i,'split',66],[/^the god\b/i,'god',70]];
 const CV_DRAMA=[[/caught .* stealing/i,'caught',74],[/stole from/i,'theft',58],[/sworn rivals|fallen out/i,'rivals',62],[/shoved|loud argument/i,'row',50],[/ugly talk/i,'rumor',52],[/tore down/i,'god',74],[/blessed the work/i,'god',46],[/moved into/i,'news',38],[/has become the village|took flowers|back from the grave/i,'news',56],[/looked after|treated/i,'kind',30]];
 const CV_SKIP=/secret|does not know|\bpray(s|er|ed|ing)?\b|gossip|playing the|played for|lessons|conversation with|in debt to the voice/i;
-function cvNames(x){const L=[];for(const p of people()){const n=p.spec.name;if(n&&x.includes(n))L.push(n);}for(const g of graves())if(g.name&&x.includes(g.name)&&!L.includes(g.name))L.push(g.name);return L;}
+const CVN={a:null,L:[]};
+function cvNames(x){const L=[],A=pplAll();if(CVN.a!==A){CVN.a=A;const N=CVN.L=[];for(let i=0;i<A.length;i++){const n=A[i].spec.name;if(n)N.push(n);}}const N=CVN.L;for(let i=0;i<N.length;i++)if(x.includes(N[i]))L.push(N[i]);for(const g of graves())if(g.name&&x.includes(g.name)&&!L.includes(g.name))L.push(g.name);return L;}
 function cvFacts(){const now=NOW(),F=[],keys=new Set();
  const add=(k,w,t,x,half,o)=>{const h=Math.max(0,(now-t)/36e5);if(h>96)return;x=awGod(String(x).replace(/\s+/g,' ').trim());const names=cvNames(x),key=k+'|'+(o&&o.key||names[0]||x.slice(0,26));if(keys.has(key))return;keys.add(key);F.push(Object.assign({k,key,w:w*Math.pow(.5,h/half),t,x:cutNice(x,170),names},o||{}));};
  for(const b of awBig().slice(-50).reverse()){const x=String(b.x||'');if(CV_SKIP.test(x)||/^🙏/.test(b.i||''))continue;const r=CV_BIG.find(z=>z[0].test(x));add(r?r[1]:'news',r?r[2]:42,b.t,x,r?22:10);}
