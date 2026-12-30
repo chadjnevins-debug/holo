@@ -186,7 +186,7 @@ function pxMoveOut(R){const m=plMem(),rs=m.rs,was=(rs&&rs.was)||{};let n=0;
  for(const o of bldResidents(R)){const s=o.spec,w=was[s.name];let ok=false;
   if(w&&typeof w[2]==='string'){if(/^b\d+$/.test(w[2])){const B=BLD.byId.get(+w[2].slice(1));ok=!!(B&&B.stage>=5&&B.k==='home');}else if(/^o\d+$/.test(w[2]))ok=true;
    if(ok){s.home={x:w[0],z:w[1]};s.homeShared=w[2];s.homeV=2;if(w[2][0]==='o'){let ob=null;try{ob=ownHomeObj(o);}catch(e){}if(!ob)ok=false;}}}
-  if(!ok){delete s.home;s.homeShared=false;s.homeV=0;}o.__sy=0;o.__hrT=0;n++;}                                    // no house of their own to go back to: a place is found for them as for anybody
+  if(!ok){void(s.home=undefined);s.homeShared=false;s.homeV=0;}o.__sy=0;o.__hrT=0;n++;}                                    // no house of their own to go back to: a place is found for them as for anybody
  m.rs=null;RTN.hT=0;RTN.jT=0;COL.t=-1;PX.log.push([Math.round(T),'out',n]);jbKeep();return n;}
 function pxHouseTick(){const m=plMem(),R=pxHouse();let rs=m.rs||null;
  if(!R){if(rs){m.rs=null;saveSoon();}return;}                                                      // the house is gone: whoever lived in it was put out with it, as from any building

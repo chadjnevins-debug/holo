@@ -162,7 +162,7 @@ function visitorLeaves(o){const v=o.spec.visitor;if(!v||!o.alive)return;const nm
   if(it){removeObj(it,false);note('🦹 '+nm+' slipped away with the '+(it.spec.name||'goods')+'!');addEvent(nm+' turned out to be a thief and stole the '+(it.spec.name||'goods')+'.');addGrudge(nm,'stole his '+(it.spec.name||'things'),2.5);setEmotion('betrayed',2,180);}
   else{note('👋 '+nm+' left in a hurry.');addEvent(nm+' left suddenly. Something felt off about them.');}
   removeObj(o,true);return;}
- if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){delete o.spec.visitor;o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');note('🏡 '+nm+' decided to stay!');try{hiSay(o,pick(['I have thought about it. I am staying.','I have been walking for years. I think this is where I stop.','If nobody minds, I would like to live here.']));}catch(e){}reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
+ if(v.kind==='wanderer'&&Math.random()<.45+(colonyInit().stage>=2?.2:0)+(S.friendship>40?.1:0)){void(o.spec.visitor=undefined);o.spec.relationship='villager';addMajor(nm+' decided to stay in the meadow.');note('🏡 '+nm+' decided to stay!');try{hiSay(o,pick(['I have thought about it. I am staying.','I have been walking for years. I think this is where I stop.','If nobody minds, I would like to live here.']));}catch(e){}reactAI(`${nm}, the wanderer, has decided to stay and live in the meadow with Job.`,800,true);saveSoon();return;}
  if(v.kind==='trader'){note('👋 '+nm+' moved on, and left some goods behind.');addEvent(nm+' the trader moved on and left goods behind.');const p=o.g.position.clone();removeObj(o,true);createThing('a small wooden crate of trade goods: bread, cheese and apples, edible with several servings','world',p);return;}
  note('👋 '+nm+' moved on.');addEvent(nm+' moved on.');removeObj(o,true);}
 /* --- anniversaries --- */
@@ -340,8 +340,8 @@ const ROLE_LABEL={woodcutter:'chopping firewood',gardener:'tending the garden',f
 function people(){return OBJ.list.filter(o=>o.alive&&o.person&&!o.hostile&&!(o.dying>0));}
 function npcInit(o){const s=o.spec;if(s.role&&!s.nw&&!s.bonds&&s.age_stage!=='baby'&&o.created&&NOW()-o.created<12e4)rtnFresh(o);   /* made just now with a trade already: it keeps the trade, and knows nobody yet */
  if(!s.role){rtnFresh(o);const age=s.age_stage||'adult';s.role=age==='baby'?'baby':age==='child'?'child':rtnFresh(o)?'villager':ROLES[hashStr((s.name||'')+o.id)%ROLES.length];}
- if(!s.home||s.homeV!==2||Math.hypot(s.home.x,s.home.z)>WR-1.5){if(!o.life)o.life={act:null,until:0,stage:'idle',label:''};assignHome(o);}
- if(!o.life)o.life={act:null,until:0,stage:'idle',label:''};if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
+ if(!s.home||s.homeV!==2||Math.hypot(s.home.x,s.home.z)>WR-1.5){if(!o.life)o.life=lifeBlank();assignHome(o);}
+ if(!o.life)o.life=lifeBlank();if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
 function npcLeave(o){const l=o.life;if(!l)return;if(l.seat&&l.seat.by===o)l.seat.by=null;l.seat=null;propOff(o);o.lifeAnim=null;o.lifeOnce=false;if(o.sitY){o.g.position.y-=0;o.sitY=0;}}
 function npcGo(o,x,z,run){o.target=new THREE.Vector3(x,0,z);o.run=!!run;}
 function npcPlan0(o){const r=routine(),s=o.spec,ph=r.ph,others=people().filter(q=>q!==o);const w=[];const add=(a,x)=>w.push([a,x]);

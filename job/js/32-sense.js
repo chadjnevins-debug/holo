@@ -105,7 +105,7 @@ const SNS_GRANT={
  heard:(o,a)=>{a.g=1;return true;},
  remember:(o,a)=>{a.n=4;return true;},
  peace:(o,a)=>{const q=ambWho(a.w);if(!q)return false;const need=17-ambMut(o,q);if(need>0)bondAdd(o,q,Math.ceil(need));snsFace(o,q);snsFace(q,o);try{lpSet(q,'bow');q.__lpEnd=T+3;}catch(e){}return true;},
- trade:o=>{const s=o.spec;let r=(s.ap&&s.ap.r)||s.role0&&snsWorkRole(s.role0)&&s.role0||snsLack();if(!hlFits(o,r))r=ROLES.concat(['teacher','storyteller']).find(k=>hlFits(o,k)&&(ROLES.includes(k)||NR[k]))||r;delete s.ret;s.role=r;s.ap=null;o.__jb=null;return true;},
+ trade:o=>{const s=o.spec;let r=(s.ap&&s.ap.r)||s.role0&&snsWorkRole(s.role0)&&s.role0||snsLack();if(!hlFits(o,r))r=ROLES.concat(['teacher','storyteller']).find(k=>hlFits(o,k)&&(ROLES.includes(k)||NR[k]))||r;void(s.ret=undefined);s.role=r;s.ap=null;o.__jb=null;return true;},
  coin:o=>{const s=o.spec;s.coin=Math.round(clsCoin(o)+90);s.cls=1;s.clt=NOW();s.clm=1;return true;},
  rise:o=>{const s=o.spec;s.coin=Math.round(Math.max(clsCoin(o)+160,230));s.cls=Math.max(2,s.cls||0);s.clt=NOW();s.clm=1;return true;},
  free:o=>{const I=lwIn(o),c=I&&lwCase(I.c);if(c){c.god='pardon';if(I.k==='held')c.st='cold';}lwRelease(o,'pardon');return true;},
@@ -218,8 +218,8 @@ function snsA(w){return (/^[aeiou]/i.test(w)?'an ':'a ')+w;}
 SNS_GRANT.dream=(o,a)=>{o.spec.dream=a.r;a.g=1;return true;};
 SNS_GRANT.sea=o=>{let ok=false;try{ok=bchTell(o,'beach',[]);}catch(e){softErr('grant sea',e);}if(!ok)toast(o.spec.name+' cannot go to the sea just now.');return ok?'later':false;};
 /* a promise kept: grown up, the child takes up the very trade */
-function snsDreams(){for(const o of people()){const s=o.spec,r=s.dream;if(!r||snsYoung(o)||isKid(o)||isBaby(o))continue;if(s.role!=='villager'||lwIn(o)||o.held||o.air){if(s.role!=='villager'&&s.role!=='child')delete s.dream;continue;}
-  delete s.dream;if(!snsWorkRole(r)||!hlFits(o,r))continue;s.role=r;s.ap=null;o.__jb=null;try{drama(s.name+' always said '+ambHe(o)+' would be '+snsA(snsRoleWord(r))+'. Today '+ambHe(o)+' started.',true,(ROLE_NAME[r]||NR_INFO[r]||['🌟'])[0]);}catch(e){}snsNote('dream',r);saveSoon();}}
+function snsDreams(){for(const o of people()){const s=o.spec,r=s.dream;if(!r||snsYoung(o)||isKid(o)||isBaby(o))continue;if(s.role!=='villager'||lwIn(o)||o.held||o.air){if(s.role!=='villager'&&s.role!=='child')void(s.dream=undefined);continue;}
+  void(s.dream=undefined);if(!snsWorkRole(r)||!hlFits(o,r))continue;s.role=r;s.ap=null;o.__jb=null;try{drama(s.name+' always said '+ambHe(o)+' would be '+snsA(snsRoleWord(r))+'. Today '+ambHe(o)+' started.',true,(ROLE_NAME[r]||NR_INFO[r]||['🌟'])[0]);}catch(e){}snsNote('dream',r);saveSoon();}}
 SNS_GRANT.pal=o=>{const q=snsPeer(o)[0];if(!q)return false;const need=32-ambMut(o,q);if(need>0)bondAdd(o,q,Math.ceil(need));snsFace(o,q);snsFace(q,o);return true;};
 SNS_GRANT.sail=o=>{let ok=false;try{ok=bchTell(o,'sail',[]);}catch(e){softErr('grant sail',e);}if(!ok)toast(o.spec.name+' cannot put to sea just now: wait for fair weather, and till '+ambHe(o)+' is free.');return ok?'later':false;};
 

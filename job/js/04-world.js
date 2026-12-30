@@ -140,7 +140,7 @@ function fitModel(scn,L){const box=new THREE.Box3().setFromObject(scn);const siz
 function humanoidClips(){return CH.clips;}
 function boatName(n){n=String(n||'');return /\b\w*boats?\b|\b(rafts?|canoes?|kayaks?|yachts?|submarines?|ferry|ferries|galleons?|schooners?|barges?|dinghy|dinghies|catamarans?|gondolas?|(battle|war|steam|sailing|cargo|long|pirate )?ships?)\b/i.test(n)&&!/space|star ?ship|air ?ship|rocket|flying|hover/i.test(n);}
 async function spawnObject(spec,at,opts={}){if(boatName(spec.name)){spec.rideable=true;spec.movement='swim';}
- const o={id:OBJ.seq++,spec,alive:true,hp:spec.hp||3,maxhp:spec.hp||3,g:new THREE.Group(),state:'idle',t:0,target:null,claimed:false,by:opts.by||'visitor',created:opts.created||NOW(),mood:'calm'};
+ const o=newBeing({id:OBJ.seq++,spec,alive:true,hp:spec.hp||3,maxhp:spec.hp||3,g:new THREE.Group(),state:'idle',t:0,target:null,claimed:false,by:opts.by||'visitor',created:opts.created||NOW(),mood:'calm'});
  const L=spec.model?LIB[spec.model]:null;
  o.person=!!(spec.category==='person'||(L&&L.human));o.creature=!o.person&&(spec.category==='creature'||(L&&L.cat==='creature'));
  o.hostile=spec.temperament==='hostile'||(spec.temperament==null&&L&&L.temp==='hostile');
@@ -468,7 +468,7 @@ ${CREATE_SCHEMA}`;
  let spec=null;
  try{const r=await AI.fn(prompt,aiNow(Object.assign(brain('create'),{cache:false})));spec=parseJSON(r&&r.text);}catch(e){if(e&&e.code==='not_granted'){AI.fn=null;AI.state='denied';updNote();}}
  if(!spec||typeof spec!=='object'){if(by==='visitor')toast('Hmm, that one fizzled. Try describing it differently.');return null;}
- if(spec.model&&!LIB[spec.model])delete spec.model;
+ if(spec.model&&!LIB[spec.model])void(spec.model=undefined);
  if(spec.model&&LIB[spec.model]){const L=LIB[spec.model];if(spec.rideable==null&&L.ride)spec.rideable=true;if(spec.edible==null&&L.edible)spec.edible=true;if(spec.drink==null&&L.drink)spec.drink=true;if(spec.sittable==null&&L.sit)spec.sittable=true;if(spec.sleepable==null&&L.sleep)spec.sleepable=true;if(spec.treasure==null&&L.treasure)spec.treasure=true;if(spec.holdable==null&&L.hold)spec.holdable=true;if(spec.hp==null&&L.hp)spec.hp=L.hp;if(!spec.category)spec.category=L.cat;if(L.train)spec.train=true;if(L.cook)spec.cook=true;}
  if(spec.drink)spec.edible=true;
  if(typeof spec.name==='string')spec.name=spec.name.replace(/<[^>]*>|[<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,60);     // a name is plain words

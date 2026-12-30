@@ -260,7 +260,7 @@ function hrPairs(B,U){let n=0;const N=pplNames();
  return n;}
 /* his own wife, and his own children, live where he lives: not up here, where he never comes */
 function hrKin(L){let n=0;const sp=hrSp();for(const B of L)for(const o of bldResidents(B)){let k=hrLow(o);try{k=k||o===sp||(jhKin(o)&&(isKid(o)||isBaby(o)||(o.spec.age_stage==='teen'&&!o.spec.partner)));}catch(e){}if(!k)continue;
-  const up=hrUp(B,o.g.position.x,o.g.position.z);delete o.spec.home;o.spec.homeShared=false;o.spec.homeV=0;o.__sy=0;o.__hrT=0;B.__flT=0;RTN.hT=0;n++;
+  const up=hrUp(B,o.g.position.x,o.g.position.z);void(o.spec.home=undefined);o.spec.homeShared=false;o.spec.homeV=0;o.__sy=0;o.__hrT=0;B.__flT=0;RTN.hT=0;n++;
   try{const l=o.life;if(up&&l&&l.stage==='do'&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story){o.lifeAnim=null;o.lifeOnce=false;mvIdle(o);}}catch(e){}}
  if(n)saveSoon();return n;}
 {const f=rtnJobKin;rtnJobKin=function(){try{if(HR.list.length&&running&&RT>=RTN.kT){const w=hrSp();if(w&&hrFlatKey(w)){RTN.kT=RT+31;return;}}}catch(e){}return f.apply(this,arguments);};}

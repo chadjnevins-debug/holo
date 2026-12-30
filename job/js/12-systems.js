@@ -906,7 +906,7 @@ function speakSrc(){try{const st=String(new Error().stack||'').split('\n').slice
 {const _rv=renderVillage;renderVillage=function(){_rv();try{if(VB_TAB!=='gone')return;const body=document.querySelector('#vbook #vbBody');if(!body)return;const p=P4();const lin=(soul().lineage||[]);
  let fam='';if(p.gen&&p.gen.length)fam=`<div class="smSec">Your family line</div>`+p.gen.slice().reverse().map(g=>`<div class="vbCard gone"><div class="vbAv" style="background:#4a3d2a"><span>👑</span></div><div class="vbInfo"><div class="vbName">${esc(g.name)}</div><div class="dim">${esc(g.title||'no trade')}${g.age?' · died at '+g.age:''}</div>${g.labels?`<div class="vbNow"><i>Remembered as: ${esc(g.labels)}</i></div>`:''}</div></div>`).join('');
  else if(lin.length)fam=`<div class="smSec">Your family line</div>`+lin.slice().reverse().map(g=>`<div class="vbCard gone"><div class="vbAv" style="background:#4a3d2a"><span>👑</span></div><div class="vbInfo"><div class="vbName">${esc(g.name||'')}</div></div></div>`).join('');
- const gs=graves().slice().reverse();const vill=gs.length?`<div class="smSec">The village</div>`+gs.map(x=>`<div class="vbCard gone"><div class="vbAv" style="background:#3a3a40"><span>🕯️</span></div><div class="vbInfo"><div class="vbName">${esc(x.name||'Someone')}</div><div class="dim">${[x.rel&&x.rel!=='stranger'?esc(x.rel):'',typeof x.years==='number'?(x.years<1?'a baby':'aged '+x.years):'',x.t?new Date(x.t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'',x.how?esc(x.how):'',x.by==='the god'?'by your hand':''].filter(Boolean).join(' · ')}</div>${x.epitaph?`<div class="vbNow"><i>“${esc(x.epitaph)}”</i></div>`:''}</div></div>`).join(''):'';
+ const gs=graves().slice().reverse();const vill=gs.length?`<div class="smSec">The village</div>`+gs.map((x,i)=>`<div class="vbCard gone"><div class="vbAv" style="background:#3a3a40"><span>🕯️</span></div><div class="vbInfo"><div class="vbName">${esc(x.name||'Someone')}</div><div class="dim">${[x.rel&&x.rel!=='stranger'?esc(x.rel):'',typeof x.years==='number'?(x.years<1?'a baby':'aged '+x.years):'',x.t?new Date(x.t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'',x.how?esc(x.how):'',x.by==='the god'?'by your hand':''].filter(Boolean).join(' · ')}</div>${x.epitaph?`<div class="vbNow"><i>“${esc(x.epitaph)}”</i></div>`:''}${x.spec&&x.name?`<button class="chip glass" data-rs="${i}" style="margin-top:6px;font-size:12.5px;padding:5px 10px">✨ Bring back</button>`:''}</div></div>`).join(''):'';
  body.innerHTML=(fam||vill)?fam+vill:'<div class="empty">No one has died. Long may it stay that way.</div>';}catch(e){console.warn('remembered',e);}};}
 /* ================= inspect: tap anything to find out what it is ================= */
 const INSPECT={on:false};
@@ -1307,7 +1307,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{camOcclude,CAMOC});}catch(e){}},
 function relMigrate(o){const s=o.spec;if(!s||s.relV===1)return;const v=[];const L=s.love;const d=L&&Object.getOwnPropertyDescriptor(L,'t');
  if(L&&d&&!d.get&&typeof L.t==='number'&&isFinite(L.t))v.push(L.t-25);if(typeof s.jrep==='number'&&isFinite(s.jrep))v.push(s.jrep);
  const pd=Object.getOwnPropertyDescriptor(s,'pbond');if(pd&&!pd.get&&typeof s.pbond==='number'&&s.pbond!==0&&isFinite(s.pbond))v.push(s.pbond);
- if(v.length)s.jrep=clamp(Math.round(v.reduce((a,b)=>a+b,0)/v.length),-100,100);if(pd&&!pd.get)delete s.pbond;s.relV=1;}
+ if(v.length)s.jrep=clamp(Math.round(v.reduce((a,b)=>a+b,0)/v.length),-100,100);if(pd&&!pd.get)void(s.pbond=undefined);s.relV=1;}
 function relBind(o){const s=o&&o.spec;if(!s||s.__relB===o)return;relMigrate(o);
  Object.defineProperty(s,'__relB',{value:o,enumerable:false,configurable:true,writable:true});
  Object.defineProperty(s,'pbond',{get(){return typeof s.jrep==='number'?s.jrep:0;},set(v){v=+v;if(!isFinite(v))return;s.jrep=clamp(v,-100,100);},enumerable:false,configurable:true});}
@@ -2157,7 +2157,7 @@ setTimeout(()=>Object.assign(window.__JOB,{saveSizes,worldKeep,worldFit,saveDiet
    and a second copy of the world is kept that a gutted world can never overwrite. ---- */
 const WORLDOK={ready:false,pending:[],bak:null,bakT:0};
 async function worldSpawnList(list){WORLDOK.loading=(WORLDOK.loading||0)+1;try{for(const w of list){if(!w||!w.spec)continue;let o=null,slow=false;
-  try{const p=spawnObject(w.spec,new THREE.Vector3(w.x,0,w.z),{silent:true,yaw:w.yaw,created:w.created,by:w.by,landed:true});
+  try{w.spec=sameOrder(w.spec);const p=spawnObject(w.spec,new THREE.Vector3(w.x,0,w.z),{silent:true,yaw:w.yaw,created:w.created,by:w.by,landed:true});
    o=await Promise.race([p,new Promise(r=>setTimeout(()=>{slow=true;r(null);},25000))]);
    if(slow&&!o)p.then(q=>{try{if(q){if(w.id)q.id=w.id;if(w.hp!=null)q.hp=w.hp;const i=WORLDOK.pending.indexOf(w);if(i>=0)WORLDOK.pending.splice(i,1);}}catch(e){}}).catch(()=>{});}catch(e){o=null;}
   if(o){try{if(w.id)o.id=w.id;if(w.hp!=null)o.hp=w.hp;}catch(e){}}else{w._tries=(w._tries||0)+1;if(w._tries<=5)WORLDOK.pending.push(w);}}}finally{WORLDOK.loading--;}}
@@ -3642,8 +3642,8 @@ function bldClear(kind,x,z,rot){const K=BK[kind],hw=K.w/2,hd=K.d/2,R=Math.hypot(
  if(!SK.slope){const f=bldFloorY(K,x,z,rot),sl=f.hi-f.lo;if(sl>(K.slope||(K.open?.7:.55))&&!(BLD.hill&&K.hill&&sl<=BLD.hill&&bldFrontLevel(K,x,z,rot,f.hi)))return no('slope');}return true;}
 function bldFindSite(kind){BLD.tentOk=false;let at=bldFindSite0(kind);if(!at&&HOMES.size){BLD.tentOk=true;try{at=bldFindSite0(kind);}finally{BLD.tentOk=false;}if(at)at.tents=1;}return at;}
 /* when the only room left has a tent on it, the tent moves */
-function bldShiftTents(B){const moved=[];try{for(const h of [...HOMES.values()]){if(!bldInside(B,h.pos.x,h.pos.z,2.3))continue;const o=h.owner;if(!o||!o.spec)continue;delete o.spec.home;o.spec.homeV=0;o.spec.homeShared=false;try{dropHome(o.id);}catch(e){}moved.push(o.spec.name||'someone');}
-  for(const k of people()){if(isKid(k)&&k.spec.home&&!/^b\d+$/.test(String(k.spec.homeShared))&&bldInside(B,k.spec.home.x,k.spec.home.z,1.2)){if(typeof k.spec.homeShared==='string'&&moved.includes(k.spec.homeShared))continue;delete k.spec.home;k.spec.homeV=0;}}}catch(e){}return moved;}   // the children go where the one they live with goes (homeFamilies)
+function bldShiftTents(B){const moved=[];try{for(const h of [...HOMES.values()]){if(!bldInside(B,h.pos.x,h.pos.z,2.3))continue;const o=h.owner;if(!o||!o.spec)continue;void(o.spec.home=undefined);o.spec.homeV=0;o.spec.homeShared=false;try{dropHome(o.id);}catch(e){}moved.push(o.spec.name||'someone');}
+  for(const k of people()){if(isKid(k)&&k.spec.home&&!/^b\d+$/.test(String(k.spec.homeShared))&&bldInside(B,k.spec.home.x,k.spec.home.z,1.2)){if(typeof k.spec.homeShared==='string'&&moved.includes(k.spec.homeShared))continue;void(k.spec.home=undefined);k.spec.homeV=0;}}}catch(e){}return moved;}   // the children go where the one they live with goes (homeFamilies)
 const BLD_COR=[[-1,-1],[1,1],[1,-1],[-1,1]];
 function bldFindSite0(kind){BLD.way=bldWayList();try{return bldFindSite1(kind);}finally{BLD.way=null;}}
 function bldFindSite1(kind){const K=BK[kind];if(!K)return null;const R=Math.hypot(K.w,K.d)/2;let best=null,bs=-1e9;const c=CAMP.pos;const GR=LBIG?Math.min(WR,vilR()+48):WR,rMax=Math.min(WR-3-R,LBIG?vilR()+34:1e9);   // the largest land: sites are looked for in and around the village, not across all the empty country
@@ -3881,7 +3881,7 @@ function bldMoveIn(B){if(B.k!=='home'||bldResidents(B).length)return [];const c=
  if(!B.founder){B.founder=f.spec.name||'';B.rec[6]=B.founder;}COL.t=-1;saveSoon();return fam;}
 function bldEvict(B){const R=bldResidents(B),sm=o=>isKid(o)||o.spec.age_stage==='teen',A=R.filter(o=>!sm(o)&&!isBaby(o)),host=new Map();   // the young ones stay with whoever they lived with
  for(const k of R){if(!sm(k)||isBaby(k)||!A.length||!k.spec.home)continue;let h=null;try{const n=famParents(k),f=B.k==='tower'?hrFlatKey(k):null;h=A.find(a=>n.includes(a.spec.name))||(f?A.find(a=>hrFlatKey(a)===f):A.find(a=>a.spec.name===B.founder)||A[0]);}catch(e){}if(h)host.set(k,h.spec.name);}
- for(const o of R){o.__sy=0;const h=host.get(o);if(h){o.spec.homeShared=h;o.spec.homeV=2;o.__hrT=0;continue;}delete o.spec.home;o.spec.homeShared=false;o.spec.homeV=0;}try{HF.t=RT+.6;}catch(e){}}
+ for(const o of R){o.__sy=0;const h=host.get(o);if(h){o.spec.homeShared=h;o.spec.homeV=2;o.__hrT=0;continue;}void(o.spec.home=undefined);o.spec.homeShared=false;o.spec.homeV=0;}try{HF.t=RT+.6;}catch(e){}}
 function bldFinish(B){const m=bldMem();m.fin=NOW();B.walls=null;const K=B.K;let text;
  if(B.k==='home'){const fam=bldMoveIn(B);const ad=fam.filter(o=>!isKid(o)).map(o=>o.spec.name);text=ad.length?(ad.join(' and ')+' finished '+(ad.length>1?'their':'a')+' home and moved in'+(fam.length>ad.length?' with the children':'')+'. The tent came down.'):'A new home stands finished, waiting for someone to move in.';}
  else text='The village finished the '+K.n.toLowerCase()+'. '+K.about;
@@ -4037,7 +4037,7 @@ function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();cons
  if(RT>(BLD.saveT||0)){BLD.saveT=RT+150;if(bldActive().length)saveSoon();}}
 function bldInit(){if(BLD.ready)return;BLD.ready=true;const m=bldMem();const now=NOW();const gap=m.t?now-m.t:0;for(const rec of m.L.slice()){try{if(!BK[rec[1]]){continue;}bldMake(rec);}catch(e){softErr('bld init',e);}}
  // anyone whose home is gone goes back to a tent
- try{for(const o of people()){const hs=o.spec.homeShared;if(typeof hs==='string'&&/^b\d+$/.test(hs)&&!BLD.byId.has(+hs.slice(1))){delete o.spec.home;o.spec.homeShared=false;o.spec.homeV=0;}}}catch(e){}
+ try{for(const o of people()){const hs=o.spec.homeShared;if(typeof hs==='string'&&/^b\d+$/.test(hs)&&!BLD.byId.has(+hs.slice(1))){void(o.spec.home=undefined);o.spec.homeShared=false;o.spec.homeV=0;}}}catch(e){}
  if(gap>90000){const was=new Map(BLD.list.map(B=>[B.id,[B.stage,B.done]]));for(const B of BLD.list)B.__quiet=true;bldTime();for(const B of BLD.list)B.__quiet=false;
   // a word about what moved on while the player was gone
   try{const up=[];for(const B of BLD.list){const w=was.get(B.id);if(!w||B.stage>=5||w[0]>=5)continue;if(B.stage>w[0])up.push(bldName(B)+' ('+['','the foundation is in','the frame is up','the walls are up','the roof is going on'][B.stage]+')');else if((B.done-w[1])/B.need>.04)up.push(bldName(B)+' ('+Math.round(B.done/B.need*100)+'% done)');}
@@ -4208,7 +4208,7 @@ function ppAttach(o,spec){ppDetach(o);if(!o.model||!o.mixer)return false;const B
 function ppAsPerson(old){const txt=[old.name,old.desc,old.description].join(' ');const fem=/\b(she|her|woman|girl|queen|lady|princess|witch|mother|sister|female|mrs|miss|madam)\b/i.test(txt);
  const spec=Object.assign({},old,{category:'person',gender:old.gender||(fem?'female':'male'),age_stage:'adult',relationship:old.relationship||(old.temperament==='friendly'?'friend':'stranger'),
   personality:old.personality||(old.temperament==='shy'?'shy, gentle, watchful':old.temperament==='neutral'?'calm, curious, a little guarded':'friendly, curious, glad to be here')});
- if(spec.movement==='none'||!spec.movement)spec.movement='walk';spec.speed=clamp(+spec.speed||1.3,.6,3);delete spec.rideable;delete spec.seat;delete spec.holdable;delete spec.sittable;delete spec.sleepable;delete spec.treasure;return spec;}
+ if(spec.movement==='none'||!spec.movement)spec.movement='walk';spec.speed=clamp(+spec.speed||1.3,.6,3);void(spec.rideable=undefined);void(spec.seat=undefined);void(spec.holdable=undefined);void(spec.sittable=undefined);void(spec.sleepable=undefined);void(spec.treasure=undefined);return spec;}
 function ppHumanoid(s){if(!s||s.model||!Array.isArray(s.parts)||s.parts.length<6)return false;const gs=new Set(s.parts.map(p=>p&&p.group).filter(Boolean));return gs.has('head')&&((gs.has('legL')&&gs.has('legR'))||(gs.has('armL')&&gs.has('armR')));}
 {const _so47=spawnObject;spawnObject=async function(spec,at,opts){try{if(spec&&Array.isArray(spec.parts)){ppTidy(spec);
    // newly made, the player said it talks, and the generator still called it a creature: it is a villager
@@ -4513,7 +4513,7 @@ function wxLeave(){try{if(document.hidden&&WX.cur&&WX.cur.n&&WX.cur.h!==WX.chash
     const gone=new Set(want.gone||[]);if(gone.size)for(const o of got)if(gone.has(o.id)){try{removeObj(o,false);}catch(e){}}}}catch(e){softErr('wx after',e);}
   try{await mxLoad(cm);}catch(e){softErr('mxload',e);if(mem.worldM&&mem.worldM.parts>0){MX.fail=true;MX.failWant=mem.worldM;}}
   try{saveSoon();}catch(e){}};}
-const svSet=(ref,doc)=>{SV.prog=RT;return Promise.race([ref.set(doc),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]).then(v=>{SV.prog=RT;SV.progT=NOW();return v;},e=>{SV.prog=RT;throw e;});};
+const svSet=(ref,doc)=>{SV.prog=RT;return Promise.race([ref.set(JSON.parse(JSON.stringify(doc))),new Promise((_,rej)=>setTimeout(()=>rej({code:'unavailable',message:'timed out'}),45000))]).then(v=>{SV.prog=RT;SV.progT=NOW();return v;},e=>{SV.prog=RT;throw e;});};
 /* before the first save of a visit: a village that is suddenly half empty is not written over the full one that the cloud holds */
 const svFar=w=>{const g=w&&Array.isArray(w.gone)?w.gone.length:0;return !w||g>=500?0:Math.max(0,(w.n||0)-g);};
 function svSame(){try{if(SV.fresh||S.dead||MX.fail||WX.fail||!(SV.had>=12))return true;const n=WORLDOK.ready&&!WORLDOK.loading?pplIn(worldLive()):pplIn(mem.world)+svFar(mem.worldM);if(n>=SV.had*.5)return true;
@@ -4921,7 +4921,7 @@ function fnTick(){if(!running||!WORLDOK.ready||WORLDOK.loading||RT<16)return;fam
 {const _uw50=updWorld;updWorld=function(dt){_uw50(dt);if(RT>FN.tk){FN.tk=RT+4;try{fnTick();}catch(e){softErr('funerals',e);}}};}
 /* the grave card: what lies there, and a way to send Job with flowers */
 function fnCardText(gv){const n=gv.fl||0;return (n?(n===1?'A flower lies here.':n+' flowers lie here.'):'No flowers lie here now.')+(gv.fn===1?' The village held a funeral.':'');}
-function fnCard(gv){const c=document.getElementById('fateCard');if(!c)return;let b=document.getElementById('fnSend');if(b)b.remove();b=document.createElement('button');b.id='fnSend';b.className='chip glass';b.style.cssText='margin-top:10px;pointer-events:auto;font-size:14px;padding:8px 14px';b.textContent='💐 Send '+heirName()+' with flowers';
+function fnCard(gv){const c=document.getElementById('fateCard');if(!c)return;let b=document.getElementById('fnSend');if(b)b.remove();b=document.createElement('button');b.id='fnSend';b.className='chip glass';b.style.cssText='margin-top:10px;pointer-events:auto;font-size:14px;padding:8px 14px;background:rgba(255,240,205,.16);color:#fbf1da;border:1px solid rgba(255,235,190,.3)';b.textContent='💐 Send '+heirName()+' with flowers';
  b.addEventListener('click',e=>{e.stopPropagation();b.remove();try{fnJobFlowers(gv);}catch(err){softErr('flowers',err);}});c.appendChild(b);}
 {const _sc50=showCard;showCard=function(k,h,t){try{const b=document.getElementById('fnSend');if(b)b.remove();}catch(e){}return _sc50(k,h,t);};}
 function fnJobFlowers(gv){if(S.dead||KS.mode!=='normal'||KS.sleeping||DRM.on){toast('He cannot go right now.');return false;}if(!graves().includes(gv))return false;const F=fnFrame(gv),x=gv.x+F.fx*1.05+F.rx*.5,z=gv.z+F.fz*1.05+F.rz*.5;
@@ -5326,7 +5326,7 @@ function ambTick(dt){if(!running||S.dead)return;const ps=people();for(const o of
   const a=s.amb,K=AMBK[a.k];if(!K){s.amb=null;continue;}
   try{if(a.k==='love'&&!s.partner){const q=ambWho(a.w);if(q&&!q.spec.partner&&ambGrown(q)&&wdCan(o)&&wdCan(q)&&!wdKin(o,q)&&ambMut(o,q)>=62&&here()){s.partner=q.spec.name;q.spec.partner=s.name;s.together=q.spec.together=NOW();}}     // it happens in front of you, not only while you are away
    if(a.k==='remember'&&o.life&&o.life.ambG){const g=K.grave(o,a);if(g&&Math.hypot(o.g.position.x-g.x,o.g.position.z-g.z)<1.9){o.life.ambG=0;a.n=(a.n||0)+1;o.target=null;o._yawT=Math.atan2(g.x-o.g.position.x,g.z-o.g.position.z);o.lifeAnim='idle';o.life.until=T+14;g.vis=(g.vis||0)+1;saveSoon();}}
-   if(a.k==='master'&&s.role==='villager'){delete s.amb;continue;}if(a.k==='love'){const q=ambWho(a.w);if(q&&(wdKin(o,q)||wdJobs(q)||wdJobs(o))){s.amb=null;s.ambR=NOW()+6*36e5;saveSoon();continue;}}     /* a heart set on family, or on one of Job's own: it passes */
+   if(a.k==='master'&&s.role==='villager'){void(s.amb=undefined);continue;}if(a.k==='love'){const q=ambWho(a.w);if(q&&(wdKin(o,q)||wdJobs(q)||wdJobs(o))){s.amb=null;s.ambR=NOW()+6*36e5;saveSoon();continue;}}     /* a heart set on family, or on one of Job's own: it passes */
    if(K.won(o,a)){ambWin(o);continue;}const why=K.lost(o,a);if(why){ambLose(o,why);continue;}}catch(e){softErr('ambition',e);}}}
 {const _uw55=updWorld;updWorld=function(dt){_uw55(dt);try{ambTick(dt);}catch(e){softErr('ambition',e);}};}
 /* while you are away they keep at it */
@@ -5364,7 +5364,7 @@ function f57Decide(o,q,quiet,at,hush){const s=o.spec;s.due=(at||NOW())+Rn(FAM57.
   try{for(const x of [o,q])for(let i=0;i<5;i++)emit('heart',x.g.position.clone().add(new THREE.Vector3(Rn(-.2,.2),1.7,Rn(-.2,.2))),new THREE.Vector3(Rn(-.3,.3),Rn(.5,.9),Rn(-.3,.3)),Rn(1.3,2),Rn(.07,.12));}catch(e){}}
  saveSoon();return s.due;}
 /* one, two or three of them. quiet: 'away' = it happened while you were gone (at says when), and whoever asked tells it. The first baby is handed back, with all of them in __lot */
-async function f57Born(o,q,quiet,at){const s=o.spec,job=bnJobIs(s),n=clamp(Math.round(+s.many||1),1,3),pn=job?heirName():s.dueJob?s.dueBy||s.partner||'':q?q.spec.name:(s.partner||''),now=at||NOW();s.due=null;s.kidT=now;delete s.many;delete s.dueJob;const d=npcDoor(o),L=[],K=[];
+async function f57Born(o,q,quiet,at){const s=o.spec,job=bnJobIs(s),n=clamp(Math.round(+s.many||1),1,3),pn=job?heirName():s.dueJob?s.dueBy||s.partner||'':q?q.spec.name:(s.partner||''),now=at||NOW();s.due=null;s.kidT=now;void(s.many=undefined);void(s.dueJob=undefined);const d=npcDoor(o),L=[],K=[];
  for(let i=0;i<n;i++){const girl=Math.random()<.5;let nm=null;try{nm=q&&!i?famBabyName(o,q,girl):null;}catch(e){}
   nm=nm||freeName(girl?NAMES39.f:NAMES39.m)||pick(girl?['Poppy','Mira','Bea','Lark','Tess']:['Jory','Kit','Arlo','Ned','Ivo']);
   const sp={name:nm,category:'person',gender:girl?'female':'male',age_stage:'baby',movement:'none',relationship:s.name+' and '+pn+'\'s baby',born:now,personality:'tiny and loud'};
@@ -6044,9 +6044,9 @@ function ownWorldIn(){try{return !!(running&&WORLDOK.ready&&!WORLDOK.loading);}c
 function ownSettle(){const first=!OWNS.setN;if(!first&&T<(OWNS.setT||0))return;OWNS.setN=(OWNS.setN||0)+1;OWNS.setT=T+9;const seen=new Set();let n=0;for(const o of ownThings()){const s=o.spec;if(!s.own||s.own==='*'||s.own===OWNS.JOB||ownKind(o)!=='home'||seen.has(s.own)||OWNS.carry.has(o.id)||o.oheld||o.oair)continue;const q=people().find(p=>p.spec.name===s.own);if(!q||isBaby(q)||(q.spec.law&&q.spec.law.in)||q.spec.visitor)continue;seen.add(s.own);
   const d=ownFront(o,.95),at=q.spec.homeShared==='o'+o.id&&q.spec.home;if(at&&Math.hypot(at.x-d.x,at.z-d.z)<1.5)continue;try{ownMoveIn(o,q);n++;OWNS.log.push('settled '+o.id);}catch(e){softErr('own settle',e);}if(!first)break;}
  if(n)ownSave();}
-function ownMoveOut(o){const key='o'+o.id;for(const p of people()){const s=p.spec;if(s.homeShared===key){delete s.home;s.homeV=0;s.homeShared=false;try{if(p.g.visible===false)p.g.visible=true;}catch(e){}}}}
+function ownMoveOut(o){const key='o'+o.id;for(const p of people()){const s=p.spec;if(s.homeShared===key){void(s.home=undefined);s.homeV=0;s.homeShared=false;try{if(p.g.visible===false)p.g.visible=true;}catch(e){}}}}
 function ownSet(o,q,why){const s=o.spec,kind=ownKind(o),job=q==='job',nm=job?OWNS.JOB:q.spec.name,shown=job?ownJobName():nm,the=ownThe(o),prev=s.own;if(prev&&prev!=='*'&&prev!==nm&&kind==='home')ownMoveOut(o);
- s.own=nm;s.ownT=NOW();delete s.gift;if(why==='gift')s.ownFor=job?null:nm;   // what you hand out yourself is settled: nobody it was once meant for comes to take it back
+ s.own=nm;s.ownT=NOW();void(s.gift=undefined);if(why==='gift')s.ownFor=job?null:nm;   // what you hand out yourself is settled: nobody it was once meant for comes to take it back
  const meant=s.ownFor&&!ownSame(s.ownFor,shown)&&!people().some(p=>ownSame(s.ownFor,p.spec.name));s.ownTemp=meant?1:0;if(s.ownFor&&ownSame(s.ownFor,shown))s.ownFor=shown;
  let text='';const The=the.charAt(0).toUpperCase()+the.slice(1);
  if(why==='gift')text='You gave '+the+' to '+shown+'.';
@@ -6065,7 +6065,7 @@ function ownLoose(q){const l=q.life;return !!(l&&q.alive&&!q.held&&!q.air&&!q.ca
 function ownSend(q,o,gift){const l=q.life;try{npcLeave(q);}catch(e){}if(o.move&&o.move!=='none'){o.target=null;o.t=40;}q.forcePlan=null;l.act='ownclaim';l.stage='go';l.thing=o.id;l.ns='claim';l.gift=gift||0;l.label='going to look at '+ownThe(o);l.until=T+80;const a=ownApproach(o,q);q.lifeAnim=null;q.lpose=null;vSetGo(q,a.x,a.z,l.label,Math.hypot(a.x-q.g.position.x,a.z-q.g.position.z)>14);return true;}
 /* one thing at a time finds its person */
 function ownClaimNext(){const U=ownThings().filter(o=>!o.spec.own&&!o.claimed&&!OWNS.ride.has(o.id)&&!OWNS.carry.has(o.id)&&!o.oheld&&!o.oair&&!(ownJobHas(o)&&!(ownJobHolds(o)&&(o.spec.gift||o.spec.ownFor)))&&NOW()-(o.created||0)>5000&&T>(o.__ownTry||0));if(!U.length)return false;
- const o=U.sort((a,b)=>(a.created||0)-(b.created||0))[0],kind=ownKind(o);o.__ownTry=T+25;if(o.spec.gift&&!ownPeople().some(p=>ownSame(o.spec.ownFor,p.spec.name))){delete o.spec.gift;o.spec.ownFor=null;}if(!o.spec.gift&&(kind==='food'||kind==='place')){o.spec.own='*';return true;}if(people().some(p=>p.life&&p.life.act==='ownclaim'&&p.life.thing===o.id))return false;
+ const o=U.sort((a,b)=>(a.created||0)-(b.created||0))[0],kind=ownKind(o);o.__ownTry=T+25;if(o.spec.gift&&!ownPeople().some(p=>ownSame(o.spec.ownFor,p.spec.name))){void(o.spec.gift=undefined);o.spec.ownFor=null;}if(!o.spec.gift&&(kind==='food'||kind==='place')){o.spec.own='*';return true;}if(people().some(p=>p.life&&p.life.act==='ownclaim'&&p.life.thing===o.id))return false;
  const b=ownBest(o,kind);if(!b||b.v<-900){o.spec.own='*';return true;}
  if((kind==='seat'||kind==='bed')&&b.v<12){o.spec.own='*';return true;}          // too far from anyone's door to be theirs: it is everybody's
  if(b.q==='job'){ownSet(o,'job');return true;}if(!ownLoose(b.q)){o.__ownMiss=(o.__ownMiss||0)+1;const c=ownBest(o,kind,q=>q!=='job'&&ownLoose(q));if(c&&c.v>=b.v-(o.__ownMiss>8?40:12)&&c.v<900&&b.v<900)return ownSend(c.q,o);o.__ownTry=T+8;return false;}return ownSend(b.q,o,o.spec.gift?1:0);}
@@ -6185,14 +6185,14 @@ function ownTick(dt){if(!running||S.dead)return;try{ownFrame(dt);}catch(e){softE
   else if((k==='vehicle'||k==='mount')&&o.move&&o.move!=='none'&&o.move!=='fly'&&o.move!=='swim'){o.t=8;if(k==='vehicle')o.target=null;else mountGo(o,ownWho(s.own));}}
  if(RT<OWNS.t2)return;OWNS.t2=RT+2.5;
  // a house that has gone leaves its people in the open; a thing whose owner has gone finds another
- if(ownWorldIn()){for(const p of people()){const hs=p.spec.homeShared;if(typeof hs==='string'&&/^o\d+$/.test(hs)&&!ownHomeObj(p)){if((p.__noH=(p.__noH||0)+1)<4)continue;delete p.spec.home;p.spec.homeV=0;p.spec.homeShared=false;p.__noH=0;}else if(p.__noH)p.__noH=0;}ownSettle();}
- for(const o of ownThings()){const s=o.spec;if(s.own&&s.own!=='*'&&s.own!==OWNS.JOB&&!people().some(p=>p.spec.name===s.own)){const was=s.own,kind=ownKind(o);if(kind==='home')ownMoveOut(o);s.own=null;s.ownTemp=0;if(s.ownFor&&ownSame(s.ownFor,was))s.ownFor=null;delete s.gift;o.__heir=was;o.__ownTry=T+6;}}
+ if(ownWorldIn()){for(const p of people()){const hs=p.spec.homeShared;if(typeof hs==='string'&&/^o\d+$/.test(hs)&&!ownHomeObj(p)){if((p.__noH=(p.__noH||0)+1)<4)continue;void(p.spec.home=undefined);p.spec.homeV=0;p.spec.homeShared=false;p.__noH=0;}else if(p.__noH)p.__noH=0;}ownSettle();}
+ for(const o of ownThings()){const s=o.spec;if(s.own&&s.own!=='*'&&s.own!==OWNS.JOB&&!people().some(p=>p.spec.name===s.own)){const was=s.own,kind=ownKind(o);if(kind==='home')ownMoveOut(o);s.own=null;s.ownTemp=0;if(s.ownFor&&ownSame(s.ownFor,was))s.ownFor=null;void(s.gift=undefined);o.__heir=was;o.__ownTry=T+6;}}
  if(window.__NOAUTO||!here())return;if(T<OWNS.claimT)return;try{if(routine().ph==='night')return;}catch(e){}try{if(ownHandover()||ownClaimNext())OWNS.claimT=T+7;}catch(e){softErr('own claim',e);}}
 {const _uw60=updWorld;updWorld=function(dt){const r=_uw60.apply(this,arguments);try{ownTick(dt);}catch(e){softErr('own',e);}return r;};}
 /* asleep at home means inside it: out of sight, with a light at the door */
 {const _na60b=npcArrive;npcArrive=function(o){const r=_na60b(o);try{const l=o&&o.life;if(l&&l.act==='sleep'&&l.stage==='do'){const h=ownHomeObj(o);if(h&&Math.hypot(o.g.position.x-o.spec.home.x,o.g.position.z-o.spec.home.z)<2.2){o.g.visible=false;OWNS.inside.set(o.id,{q:o,o:h});l.label='asleep inside '+ownThe(h);}}}catch(e){}return r;};}
 /* ---------- new things, old things, and things you hand out ---------- */
-{const _sp60=spawnObject;spawnObject=async function(spec,at,opts){const o=await _sp60.apply(this,arguments);try{if(o&&o.spec&&!o.person){const s=o.spec;if(s.belongs_to&&!s.ownFor)s.ownFor=String(s.belongs_to).slice(0,40);if(s.use_line&&!s.useLine)s.useLine=String(s.use_line).slice(0,70);if(s.use_pose&&!s.usePose)s.usePose=String(s.use_pose);delete s.belongs_to;delete s.use_line;delete s.use_pose;
+{const _sp60=spawnObject;spawnObject=async function(spec,at,opts){const o=await _sp60.apply(this,arguments);try{if(o&&o.spec&&!o.person){const s=o.spec;if(s.belongs_to&&!s.ownFor)s.ownFor=String(s.belongs_to).slice(0,40);if(s.use_line&&!s.useLine)s.useLine=String(s.use_line).slice(0,70);if(s.use_pose&&!s.usePose)s.usePose=String(s.use_pose);void(s.belongs_to=undefined);void(s.use_line=undefined);void(s.use_pose=undefined);
     if(ownIs(o)){ownKind(o);if(o.by==='job'&&!s.own&&opts&&opts.created==null){s.own=OWNS.JOB;s.ownT=NOW();}}}}catch(e){}return o;};}
 {const _om60=openObjMenu;openObjMenu=function(o){const r=_om60.apply(this,arguments);try{if(!o||!ownIs(o)||!menuEl)return r;const kind=ownKind(o);if(kind==='food')return r;const b=document.createElement('button');b.className='mi glass ownMenu';b.innerHTML='🎁<small>Give</small>';
    b.addEventListener('click',ev=>{ev.stopPropagation();try{sfx('ui');}catch(e){}try{closeMenu();}catch(e){}ownGiveSheet(o);});menuEl.insertBefore(b,menuEl.lastChild);try{positionMenu();}catch(e){}

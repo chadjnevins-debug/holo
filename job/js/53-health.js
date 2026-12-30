@@ -28,7 +28,7 @@ const hlHas=(s,k)=>!!(s&&s.dis&&s.dis[k]);
 function hlMay(s,k){const d=s.dis;if(!d)return true;if(d[k]||k==='hoh'&&d.deaf||k==='lowv'&&d.blind||k==='cane'&&d.chair||k==='deaf'&&d.blind||k==='blind'&&d.deaf)return false;
  const n=new Set(Object.keys(d).map(x=>x==='deaf'?'hoh':x==='blind'?'lowv':x==='chair'?'cane':x));n.add(k==='deaf'?'hoh':k==='blind'?'lowv':k==='chair'?'cane':k);return n.size<=3;}
 function hlPut(s,k,t,how){if(!HL_K[k])return false;const d=s.dis||(s.dis={});if(k==='deaf')delete d.hoh;if(k==='blind')delete d.lowv;if(k==='chair')delete d.cane;if(k==='hoh')delete d.deaf;if(k==='lowv')delete d.blind;if(k==='cane')delete d.chair;d[k]=how&&how!=='age'?{t:t||0,how}:{t:t||0};return true;}
-function hlOff(s,k){const d=s.dis;if(!d||!d[k])return false;delete d[k];if(!Object.keys(d).length)delete s.dis;const h=Array.isArray(s.hx)?s.hx:s.hx=[];for(const x of k==='deaf'?['deaf','hoh']:k==='blind'?['blind','lowv']:k==='chair'?['chair','cane']:[k])if(!h.includes(x))h.push(x);return true;}
+function hlOff(s,k){const d=s.dis;if(!d||!d[k])return false;delete d[k];if(!Object.keys(d).length)void(s.dis=undefined);const h=Array.isArray(s.hx)?s.hx:s.hx=[];for(const x of k==='deaf'?['deaf','hoh']:k==='blind'?['blind','lowv']:k==='chair'?['chair','cane']:[k])if(!h.includes(x))h.push(x);return true;}
 const hlSick=s=>(s.sickUntil||0)>NOW();
 function hlCare(){const now=RT;if(HL.cr&&now<HL.cr.t)return HL.cr.v;const v=!!bldOne('hosp')&&people().some(q=>q.spec.role==='doctor'&&!lwIn(q));HL.cr={t:now+20,v};return v;}
 function hlWinter(){try{return String(SEAS.cur||seasonInfo().name)==='winter';}catch(e){return false;}}
@@ -64,13 +64,13 @@ function hlBug(o,k,now,days,quiet){const s=o.spec;s.bug={k,t:now};s.sickUntil=Ma
 function hlCond(o,k,st,now,quiet){const s=o.spec;s.cond={k,s:st||1,t:now+Rn(4,9)*HL_D,d:quiet?0:now};hlSync(o);if(!quiet)try{drama(hlNm(o)+' has '+HL_C[k][0]+(hlCare()?', and the doctor is keeping an eye on it.':'.'),lvNear(o),HL_C[k][1]);}catch(e){}HL.log.push([Math.round(RT),'cond:'+k,'']);HL.dirty=1;}
 function hlCondPick(){const r=Math.random();return r<.3?'heart':r<.5?'lungs':r<.76?'joints':r<.9?'sugar':'cancer';}
 function hlCondGo(o,now){const s=o.spec,c=s.cond;let n=0;while(c.t<=now&&n++<4){const t=c.t;c.t+=Rn(4,9)*HL_D;HL.dirty=1;
-  if(hlCare()&&Math.random()<.5){c.care=1;if(c.k==='cancer'&&Math.random()<.22){delete s.cond;s.hok={t:now,k:'cancer'};hlSync(o);try{drama(hlNm(o)+' is over the cancer. The doctor said it twice, to be sure.',true,'🌤️');}catch(e){}return;}continue;}
+  if(hlCare()&&Math.random()<.5){c.care=1;if(c.k==='cancer'&&Math.random()<.22){void(s.cond=undefined);s.hok={t:now,k:'cancer'};hlSync(o);try{drama(hlNm(o)+' is over the cancer. The doctor said it twice, to be sure.',true,'🌤️');}catch(e){}return;}continue;}
   if(c.s>=3)continue;c.s++;c.care=0;hlSync(o);const q=now-t>12*36e5;
   if(c.k==='joints'){if(c.s===2)hlGive(o,'cane','from bad joints',t,q);else if(ageOf(o)>=60||Math.random()<.4)hlGive(o,'chair','from bad joints',t,q);}
   else if(c.k==='sugar'&&c.s===3){const r=Math.random();if(r<.3)hlGive(o,'blind','from the diabetes',t,q);else if(r<.75)hlGive(o,'lowv','from the diabetes',t,q);}}
  if(c.t<now)c.t=now+Rn(1,6)*HL_D;}
 /* everything that ails them is gone. Glasses, a stick and the rest are another matter */
-function hlWell(o){const s=o.spec,had=!!(s.bug||s.cond||hlSick(s)||(s.woundedUntil||0)>NOW());if(s.ill&&s.ill.k!=='acc')lvPull(o,'god');s.sickUntil=0;s.woundedUntil=0;delete s.bug;delete s.cond;hlSync(o);if(had)HL.dirty=1;return had;}
+function hlWell(o){const s=o.spec,had=!!(s.bug||s.cond||hlSick(s)||(s.woundedUntil||0)>NOW());if(s.ill&&s.ill.k!=='acc')lvPull(o,'god');s.sickUntil=0;s.woundedUntil=0;void(s.bug=undefined);void(s.cond=undefined);hlSync(o);if(had)HL.dirty=1;return had;}
 const HL_RX=[['blind',/\bblind\b(?! (?:to|date|faith|love|rage))/i],['deaf',/\bdeaf\b/i],['hoh',/\bhard of hearing\b/i],['chair',/\bwheel-?\s?chair\b|\bparaly[sz]ed\b|\bcan(?:not|'t|’t) walk\b/i],['cane',/\bwalking (?:stick|cane)\b|\bwalks with a (?:stick|cane|limp)\b|\b(?:has|with) a (?:limp|cane|bad leg)\b/i]];
 function hlFromText(s){const t=[s.name,s.personality,s.description,s.appearance].filter(Boolean).join(' ');return t?HL_RX.filter(r=>r[1].test(t)).map(r=>r[0]).slice(0,2):[];}
 /* the first time somebody is looked at. Those who were here before any of this keep the bodies they had, except the old, who were due for some of it all along */
@@ -85,7 +85,7 @@ const HL_MIS=[['cane','after a bad fall',3],['chair','after a bad fall',1.2],['h
 /* one person, with dp milliseconds gone by since they were last looked at */
 function hlOne(o,dp,now){const s=o.spec;if(!s||!o.alive||!o.person||o.hostile||s.visitor||s.incarnate||s.storyTag||o.dying>0)return;const a=ageOf(o);if(!s.hc){hlFirst(o,a,now);return;}if(isBaby(o))return;
  const d=dp/HL_D,near=lvNear(o),kid=isKid(o),auto=!window.__NOAUTO||HL.test,once=r=>Math.random()<1-Math.exp(-r);
- if(s.bug&&!hlSick(s)&&!s.ill){delete s.bug;HL.dirty=1;}
+ if(s.bug&&!hlSick(s)&&!s.ill){void(s.bug=undefined);HL.dirty=1;}
  if(!auto)return;
  if(a>=46&&!(a<62&&near)&&!((s.hw||0)>now)&&hlYears(o,a,now)){s.hw=now+Rn(1.2,3.5)*HL_D;}
  if(s.cond&&!s.ill)hlCondGo(o,now);

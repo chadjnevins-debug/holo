@@ -10,7 +10,7 @@ function afMem(){return mem.af=mem.af&&typeof mem.af==='object'?mem.af:{};}
 function afOf(o,M){try{const s=o.spec,n=s.lover;if(!n)return null;for(const q of (M?M.get(n)||[]:people()))if(q!==o&&q.spec.name===n&&q.spec.lover===s.name)return q;}catch(e){}return null;}
 function afK(o){const v=o&&o.spec.lvr;return (v&&v.k)||0;}                                       // 0 a secret, 1 it has come out, 2 the one at home has made peace with it
 function afSet(a,b,k,t){const now=NOW();a.spec.lover=b.spec.name;b.spec.lover=a.spec.name;a.spec.lvr={t:t||now,k:k||0};b.spec.lvr={t:t||now,k:k||0};AF.log.push(['on']);try{saveSoon();}catch(e){}}
-function afEnd(a,b){for(const x of [a,b])if(x&&x.spec){delete x.spec.lover;delete x.spec.lvr;}AF.log.push(['off']);try{saveSoon();}catch(e){}}
+function afEnd(a,b){for(const x of [a,b])if(x&&x.spec){void(x.spec.lover=undefined);void(x.spec.lvr=undefined);}AF.log.push(['off']);try{saveSoon();}catch(e){}}
 function afKnown(a,b,k){for(const x of [a,b])if(x&&x.spec.lvr)x.spec.lvr.k=k;try{saveSoon();}catch(e){}}
 /* Job's own husband or wife (not his lover: she may well be somebody else's wife) */
 function afSpouse(o){const s=o&&o.spec;if(!s)return false;if(/^\s*(wife|husband|fianc)/i.test(s.relationship||''))return true;const L=s.love;return !!(L&&/^(engaged|married)$/.test(L.stage||''));}
@@ -20,11 +20,11 @@ function afWord(o){const k=afK(o);return k>=2?'':k===1?' (it has come out)':' (a
 
 /* ---------- what is true of everybody ---------- */
 function afSane(M){const m=afMem(),first=!m.v,now=NOW();let n=0,wait=0;try{if(WORLDOK.pending&&WORLDOK.pending.length)return;}catch(e){}
- for(const o of people()){const s=o.spec;if(s.sireBy&&!s.due)delete s.sireBy;if(o.__hold&&!o.__ev&&!o.held)o.__hold=null;   // lifted away in the middle of holding hands
+ for(const o of people()){const s=o.spec;if(s.sireBy&&!s.due)void(s.sireBy=undefined);if(o.__hold&&!o.__ev&&!o.held)o.__hold=null;   // lifted away in the middle of holding hands
   // Job's own wife who is also "with" a villager is married to Job. In a village that is older than this, the villager was her lover all along; later on, she has simply left him
   if(s.partner&&!s.lover&&afSpouse(o)){const q=wdOf(M,o);if(q){if(o.__ev||q.__ev)wait++;else{const tg=Math.max(s.together||0,q.spec.together||0)||now,v=wdB(o,q)+wdB(q,o);wdPart(o,q);if(!m.w&&!q.spec.lover&&v>=16)afSet(o,q,0,tg);}}}
-  if(!s.lover){if(s.lvr)delete s.lvr;continue;}
-  const q=afOf(o,M);if(!q){delete s.lover;delete s.lvr;continue;}                                 // the other one is gone
+  if(!s.lover){if(s.lvr)void(s.lvr=undefined);continue;}
+  const q=afOf(o,M);if(!q){void(s.lover=undefined);void(s.lvr=undefined);continue;}                                 // the other one is gone
   if(o.id>q.id)continue;n++;if(o.__ev||q.__ev)continue;
   if(s.partner===q.spec.name&&q.spec.partner===s.name){afEnd(o,q);n--;continue;}                   // they are simply a couple now
   if(wdB(o,q)+wdB(q,o)<16){afEnd(o,q);n--;continue;}                                               // it burned out
@@ -117,8 +117,8 @@ function* afOpen(E,r){const {a,b,p}=r,c=E.c,G=afGeo(E,a,b),an=wldAn(c);yield* af
 {const f=tCouple;tCouple=function(a,b){try{if(a.spec.lover===b.spec.name&&b.spec.lover===a.spec.name){if(afK(a)>=2)return true;if(!/evening|night/.test(routine().ph))return false;
    for(const x of [a,b]){const q=wdMate(x),p=x.g.position;if(q&&lwDist(q,p.x,p.z)<28)return false;if(wdJobs(x)&&Math.hypot(KS.pos.x-p.x,KS.pos.z-p.z)<28)return false;}return true;}}catch(e){}return f.apply(this,arguments);};}
 /* a child of hers may be the lover's, and only you know; that child is family to the lover and his */
-{const f=f57Decide;f57Decide=function(o,q){const r=f.apply(this,arguments);try{const s=o.spec,l=s.lover?afOf(o):null;if(r&&l&&l.spec.gender==='male'&&Math.random()<.3)s.sireBy=l.spec.name;else delete s.sireBy;}catch(e){}return r;};}
-{const f=f57Born;f57Born=function(o,q){const s=o&&o.spec,by=s&&s.sireBy;const r=f.apply(this,arguments);if(by)Promise.resolve(r).then(k=>{try{if(k&&k.spec){for(const b of k.__lot||[k])if(b.alive)b.spec.sire=by;delete s.sireBy;saveSoon();}}catch(e){}}).catch(()=>{});return r;};}
+{const f=f57Decide;f57Decide=function(o,q){const r=f.apply(this,arguments);try{const s=o.spec,l=s.lover?afOf(o):null;if(r&&l&&l.spec.gender==='male'&&Math.random()<.3)s.sireBy=l.spec.name;else void(s.sireBy=undefined);}catch(e){}return r;};}
+{const f=f57Born;f57Born=function(o,q){const s=o&&o.spec,by=s&&s.sireBy;const r=f.apply(this,arguments);if(by)Promise.resolve(r).then(k=>{try{if(k&&k.spec){for(const b of k.__lot||[k])if(b.alive)b.spec.sire=by;void(s.sireBy=undefined);saveSoon();}}catch(e){}}).catch(()=>{});return r;};}
 {const f=wdKin;wdKin=function(a,b){try{const s=a.spec,t=b.spec;if(s.sire&&(s.sire===t.name||s.sire===t.sire||famParents(b).includes(s.sire)))return true;if(t.sire&&(t.sire===s.name||famParents(a).includes(t.sire)))return true;}catch(e){}return f.apply(this,arguments);};}
 
 /* ---------- Job's own ---------- */

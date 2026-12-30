@@ -33,13 +33,13 @@ function bnNx(){const M=bnMem(),now=NOW(),g=bnGap();if(!M.nx||M.nx>now+3*g)M.nx=
 function bnOne(){const M=bnMem(),now=NOW(),at=M.nx;let c=null;BN.at=at;try{c=bnNext();}finally{BN.at=0;}if(!c){M.nx=at+Rn(.6,1.4)*36e5;return false;}        // nobody just now: again in an hour
  M.nx=at+bnGap()*Rn(.5,1.5);if(c[1]==='job')lifeEvent({type:'pregnancy',with_id:c[0].id,detail:'We are going to have a child.'});else f57Decide(c[0],c[1],now-at>6e4,at,now-at>FAM57.carry[1]*864e5);return true;}
 function bnPlan(){if(!people().length)return;let n=0;while(bnNx()<=NOW()&&n++<30)bnOne();if(n)try{saveSoon();}catch(e){}}
-{const f=f57Decide;f57Decide=function(o,q){const r=f.apply(this,arguments);try{const s=o.spec,m=bnMany();if(m>1)s.many=m;else delete s.many;delete s.dueJob;if(s.due&&q)s.dueBy=q.spec.name;}catch(e){}return r;};}
+{const f=f57Decide;f57Decide=function(o,q){const r=f.apply(this,arguments);try{const s=o.spec,m=bnMany();if(m>1)s.many=m;else void(s.many=undefined);void(s.dueJob=undefined);if(s.due&&q)s.dueBy=q.spec.name;}catch(e){}return r;};}
 
 /* ---------- Job's own ---------- */
 function bnJobIs(s){return !!(s&&s.dueJob&&s.dueBy===heirName()&&!heroFem());}                       // (somebody else may have taken up his life since)
 function bnJobDue(){try{return people().some(o=>o.spec.due&&bnJobIs(o.spec))||!!(mem.life&&(mem.life.babyDue||mem.life.pendingBirth));}catch(e){return false;}}
 function bnJobMother(id){const ok=o=>!!(o&&o.alive&&o.person&&o.spec.gender==='female'&&o.spec.age_stage==='adult'),P=people();return P.find(o=>id!=null&&o.id===id&&ok(o))||(w=>ok(w)?w:null)(rtnSpouse())||P.find(o=>ok(o)&&/^\s*(partner|lover|girlfriend|fianc)/i.test(o.spec.relationship||''))||null;}
-function bnJobSet(o,due){const s=o.spec,m=bnMany();s.due=due;s.dueBy=heirName();s.dueJob=1;delete s.sireBy;if(m>1)s.many=m;else delete s.many;if(mem.life){delete mem.life.babyDue;delete mem.life.parentId;delete mem.life.pendingBirth;}try{saveSoon();}catch(e){}}
+function bnJobSet(o,due){const s=o.spec,m=bnMany();s.due=due;s.dueBy=heirName();s.dueJob=1;void(s.sireBy=undefined);if(m>1)s.many=m;else void(s.many=undefined);if(mem.life){delete mem.life.babyDue;delete mem.life.parentId;delete mem.life.pendingBirth;}try{saveSoon();}catch(e){}}
 function bnJobChild(who){if(heroFem())return false;const o=who&&who.alive&&who.person&&who.spec.gender==='female'&&who.spec.age_stage==='adult'?who:null;if(!o||o.spec.due)return false;bnJobSet(o,NOW()+Rn(FAM57.carry[0],FAM57.carry[1])*864e5);return true;}
 /* a child that was on the way under the old rules (no more than a date in his own notes) is carried by its mother from now on */
 function bnJobMig(){const l=mem.life;if(!l||!(l.babyDue||l.pendingBirth)||heroFem())return;const o=bnJobMother(l.parentId);if(!o||o.spec.due)return;bnJobSet(o,Math.min(l.babyDue||NOW(),NOW()+FAM57.carry[1]*864e5));}
@@ -136,7 +136,7 @@ function bnOnBed(o,B){const H=B.H,sp=B.sp,w=bldWorld(H,sp[0],sp[1]),f=bldWorld(H
 /* the baby itself. One the old way would have put straight into the house goes by the hospital when she can get there; and a child whose father is gone is still his */
 {const f=f57Born;f57Born=async function(o,q,quiet,at){const s=o&&o.spec;
   if(!BN.end&&!quiet&&s&&!FAM57.busy&&here()&&bnFit(o)&&bnPlace(o)){let went=false;try{went=f57Labour(o,q);}catch(e){softErr('born',e);}if(went)return null;}
-  const job=!!s&&bnJobIs(s),lone=!!(s&&!q&&!s.partner&&!job),p0=s&&s.partner;let pr;try{if(lone)s.partner=s.dueBy||'her late husband';pr=f.call(this,o,q,quiet,at);}finally{if(lone)s.partner=p0;if(s)delete s.dueBy;}
+  const job=!!s&&bnJobIs(s),lone=!!(s&&!q&&!s.partner&&!job),p0=s&&s.partner;let pr;try{if(lone)s.partner=s.dueBy||'her late husband';pr=f.call(this,o,q,quiet,at);}finally{if(lone)s.partner=p0;if(s)void(s.dueBy=undefined);}
   const baby=await pr,L=((baby&&baby.__lot)||[baby]).filter(b=>b&&b.alive);try{bnBellies();const M=o&&o.__bb&&o.__bb.st==='rest'&&!o.__bb.kids.length?o.__bb:null;
    if(M&&o.alive){let j=0;for(const b of L){if(b.held||b.air)continue;M.kids.push(b);b.carried=true;b.target=null;b.__bx={t:T+.5+j*8.6,ph:0,t0:T,f:.8,pf:new THREE.Vector3(),qf:new THREE.Quaternion()};j++;if(b.life){b.life.stage='do';b.life.act='carried';b.life.label='in '+s.name+'\'s arms';}}
     const x=M.mw,xl=x&&x.life;if(j&&x&&x.alive&&xl&&!x.held&&!x.air&&!x.carried&&!x.__ev&&(xl.act==='birthwait'||!xl.act)&&Math.hypot(x.g.position.x-o.g.position.x,x.g.position.z-o.g.position.z)<3.4){       // the one who brought it into the world stays to receive it

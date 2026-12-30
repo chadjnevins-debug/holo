@@ -47,9 +47,12 @@ function bdyThings(b){const o=b.o;if(!o||b.fix)return;if(o.person)return;const p
   if(BLD.list.length&&!bldAt(p.x,p.z,-.2))try{bldPush(v,Math.min(.3,r));}catch(err){}
   p.x=v.x-ox;p.z=v.z-oz;}
  const mx=p.x-x0,mz=p.z-z0,l=Math.hypot(mx,mz),lim=Math.hypot(b.dx,b.dz)+.05;if(l>lim){p.x=x0+mx/l*lim;p.z=z0+mz/l*lim;}if(l>.002&&b.mv)b.hit=Math.max(b.hit,1);}
-function bdySolve(dt){if(BDY.off||!OBJ.list.length)return;BDY.f++;bdyFill();const L=BDY.L;BDY.n=L.length;
- for(let pass=0;pass<2;pass++){for(const b of BDY.big)for(const q of L){if(q===b||(q.r+q.h>1.2&&q.i<b.i))continue;bdyPair(b,q,dt);}
-  for(const b of L){if(!b.now||b.r+b.h>1.2)continue;const cx=Math.floor(b.p.x/2),cz=Math.floor(b.p.z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const q=BDY.cell.get((cx+i+4096)*8192+cz+j+4096);if(q)for(const c of q)if(c!==b&&(!c.now||c.i>b.i))bdyPair(b,c,dt);}}}
+/* (the first round looks for whoever is near enough to touch and writes them down; the second only goes through what was written down. Nobody gets more than a few centimetres nearer in between) */
+function bdyNigh(a,b){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+Math.abs(a.c)+Math.abs(b.c)+.5;return dx*dx+dz*dz<m*m;}
+function bdySolve(dt){if(BDY.off||!OBJ.list.length)return;BDY.f++;bdyFill();const L=BDY.L,Q=BDY.pq||(BDY.pq=[]);BDY.n=L.length;Q.length=0;
+ for(const b of BDY.big)for(const q of L){if(q===b||(q.r+q.h>1.2&&q.i<b.i)||!bdyNigh(b,q))continue;Q.push(b,q);bdyPair(b,q,dt);}
+ for(const b of L){if(!b.now||b.r+b.h>1.2)continue;const cx=Math.floor(b.p.x/2),cz=Math.floor(b.p.z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const q=BDY.cell.get((cx+i+4096)*8192+cz+j+4096);if(q)for(const c of q)if(c!==b&&(!c.now||c.i>b.i)&&bdyNigh(b,c)){Q.push(b,c);bdyPair(b,c,dt);}}}
+ for(let i=0;i<Q.length;i+=2)bdyPair(Q[i],Q[i+1],dt);
  for(const b of L){if(!b.now)continue;bdyThings(b);const o=b.o;if(o){if(o.move!=='none'&&(b.hit||b.h)){bchFix(b.p,!b.o);}bdyStuck(b,o,dt);o.__px=b.p.x;o.__pz=b.p.z;}else{b.px=b.p.x;b.pz=b.p.z;}}}
 /* walking, and getting nowhere? then stop, and think again */
 function bdyStuck(b,o,dt){if(o._slow&&o._ld>0)return;if(!o.moving||!o.target||o.hostile||o.__ev&&o.__ev.crowd){o.__go=1;return;}const want=(o.curSpeed||0)*dt;if(want<.0015){return;}

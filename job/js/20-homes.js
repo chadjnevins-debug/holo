@@ -45,7 +45,7 @@ function homeClash(x,z,me,all){const no=k=>k;const r=Math.hypot(x,z);if(r>WR-3.6
 function homeSteep(x,z){const y=gY(x,z);let m=0;for(let i=0;i<6;i++){const a=i/6*TAU;m=Math.max(m,Math.abs(gY(x+Math.sin(a)*1.5,z+Math.cos(a)*1.5)-y));}return m>.55;}
 /* the nearest place with room, from here outwards */
 function homeFind(x0,z0,me,all,max){for(let i=0;i<(max||900);i++){const a=i*2.39996+x0,r=.95*Math.sqrt(i),x=x0+Math.sin(a)*r,z=z0+Math.cos(a)*r;if(!homeClash(x,z,me,all)&&!homeSteep(x,z))return {x:+x.toFixed(2),z:+z.toFixed(2)};}return null;}
-{const _hs=homeSpot;homeSpot=function(o){if(o.spec.homePin)delete o.spec.homePin;try{if(BLD.ready){let x,z;const kin=homeKin(o);if(kin){x=kin.x;z=kin.z;}else{const a=(hashStr((o.spec.name||'')+'home3'+o.id)%6283)/1000,r=vilR()*Rn(.24,.62);x=Math.sin(a)*r;z=Math.cos(a)*r;}const all=new Map(HOMES);for(const q of homeOwners())if(q!==o)all.set(q.id,{owner:q,pos:q.spec.home});const s=homeFind(x,z,o,all);if(s)return s;}}catch(e){softErr('home spot',e);}return _hs(o);};}
+{const _hs=homeSpot;homeSpot=function(o){if(o.spec.homePin)void(o.spec.homePin=undefined);try{if(BLD.ready){let x,z;const kin=homeKin(o);if(kin){x=kin.x;z=kin.z;}else{const a=(hashStr((o.spec.name||'')+'home3'+o.id)%6283)/1000,r=vilR()*Rn(.24,.62);x=Math.sin(a)*r;z=Math.cos(a)*r;}const all=new Map(HOMES);for(const q of homeOwners())if(q!==o)all.set(q.id,{owner:q,pos:q.spec.home});const s=homeFind(x,z,o,all);if(s)return s;}}catch(e){softErr('home spot',e);}return _hs(o);};}
 /* somebody new to a home of their own likes to live near the ones they come from */
 function homeKin(o){try{const n=famParents(o),q=people().find(p=>p!==o&&p.spec.home&&(n.includes(p.spec.name)||(o.spec.fam&&p.spec.fam===o.spec.fam)));return q?q.spec.home:null;}catch(e){return null;}}
 
@@ -53,7 +53,7 @@ function homeKin(o){try{const n=famParents(o),q=people().find(p=>p!==o&&p.spec.h
 const HF={t:0};
 function homePlain(o){const hs=o.spec.homeShared;return o.spec.home&&o.spec.homeV===2&&!(typeof hs==='string'&&/^[bo]\d+$/.test(hs));}
 function homeJoin(q,o){const s=q.spec,h=o.spec.home,hs=o.spec.homeShared;s.home={x:h.x,z:h.z};s.homeShared=hs&&typeof hs==='string'?hs:o.spec.name;s.homeV=2;q.__hrT=0;if(HOMES.has(q.id))dropHome(q.id);try{if(!MX.dirty)MX.dirty=NOW();}catch(e){}}
-function homeLeave(q){const s=q.spec;delete s.home;s.homeShared=false;s.homeV=0;q.__hrT=0;}
+function homeLeave(q){const s=q.spec;void(s.home=undefined);s.homeShared=false;s.homeV=0;q.__hrT=0;}
 function homeFamilies(){const P=people().filter(o=>!o.spec.visitor&&!o.spec.incarnate),by=new Map();let n=0;for(const o of P)if(!by.has(o.spec.name))by.set(o.spec.name,o);
  for(const o of P){const s=o.spec;if(isBaby(o)||!homePlain(o))continue;const kid=isKid(o)||s.age_stage==='teen';
   // the one whose home it was is gone: whoever is left keeps it

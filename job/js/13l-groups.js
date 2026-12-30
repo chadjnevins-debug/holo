@@ -103,7 +103,7 @@ function dkWhy(o){const w=o.spec.dkw,n=w&&w.n;return !w?'':w.k==='god'?'the god 
 const dkStage=o=>{const v=o&&o.spec&&o.spec.dk||0;return v>=84?3:v>=60?2:v>=38?1:0;};
 function dkTurned(o){const L=o.spec.law;return !!(L&&L.b);}
 function dkStep(h,now){now=now||NOW();const A=gpAdults().filter(o=>o.spec.age_stage==='adult'||o.spec.age_stage==='teen'),G=graves().filter(g=>g.name&&now-(g.t||0)<13*864e5),k=1-Math.pow(.5,h/44),cap=Math.max(1,Math.round(A.length/24));let turned=A.filter(o=>lwBad(o)&&!lwIn(o)).length,top=null;
- for(const o of A){const s=o.spec,[tg,why]=dkTarget(o,G,now),was=s.dk||0;s.dk=+gpClamp(was+(tg-was)*k+Rn(-2.4,2.4)*Math.sqrt(h/24),0,100).toFixed(1);if(why&&(!s.dkw||now-s.dkw.t>3*864e5)&&s.dk>25)s.dkw={k:why.k,n:why.n,t:now};if(s.dk<6&&!s.dkw)delete s.dk;
+ for(const o of A){const s=o.spec,[tg,why]=dkTarget(o,G,now),was=s.dk||0;s.dk=+gpClamp(was+(tg-was)*k+Rn(-2.4,2.4)*Math.sqrt(h/24),0,100).toFixed(1);if(why&&(!s.dkw||now-s.dkw.t>3*864e5)&&s.dk>25)s.dkw={k:why.k,n:why.n,t:now};if(s.dk<6&&!s.dkw)void(s.dk=undefined);
   if(dkTurned(o)||lwBad(o)){if(s.dk<30&&!lwIn(o)&&Math.random()<h/40){s.law.b=0;s.dkw=null;gpNews('🌤️',gpNm(o)+' has been seen carrying water for people '+gpHe(o)+' used to cross the path to avoid.');}continue;}
   if(!lwIn(o)&&lwAdult(o)&&!lwBad(o)&&(!top||s.dk>top.spec.dk))top=o;}
  // the village always has a shadow somewhere: whoever carries the most slowly carries a little more

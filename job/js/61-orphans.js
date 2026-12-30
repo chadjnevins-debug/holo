@@ -69,7 +69,7 @@ function orSettle(B,L){const beds=B.K.spots.bed.slice(0,12).map(b=>bldWorld(B,b[
   else{const w=beds.find(p=>!used(p));if(!w)break;orPut(o,B,w);}o.spec.orT=NOW();R.push(o);got.push(o);}
  if(got.length){RTN.hT=0;RTN.kT=0;COL.t=-1;try{if(!MX.dirty)MX.dirty=NOW();}catch(e){}saveSoon();}return got;}
 /* out of the house: a home is found for them as for anybody */
-function orOut(o){homeLeave(o);delete o.spec.orT;o.__sy=0;RTN.hT=0;}
+function orOut(o){homeLeave(o);void(o.spec.orT=undefined);o.__sy=0;RTN.hT=0;}
 /* to their own people: into the tent or cabin with them, or into their house if there is room */
 function orReunite(o,k){if(!k||!k.spec||!k.spec.home||isBaby(o))return false;const H=tdHouse(k);if(H){if(H.k!=='home'||H.stage<5||bldResidents(H).length>=6)return false;return tdInto(H,[o])>0;}
  if(!homePlain(k)||rtnOf(k).length>=6)return false;homeJoin(o,k);RTN.hT=0;return true;}

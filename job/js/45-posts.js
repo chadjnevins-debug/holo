@@ -134,8 +134,8 @@ try{Object.assign(JB_MIND,{waiter:['Table two wants what table three is having. 
 /* ---------- the book of posts: every post of every finished building, and who holds it ---------- */
 /* whoever has the trade and no post yet is given the emptiest one, the nearest to home first; a post at a building that is gone is given up */
 function psBook(){const L=[],by=new Map();for(const B of BLD.list){if(B.stage<5)continue;const P=PS_POST[B.k];if(!P)continue;for(let i=0;i<P.length;i++){const q=P[i],e={B,r:q[0],n:q[1],h:[],first:!i};L.push(e);by.set(B.id+q[0],e);}}
- const free=[];for(const o of people()){const s=o.spec,r=s.role;if(!r||!PS_KINDS[r]||isKid(o)||isBaby(o)||s.visitor||s.incarnate){if(s.wb){delete s.wb;PS.dirty=1;}continue;}
-  const e=s.wb?by.get(s.wb+r):null;if(e)e.h.push(o);else{if(s.wb){delete s.wb;PS.dirty=1;}free.push(o);}}
+ const free=[];for(const o of people()){const s=o.spec,r=s.role;if(!r||!PS_KINDS[r]||isKid(o)||isBaby(o)||s.visitor||s.incarnate){if(s.wb){void(s.wb=undefined);PS.dirty=1;}continue;}
+  const e=s.wb?by.get(s.wb+r):null;if(e)e.h.push(o);else{if(s.wb){void(s.wb=undefined);PS.dirty=1;}free.push(o);}}
  for(const o of free){const r=o.spec.role,h=homeAnchor(o);let b=null,bs=1e9;for(const e of L){if(e.r!==r)continue;const v=e.h.length/e.n*200+Math.hypot(e.B.x-h.x,e.B.z-h.z);if(v<bs){bs=v;b=e;}}if(b){o.spec.wb=b.B.id;b.h.push(o);PS.dirty=1;}}
  return L;}
 /* who may be asked: 2 for a grown villager without a trade, 1 for one who is still learning somebody else's, or a hand the fields can spare */

@@ -321,7 +321,7 @@ function seaFolk(o){return !!(o&&o.person&&o.move==='swim'&&o.spec.wat==='sea'&&
 function seaFolkList(){if(RT>=(BCH.ft||0)){BCH.ft=RT+2;BCH.folk=OBJ.list.filter(o=>o.alive&&seaFolk(o));}return BCH.folk||[];}
 function seaFolkStep(o,dt){const p=o.g.position,l=o.life;let e=o.__sea;
  if(!o.alive||o.dying>0||o.held||o.air||o.carried||KS.riding===o){if(e&&e.folk){o.__sea=null;o.g.rotation.x=0;o.g.rotation.order='XYZ';}return;}
- if(!e||!e.folk){if(e&&e.b)return;e=o.__sea={folk:1,t:T,w:T+Rn(1,5),tx:null,tz:null,k:0,pw:0};if(o.spec.amb)delete o.spec.amb;o.seated=false;o.downT=0;o.upT=0;if(o._sx==null||!seaOk(p.x,p.z,o))seaKeep(o,p);}
+ if(!e||!e.folk){if(e&&e.b)return;e=o.__sea={folk:1,t:T,w:T+Rn(1,5),tx:null,tz:null,k:0,pw:0};if(o.spec.amb)void(o.spec.amb=undefined);o.seated=false;o.downT=0;o.upT=0;if(o._sx==null||!seaOk(p.x,p.z,o))seaKeep(o,p);}
  const sc=(o.model&&o.model.scale.y)||1,h=routine().hr,abed=h>=22.5||h<6,c=o.__call;let tx=null,tz=null,fast=false;
  if(c){if(T<c.t){tx=c.x;tz=c.z;fast=true;e.tx=null;}else o.__call=null;}
  if(!fast&&!o.talking&&!abed){if(e.tx==null&&T>e.w){const s=seaSpot(o,p,26);e.tx=s.x;e.tz=s.z;}tx=e.tx;tz=e.tz;}

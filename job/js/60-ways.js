@@ -74,7 +74,7 @@ function wyOwn(o){const S=o.spec.say;if(!Array.isArray(S)||!S.length)return null
 WHIM.wysay={w:()=>0,q:wyPal,go:'going over for a word with somebody',get say(){return WY.say||[[0,'Hello.']];},end:wyLiked};
 /* these are theirs alone: they do not count as the village's surprise of the day, and are not remembered as one */
 function wyPlay(o,k){const L0=WHM.last;if(k==='wysay'){WY.say=wyOwn(o);if(!WY.say)return false;}let ok=false;try{ok=whStart(o,k);}catch(e){softErr('ways',e);}WHM.last=L0;if(ok){const q=o.life.with,m=q&&q.life;if(m){m.wait=Math.max(m.wait||0,T+12);if(m.stage==='do')m.until=Math.max(m.until||0,T+12);}o.__wyK=k;WY.n++;WY.log.push([Math.round(RT),k]);if(WY.log.length>60)WY.log.splice(0,30);}return ok;}
-{const f=whEnd;whEnd=function(o,w){const r=f.apply(this,arguments);try{if(w&&/^wy/.test(w.k)&&o.spec.whd){o.spec.whd=o.spec.whd.filter(k=>!/^wy/.test(k));if(!o.spec.whd.length)delete o.spec.whd;}}catch(e){}return r;};}
+{const f=whEnd;whEnd=function(o,w){const r=f.apply(this,arguments);try{if(w&&/^wy/.test(w.k)&&o.spec.whd){o.spec.whd=o.spec.whd.filter(k=>!/^wy/.test(k));if(!o.spec.whd.length)void(o.spec.whd=undefined);}}catch(e){}return r;};}
 /* nobody in the middle of a scene (theirs or anybody's) is called away to look at a thing that might be theirs */
 {const f=ownLoose;ownLoose=function(q){return f.apply(this,arguments)&&!(q.life&&q.life.act==='whim');};}
 /* nor fetched for a hug, a meeting, or to stand and watch something else */

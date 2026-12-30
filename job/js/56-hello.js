@@ -32,7 +32,7 @@ function hiTick(){const m=HI.me;if(m){const now=performance.now(),on=SPK.cur===m
  HI.log.push([Math.round(RT),'said',line.length]);if(HI.log.length>40)HI.log.splice(0,20);HI.end=RT+dur-(AI.fn?1.2:-.2);}        // his answer takes a moment to come, so it is asked for a little before they finish
 setInterval(()=>{try{hiTick();}catch(e){HI.o=null;softErr('hello',e);}},250);
 {const f=createThing;createThing=async function(desc,by,at){const many=!!(MANY.next&&desc===MANY.next.key);const o=await f.apply(this,arguments);
-  try{if(!many&&o&&o.spec&&o.alive){const t=o.spec.hello;delete o.spec.hello;if(o.person&&by!=='job')hiSay(o,t,true);}}catch(e){softErr('hello',e);}return o;};}
+  try{if(!many&&o&&o.spec&&o.alive){const t=o.spec.hello;void(o.spec.hello=undefined);if(o.person&&by!=='job')hiSay(o,t,true);}}catch(e){softErr('hello',e);}return o;};}
 /* somebody who lives through this moment as whoever you speak to: their line is never a passing remark */
 {const f=qolDirect;qolDirect=function(o){return !!o&&o===HI.me||f.apply(this,arguments);};}
 /* meanwhile: a talk between two others pauses between its lines, remarks are let go, and Job does not start on something of his own */

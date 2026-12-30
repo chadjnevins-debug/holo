@@ -96,8 +96,9 @@ void main(){if(uEdge.z>.02&&vE>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;
 const CLR={u:{value:new THREE.Vector4(10,RCORE,1,0)},a2c:false};
 try{const gl=renderer.getContext();CLR.a2c=!composer&&gl.getParameter(gl.SAMPLES)>=4;}catch(e){CLR.a2c=false;}CLR.u.value.w=CLR.a2c?1:0;
 function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
- m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uClr=CLR.u;
-  sh.vertexShader='uniform vec4 uClr;varying vec4 vClr;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uClr=CLR.u;sh.uniforms.uEdge=EDGE.u;   // (seen from space the land bends down round the globe: the woods at its rim bend with it, they used to hang in the air)
+  sh.vertexShader='uniform vec4 uClr,uEdge;varying vec4 vClr;\n'+sh.vertexShader.replace('#include <project_vertex>',`if(uEdge.z>0.){float q=min(length((modelMatrix*vec4(transformed,1.)).xz),uEdge.w*.98);transformed.y-=uEdge.z*(uEdge.w-sqrt(uEdge.w*uEdge.w-q*q));}
+#include <project_vertex>
  {vec4 cw=vec4(transformed,1.);
 #ifdef USE_INSTANCING
   cw=instanceMatrix*cw;
@@ -108,7 +109,7 @@ function clearMat(m){if(!m||m._clr)return m;m._clr=1;const ob=m.hasOwnProperty('
  if(vClr.w>.5){float z=-vClr.z,q=length(vClr.xy)/max(z,.01);float k=max(smoothstep(uClr.x*.6,uClr.x*.96,z),smoothstep(.26,.62,q));k=min(k,smoothstep(2.5,8.,z));
   if(k<.995){if(uClr.w>.5){if(k<.07)discard;clrK=k;}else{k=smoothstep(.36,.64,k);if(k<.995&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>k)discard;}}}`).replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.a*=clrK;');};
  if(CLR.a2c)m.alphaToCoverage=true;
- m.customProgramCacheKey=()=>pk+'|clr2';m.needsUpdate=true;return m;}
+ m.customProgramCacheKey=()=>pk+'|clr3';m.needsUpdate=true;return m;}
 
 /* ---------- the far woods: two shapes of tree, drawn in two goes ---------- */
 {const tri=(P,C,a,b,c,ca,cb,cc)=>{P.push(...a,...b,...c);C.push(...ca,...cb,...cc);};const mk=f=>{const P=[],C=[];f(P,C);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return g;};

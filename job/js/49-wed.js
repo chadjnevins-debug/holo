@@ -21,8 +21,8 @@ function wdKin(a,b){try{const s=a.spec,t=b.spec,pa=famParents(a),pb=famParents(b
 function wdGrown(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&s&&s.name&&(s.age_stage==='adult'||s.age_stage==='elder')&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&o.move!=='swim'&&!(o.dying>0));}
 function wdJobs(o){const s=o&&o.spec;if(!s)return false;if(/^\s*(wife|husband|partner|lover|fianc|girlfriend|boyfriend|mistress|sweetheart)/i.test(s.relationship||''))return true;const L=s.love;return !!(L&&/^(courting|together|lovers|engaged|married)$/.test(L.stage||''));}        // Job's own: his wife, his lover, the one he is courting
 function wdCan(o){try{const s=o&&o.spec;return !!(s&&wdGrown(o)&&!lwIn(o)&&!wdJobs(o));}catch(e){return false;}}
-function wdPart(a,b){const A=a&&a.spec.name,B=b&&b.spec.name;for(const [x,n] of [[a,B],[b,A]]){const s=x&&x.spec;if(!s||(n&&s.partner!==n))continue;s.partner=null;s.together=null;delete s.wed;delete s.eng;}}
-function wdMarry(a,b){if(!a||!b||wdMate(a)!==b)return false;const s=a.spec,t=b.spec,now=NOW();if(!s.together)s.together=now;if(!t.together)t.together=now;delete s.eng;delete t.eng;s.wed=t.wed=now;const m=wdMem();m.lw=now;m.n=(m.n||0)+1;WD.log.push(['wed']);try{saveSoon();}catch(e){}return true;}
+function wdPart(a,b){const A=a&&a.spec.name,B=b&&b.spec.name;for(const [x,n] of [[a,B],[b,A]]){const s=x&&x.spec;if(!s||(n&&s.partner!==n))continue;s.partner=null;s.together=null;void(s.wed=undefined);void(s.eng=undefined);}}
+function wdMarry(a,b){if(!a||!b||wdMate(a)!==b)return false;const s=a.spec,t=b.spec,now=NOW();if(!s.together)s.together=now;if(!t.together)t.together=now;void(s.eng=undefined);delete t.eng;s.wed=t.wed=now;const m=wdMem();m.lw=now;m.n=(m.n||0)+1;WD.log.push(['wed']);try{saveSoon();}catch(e){}return true;}
 function wdWhen(at){const d=new Date(at),n=new Date(NOW()),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);return k<=0?'today':k===1?'tomorrow':'on '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];}
 function wdEngage(a,b,live,at,quiet){const now=NOW(),m=wdMem(),e={t:now,at:at||now+Rn(1.3,2.8)*864e5};a.spec.eng=e;b.spec.eng={t:e.t,at:e.at};m.ne=now+WD.gap*36e5;wldAdd(a,b,8);WD.log.push(['eng',live?1:0]);
  if(!quiet)try{const A=lwNm(a),B=lwNm(b),x=A+' asked '+B+' to marry '+gpHim(a)+', and '+B+' said yes. The wedding is '+wdWhen(e.at)+'.';drama(x,true,'💍');wldTell('propose',['💍',x,[A,B],{k:'engaged',hush:1}],null);}catch(e){}try{saveSoon();}catch(e){}}
@@ -36,8 +36,8 @@ function wdSane(M){const m=wdMem(),now=NOW(),first=!m.v;let K=null,ch=0,seed=nul
   // a village that is older than this: the couples with a child, the old ones and those who have been together a good while are married already
   if(first&&q&&o.id<q.id&&!s.wed&&!t.wed&&!wdJobs(o)&&!wdJobs(q)){const tg=Math.max(s.together||0,t.together||0)||now-864e5;if(K.has(s.name+'|'+t.name)||now-tg>=10*864e5||isElder(o)||isElder(q)){s.wed=t.wed=tg;ch++;}
    else if(now-tg>=WD.court*864e5&&wdCan(o)&&wdCan(q)&&!wdKin(o,q)){const v=wdB(o,q)+wdB(q,o);if(v>ss){ss=v;seed=[o,q];}}}
-  if(s.wed&&!(t&&t.wed&&s.wed>=(s.together||0)-6e4)){delete s.wed;ch++;}
-  if(s.eng&&!(t&&t.eng&&!s.wed&&!t.wed)){delete s.eng;ch++;}
+  if(s.wed&&!(t&&t.wed&&s.wed>=(s.together||0)-6e4)){void(s.wed=undefined);ch++;}
+  if(s.eng&&!(t&&t.eng&&!s.wed&&!t.wed)){void(s.eng=undefined);ch++;}
   // married people do not part over a bad week, but they can come to hate each other
   if(!first&&q&&o.id<q.id&&s.wed&&t.wed&&!o.__ev&&!q.__ev&&wdB(o,q)+wdB(q,o)<-24){const A=s.name,B=t.name;wdPart(o,q);ch++;try{drama(A+' and '+B+' have divorced.',true,'💔');}catch(e){}}}
  if(first){m.v=1;ch++;if(seed&&!(window.__NOAUTO&&!WD.test)){let [a,b]=seed;if(a.spec.gender==='female'&&b.spec.gender!=='female'){const x=a;a=b;b=x;}wdEngage(a,b,0,now+Rn(16,24)*6e4);}}   // and one couple has just become engaged, so that there is a wedding to go to
