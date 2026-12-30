@@ -267,7 +267,8 @@ function marketCheck(){const t=town();if(t.lv<2||!TOWNG.market)return;const ph=r
  setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping&&!KS.cur)say(pick(['Market day! Let\'s see what they\'ve got.','Smell that? Fresh bread.']));},4000);}
 function bellCheck(){const t=town();if(!TOWNG.chapel)return;const r=routine();const key=r.key;if(r.hr<12||r.hr>12.6||t.bell===key)return;t.bell=key;const b=TOWNG.chapel.userData.bell;
  for(let i=0;i<5;i++)setTimeout(()=>{try{bellSound(i===4?.5:.8);if(b){b.rotation.z=.35*(i%2?1:-1);setTimeout(()=>{if(b)b.rotation.z=0;},500);}}catch(e){}},i*1500);
- for(const o of people())if(o.life&&o.life.stage==='do'&&Math.random()<.3&&villagerFaith(o)>20){o.lifeAnim='nod';}}
+ // (only somebody standing about bows the head, and only for a moment: whoever sits, lies in bed or is busy stays as they are)
+ for(const o of people())if(o.life&&o.life.stage==='do'&&!o.seated&&!o.lpose&&!o.held&&!o.air&&!o.carried&&(o.lifeAnim==null||o.lifeAnim==='idle')&&!isBaby(o)&&Math.random()<.3&&villagerFaith(o)>20){o.lifeAnim='nod';setTimeout(()=>{if(o.lifeAnim==='nod')o.lifeAnim='idle';},5000);}}
 function bellSound(v){if(!AU.ctx||!AU.started||!AU.on)return;const c=AU.ctx,t=c.currentTime;const f=196;for(const [m,a,d] of [[1,.12,4],[2.0,.05,2.5],[2.76,.04,2],[5.4,.02,1]]){tone(f*m,'sine',t,.005,a*v,d,AU.fx);}}
 /* ---------- the village book ---------- */
 let VB_TAB='people';

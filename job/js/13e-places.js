@@ -72,7 +72,7 @@ function plcPlay(o){const l=o.life,y=plcYard(o);if(y){if(l)l.pl={x:y[0],z:y[1]};
 function plcHop(o){const l=o.life,c=l&&l.pl;if(!c||Math.hypot(c.x-o.g.position.x,c.z-o.g.position.z)>14)return plcPlay(o);for(let i=0;i<9;i++){const a=Math.random()*TAU,r=Rn(1.2,3.4),x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r;if(!plcSolid(x,z,.2)&&!plcWet(x,z,.4)&&!plcNear(x,z,.7,o))return [x,z];}return [c.x,c.z];}
 /* a neighbour's place, for whoever has a pair of hands free */
 function plcNeighbour(o){const h=o.spec.home||o.g.position,L=people().filter(q=>q!==o&&q.alive&&q.spec.home&&!q.spec.visitor&&!q.spec.homeShared&&Math.hypot(q.spec.home.x-h.x,q.spec.home.z-h.z)<24&&bondOf(o,q)>-15&&!plcNear(q.spec.home.x,q.spec.home.z,2.2,o,w=>w.life&&/^(chores|helpout)$/.test(w.life.act||'')));return L.length?pickFriend(o,L):null;}
-function plcHelp(o,labs){const q=plcNeighbour(o),l=o.life;if(!q){plcHome(o,'chores',pick(['sweeping the doorstep','mending the fence','hanging laundry']));return;}const h=homeAnchor(q),a=Math.random()*TAU,s=plcSpot(o,h.x+Math.sin(a)*1.8,h.z+Math.cos(a)*1.8,.8,12);l.act='chores';l.with=null;l.place={face:h};if(s)plcGo(o,s[0],s[1],pick(labs)+' '+(q.spec.name||'a neighbour')+'\'s place');else plcHome(o,'chores','tidying up at home');bondAdd(q,o,1);}
+function plcHelp(o,labs){const q=plcNeighbour(o),l=o.life;if(!q){plcHome(o,'chores',pick(['sweeping the doorstep','mending the fence','hanging laundry']));return;}const h=homeAnchor(q),a=Math.random()*TAU,s=plcSpot(o,h.x+Math.sin(a)*1.8,h.z+Math.cos(a)*1.8,.8,12);l.act='chores';l.with=null;l.place={face:h};if(s)plcGo(o,s[0],s[1],pick(labs)+' '+(q.spec.name||'a neighbour')+'\'s place');else plcHome(o,'chores','tidying up at home');if(/^carrying water/.test(l.label||''))vlProp(o,'bucket');bondAdd(q,o,1);}
 /* the trees that really stand there */
 function plcTree(o){const h=o.spec.home||o.g.position;let b=null,bs=1e9;for(const c of SCENCOL){if(!c||c.s||!(c.h>=2.2)||c.r>1.4)continue;const d=Math.hypot(c.x-h.x,c.z-h.z);if(d>45)continue;const k=d*.5+Math.random()*22;if(k<bs&&!plcNear(c.x,c.z,1.7,o)){bs=k;b=c;}}return b;}
 
@@ -113,7 +113,22 @@ function plcDrop1(o){const l=o.life,h=plcMine(o)[0];const log=l.haul==='logs'||l
  plcGo(o,k[0],k[1],h.camp?l.label:l.haul==='fish'?'bringing home the catch':l.haul==='basket'?'bringing food to the neighbours':'carrying firewood to the neighbours');}
 {const _ns=npcStart;npcStart=function(o){const l0=o&&o.life;if(l0){l0.fc=null;l0.blk=null;l0.priv=0;}const r=_ns.apply(this,arguments);try{plcAim(o);}catch(e){softErr('place',e);}return r;};}
 {const _nh=npcHaul;npcHaul=function(o){const r=_nh.apply(this,arguments);try{if(PLC.L.length)plcDrop1(o);}catch(e){softErr('haul',e);}return r;};}
-{const _na=npcArrive;npcArrive=function(o){const f=o&&o.life&&o.life.fc,r=_na.apply(this,arguments);try{if(f&&o.life&&o.life.stage==='do'&&!o.seated){const p=o.g.position;o._yawT=Math.atan2(f.x-p.x,f.z-p.z);}}catch(e){}return r;};}
+{const _na=npcArrive;npcArrive=function(o){const f=o&&o.life&&o.life.fc,r=_na.apply(this,arguments);try{if(f&&o.life&&o.life.stage==='do'&&!o.seated){const p=o.g.position;o._yawT=Math.atan2(f.x-p.x,f.z-p.z);}if(o&&o.life&&o.life.stage==='do'&&/^(chores|garden)$/.test(o.life.act||''))poseSuit(o);}catch(e){}return r;};}
+
+/* ---------- what somebody is seen doing fits the words for it: who sweeps stands and sweeps, who chops has an axe and a block, who mends has a hammer ---------- */
+Object.assign(LP,{sweep(o,B,ax,v,el,w){const s=Math.sin(el*2.9),k=(o.model&&o.model.scale.y)||1;lpArm(B,ax,'r',lpV(v,.42,-.85,.12+s*.1),lpV(v,.85,-.25,-.35+s*.22),w);lpArm(B,ax,'l',lpV(v,.55,-.5,-.35+s*.1),lpV(v,.6,.25,.62+s*.1),w);if(B.spine_02)rotWorld(B.spine_02,v.right,.13*w);if(B.Head)rotWorld(B.Head,v.right,.14*w);
+ if(!B.hand_r||!B.hand_l)return;if(!o.rprop){o.rprop=vlMesh(makeProp('broom'));o.rprop.userData.owner=o;}const m=o.rprop,p=o.g.position,up=B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(.5),t=new THREE.Vector3(p.x,p.y+.03,p.z).add(lpV(v,(.86-.1*s*s)*k,0,s*.34*k));up.sub(t).normalize();m.scale.setScalar(k);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);m.position.copy(t).add(up.multiplyScalar(.74*k));m.visible=o.g.visible!==false;}});
+function plcBlock(o,yaw){try{const p=o.g.position;if(o._c||Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>42)return;const g=new THREE.Group(),M=(r0,r1,h,c,y,x)=>{const s=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,9),new THREE.MeshStandardMaterial({color:LC(c),roughness:.95}));s.position.set(x||0,y,0);s.castShadow=true;g.add(s);return s;};M(.2,.23,.34,'#7a5634',.17);M(.075,.08,.26,'#b08a55',.47);M(.07,.07,.3,'#b08a55',.07,.36).rotation.x=Math.PI/2;
+ const d=.68*((o.model&&o.model.scale.y)||1),x=p.x+Math.sin(yaw)*d,z=p.z+Math.cos(yaw)*d;g.position.set(x,gY(x,z),z);g.rotation.y=yaw;g.userData.owner=o;if(o.wmesh)vlDispose(o.wmesh);o.wmesh=vlMesh(g);}catch(e){}}
+function poseSuit(o){const l=o&&o.life,s=l&&l.label;if(!s||typeof s!=='string'||!o.person||isBaby(o)||!o.amap||o.seated||(o.__hl&&o.__hl.chair))return;
+ if(/^(sweeping|raking)/.test(s)){propOff(o);o.lifeAnim='idle';lpSet(o,'sweep');return;}if(!/^(chores|garden)$/.test(l.act||''))return;
+ if(/^(chopping|splitting)/.test(s)&&va(o,'chop2')){const y=(o._yawT==null?o.g.rotation.y:o._yawT)+(o.id%2?1:-1)*1.35;o._yawT=y;o.lpose=null;o.lifeAnim='chop2';vlProp(o,'axe');plcBlock(o,y);}
+ else if(/^(mending|fixing|patching|shoring up) the (fence|roof|door|wall)/.test(s)){o.lifeAnim='idle';lpSet(o,'hammer');vlProp(o,'hammer');}
+ else if(/^carrying water to/.test(s)){l.label=s.replace('carrying water to','pouring out the water at');vAnim(o,'water','interact');vlProp(o,'bucket');}
+ else if(/^watering/.test(s)){vAnim(o,'water','interact');vlProp(o,'can');}
+ else if(/weed/.test(s))vAnim(o,'harvest','work');
+ else if(/^mending/.test(s))vAnim(o,'work','interact');
+ else if(l.act==='chores')vAnim(o,'interact','work');}
 
 /* ---------- animals are solid too: they go round things, round people, and people go round them ---------- */
 const CRIT={L:[],t:0,t3:0,out:0};

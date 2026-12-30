@@ -243,7 +243,7 @@ function slpWake(o,s){const q=s.pl;if(!q)return;
  if(q.rec){o.__slIn=q.rec;SLP.dk=null;if(q.rec.fl&&q.y>.04){o.__sy=o.__dkY=q.y;o.__dkT=1;BLD.syOn=true;slpGuest(o,q.rec);}return;}
  const B=q.B,b=q.bed;if(!B||!b||B.k==='tower'||!(q.y>.1)||!(B.hw>0))return;const p=o.g.position,a=bldLocal(B,p.x,p.z);
  o.__sy=q.y;o.__dkT=1;BLD.syOn=true;SLP.up.push({o,t:0,x:p.x,z:p.z,y:q.y,to:slpSide(B,b,a[0],a[1],o)});}
-function slpRise(dt){for(let i=SLP.up.length-1;i>=0;i--){const u=SLP.up[i],o=u.o,p=o.g.position,l=o.life,end=()=>{SLP.up.splice(i,1);o.__dkT=0;o.__sy=0;};
+function slpRise(dt){for(let i=SLP.up.length-1;i>=0;i--){const u=SLP.up[i],o=u.o,p=o.g.position,l=o.life,end=()=>{SLP.up.splice(i,1);o.__dkT=0;if(!(o.seated&&/^sit/.test(o.lifeAnim||'')))o.__sy=0;};   // (somebody who has already sat down at the table keeps the height of the seat)
   if(!o.alive||o.held||o.air||o.carried||o.downT>0||o.lifeAnim==='lie'||o.seated){end();continue;}
   if(o.target||o.moving){if(u.to&&u.t<1.3){p.x=u.to.x;p.z=u.to.z;p.y=gY(p.x,p.z);}end();continue;}   // (called away at once: off the bed, not through it)
   u.t+=dt;if(l&&l.stage==='idle'&&u.t<1.45)l.wait=Math.max(l.wait||0,T+1.5-u.t);

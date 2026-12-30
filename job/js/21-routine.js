@@ -146,7 +146,7 @@ function rtnFamDo(o){const l=o.life,S=l.fs||{k:'quiet',until:0},p=o.g.position,k
  else if(k==='play'){if(kid)o.lifeAnim=pick(['dance','dance','crouch']);else o.lifeAnim=pick(['talk','crouch','dance']);}
  else if(k==='sit')o.lifeAnim=l.fi%2?'crouch':H.length&&Math.random()<.5?'talk':'crouch';
  else if(k==='out')o.lifeAnim=kid?pick(['dance','crouch','pick']):pick(['crouch','crouch','talk','eat']);
- else if(k==='chores'){if(/sweeping/.test(l.label))vlProp(o,'broom');o.lifeAnim=/firewood/.test(l.label)?'pick':/washing|mending/.test(l.label)?'crouch':'work';}
+ else if(k==='chores'){o.lifeAnim=/firewood/.test(l.label)?'pick':/washing|mending/.test(l.label)?'crouch':'work';poseSuit(o);}
  else{if(/reading/.test(l.label))vlProp(o,'book');o.lifeAnim=/whittling|drawing/.test(l.label)?'crouch':'idle';}
  if(o.lifeAnim==='talk'&&!H.length)o.lifeAnim='crouch';}   // (nobody of the family by: no talking to the empty air)
 

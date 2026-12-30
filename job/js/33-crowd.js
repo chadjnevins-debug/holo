@@ -265,7 +265,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   let sx=c.sx,sy=c.sy,sz=c.sz,gl=false;if(c.snap||(sx-p.x)*(sx-p.x)+(sz-p.z)*(sz-p.z)>9){c.snap=false;sx=p.x;sy=p.y;sz=p.z;c.sr=g.rotation.y;}
   else{const dx=p.x-sx,dz=p.z-sz,l=Math.hypot(dx,dz);if(l>1e-4){const sp=o.speed||1,v=(o.run?sp*1.8:sp)*1.3*dt+.002;gl=l>.03;if(l<=v){sx=p.x;sz=p.z;}else{sx+=dx/l*v;sz+=dz/l*v;}}sy+=(p.y-sy)*k8;c.sr+=wrapA(g.rotation.y-c.sr)*k8;}
   c.sx=sx;c.sy=sy;c.sz=sz;const mv=o.moving||gl;c.wa+=((mv?1:0)-c.wa)*k6;if(mv){c.wp+=dt*4.7*clamp((o.curSpeed||o.speed||1)/(1.15*st.scale.y),.6,2.2);if(c.wp>628)c.wp-=628.3185307;}
-  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,mode=la==='lie'&&!mv?2:(hc||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:0,ux=up*Math.sin(c.sr),uz=up*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js)
+  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,mode=la==='lie'&&!mv?2:(hc||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:0,uf=up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js)
   if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);continue;}
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;

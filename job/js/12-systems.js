@@ -3761,12 +3761,12 @@ BK.play={n:'Playground',i:'🛝',w:7,d:6,need:14,open:1,noslab:1,ground:'#c2a868
  make(k,B){const hw=B.hw,hd=B.hd;bFence(k,-hw,-hd,hw,-hd,{h:.6});bFence(k,-hw,-hd,-hw,hd,{h:.6});bFence(k,hw,-hd,hw,hd,{h:.6});bFence(k,-hw,hd,-1,hd,{h:.6});bFence(k,1,hd,hw,hd,{h:.6});
   // swings
   const sx=-1.8,sz=-1.4,sh=2.2;for(const e of [-1.2,1.2])for(const s of [-1,1])k.box(.1,sh+.15,.1,sx+e,0,sz+s*.45,'#b5403a',{s:2,rx:s*-.2});k.box(2.6,.1,.1,sx,sh,sz,'#b5403a',{s:3});
-  for(const e of [-.5,.5]){for(const s of [-.18,.18])k.box(.025,sh-.55,.025,sx+e+s,.55,sz,BC.iron,{s:4});k.box(.46,.05,.2,sx+e,.5,sz,BC.plank,{s:4});}
+  for(const e of [-.5,.5]){const c=e<0?'sw0':'sw1';for(const s of [-.18,.18])k.box(.025,sh-.55,.025,sx+e+s,.55,sz,BC.iron,{s:4,c});k.box(.46,.05,.2,sx+e,.5,sz,BC.plank,{s:4,c});}   // (each swing is a piece of its own, and so is the plank of the seesaw: they move, plyTick)
   // slide
   const lx=1.9,lz=-1.5;for(const a of [-.4,.4])for(const b of [-.4,.4])k.box(.09,1.35,.09,lx+a,0,lz+b,'#4f6f9a',{s:2});k.box(1.0,.08,1.0,lx,1.3,lz,BC.plank,{s:3});for(const a of [-.45,.45])k.box(.06,.45,1.0,lx+a,1.38,lz,'#4f6f9a',{s:3});
   k.box(.74,.06,2.5,lx,.62,lz+1.55,'#e8c040',{s:4,rx:.56});for(const a of [-.4,.4])k.box(.05,.16,2.5,lx+a,.68,lz+1.55,'#e8962c',{s:4,rx:.56});for(let i=0;i<4;i++)k.box(.6,.05,.08,lx,.25+i*.3,lz-.56,BC.plank,{s:3});for(const a of [-.32,.32])k.box(.06,1.35,.06,lx+a,0,lz-.56,'#4f6f9a',{s:3});
   // seesaw, sandpit, bench
-  k.box(.3,.42,.3,-1.7,0,1.5,'#5f8f58',{s:3});k.box(2.6,.07,.28,-1.7,.42,1.5,'#e8962c',{s:4,rz:.16});for(const e of [-1.15,1.15])k.box(.06,.22,.3,-1.7+e,.46+(e<0?.18:-.18),1.5,BC.iron,{s:4});
+  k.box(.3,.42,.3,-1.7,0,1.5,'#5f8f58',{s:3});k.box(2.6,.07,.28,-1.7,.42,1.5,'#e8962c',{s:4,rz:.16,c:'saw'});for(const e of [-.78,.78])k.box(.05,.24,.26,-1.7+e*.987-.023,.485+e*.159,1.5,BC.iron,{s:4,rz:.16,c:'saw'});
   k.box(1.9,.2,1.7,1.8,0,1.6,BC.plank,{s:3});k.box(1.7,.21,1.5,1.8,.0,1.6,'#ecd9a0',{s:4,flat:1});k.cyl(.12,.1,.14,1.5,.21,1.4,'#b5403a',{s:5,seg:7});k.cone(.16,.2,2.1,.21,1.9,'#ecd9a0',{s:5,seg:7});
   k.box(1.5,.07,.4,0,.42,-2.6,BC.plank,{s:5});for(const e of [-.6,.6])k.box(.08,.42,.36,e,0,-2.6,BC.post,{s:5});
   for(const e of [-1,1]){k.cyl(.04,.05,1.7,e,0,hd,BC.post,{s:2,seg:5});}k.box(2.1,.3,.05,0,1.4,hd,'#e8962c',{s:5});for(let i=0;i<5;i++)k.box(.22,.2,.02,-.8+i*.4,1.45,hd+.04,['#b5403a','#e8c040','#5f8f58','#4f6f9a','#c86ad0'][i],{s:5,flat:1});},
@@ -3934,7 +3934,7 @@ function bldUseDo(o,l,B){const D=BGO[l.why],p=o.g.position,s=l.spot;l.stage='do'
  else if(D.anim==='lie'){o.g.rotation.y=yaw;o._yawT=null;o.lifeAnim='lie';o.lifeOnce=true;o.seated=true;o.__sy=D.seat;}
  else{o._yawT=yaw;o.lifeAnim=D.anim==='work'?(Math.random()<.5?'work':'interact'):D.anim;}
  if(l.why==='dine'&&o.clips.Consume&&0)o.lifeAnim='eat';
- if(l.why==='play'){const tag=s.tag||'run';l.tag=tag;if(tag==='swing'||tag==='seesaw'){p.x=s.x;p.z=s.z;const c=bldWorld(B,tag==='swing'?bldLocal(B,s.x,s.z)[0]:-1.7,tag==='swing'?3:1.5);o.g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z);o._yawT=null;o.lifeAnim='sit';o.seated=true;o.__sy=tag==='swing'?.36:.42;l.sw0={x:p.x,z:p.z,t:T+Math.random()*3};}
+ if(l.why==='play'){const tag=s.tag||'run';l.tag=tag;if(tag==='swing'||tag==='seesaw'){p.x=s.x;p.z=s.z;const c=bldWorld(B,tag==='swing'?bldLocal(B,s.x,s.z)[0]:-1.7,tag==='swing'?3:1.5);o.g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z);o._yawT=null;o.lifeAnim='sit';o.seated=true;o.__sy=.001;l.sw0={x:p.x,z:p.z,t:T,i:+String(l.sk||'').replace(/\D/g,'')||0};}
   else if(tag==='sand'){o.lifeAnim='crouch';}else if(tag==='slide'){o.lifeAnim='crouch';o._yawT=B.rot;}else if(tag==='climb'){lpSet(o,'cheer');o.lifeAnim='idle';}else{l.runT=0;}
   if(Math.random()<.4)evSay(o,pick(['Wheee!','Watch me! Watch!','My turn! My turn!','Higher!','Again! Again!']),2.2);}
  if(l.why==='call'){const R=bldResidents(B).filter(q=>q.life&&bldAt(q.g.position.x,q.g.position.z,0)===B&&q.life.act!=='sleep'),r=R.find(q=>q.life.stage==='do'&&!q.moving)||R[0];evSay(o,pick(['Anyone home?','It\'s only me!','Knock knock.']),2.2);if(r){l.with=r;
@@ -3948,8 +3948,17 @@ function bldUseDone(o,l,B){const n=npcNeeds(o),C=campState();const why=l.why;try
  else if(why==='heal'){const h=9*36e5,now=NOW();if(o.spec.sickUntil>now)o.spec.sickUntil=Math.max(now,o.spec.sickUntil-h);if(o.spec.woundedUntil>now)o.spec.woundedUntil=Math.max(now,o.spec.woundedUntil-h);n.rest=Math.min(100,n.rest+30);}
  else if(why==='play'){n.social=Math.min(100,n.social+14);}else if(why==='read'||why==='books'){n.social=Math.min(100,n.social+4);if(isKid(o))o.spec.school=Math.min(99,(o.spec.school||0)+1);}
  else if(why==='barn'){C.food=(C.food||0)+1;}else if(why==='call'&&l.with&&l.with.alive){bondAdd(o,l.with,2);n.social=Math.min(100,n.social+14);}else if(why==='home'){n.rest=Math.min(100,n.rest+12);}}catch(e){}}
+/* the swings and the seesaw really move, with the child on the seat: up to speed little by little, and slowly to rest once the child has hopped off. A child alone on the seesaw sits at the low end. */
+const PLYG=new Set();
+function plyTick(dt){for(const B of PLYG){const S=B.sw;let live=false;if(!B.g||!S){PLYG.delete(B);continue;}
+ for(const key in S){const s=S[key],on=T-s.use<.3&&T>=s.use;if(key==='saw'){const L=T-s.t0<.3,R=T-s.t1<.3;s.ph=L&&R?s.ph+dt*2.3:0;const w=L&&R?.2*Math.sin(s.ph):L?.17:R?-.17:s.a<0?-.16:.16;s.a+=(w-s.a)*Math.min(1,dt*4);if(on||Math.abs(w-s.a)>.004)live=true;}
+  else{s.ph+=dt*2.4;s.amp=on?Math.min(.42,s.amp+dt*.08):s.amp*Math.exp(-dt*.7);s.a=s.amp*Math.sin(s.ph);if(on||s.amp>.012)live=true;else s.amp=s.a=s.ph=0;}
+  for(const m of B.parts||[])if(m.userData.cls===key){const r=key==='saw'?s.a-.16:-s.a,c=Math.cos(r),n=Math.sin(r);if(key==='saw'){m.rotation.z=r;m.position.set(-1.7-(-1.7*c-.455*n),.455-(-1.7*n+.455*c),0);}else{m.rotation.x=r;m.position.set(0,2.2-(2.2*c+1.4*n),-1.4-(2.2*n-1.4*c));}}}
+ if(!live)PLYG.delete(B);}}
 function bldUseTick(o,l,B,dt){if(l.why!=='play')return;const p=o.g.position;
- if(l.sw0){const a=Math.sin((T-l.sw0.t)*2.6)*(l.tag==='swing'?.34:0);const f=o.g.rotation.y;p.x=l.sw0.x+Math.sin(f)*a;p.z=l.sw0.z+Math.cos(f)*a;if(l.tag==='seesaw')o.__sy=.42+Math.sin((T-l.sw0.t)*2.2)*.16*(bldLocal(B,l.sw0.x,l.sw0.z)[0]<-1.7?1:-1);else o.__sy=.36+Math.abs(a)*.25;return;}
+ if(l.sw0){const w0=l.sw0,sw=l.tag==='swing',key=sw?(w0.i===1?'sw1':'sw0'):'saw',S=B.sw||(B.sw={}),s=S[key]||(S[key]={a:sw?0:.16,amp:0,ph:0,t0:-9,t1:-9}),u=smooth(0,.7,T-w0.t);PLYG.add(B);s.use=T;let x,y,z;
+  if(sw){x=key==='sw1'?-1.3:-2.3;z=-1.4+1.66*Math.sin(s.a);y=.5+1.66*(1-Math.cos(s.a));}else{const d=w0.i===4?-1:1;s[d<0?'t0':'t1']=T;x=-1.7+d*1.08*Math.cos(s.a);z=1.5;y=.47+d*1.08*Math.sin(s.a);}
+  const q=bldWorld(B,x,z);p.x=w0.x+(q.x-w0.x)*u;p.z=w0.z+(q.z-w0.z)*u;o.__sy=Math.max(.001,y*u);return;}
  if(l.tag==='run'&&!o.target&&!o.moving&&T>(l.runT||0)){l.runT=T+Rn(.3,1.2);const w=bldWorld(B,Rn(-B.hw+.8,B.hw-.8),Rn(-B.hd+.8,B.hd-.8));o.target=new THREE.Vector3(w.x,0,w.z);o.run=true;}}
 /* who goes where: asked each time a villager decides what to do next */
 function bldChoose(o){const s=o.spec;if(s.visitor||s.incarnate||isBaby(o))return null;const ph=routine().ph,kid=isKid(o),day=ph==='morning'||ph==='work'||ph==='midday'||ph==='afternoon';const r=Math.random();const done=k=>bldOne(k);
@@ -4007,13 +4016,14 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 {const _hs44=homeSpot;homeSpot=function(o){let h=_hs44(o);try{for(let t=0;t<14&&bldAt(h.x,h.z,2.6);t++){const a=Math.atan2(h.x,h.z)+Rn(-.7,.7),r=Math.min(WR-3,Math.hypot(h.x,h.z)+Rn(-4,5));h={x:+(Math.sin(a)*r).toFixed(2),z:+(Math.cos(a)*r).toFixed(2)};}}catch(e){}return h;};}
 
 /* ---------- every frame, and once a second ---------- */
-function bldFrame(dt){if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
+function bldFrame(dt){if(PLYG.size)try{plyTick(Math.min(dt,.1));}catch(e){PLYG.clear();}if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
  for(const o of crwNow()){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
   if(o.__sy&&(o.held||o.air||o.carried||(!o.__dkT&&(!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
    else if(l.act==='build'&&!l.ham&&T>l.hT){l.hT=T+Rn(1.6,2.6);try{const p=o.g.position;sfxAt('step',.3,p);emit('puff',new THREE.Vector3(p.x,p.y+.15,p.z),new THREE.Vector3(Rn(-.4,.4),Rn(.3,.7),Rn(-.4,.4)),.6,.05,'#a89878',0,.9);}catch(e){}const B=BLD.byId.get(l.b);if(!B||B.stage>=5)l.until=Math.min(l.until,T+.2);}
    else if(l.act==='bgo'){const B=BLD.byId.get(l.b);if(!B){l.until=Math.min(l.until,T);}else try{bldUseTick(o,l,B,dt);}catch(e){}}}
-  const k=o.model.scale.y||1;if(o.__sy){o.model.position.y=.03*k+(o.__lieY||0)*.12*k+o.__sy;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;}}BLD.syOn=any||crwRest().length>0;}
+  // on a seat: the pose itself already sits as high as a chair, with the hips behind the feet. So the hips come down onto the seat and over it, the feet to the floor (a child's dangle), and nobody floats above the stool with the boots on it
+  const k=o.model.scale.y||1;if(o.__sy){const sit=o.lifeAnim==='sit'||o.lifeAnim==='sitTalk';o.model.position.y=.03*k+(o.__lieY||0)*.12*k+(sit?Math.max(-.025,o.__sy-.4*k):o.__sy);o.model.position.z=sit?(.02-(CH.sitPelvisZ||0))*k:0;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;o.model.position.z=0;}}BLD.syOn=any||crwRest().length>0;}
 function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();const night=W.night||0,ph=routine().ph;
  for(const B of BLD.list)B.crew=0;for(const o of people()){const l=o.life;if(l&&l.act==='build'&&l.stage==='do'){const B=BLD.byId.get(l.b);if(B)B.crew++;}if(l&&l.bn&&l.act!=='sleep')l.bn=0;
   // someone with a home who nodded off on the way gets up and goes the rest of the way to bed
@@ -6916,3 +6926,16 @@ addEventListener('pagehide',saveNow);
 /* Leaving the game: the main file, which is small and holds what just happened, goes first. The built things and the far villagers (big files, which used to go ahead of it and seldom
    got through before the phone put the game to sleep) follow it. */
 document.addEventListener('visibilitychange',()=>{try{wxLeave();mxLeave();}catch(e){}});
+/* The last words, kept on the phone the moment they are said: a whole save follows some seconds later, and a phone that closes the game in between, without telling it, would take them along.
+   They are only read when they are younger than the life that was loaded and belong to that same life; a visit that keeps nothing writes none. */
+const LWD=LS+'.last';
+function lwdPut(){if(!memLoaded||window.__noSave||S.dead||SV.stop)return;try{localStorage.setItem(LWD,JSON.stringify({born:mem.born,sk:SKEW,t:NOW(),log:(mem.log||[]).slice(-14),notes:(mem.notes||[]).slice(-4),diary:(mem.diary||[]).slice(-2)}));}catch(e){}}
+function lwdTake(){let J=null,n=0;try{J=JSON.parse(localStorage.getItem(LWD)||'null');}catch(e){}if(!J||!memLoaded||!prevVisit||S.dead||!mem.born||J.born!==mem.born)return 0;
+ const sk=+J.sk||0,from=prevVisit-SKEW,at=(+J.t||0)-sk;if(!(at>from)||at-from>18e5||at>Date.now()+6e4)return 0;   // (clock of the wall, whatever hour it was in the village; a save that is half an hour older than the note is another story)
+ for(const k of ['log','notes','diary']){const L=Array.isArray(mem[k])?mem[k]:(mem[k]=[]);for(const x of Array.isArray(J[k])?J[k]:[]){if(!x||typeof x.text!=='string'||!((+x.t||0)-sk>from))continue;
+  if(L.slice(-40).some(y=>y&&y.text===x.text&&(k!=='log'||Math.abs((y.t-SKEW)-(x.t-sk))<1500)))continue;const t=x.t-sk+SKEW,l=L[L.length-1];L.push(Object.assign({},x,{t:l&&l.t>t?l.t+1:t}));n++;}}
+ if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);return n;}
+{const f=logLine;logLine=function(){const v=f.apply(this,arguments);lwdPut();return v;};}
+{const f=addNote;addNote=function(){const v=f.apply(this,arguments);lwdPut();return v;};}
+{const f=addDiary;addDiary=function(){const v=f.apply(this,arguments);lwdPut();return v;};}
+{const f=initMemory;initMemory=async function(){const r=await f.apply(this,arguments);try{lwdTake();}catch(e){softErr('lwdTake',e);}return r;};}

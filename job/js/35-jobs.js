@@ -61,7 +61,7 @@ function jbEaselOff(o){const g=JBX.ez.get(o);if(!g)return;JBX.ez.delete(o);try{s
 /* ---------- a round: several stops in one shift, like the guard's patrol, with something to do at each ---------- */
 function jbRoundGo(o,l,S,lab){l.rs=S;l.ri=0;l.rT=0;l.ns='round';const s=S[0];vSetGo(o,s.x,s.z,s.go||lab);}
 function jbStopAt(o,l){const s=l.rs[l.ri],p=o.g.position;o.target=null;if(Math.hypot(s.x-p.x,s.z-p.z)>3.4){l.miss=1;l.rT=T+.4;return;}l.miss=0;if(s.fx!=null)evFace(o,s.fx,s.fz);o.lpose=null;if(s.prop)vlProp(o,s.prop);
- if(s.pose){o.lifeAnim='idle';lpSet(o,s.pose);}else vAnim(o,s.anim||'interact','interact');if(s.lab)l.label=s.lab;l.rT=T+Rn(...(s.dur||[5,8]));try{s.at&&s.at(o,l,s);}catch(e){softErr('job stop',e);}}
+ if(s.pose){o.lifeAnim='idle';lpSet(o,s.pose);}else vAnim(o,s.anim||'interact','interact');if(s.lab)l.label=s.lab;poseSuit(o);l.rT=T+Rn(...(s.dur||[5,8]));try{s.at&&s.at(o,l,s);}catch(e){softErr('job stop',e);}}
 function jbRoundArrive(o,l){l.until=T+Math.min(170,l.rs.length*36+24);jbStopAt(o,l);}
 function jbRoundTick(o,l){if(l.ns!=='round'||!l.rs)return false;if(o.target||o.moving)return true;if(l.rT>1e8){jbStopAt(o,l);return true;}if(T<l.rT)return true;
  const s=l.rs[l.ri];if(!l.miss)try{s.done&&s.done(o,l,s);}catch(e){softErr('job stop',e);}l.ri++;o.lpose=null;if(s.prop&&l.jp)vlProp(o,l.jp);if(l.ri>=l.rs.length){l.rs=null;l.until=Math.min(l.until,T+.4);return true;}
