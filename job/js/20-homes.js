@@ -168,6 +168,7 @@ function pthFor(o,tx,tz){if(RT<PTH.t)return 0;PTH.t=RT+.1;const p=o.g.position,L
    // the next step of the way is not getting nearer: somebody stands on it (then on to the one after), or the way has closed (then a new way, a few times, and after that not at all)
    if(P.wi!==P.i){P.wi=P.i;P.bd=l;P.bt=T;}else if(l<P.bd-.1){P.bd=l;P.bt=T;}else if(T-P.bt>1.8){if(P.i<P.L.length-1&&l<1.3&&pthBusy(w.x,w.z,o)){P.i++;P.wi=P.i;w=P.L[P.i];l=Math.hypot(w.x-p.x,w.z-p.z)||1;P.bd=l;P.bt=T;}
     else{o.__path=null;o.__rp=(T-(o.__rpT||-99)<25?(o.__rp||0):0)+1;o.__rpT=T;if(o.__rp>3){o.__rp=0;wlkGive(o,p,t,dist<2.2);return 0;}const W=o.__wd;if(W){W.want=1;W.stop=0;}return _nw.apply(this,arguments);}}
+   const iw=indVia(o,p,w);if(iw){w=iw;l=Math.hypot(w.x-p.x,w.z-p.z)||1;P.bt=T;P.bd=1e9;}   // (indoors: round the furniture on the way there)
    d.x=(w.x-p.x)/l;d.z=(w.z-p.z)/l;o._bt=T;const Y=ydAt(p.x,p.z);if(Y&&Math.hypot(p.x-Y.x,p.z-Y.z)<1.5&&homeRec(o)===Y.rec){o.__vy=Y;o.__vyT=T+1;}return npcWalk0(o,p,d,Math.max(l,Math.min(dist,1.2)),dt);}}}return _nw.apply(this,arguments);};}
 /* ---------- nobody runs on the spot ----------
    The way round houses and the way round fenced yards are two rules, and at some corners each sent people back to where the other had just sent them from: legs running, turning left and right,

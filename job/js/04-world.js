@@ -231,6 +231,7 @@ function objCamD2(o){const p=o.g.position,c=camera.position,dx=c.x-p.x,dy=c.y-p.
    _pf 1 on a frame their animation moved on (hand-made poses and built bodies follow that beat), _bw 1 while their bones are up to date,
    _on false while nothing of them is drawn, _slow true while they are out of sight and unhurried (THRONG.slow=false puts everyone back on every frame). */
 const THRONG={t:0,f:0,list:[],cast:MOBILE?14:48,tier:MOBILE?[30,70,120]:[60,120,200],ev:[1,2,3,4],ev30:[1,1,2,3],slow:true,read:0};   // (ev30: the steps used while the game draws 30 frames a second, so a tier still moves about as often as it would at 60)
+const SLOWS=MOBILE?.095:.06;   // how long somebody out of the picture waits between two steps
 // held, thrown, ridden, carried, hurt, dying, talking with Job or in someone's arms: always every frame
 function throngBusy(o){return !!(o.held||o.air||KS.riding===o||o.talking||o.carried||o.__pair||o.vpose||o.downT||o.dying>0||o.flash>0);}
 function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length=0;
@@ -272,7 +273,7 @@ function updObjects(dt0){
  for(const o of crwSteps(dt0)){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
   if(o.mixer){o._mt=(o._mt||0)+dt;_osph.center.copy(o.g.position);if(o.model&&o.model.position.y>1)_osph.center.y+=o.model.position.y;const dc=camera.position.distanceTo(_osph.center);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
    let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;else if(ev<4&&o._zz&&o.lifeAnim==='lie'&&!throngBusy(o))ev=4;   // nothing of them drawn: the animation only ticks over
-   {const sl=THRONG.slow&&ev>=4&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
+   {const sl=THRONG.slow&&(ev>=4||MOBILE&&dc>38&&ev>1)&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
    // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
    if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=(ev===1||!o._far||_ofr.intersectsSphere(_osph))&&!(o.__rise&&hrAbove(o));_osph.radius=1.4;o._on=on;
     const mv=on&&!(o.pp&&o._fl&&!o._bk&&o._cm===o.model);if(o.model.visible!==mv)o.model.visible=mv;if(o.pp&&o.pp.H&&o.pp.H.visible!==on)o.pp.H.visible=on;}
@@ -282,10 +283,10 @@ function updObjects(dt0){
   if(!o.alive)continue;
   if(o.oheld||o.oair){objPhys(o,dt);continue;}
   if(o.held||o.air||o.downT){npcPhys(o,dt);continue;}if(o.person&&!o.carried&&(o.g.rotation.x||o.g.rotation.z)){const k39=Math.pow(.002,dt);o.g.rotation.x*=k39;o.g.rotation.z*=k39;if(Math.abs(o.g.rotation.x)<.004)o.g.rotation.x=0;if(Math.abs(o.g.rotation.z)<.004)o.g.rotation.z=0;}
-  // out of sight, away from Job and minding their own business: they think and walk about fifteen times a second, in steps as long as the time that passed
+  // out of sight, away from Job and minding their own business: they think and walk about ten times a second (fifteen on a computer), and on a phone those who are seen from far off, where a step is a dot or so on the screen, on every other frame, in steps as long as the time that passed
   // ...and whoever is only a stand-in (33-crowd.js) in coarser steps still: five a second while walking, one a second while staying put. Their turns are
   // handed out by crwSteps(), which leaves them out of this loop altogether on the frames in between
-  if(o._slow){if(o._crw){if(o._ld>0)dt=o._ld;o._ld=0;}else{if((o._ld=(o._ld||0)+dt)<.06)continue;dt=Math.min(o._ld,.1);o._ld=0;}}else if(o._ld){dt=Math.min(dt+o._ld,.1);o._ld=0;}
+  if(o._slow){if(o._crw){if(o._ld>0)dt=o._ld;o._ld=0;}else{if((o._ld=(o._ld||0)+dt)<(o._vis?.06:SLOWS))continue;dt=Math.min(o._ld,.14);o._ld=0;}}else if(o._ld){dt=Math.min(dt+o._ld,.1);o._ld=0;}
   o.t-=dt;const p=o.g.position;
   const toJob=new THREE.Vector3(KS.pos.x-p.x,0,KS.pos.z-p.z);const dJob=toJob.length();
   // procedural limb animation for primitive builds
@@ -325,7 +326,8 @@ function updObjects(dt0){
   else o.moving=false;
   if(!o.moving&&o.person&&!o.seated){if(!o._yawT&&o._yawT!==0&&dJob<2.6&&!o.talking&&T>(o._lookUntil||0)&&Math.sin(T*.23+o.id)>.2&&o.lifeAnim!=='lie'&&!(o.life&&/work|sleep/.test(o.life.act||''))){o._yawT=Math.atan2(KS.pos.x-p.x,KS.pos.z-p.z);o._lookUntil=T+5;}
    if(o._yawT!=null){const dy=wrapA(o._yawT-o.g.rotation.y);o.g.rotation.y+=dy*Math.min(1,dt*4);if(Math.abs(dy)<.01){o.g.rotation.y=o._yawT;o._yawT=null;}}}
-  if(o.move!=='swim'&&(o.move!=='fly'||o.person)&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
+  if(o.move!=='swim'&&(o.move!=='fly'||o.person)&&!o.spec.visitorHold&&!o.seated&&o.lifeAnim!=='lie'){if(o.moving||!(RT<o._qt)||p.x!==o._qx||p.z!==o._qz){const x0=p.x,z0=p.z;pushOut(p,Math.min(.45,(o.radius||.3)*.7),o,o.target?o.target.x:null,o.target?o.target.z:null);{const dl=Math.hypot(p.x-LAKE.pos.x,p.z-LAKE.pos.z),lim=LAKE.r+.3;if(dl<lim&&dl>1e-3){p.x=LAKE.pos.x+(p.x-LAKE.pos.x)*lim/dl;p.z=LAKE.pos.z+(p.z-LAKE.pos.z)*lim/dl;}}
+    if(p.x===x0&&p.z===z0){o._qx=x0;o._qz=z0;o._qt=RT+.45;}else o._qt=0;}   // whoever stands still where nothing is in the way is not measured against every wall again on the next frame
    if(!o.person)critApart(o,p);if(o.person&&!o.talking)npcSeparate(o);if(o.person&&!o.talking&&!(o.hostile&&KS.mode==='normal')){const dx=p.x-KS.pos.x,dz=p.z-KS.pos.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}
    if(o.person)for(const q of nearPeople(p.x,p.z)){if(q===o||!q.alive||!q.person||q.dying>0||floorsApart(o,q))continue;const dx=p.x-q.g.position.x,dz=p.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){const k=(.55-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
   if(!o.__sea&&!seaIs(o))bchFix(p);

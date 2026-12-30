@@ -2,12 +2,12 @@
 const AU={ctx:null,on:true,music:true,voice:true,started:false};
 function audioInit0(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let c;try{c=new AC();}catch(e){return;}AU.ctx=c;
  AU.master=c.createGain();AU.master.gain.value=.85;AU.master.connect(c.destination);
- AU.rev=c.createConvolver();AU.rev.buffer=impulse(c,3,2.4);const rg=c.createGain();rg.gain.value=.3;AU.rev.connect(rg);rg.connect(AU.master);
+ AU.rev=c.createConvolver();if(MOBILE){AU.rev.channelCount=1;AU.rev.channelCountMode='explicit';AU.rev.buffer=impulse(c,1.6,2.2,1);}else AU.rev.buffer=impulse(c,3,2.4,2);   // the echo is worked out for every moment there is sound: on a phone one channel and a shorter tail, a third of the workconst rg=c.createGain();rg.gain.value=.3;AU.rev.connect(rg);rg.connect(AU.master);
  AU.mus=c.createGain();AU.mus.gain.value=AU.music?.2:0;AU.mus.connect(AU.master);const mr=c.createGain();mr.gain.value=.8;AU.mus.connect(mr);mr.connect(AU.rev);
  AU.amb=c.createGain();AU.amb.gain.value=AU.on?.55:0;AU.amb.connect(AU.master);
  AU.fx=c.createGain();AU.fx.gain.value=AU.on?.8:0;AU.fx.connect(AU.master);const fr=c.createGain();fr.gain.value=.2;AU.fx.connect(fr);fr.connect(AU.rev);
  AU.noise=noiseBuf(c,2);startAmbience();startMusic();AU.started=true;}
-function impulse(c,sec,decay){const n=c.sampleRate*sec;const b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay);}return b;}
+function impulse(c,sec,decay,chs){const n=Math.floor(c.sampleRate*sec);const b=c.createBuffer(chs,n,c.sampleRate);for(let ch=0;ch<chs;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay);}return b;}
 function noiseBuf(c,sec){const n=c.sampleRate*sec;const b=c.createBuffer(1,n,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b;}
 function noiseSrc(loop=true){const s=AU.ctx.createBufferSource();s.buffer=AU.noise;s.loop=loop;return s;}
 function env(g,t,a,peak,dec){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(peak,.0002),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dec);}

@@ -120,15 +120,55 @@ Object.assign(LP,{sweep(o,B,ax,v,el,w){const s=Math.sin(el*2.9),k=(o.model&&o.mo
  if(!B.hand_r||!B.hand_l)return;if(!o.rprop){o.rprop=vlMesh(makeProp('broom'));o.rprop.userData.owner=o;}const m=o.rprop,p=o.g.position,up=B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(.5),t=new THREE.Vector3(p.x,p.y+.03,p.z).add(lpV(v,(.86-.1*s*s)*k,0,s*.34*k));up.sub(t).normalize();m.scale.setScalar(k);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);m.position.copy(t).add(up.multiplyScalar(.74*k));m.visible=o.g.visible!==false;}});
 function plcBlock(o,yaw){try{const p=o.g.position;if(o._c||Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>42)return;const g=new THREE.Group(),M=(r0,r1,h,c,y,x)=>{const s=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,9),new THREE.MeshStandardMaterial({color:LC(c),roughness:.95}));s.position.set(x||0,y,0);s.castShadow=true;g.add(s);return s;};M(.2,.23,.34,'#7a5634',.17);M(.075,.08,.26,'#b08a55',.47);M(.07,.07,.3,'#b08a55',.07,.36).rotation.x=Math.PI/2;
  const d=.68*((o.model&&o.model.scale.y)||1),x=p.x+Math.sin(yaw)*d,z=p.z+Math.cos(yaw)*d;g.position.set(x,gY(x,z),z);g.rotation.y=yaw;g.userData.owner=o;if(o.wmesh)vlDispose(o.wmesh);o.wmesh=vlMesh(g);}catch(e){}}
-function poseSuit(o){const l=o&&o.life,s=l&&l.label;if(!s||typeof s!=='string'||!o.person||isBaby(o)||!o.amap||o.seated||(o.__hl&&o.__hl.chair))return;
- if(/^(sweeping|raking)/.test(s)){propOff(o);o.lifeAnim='idle';lpSet(o,'sweep');return;}if(!/^(chores|garden)$/.test(l.act||''))return;
+/* hands that are busy at a table, a counter or a stove, on somebody who is standing (they used to kneel down on the floor behind the counter to knead the dough and count the coins) */
+Object.assign(LP,{
+ bzstir(o,B,ax,v,el,w){const a=el*3.4,c=Math.cos(a)*.17,s=Math.sin(a)*.17;lpArm(B,ax,'r',lpV(v,.42,-.82,.16+s*.3),lpV(v,.8+c,-.12,-.3+s),w);lpArm(B,ax,'l',lpV(v,.32,-.9,-.2),lpV(v,.85,-.28,.28),w);if(B.spine_02)rotWorld(B.spine_02,v.right,.07*w);if(B.Head)rotWorld(B.Head,v.right,.2*w);},
+ bzrub(o,B,ax,v,el,w){const s=Math.sin(el*3.6);lpArm(B,ax,'r',lpV(v,.45+s*.16,-.82,.18),lpV(v,.88,-.42+s*.1,-.2),w);lpArm(B,ax,'l',lpV(v,.45-s*.16,-.82,-.18),lpV(v,.88,-.42-s*.1,.2),w);if(B.spine_02)rotWorld(B.spine_02,v.right,(.15+s*.02)*w);if(B.Head)rotWorld(B.Head,v.right,.14*w);},
+ bzwrite(o,B,ax,v,el,w){const d=(el*.45)%1,s=Math.sin(el*13)*.035;lpArm(B,ax,'r',lpV(v,.45,-.82,.1),lpV(v,.86,-.22+s,-.42+d*.2+s),w);lpArm(B,ax,'l',lpV(v,.36,-.86,-.24),lpV(v,.86,-.3,.4),w);if(B.spine_02)rotWorld(B.spine_02,v.right,.09*w);if(B.Head)rotWorld(B.Head,v.right,.26*w);bzBoard(o,B,v);},
+ bzfine(o,B,ax,v,el,w){const s=Math.sin(el*4.3)*.09,c=Math.cos(el*2.9)*.07;lpArm(B,ax,'r',lpV(v,.34,-.88,.18),lpV(v,.84,.02+s,-.42+c),w);lpArm(B,ax,'l',lpV(v,.34,-.88,-.18),lpV(v,.84,.02-s,.42+c),w);if(B.Head)rotWorld(B.Head,v.right,.24*w);},
+ bzlift(o,B,ax,v,el,w){const t=(el*.36)%1,k=t<.35?smooth(0,.35,t):t<.6?1:1-smooth(.6,1,t);lpArm(B,ax,'r',lpV(v,.25+.35*k,-.92+.4*k,.2),lpV(v,.75,-.62+.95*k,-.1),w);lpArm(B,ax,'l',lpV(v,.25+.35*k,-.92+.4*k,-.2),lpV(v,.75,-.62+.95*k,.1),w);if(B.spine_02)rotWorld(B.spine_02,v.right,(.3-.28*k)*w);}
+});
+/* whoever eats has a bowl in one hand and a spoon in the other. One shape and one paint for everybody, and only for people near enough to see it */
+const EATB={};
+/* the small things hands do (a spoon, a mug, a pencil) are only worked out for people near enough to be seen doing them */
+const LPNEAR=new Set(['eatb','mug','bzstir','bzrub','bzwrite','bzfine','bzlift']);
+function lpFar(o){if(!LPNEAR.has(o.lpose))return false;const c=camera.position,p=o.g.position,dx=c.x-p.x,dz=c.z-p.z,d2=dx*dx+dz*dz;if(d2<900)return false;if(o.rprop&&d2>1100){vlDispose(o.rprop);o.rprop=null;}return true;}
+function eatBowl(o){if(!EATB.m){const L=[[0,0],[.045,0],[.082,.03],[.096,.066],[.088,.066],[.076,.05]].map(q=>new THREE.Vector2(q[0],q[1]));EATB.b=mergeGeos([{g:new THREE.LatheGeometry(L,12),c:LC('#8a5a32')},{g:new THREE.CircleGeometry(.08,12).rotateX(-Math.PI/2).translate(0,.052,0),c:LC('#c9803a')}]);
+  EATB.s=mergeGeos([{g:new THREE.CylinderGeometry(.006,.007,.15,5).translate(0,.03,0),c:LC('#b08a5a')},{g:new THREE.SphereGeometry(.02,7,5).scale(1,1.3,.6).translate(0,-.055,0),c:LC('#b08a5a')}]);EATB.m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});}
+ const g=new THREE.Group();g.add(new THREE.Mesh(EATB.b,EATB.m),new THREE.Mesh(EATB.s,EATB.m));g.userData.keep=1;g.userData.owner=o;return vlMesh(g);}
+LP.eatb=function(o,B,ax,v,el,w){const c=((el+(o.id%5))%3.4)/3.4,m=c<.3?0:c<.45?smooth(.3,.45,c):c<.62?1:c<.78?1-smooth(.62,.78,c):0;
+ lpArm(B,ax,'l',lpV(v,.36,-.88,-.16),lpV(v,.82,.2,.42),w);lpArm(B,ax,'r',lpV(v,.36+.2*m,-.86+.2*m,.2+.14*m),lpV(v,.82-.36*m,.24+.5*m,-.4-.16*m),w);if(!o.seated&&B.spine_02)rotWorld(B.spine_02,v.right,-.34*w);if(B.Head)rotWorld(B.Head,v.right,(o.seated?.2-.14*m:-.12*m)*w);
+ const p=o.g.position,cp=camera.position,near=(cp.x-p.x)**2+(cp.y-p.y)**2+(cp.z-p.z)**2<(o.rprop?784:625);if(!near||!B.hand_l||!B.hand_r){if(o.rprop){vlDispose(o.rprop);o.rprop=null;}return;}if(!o.rprop)o.rprop=eatBowl(o);
+ const g=o.rprop,k=(o.model&&o.model.scale.y)||1,a=EATB.v1||(EATB.v1=new THREE.Vector3()),b=EATB.v2||(EATB.v2=new THREE.Vector3());B.hand_l.getWorldPosition(a);B.hand_r.getWorldPosition(b);
+ g.position.copy(a).addScaledVector(v.fwd,.07*k).addScaledVector(v.side,.03*k);g.position.y+=.035*k;g.rotation.y=o.g.rotation.y;g.scale.setScalar(k);g.visible=o.g.visible!==false;
+ const s=g.children[1];b.addScaledVector(v.fwd,.06*k);b.y+=.03*k;s.position.set(0,0,0);b.sub(g.position).multiplyScalar(1/k).applyAxisAngle(v.up,-o.g.rotation.y);s.position.copy(b);s.rotation.set(-.5+m*1.3,0,.75-m*.2);};
+/* and whoever has a drink at the tavern has a mug, and lifts it now and then */
+LP.mug=function(o,B,ax,v,el,w){const c=(el+(o.id%7))%8,m=c<1.7?Math.sin(c/1.7*Math.PI):0;lpArm(B,ax,'r',lpV(v,.38+.12*m,-.84+.2*m,.2+.1*m),lpV(v,.86-.42*m,.12+.68*m,-.24-.14*m),w);if(B.Head&&m>0)rotWorld(B.Head,v.right,-.12*m*w);
+ const p=o.g.position,cp=camera.position,near=(cp.x-p.x)**2+(cp.y-p.y)**2+(cp.z-p.z)**2<(o.rprop?784:625);if(!near||!B.hand_r){if(o.rprop){vlDispose(o.rprop);o.rprop=null;}return;}
+ if(!o.rprop){if(!EATB.g){EATB.g=mergeGeos([{g:new THREE.CylinderGeometry(.046,.052,.12,10,1,true),c:LC('#9a6a3a')},{g:new THREE.CylinderGeometry(.0535,.0545,.014,10,1,true).translate(0,-.03,0),c:LC('#5a5e66')},{g:new THREE.CircleGeometry(.045,10).rotateX(-Math.PI/2).translate(0,.045,0),c:LC('#e9d9a8')},{g:new THREE.TorusGeometry(.03,.008,5,8).translate(.062,0,0),c:LC('#9a6a3a')}]);if(!EATB.m)EATB.m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});}
+  const g=new THREE.Group();g.add(new THREE.Mesh(EATB.g,EATB.m));g.userData.keep=1;g.userData.owner=o;o.rprop=vlMesh(g);}
+ const g=o.rprop,k=(o.model&&o.model.scale.y)||1;B.hand_r.getWorldPosition(g.position);g.position.addScaledVector(v.fwd,.055*k).addScaledVector(v.side,-.035*k);g.position.y+=.04*k;g.rotation.set(-.75*m,o.g.rotation.y,0,'YXZ');g.scale.setScalar(k);g.visible=o.g.visible!==false;};
+/* whoever writes standing up holds a board with paper on it, and a pencil */
+function bzBoard(o,B,v){const p=o.g.position,cp=camera.position,near=(cp.x-p.x)**2+(cp.y-p.y)**2+(cp.z-p.z)**2<(o.rprop?784:625);if(!near||!B.hand_l||!B.hand_r){if(o.rprop){vlDispose(o.rprop);o.rprop=null;}return;}
+ if(!o.rprop){if(!EATB.w){EATB.w=mergeGeos([{g:new THREE.BoxGeometry(.21,.012,.28),c:LC('#8a6238')},{g:new THREE.BoxGeometry(.18,.006,.24).translate(0,.009,-.008),c:LC('#f1ead8')},{g:new THREE.BoxGeometry(.07,.012,.02).translate(0,.014,.125),c:LC('#6a6e76')}]);EATB.p=mergeGeos([{g:new THREE.CylinderGeometry(.0055,.0055,.12,6).translate(0,.06,0),c:LC('#d9a13c')},{g:new THREE.ConeGeometry(.0055,.018,6).rotateX(Math.PI).translate(0,-.009,0),c:LC('#3a3230')}]);if(!EATB.m)EATB.m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});}
+  const g=new THREE.Group();g.add(new THREE.Mesh(EATB.w,EATB.m),new THREE.Mesh(EATB.p,EATB.m));g.userData.keep=1;g.userData.owner=o;o.rprop=vlMesh(g);}
+ const g=o.rprop,k=(o.model&&o.model.scale.y)||1,a=EATB.v1||(EATB.v1=new THREE.Vector3()),b=EATB.v2||(EATB.v2=new THREE.Vector3()),W=g.children[0],P=g.children[1];B.hand_l.getWorldPosition(a);B.hand_r.getWorldPosition(b);
+ g.position.set(0,0,0);g.scale.setScalar(1);W.position.copy(a).addScaledVector(v.fwd,.07*k).addScaledVector(v.side,.09*k);W.position.y+=.035*k;W.rotation.set(-.42,o.g.rotation.y,0,'YXZ');W.scale.setScalar(k);P.position.copy(b).addScaledVector(v.fwd,.075*k).addScaledVector(v.side,-.02*k);P.position.y+=-.02*k;P.rotation.set(-.5,o.g.rotation.y,-.35,'YXZ');P.scale.setScalar(k);g.visible=o.g.visible!==false;}
+/* sitting down to it: on a seat if there is one, else on the ground */
+function poseEat(o){if(!o||!o.person||isBaby(o)||!o.amap)return;propOff(o);if(!o.seated)o.lifeAnim='crouch';o.lifeOnce=false;lpSet(o,'eatb');}
+const PS_BUSY=[[/\b(cooking|stirring|mixing|boiling|soup|brewing)/,'bzstir',1],[/\b(baking|knead|wiping|polishing|dusting|brushing|rubbing|scrubbing|washing|making the beds|gluing|behind the bar)/,'bzrub',1],[/\b(writ|ledger|sums|marking papers|correcting|crossing them|taking notes|adding up|answering letters|writing the chart|at the big desk|chalking|drawing plans|stamping)/,'bzwrite',1],
+ [/\b(counting (coins|the bottles|the stores)|weigh|sorting|threading|mending a (telephone|torn|costume|broken|chair)|trying the loudspeakers|changing a dressing|folding|sewing|cutting cloth|letting out|darning|pouring|bandages|dressing|temperature|pots on|untangling|packing cloth|setting up|feeding the press|loom|lathe|fitting handles|experiment|laboratory|taking a|measuring cloth)/,'bzfine',.6],[/\b(loaves|stacking|crates|barrels|books back)/,'bzlift',.8]];
+function poseBusy(o,l,s){if(o.prop||o.__ev||o.moving||!/^(work|interact|idle|crouch|fold)$/.test(o.lifeAnim||'idle'))return;for(const r of PS_BUSY)if(r[0].test(s)){if(o.lifeAnim!=='work'&&o.lifeAnim!=='crouch'&&Math.random()>r[2])return;o.lifeAnim='idle';o.lifeOnce=false;lpSet(o,r[1]);return;}}
+function poseSuit(o){const l=o&&o.life,s=l&&l.label;if(!s||typeof s!=='string'||!o.person||isBaby(o)||!o.amap||o.seated||(o.__hl&&o.__hl.chair))return;if(o.lpose&&o.lpose.startsWith('bz'))o.lpose=null;
+ if(/^stretching after/.test(s)){propOff(o);o.lifeAnim='idle';o.lifeOnce=false;lpSet(o,'stretch');return;}if(/^reading a script/.test(s)){propOff(o);vlProp(o,'scroll');vAnim(o,'fold','idle');return;}
+ if(/^(sweeping|raking)/.test(s)){propOff(o);o.lifeAnim='idle';lpSet(o,'sweep');return;}if(!/^(chores|garden)$/.test(l.act||'')){poseBusy(o,l,s);return;}
  if(/^(chopping|splitting)/.test(s)&&va(o,'chop2')){const y=(o._yawT==null?o.g.rotation.y:o._yawT)+(o.id%2?1:-1)*1.35;o._yawT=y;o.lpose=null;o.lifeAnim='chop2';vlProp(o,'axe');plcBlock(o,y);}
  else if(/^(mending|fixing|patching|shoring up) the (fence|roof|door|wall)/.test(s)){o.lifeAnim='idle';lpSet(o,'hammer');vlProp(o,'hammer');}
  else if(/^carrying water to/.test(s)){l.label=s.replace('carrying water to','pouring out the water at');vAnim(o,'water','interact');vlProp(o,'bucket');}
  else if(/^watering/.test(s)){vAnim(o,'water','interact');vlProp(o,'can');}
  else if(/weed/.test(s))vAnim(o,'harvest','work');
  else if(/^mending/.test(s))vAnim(o,'work','interact');
- else if(l.act==='chores')vAnim(o,'interact','work');}
+ else if(l.act==='chores'){vAnim(o,'interact','work');poseBusy(o,l,s);}}
 
 /* ---------- animals are solid too: they go round things, round people, and people go round them ---------- */
 const CRIT={L:[],t:0,t3:0,out:0};

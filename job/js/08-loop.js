@@ -395,7 +395,7 @@ function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.st
    else if(s.role==='builder'){o.lifeAnim=Math.random()<.5?'work':'interact';}
    else{o.lifeAnim='pick';}
    break;
-  case 'eat':case 'rest':l.until=T+Rn(18,40);if(l.seat){const seat=l.seat,fwd=new THREE.Vector3(Math.sin(seat.yaw),0,Math.cos(seat.yaw));const q=seat.p.clone().add(fwd.multiplyScalar(-(CH.sitPelvisZ||0)+.04));p.x=q.x;p.z=q.z;o.g.rotation.y=seat.yaw;o.lifeAnim='sit';o.seated=true;}else{face(CAMP.pos.x,CAMP.pos.z);o.lifeAnim=l.act==='eat'&&o.clips.Consume?'eat':'crouch';}
+  case 'eat':case 'rest':l.until=T+Rn(18,40);if(l.seat){const seat=l.seat,fwd=new THREE.Vector3(Math.sin(seat.yaw),0,Math.cos(seat.yaw));const q=seat.p.clone().add(fwd.multiplyScalar(-(CH.sitPelvisZ||0)+.04));p.x=q.x;p.z=q.z;o.g.rotation.y=seat.yaw;o.lifeAnim='sit';o.seated=true;}else{face(CAMP.pos.x,CAMP.pos.z);o.lifeAnim='crouch';}if(l.act==='eat')poseEat(o);
    if(l.act==='eat'){if(C.meals>0)C.meals--;else if(C.food>0)C.food=Math.max(0,C.food-.5);}break;
   case 'social':{const t=l.with,tOk=!!(t&&t.alive&&t.life),toJob=!t&&l.label==='hanging around Job',tp=tOk?t.g.position:toJob?KS.pos:null,td=tp?Math.hypot(tp.x-p.x,tp.z-p.z):0;
    if(t&&!tOk||td>(tOk?2.7:3.4)){   // whoever they came to see is not here (gone on since, or the way was too long): after them once or twice while they are near, and otherwise no speech to the empty air

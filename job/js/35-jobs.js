@@ -126,8 +126,8 @@ function jbWrote(o){const s=o.spec;s.wk=(s.wk||0)+1;if(s.wk<40)return;if(!jbOnce
 
 /* ---------- director: an empty stage, a megaphone, and whoever is rehearsing ---------- */
 function jbCast(B){return B?people().filter(q=>/^(actor|musician)$/.test(q.spec.role||'')&&q.life&&q.life.act==='work'&&q.life.stage==='do'&&!q.held&&Math.hypot(q.g.position.x-B.x,q.g.position.z-B.z)<5):[];}
-NR.director={go(o,l){l.ns='';vlProp(o,'megaphone');const B=bldOne('stage');if(B&&!VLF.ev){const w=bldWorld(B,Rn(-.3,.3),1.5),f=bldWorld(B,0,-.7);l.ns='stage';l.place={x:w.x,z:w.z,face:{x:f.x,z:f.z}};vSetGo(o,w.x,w.z,'going to the stage to run a rehearsal');return;}
-  twIdle(o,l,'walking up and down with a script');},
+NR.director={go(o,l){l.ns='';const B=bldOne('stage');if(B&&!VLF.ev){vlProp(o,'megaphone');const w=bldWorld(B,Rn(-.3,.3),1.5),f=bldWorld(B,0,-.7);l.ns='stage';l.place={x:w.x,z:w.z,face:{x:f.x,z:f.z}};vSetGo(o,w.x,w.z,'going to the stage to run a rehearsal');return;}
+  vlProp(o,'scroll');twIdle(o,l,'walking up and down with a script');},
  arrive(o,l){const C=l.ns==='stage'?jbCast(bldOne('stage')):[];twStand(o,l,['talk','fold'],C.length?'directing '+C.slice(0,2).map(q=>murFirst(jbNm(q))).join(' and ')+' on the stage':l.ns==='stage'?pick(['blocking out a scene on the empty stage','counting steps across the stage','deciding where everybody will stand']):'reading a script out loud to nobody',30,46);l.cT=T+Rn(5,9);l.n=C.length;},
  tick(o,l){jbPoseEnd(o,l);if(T<l.cT)return;l.cT=T+Rn(7,12);const u=Math.random();if(u<.4){o.lpose=null;vAnim(o,'call','talk');}else if(u<.7)jbPose(o,l,'point',2.4);else{o.lpose=null;vAnim(o,'fold','idle');}},
  done(o,l){o.lpose=null;if(l.ns==='stage')for(const q of jbCast(bldOne('stage'))){q.spec.fame=Math.min(99,(q.spec.fame||0)+1);try{bondAdd(q,o,1);}catch(e){}}jbCount('rehe');}};

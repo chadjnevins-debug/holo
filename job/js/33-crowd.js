@@ -12,7 +12,7 @@
    A character with a made body of their own keeps that body as a stand-in: only its hidden skeleton is put away,
    and the poses come from one shared model instead.
    If anything here goes wrong the whole thing switches itself off and everybody gets their body back. */
-const CRW={on:true,ph:0,now:[],rest:[],none:[],nowF:-1,nowP:[],npF:-1,npV:-1,lv:1,rv:0,recs:[],oth:[],oV:-1,oL:null,oN:-1,oC:-1,pk:null,cap:MOBILE?150:280,cell:.075,cell2:.15,far:MOBILE?30:44,vb:2,vk:new Map(),ok:false,bad:0,t:0,wq:[],wi:0,list:[],tmp:[],full:0,st:null,H:0,tex:null,data:null,free:[],top:0,dirty:0,rr:0,
+const CRW={on:true,ph:0,now:[],rest:[],none:[],nowF:-1,nowP:[],npF:-1,npV:-1,lv:1,rv:0,recs:[],oth:[],oV:-1,oL:null,oN:-1,oC:-1,pk:null,cap:MOBILE?100:280,cell:.075,cell2:.15,far:MOBILE?30:44,vb:2,vk:new Map(),ok:false,bad:0,t:0,wq:[],wi:0,list:[],tmp:[],full:0,st:null,H:0,tex:null,data:null,free:[],top:0,dirty:0,rr:0,
  vars:new Map(),accs:new Map(),txc:new Map(),pose:{},mat:null,keep:null,uPal:{value:null},uPalH:{value:1},n:{wake:0,drop:0,lazy:0,inst:0,fail:0},fr:new THREE.Frustum(),pm:new THREE.Matrix4(),sp:new THREE.Sphere(new THREE.Vector3(),1.3)};
 try{const c=+localStorage.getItem('job.crowdCap');if(c>=8&&c<=5000)CRW.cap=c;if(localStorage.getItem('job.crowd')==='0')CRW.on=false;}catch(e){}
 CRW.budHi=MOBILE?120:160;CRW.budLo=40;CRW.bud=CRW.budHi;CRW.rs=0;CRW.over=0;   // how many far-off walkers may take a step in one frame (see crwSteps)

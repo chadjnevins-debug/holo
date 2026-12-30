@@ -30,7 +30,7 @@ function wgtLook(){if(!CH.ready||!CH.bones.pelvis)return null;const h=headWorld(
   for(const q of B){const [ax,az2]=bldLocal(q,h.x,h.z),[bx,bz]=bldLocal(q,h.x+sx*R,h.z+sz*R),ex=bx-ax,ez=bz-az2;let k=1;for(const w of bldWalls(q)){const wx=w[2]-w[0],wz=w[3]-w[1],D=ex*wz-ez*wx;if(Math.abs(D)<1e-6)continue;const px=w[0]-ax,pz=w[1]-az2,t=(px*wz-pz*wx)/D,u=(px*ez-pz*ex)/D;if(t>0&&t<k&&u>-.03&&u<1.03)k=t;}if(k<1)R=Math.max(0,R*k-.22);}   // in a room he is taken from inside the room
   for(const q of O){if(q.r<.3||(q.o&&(q.o===KS.riding||(q.o._colH||2)<1.2)))continue;const x=q.x-h.x,z=q.z-h.z,al=x*sx+z*sz;if(al>.35&&al<R+q.r&&Math.hypot(x-sx*al,z-sz*al)<q.r+.1)R=Math.min(R,al-q.r-.2);}
   const r=R/ce;if(r>1.15)L.push({r,az,e,low,full:full&&r>1.8,k:Math.min(r,3.1)*.6-Math.abs(d)*.5});}
- L.sort((x,y)=>y.k-x.k);return L.slice(0,7).concat(L.slice(0,3).map(v=>({...v,any:true})));}   // the last three: something may stand in front, if there is no better place
+ L.sort((x,y)=>y.k-x.k);return L.slice(0,4).concat(L.slice(0,2).map(v=>({...v,any:true})));}   // the last two: something may stand in front, if there is no better place
 /* people and animals that stand between the camera and him step aside for the moment of the picture. The rest that stands in front (a stall, a pillar, a big animal's stable) is measured: how much of the picture lies nearer than he does */
 function wgtAside(h,cam){const L=[],cx=cam.position.x,cz=cam.position.z,dx=h.x-cx,dz=h.z-cz,D=Math.hypot(dx,dz)||1,ux=dx/D,uz=dz/D,wide=Math.tan(cam.fov*Math.PI/360)*2;
  for(const o of OBJ.list){if(!o.g||!o.g.visible||o===KS.riding||!(o.person||o.creature))continue;const x=o.g.position.x-cx,z=o.g.position.z-cz,al=x*ux+z*uz;if(al>D-.3||al<-2.5)continue;if(Math.abs(x*uz-z*ux)<Math.max(0,al)*wide+1.6){o.g.visible=false;L.push(o.g);}}
@@ -70,11 +70,11 @@ async function wgtSend(){if(WGT.busy||!wgtSafe())return;WGT.busy=true;
   const s=WGT.shot,d={v:1,at:new Date().toISOString().replace(/\.\d+Z$/,'Z'),job:wgtJob(),seen:((mem.wgt||{}).ids||[]).slice(-24),news:L.map(e=>({t:wgtSec(e.t),i:e.i,x:e.x}))};
   if(s)d.photo={t:wgtSec(s.t),cap:s.cap,w:s.w,h:s.h,y:s.y,jpg:s.jpg,night:s.night};else{const o=await withTO(DBH.doc(wgtPath()).get(),8000),p=o&&o.exists&&o.data().photo;if(p)d.photo=JSON.parse(JSON.stringify(p));}
   if(!wgtSafe())return;await withTO(DBH.doc(wgtPath()).set(d),30000);WGT.sig=sig;WGT.sentT=RT;}catch(e){WGT.sentT=RT+600;}finally{WGT.busy=false;}}
-/* a new photograph when he has begun something else, or after a few minutes; the file goes out soon after the game was opened, then every five minutes, and when the game is left */
+/* a new photograph a few times an hour (each one stops the game for a moment, and the phone fetches it once a day); the file goes out soon after the game was opened, then every quarter of an hour, and when the game is left */
 function wgtTick(){if(!running||startOpen||document.hidden)return;if(WGT.dirty&&WORLDOK.ready&&!WORLDOK.loading){WGT.dirty=false;saveSoon();}if(tryS().on||WGT.off)return;
  const quiet=RT>14&&WORLDOK.ready&&!WORLDOK.loading&&!downInfo&&!ptrs.size&&!COOL.down&&!S.dead&&KS.mode==='normal'&&!KS.fight&&!playerChatting(),ago=RT-WGT.shotT;
- if(quiet&&(!WGT.shot||ago>240||(ago>100&&activity()!==WGT.act))){if(!WGT.look)WGT.look=wgtLook()||[];const v=WGT.look.shift();if(v&&wgtShoot(v)){WGT.shotT=RT;WGT.look=null;}else if(!WGT.look.length){WGT.look=null;WGT.shotT=RT-(WGT.shot?200:220);WGT.act=activity();if(!WGT.shot)WGT.wait=RT+40;}}
- if(RT-WGT.sentT>300&&(WGT.shot||RT>75))wgtSend();}
+ if(quiet&&(!WGT.shot||ago>1500||(ago>720&&activity()!==WGT.act))){if(!WGT.look)WGT.look=wgtLook()||[];const v=WGT.look.shift();if(v&&wgtShoot(v)){WGT.shotT=RT;WGT.look=null;}else if(!WGT.look.length){WGT.look=null;WGT.shotT=RT-(WGT.shot?1080:1440);WGT.act=activity();if(!WGT.shot)WGT.wait=RT+40;}}
+ if(RT-WGT.sentT>900&&(WGT.shot||RT>75))wgtSend();}
 setInterval(()=>{try{if(!(RT<WGT.wait))wgtTick();}catch(e){softErr('widget',e);}},2500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!startOpen)try{wgtSend();}catch(e){}});
 

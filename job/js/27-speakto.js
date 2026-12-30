@@ -21,12 +21,14 @@ async function tlkTry(sl,text,alt,o){let me=false;try{me=qolDirect(o);}catch(e){
  try{const c=AU.ctx;if(c&&c.state!=='running'){audioInit();for(let i=0;i<8&&c.state!=='running';i++)await tlkWait(80);}}catch(e){}
  const t1=performance.now(),n0=TLK.sn,k0=APV.okN,p=Promise.resolve(sl(text,alt,o));let over=false;p.then(()=>{over=true;},()=>{over=true;});
  const heard=()=>(TLK.sn!==n0&&TLK.so===o)||APV.okN!==k0||TLK.ap>t1||(VFIX.dev&&VOICE.speaking);
- while(!over&&!heard()&&performance.now()-t1<(VC.busy>0?15000:6500))await tlkWait(80);
+ while(!over&&!heard()&&performance.now()-t1<(VC.busy>0||VMEM.wait?21000:6500))await tlkWait(80);
  if(heard()){TLK.n.game++;try{await p;}catch(e){}return;}
  if(!o.alive||!VOICE.on||document.hidden)return;
  if(!over)try{const t=apvT();if(t){const q=t.stop();if(q&&q.catch)q.catch(()=>{});}}catch(e){}                     // the app never answered: it must not start on this line later, on top of the other voice
- if(await tlkEngine(text,o)){TLK.n.engine++;return;}
+ const own=voxStand(o)||!!voxFind(voxKey(o)||'crowd');                                                                  // a woman or a child without a voice of their own is read by the phone's before Job's engine is bent that far
+ if(own&&await tlkEngine(text,o)){TLK.n.engine++;return;}
  if(await tlkPhone(text,o)){TLK.n.phone++;return;}
+ if(!own&&await tlkEngine(text,o)){TLK.n.engine++;return;}
  TLK.n.none++;try{tkPeek({text:String(text)},o);}catch(e){}}                                                        // no voice at all on this device: at least it shows who is answering
 async function tlkEngine(text,o){try{const c=AU.ctx;if(JV.state!=='ready'||!c||c.state!=='running')return false;const n0=TLK.sn;TLK.force++;let p;try{p=jvSpeak(text,o);}finally{TLK.force--;}await p;return TLK.sn!==n0;}catch(e){return false;}}
 function tlkPhone(text,o){return new Promise(res=>{const ss=window.speechSynthesis;let on=false,over=false;const end=v=>{if(over)return;over=true;clearInterval(tm);res(v);},t0=performance.now();const tm=setInterval(()=>{if(VOICE.speaking||(ss&&ss.speaking&&performance.now()-t0>900))on=true;else if(!on&&performance.now()-t0>3500){try{ss.cancel();}catch(e){}end(false);}},120);

@@ -137,7 +137,7 @@ try{Object.assign(CLS_WAGE,{bartender:5.2,dj:5.6,dancer:5.4,bouncer:4.8});Object
    const F=rtnFam(o);if(F.some(q=>isKid(q)||isBaby(q)))v-=F.some(nlGrown)?2.5:9;}}catch(e){}return v;};}
 /* by day they see to the place, or sleep it off at home */
 function nlDayJob(kind,golab,home,labs,anims){return {go(o,l){l.ns='';if(Math.random()<.55&&twPlace(o,l,kind,golab))return;twIdle(o,l,home);},arrive(o,l){twStand(o,l,anims,l.ns==='home'?home:pick(labs),30,52);},tick(){},done(o,l){o.lpose=null;}};}
-NR.bartender=nlDayJob('bar','going to see to the bar','sleeping off a long night',['polishing the glasses','counting the bottles','wiping down the counter','writing the names of new drinks on a slate'],['interact','work','fold']);
+NR.bartender=nlDayJob('bar','going to see to the bar','stretching after a long night',['polishing the glasses','counting the bottles','wiping down the counter','writing the names of new drinks on a slate'],['interact','work','fold']);
 NR.dj=nlDayJob('club','going to the night club','sorting records at home',['sweeping the dance floor','trying the loudspeakers, quietly','picking the records for tonight'],['interact','work']);
 NR.bouncer=nlDayJob('club','going to the night club','resting before the night',['checking the locks of the night club','carrying crates into the night club','looking the place over'],['interact','fold']);
 NR.dancer=nlDayJob('cabaret','going to the cabaret to practise','mending a costume at home',['practising the steps','stretching before the rehearsal','counting the beat out loud','going over the new number'],['dance','interact','idle']);

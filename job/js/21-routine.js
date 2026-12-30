@@ -141,7 +141,7 @@ function rtnWhat(S,o){const k=S.k,kid=isKid(o),h=routine().hr;
  return pick(kid?['drawing in the dirt at home']:['reading at home','whittling on the doorstep','thinking the day over at home']);}
 function rtnFamDo(o){const l=o.life,S=l.fs||{k:'quiet',until:0},p=o.g.position,kid=isKid(o),H=rtnFam(o).filter(q=>Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<4.5&&q.life&&q.life.act!=='sleep');l.stage='do';l.label=l.fl||'at home';l.until=T+Rn(26,46);if(S.until>l.until&&S.until-T<95)l.until=S.until+Rn(0,3);const f=l.fc;if(f)o._yawT=Math.atan2(f.x-p.x,f.z-p.z);
  const n=npcNeeds(o);n.rest=Math.min(100,n.rest+6);if(H.length){n.social=Math.min(100,n.social+16);try{bondAdd(o,pick(H),1.5);}catch(e){}}
- const k=S.k;if(k==='meal'){n.food=Math.min(100,n.food+36);o.lifeAnim=S.lead===o.id&&H.length?'work':o.clips.Consume?'eat':'crouch';}
+ const k=S.k;if(k==='meal'){n.food=Math.min(100,n.food+36);if(S.lead===o.id&&H.length&&Math.random()<.5){o.lifeAnim='idle';lpSet(o,'bzstir');}else poseEat(o);}
  else if(k==='story')o.lifeAnim=/^telling/.test(l.label)?'talk':'crouch';
  else if(k==='play'){if(kid)o.lifeAnim=pick(['dance','dance','crouch']);else o.lifeAnim=pick(['talk','crouch','dance']);}
  else if(k==='sit')o.lifeAnim=l.fi%2?'crouch':H.length&&Math.random()<.5?'talk':'crouch';
