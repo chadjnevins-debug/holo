@@ -3937,7 +3937,10 @@ function bldUseDo(o,l,B){const D=BGO[l.why],p=o.g.position,s=l.spot;l.stage='do'
  if(l.why==='play'){const tag=s.tag||'run';l.tag=tag;if(tag==='swing'||tag==='seesaw'){p.x=s.x;p.z=s.z;const c=bldWorld(B,tag==='swing'?bldLocal(B,s.x,s.z)[0]:-1.7,tag==='swing'?3:1.5);o.g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z);o._yawT=null;o.lifeAnim='sit';o.seated=true;o.__sy=tag==='swing'?.36:.42;l.sw0={x:p.x,z:p.z,t:T+Math.random()*3};}
   else if(tag==='sand'){o.lifeAnim='crouch';}else if(tag==='slide'){o.lifeAnim='crouch';o._yawT=B.rot;}else if(tag==='climb'){lpSet(o,'cheer');o.lifeAnim='idle';}else{l.runT=0;}
   if(Math.random()<.4)evSay(o,pick(['Wheee!','Watch me! Watch!','My turn! My turn!','Higher!','Again! Again!']),2.2);}
- if(l.why==='call'){const r=bldResidents(B).find(q=>q.life&&bldAt(q.g.position.x,q.g.position.z,0)===B&&q.life.act!=='sleep');evSay(o,pick(['Anyone home?','It\'s only me!','Knock knock.']),2.2);if(r){l.with=r;setTimeout(()=>{try{if(r.alive&&o.alive)evSay(r,pick(['Come in, come in.','Oh! Hello. Mind the step.','Door\'s open!']),2.4);}catch(e){}},1800);}}
+ if(l.why==='call'){const R=bldResidents(B).filter(q=>q.life&&bldAt(q.g.position.x,q.g.position.z,0)===B&&q.life.act!=='sleep'),r=R.find(q=>q.life.stage==='do'&&!q.moving)||R[0];evSay(o,pick(['Anyone home?','It\'s only me!','Knock knock.']),2.2);if(r){l.with=r;
+   // whoever answers the door stays for the visit and turns to the caller; somebody just on the way out only says hello
+   if(r.life.stage==='do'&&!r.moving){if(!r.seated&&!r.__ev&&r.lifeAnim!=='lie')r._yawT=Math.atan2(p.x-r.g.position.x,p.z-r.g.position.z);r.life.until=Math.max(r.life.until||0,l.until);}else l.until=T+Rn(3.5,5);
+   setTimeout(()=>{try{if(r.alive&&o.alive)evSay(r,pick(['Come in, come in.','Oh! Hello. Mind the step.','Door\'s open!']),2.4);}catch(e){}},1800);}else{l.until=T+Rn(3.5,5);vAnim(o,'interact','idle');l.label='knocking: nobody in';}}
  if(l.why==='heal')evSay(o,pick(['I just need to lie down.','Is the doctor in?','Ohh. My head.']),2.4);}
 function bldUseDone(o,l,B){const n=npcNeeds(o),C=campState();const why=l.why;try{
  if(why==='dine'){n.food=Math.min(100,n.food+52);n.social=Math.min(100,n.social+10);}else if(why==='cook'||why==='bakes'){C.meals=Math.min(8,(C.meals||0)+1);n.food=Math.min(100,n.food+10);if(Math.random()<.3)evSay(o,pick(why==='cook'?['Order up!','Who had the stew?']:['Fresh loaves! Mind, they\'re hot.','That\'s the last tray.']),2.4);}
@@ -3960,7 +3963,7 @@ function bldChoose(o){const s=o.spec;if(s.visitor||s.incarnate||isBaby(o))return
  if(done('lib')&&q>.84&&q<=(isElder(o)?.96:.89)){o.__bp={a:'bgo',b:done('lib').id,why:Math.random()<.6?'read':'books'};return 'bgo';}
  if(done('smith')&&day&&q>.8&&q<=.83){o.__bp={a:'bgo',b:done('smith').id,why:'tools'};return 'bgo';}
  if(bldHoused(o)&&(ph==='evening'||ph==='midday')&&q>.7&&q<=.8){o.__bp={a:'bgo',b:+s.homeShared.slice(1),why:'home'};return 'bgo';}
- if((ph==='afternoon'||ph==='evening')&&q>.62&&q<=.68){const hs=bldDone('home').filter(B=>bldResidents(B).some(x=>x!==o&&bondOf(o,x)>-20)&&B.id!==(bldHoused(o)?+s.homeShared.slice(1):-1));if(hs.length){o.__bp={a:'bgo',b:pick(hs).id,why:'call'};return 'bgo';}}
+ if((ph==='afternoon'||ph==='evening')&&q>.62&&q<=.68){const all=bldDone('home'),own=bldHoused(o)?+s.homeShared.slice(1):-1;let hb=null,hc=null;for(let i=0;i<4&&!hb&&all.length;i++){const B=pick(all);if(B.id===own)continue;const R=bldResidents(B).filter(x=>x!==o&&bondOf(o,x)>-20);if(!R.length)continue;hc=B;if(R.some(x=>x.life&&x.life.act!=='sleep'&&bldAt(x.g.position.x,x.g.position.z,0)===B))hb=B;}hb=hb||hc;if(hb){o.__bp={a:'bgo',b:hb.id,why:'call'};return 'bgo';}}
  return null;}
 {const _vc44=vChoose;vChoose=function(o){try{if(BLD.list.length){const a=bldChoose(o);if(a)return a;}}catch(e){softErr('bld choose',e);}return _vc44(o);};}
 function bldIdle(o){const l=o.life;try{npcLeave(o);}catch(e){}if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.wait=T+Rn(.5,2);o.target=null;}
@@ -5368,7 +5371,7 @@ function f57EndLabour(born){const B=FAM57.busy;if(!B)return;FAM57.busy=null;cons
 {const _na57=npcArrive;npcArrive=function(o){const l=o&&o.life,a=l&&l.act;if(a!=='birth'&&a!=='birthwait'&&a!=='cpl')return _na57(o);l.stage='do';try{
   if(a==='birth'){const B=FAM57.busy;if(B&&B.o===o){o.g.visible=false;o.__f57in=1;B.t1=T+Rn(32,46);l.label='having her baby';l.until=B.t1+30;}else{l.until=T+2;}}
   else if(a==='birthwait'){const B=FAM57.busy;if(B)evFace(o,B.d.x,B.d.z);vAnim(o,'fold','idle');l.until=T+200;}
-  else{const q=l.with;if(l.cf)evFace(o,l.cf[0],l.cf[1]);else if(q&&q.alive)evFace(o,q.g.position.x,q.g.position.z);vAnim(o,'talk','idle');const end=Math.max(l.cu||0,T+Rn(18,30));l.cu=end;l.until=end+20;l.ct=T+Rn(3,6);if(q&&q.life&&q.life.act==='cpl'){q.life.cu=Math.max(q.life.cu||0,end);if(q.life.stage==='do')q.life.until=Math.max(q.life.until,q.life.cu+20);}}   // however long the walk took, they get their time
+  else{const q=l.with,qh=!!(q&&q.alive&&q.life&&q.life.act==='cpl'&&q.life.stage==='do'&&(q.g.position.x-o.g.position.x)**2+(q.g.position.z-o.g.position.z)**2<20);if(!qh&&q&&q.alive)evFace(o,q.g.position.x,q.g.position.z);else if(l.cf)evFace(o,l.cf[0],l.cf[1]);else if(q&&q.alive)evFace(o,q.g.position.x,q.g.position.z);if(qh){vAnim(o,'talk','idle');if(l.cf)evFace(q,l.cf[0],l.cf[1]);q.life.ct=T+Rn(.6,1.6);}else o.lifeAnim='idle';const end=Math.max(l.cu||0,T+Rn(18,30));l.cu=end;l.until=end+20;l.ct=T+Rn(3,6);if(q&&q.life&&q.life.act==='cpl'){q.life.cu=Math.max(q.life.cu||0,end);if(q.life.stage==='do')q.life.until=Math.max(q.life.until,q.life.cu+20);}}   // however long the walk took, they get their time
  }catch(e){softErr('fam arrive',e);l.until=T+4;}};}
 /* ---------- time together ---------- */
 const F57_FREE={wander:1,stroll:1,social:1,visit:1,rest:1,explore:1,home:1,lean:1,alone:1};

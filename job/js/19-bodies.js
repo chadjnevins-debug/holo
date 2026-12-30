@@ -23,18 +23,21 @@ function bdyFill(){const L=BDY.L;L.length=0;BDY.big.length=0;{const U=BDY.used||
  if(KS.mode==='normal'&&!KS.riding&&!KS.swimming&&!CAVE.on&&!DRM.on&&K.anchor.parent===scene){const b=BDYJ;b.o=null;b.p=KS.pos;b.now=1;b.r=.27;b.h=0;b.c=0;b.fx=0;b.fz=1;b.fix=KS.base==='sit'||KS.base==='lie'||KS.sleeping||!!KS.seat;b.mv=KS.walking?1:0;b.lie=KS.base==='lie';b.dx=b.px==null?0:KS.pos.x-b.px;b.dz=b.px==null?0:KS.pos.z-b.pz;if(b.dx*b.dx+b.dz*b.dz>1)b.dx=b.dz=0;L.push(b);}else BDYJ.px=null;
  for(let i=0;i<L.length;i++){const b=L[i];b.i=i;b.hit=0;if(b.r+b.h>1.2){BDY.big.push(b);continue;}const k=(Math.floor(b.p.x/2)+4096)*8192+Math.floor(b.p.z/2)+4096;let q=BDY.cell.get(k);if(!q){q=[];BDY.cell.set(k,q);}if(!q.length)BDY.used.push(q);q.push(b);}}
 /* how deep a and b are in each other; the way out for a in BDY.nx, nz */
-function bdyDeep(a,b){const R=a.r+b.r;let best=0;const test=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz,d2=dx*dx+dz*dz;if(d2>=R*R)return;const d=Math.sqrt(d2),pen=R-d;if(pen>best){best=pen;if(d>1e-4){BDY.nx=dx/d;BDY.nz=dz/d;}else{const s=(a.i%2?1:-1);BDY.nx=b.fz*s;BDY.nz=-b.fx*s;}}};
+function bdyDeep(a,b){const R=a.r+b.r+(BDY.ex||0);let best=0;const test=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz,d2=dx*dx+dz*dz;if(d2>=R*R)return;const d=Math.sqrt(d2),pen=R-d;if(pen>best){best=pen;if(d>1e-4){BDY.nx=dx/d;BDY.nz=dz/d;}else{const s=(a.i%2?1:-1);BDY.nx=b.fz*s;BDY.nz=-b.fx*s;}}};
  const cx=b.p.x+b.fx*b.c,cz=b.p.z+b.fz*b.c,ex=a.p.x+a.fx*a.c,ez=a.p.z+a.fz*a.c;
  const onB=(x,z)=>{if(!b.h){test(x,z,cx,cz);return;}const t=clamp((x-cx)*b.fx+(z-cz)*b.fz,-b.h,b.h);test(x,z,cx+b.fx*t,cz+b.fz*t);};
  onB(ex,ez);if(a.h){onB(ex+a.fx*a.h,ez+a.fz*a.h);onB(ex-a.fx*a.h,ez-a.fz*a.h);
   const t=clamp((cx-ex)*a.fx+(cz-ez)*a.fz,-a.h,a.h);test(ex+a.fx*t,ez+a.fz*t,cx,cz);if(b.h)for(const s of [-1,1]){const bx=cx+b.fx*b.h*s,bz=cz+b.fz*b.h*s,u=clamp((bx-ex)*a.fx+(bz-ez)*a.fz,-a.h,a.h);test(ex+a.fx*u,ez+a.fz*u,bx,bz);}}
  return best;}
-function bdyPair(a,b,dt){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+Math.abs(a.c)+Math.abs(b.c);if(dx*dx+dz*dz>m*m||Math.abs(a.p.y-b.p.y)>1.6||floorsApart(a.o,b.o))return;if(a.fix&&b.fix)return;if(a.o&&b.o&&bdyClose(a.o,b.o))return;
- if((a.job&&b.o&&b.o===KS.fight)||(b.job&&a.o&&a.o===KS.fight))return;const pen=bdyDeep(a,b);if(pen<=.004)return;const nx=BDY.nx,nz=BDY.nz;
+function bdyPair(a,b,dt){const dx=a.p.x-b.p.x,dz=a.p.z-b.p.z,m=a.r+a.h+b.r+b.h+Math.abs(a.c)+Math.abs(b.c),d2=dx*dx+dz*dz;if(d2>(m+.3)*(m+.3)||Math.abs(a.p.y-b.p.y)>1.6||floorsApart(a.o,b.o))return;if(a.fix&&b.fix)return;
+ // two who are standing about keep a little room between them: with a skirt, a pack or somebody crouching, half a metre apart is inside each other. Walkers still pass as close as before
+ let ex=0;if(!a.mv&&!b.mv&&!a.fix&&!b.fix&&!a.h&&!b.h){const A=a.o,B=b.o;if(A&&B&&A.person&&B.person&&!A.__ev&&!B.__ev&&!A.__rise&&!B.__rise)ex=(a.r+b.r)*.5;}
+ if(!ex&&d2>m*m)return;if(a.o&&b.o&&bdyClose(a.o,b.o))return;
+ if((a.job&&b.o&&b.o===KS.fight)||(b.job&&a.o&&a.o===KS.fight))return;BDY.ex=ex;const pen=bdyDeep(a,b);BDY.ex=0;if(pen<=.004)return;const nx=BDY.nx,nz=BDY.nz,sp=ex&&pen<=ex?.3:1.1;
  // whoever walked into the other gives way; two walkers share it; whoever stands about steps aside only when nobody walks
  let wa=a.fix?0:a.mv?1:.12,wb=b.fix?0:b.mv?1:.12;if(a.job&&!a.mv)wa*=.3;if(b.job&&!b.mv)wb*=.3;const am=-(a.dx*nx+a.dz*nz),bm=b.dx*nx+b.dz*nz;if(a.mv&&b.mv){wa=.15+Math.max(0,am)*40;wb=.15+Math.max(0,bm)*40;}
  const heavy=(x,y)=>x.h>.3&&!y.h?.55:1;wa*=heavy(a,b);wb*=heavy(b,a);const w=wa+wb;if(w<=0)return;
- const lim=x=>Math.hypot(x.dx,x.dz)+1.1*dt;const pa=Math.min(pen*wa/w,lim(a)),pb=Math.min(pen*wb/w,lim(b));a.p.x+=nx*pa;a.p.z+=nz*pa;b.p.x-=nx*pb;b.p.z-=nz*pb;
+ const lim=x=>Math.hypot(x.dx,x.dz)+sp*dt;const pa=Math.min(pen*wa/w,lim(a)),pb=Math.min(pen*wb/w,lim(b));a.p.x+=nx*pa;a.p.z+=nz*pa;b.p.x-=nx*pb;b.p.z-=nz*pb;
  if(a.mv&&am>0){a.hit=1;a.by=b;}if(b.mv&&bm>0){b.hit=1;b.by=a;}}
 /* things: the same list everyone steers by, but nobody gets deeper into a thing than the spot they are heading for, and long animals are kept out at both ends */
 function bdyThings(b){const o=b.o;if(!o||b.fix)return;if(o.person)return;const p=b.p,x0=p.x,z0=p.z;if(!b.h&&b.r<.3)return;const L=solidObstacles();
