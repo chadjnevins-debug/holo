@@ -105,7 +105,7 @@ function rtnClassroom(){return bldOne('school');}
 function rtnSchool(o){const B=rtnClassroom(),l=o.life;if(B&&bldGoUse(o,B,'lesson')){const q=bldLocal(B,l.spot.x,l.spot.z),f=bldWorld(B,q[0],q[1]-1);l.spot.fx=f.x;l.spot.fz=f.z;return true;}return false;}
 /* the teacher teaches whoever is sitting there */
 try{const _ta=NR.teacher.arrive;NR.teacher.arrive=function(o,l){const B=rtnClassroom(),K=B?people().filter(q=>q.life&&q.life.act==='bgo'&&q.life.why==='lesson'&&q.life.b===B.id):[];if(!K.length||!l.place||bldAt(o.g.position.x,o.g.position.z,.3)!==B)return _ta(o,l);
-  evFace(o,...(c=>[c.x,c.z])(bldWorld(B,0,1)));o.lifeAnim='talk';l.label='teaching the children';l.until=T+Rn(50,75);l.kids=[];l.qT=1e9;};}catch(e){softErr('school',e);}
+  let hq=null;if(l.aside){let hd=9;for(const q of K){if(q.life.stage!=='do')continue;const d=Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z);if(d<hd){hd=d;hq=q;}}}if(hq)evFace(o,hq.g.position.x,hq.g.position.z);else evFace(o,...(c=>[c.x,c.z])(bldWorld(B,0,1)));o.lifeAnim='talk';l.label=l.aside?'helping with the sums':'teaching the children';l.until=T+Rn(50,75);l.kids=[];l.qT=1e9;};}catch(e){softErr('school',e);}
 
 /* ---------- the family ---------- */
 const RTN_ARC=[-.56,.56,-1.12,1.12,-1.68,1.68,-2.2,2.2];

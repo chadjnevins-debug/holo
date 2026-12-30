@@ -268,7 +268,7 @@ function seasonApply(first){const si=seasonInfo();const nm=si.name;if(SEAS.cur==
  else{if(SEAS.ice)SEAS.ice.visible=false;LAKE.frozen=false;}
  if(!first&&was){note(SEASON_ICON[nm]+' '+nm[0].toUpperCase()+nm.slice(1)+' has come to the meadow.');addNews(SEASON_ICON[nm],nm[0].toUpperCase()+nm.slice(1)+' came to the meadow.');addEvent('The season turned. It is '+nm+' now.');}}
 function seasonTick(dt){if(RT>SEAS.t){SEAS.t=RT+20;seasonApply(false);const nm=SEAS.cur;
-  if(nm==='winter'&&W.weather==='clear'&&Math.random()<.12)setWeather('snow');if(nm!=='winter'&&W.weather==='snow'&&Math.random()<.5)setWeather('clear');if(nm==='summer'&&W.weather==='rain'&&Math.random()<.2)setWeather('clear');
+  if(nm==='winter'&&W.weather==='clear'&&Math.random()<.06)setWeather('snow');wxPass();
   festivalCheck();}
  if(SEAS.cur==='spring'&&Math.random()<dt*3){const p=KS.pos;emit('drop',new THREE.Vector3(p.x+Rn(-8,8),gY(p.x,p.z)+Rn(4,7),p.z+Rn(-8,8)),new THREE.Vector3(Rn(-.4,.4),Rn(-.5,-.2),Rn(-.4,.4)),Rn(4,7),.07,pick(['#ffc6dc','#ffd9e8','#fff0f6']),0,.995);}}
 function festivalCheck(){const si=seasonInfo();if(si.name!=='autumn')return;const key='fest'+si.idx;mem.fests=mem.fests||{};if(mem.fests[key]||!present()||routine().ph!=='evening'||KS.mode!=='normal'||S.dead)return;const ps=people().filter(o=>o.life&&o.life.act!=='sleep'&&!o.held&&!o.air);if(ps.length<2)return;mem.fests[key]=1;SCORE.festUntil=RT+200;

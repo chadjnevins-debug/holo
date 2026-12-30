@@ -5,7 +5,12 @@ function snowHand(w){if(w==='snow'){SNH.wish=RT+3;if(mem.noSnow){mem.noSnow=0;sa
  if(mem.noSnow||!(W.weather==='snow'||(W.snow||0)>.1||SEAS.cur==='winter'))return;mem.noSnow=1;saveSoon();toast('❄️ Snow stays off until you turn it on again.');}
 {const f=setWeather;setWeather=function(w){if(w==='snow'&&mem.noSnow&&!SELFTEST.on){if(!(SNH.wish>RT)){SNH.held++;return;}mem.noSnow=0;}return f.apply(this,arguments);};}
 /* a wish for snow, in the player's own words, turns it on too */
-{const f=fate;fate=function(kind,desc){if(/\b(snow|blizzard|flurr)/i.test(String(desc||'')))SNH.wish=RT+90;return f.apply(this,arguments);};}
+{const f=fate;fate=function(kind,desc){const d=String(desc||'');if(/\b(snow|blizzard|flurr)/i.test(d))SNH.wish=RT+90;if(/\b(rain|storm|thunder|snow|blizzard|flurr|fog|mist|flood)/i.test(d))WXE.tap=RT+90;return f.apply(this,arguments);};}
+/* ---------- how long the weather lasts. What the player picks stays (for a long while: 40 minutes); what comes by itself, or because somebody wished for it, passes again after a few minutes.
+   Picked rain used to stop after a minute in summer, and a storm, a fog or a flood that came by itself never ended ---------- */
+const WXE={tap:-1,end:0,LEN:{rain:[240,480],storm:[150,300],fog:[200,400],flood:[150,270],snow:[240,480]},HAND:24e5};
+{const f=setWeather;setWeather=function(w){const r=f.apply(this,arguments);if(W.weather===w&&!SELFTEST.on){const h=w!=='clear'&&WXE.tap>RT,L=WXE.LEN[w];if(h)mem.wxh=NOW();else if(!WXE.keep&&mem.wxh)mem.wxh=0;WXE.end=L?RT+Rn(L[0],L[1]):0;}return r;};}
+function wxPass(){const w=W.weather;if(w==='clear'||SELFTEST.on||WZ.ev||!(RT>WXE.end))return;if(mem.wxh&&Math.abs(NOW()-mem.wxh)<WXE.HAND)return;setWeather('clear');}
 
 /* ---------- animals that belong to somebody ----------
    They keep near their people without being glued to them: they come along at a walk, to a free place beside them, by a way that is open; they wait

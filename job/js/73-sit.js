@@ -9,7 +9,7 @@ const GS={ok:0,bad:0,n:0,
  // the words that mean somebody is sitting, whatever else they do; and what people do crouched that is really sitting
  W:/^(sitting|resting|reading(?! a script)|thinking the day over|listening to (a|the) story|telling (a|the children a) story|whittling|drawing (at|in)|knitting|sewing|folding napkins|mending (clothes|the nets|nets|socks)|counting the day|taking shelter|sheltering|taking it easy|having (breakfast|supper)|eating at home)\b/,
  A:/^(home|rest|eat|eathome|alone|lean|bench|shelter|fam|jail|fishing|storytime|listen|wander)$/,NO:/^(wash|sweep|tidying|fixing|digging|picking|gather|search|petting|making a fuss|pray|kneel|building|pulling|planting|driving)/,
- K:{idle:1,fold:1,lantern:1,nod:1,no:1,talk:2,crouch:3,interact:1,work:1},LP:/^(eatb|hold|type|bzfine|bzwrite|mug|cower)$/};
+ K:{idle:1,fold:1,lantern:1,nod:1,no:1,talk:2,crouch:3,interact:1,work:1},LP:/^(eatb|hold|type|bzfine|bzwrite|mug|cower|phone)$/};
 /* the ways to sit on the ground, made once out of the way they sit on a chair: the same breathing and the same talking hands, other legs */
 function gsClips(){if(GS.ok)return GS.ok>0;const C=CH.clips,S=C&&C.Sitting_Idle_Loop,H=C&&(C.Sitting_Talking_Loop||S);if(!S||!CRW_AMAP)return false;GS.ok=-1;try{
   const q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),qt=new THREE.Quaternion();
@@ -41,11 +41,17 @@ function gsYard(x,z,o){for(const Y of ydNear(x,z)){const dx=x-Y.x,dz=z-Y.z,r=Y.r
 /* whoever lives in a house eats at its table, on a chair if one is free, not on the floor beside it */
 {const f=plcDoor;plcDoor=function(o,act){try{const h=act==='eathome'&&o.spec.homeShared,B=typeof h==='string'&&/^b\d+$/.test(h)&&BLD.byId.get(+h.slice(1));if(B&&B.stage>=5&&B.k!=='tower'&&B.K.spots&&B.K.spots.sit&&!(o.__hl&&o.__hl.chair)&&bldGoUse(o,B,'home')){const l=o.life;l.fs=null;l.fl='eating at home';l.label='going home to eat';return;}}catch(e){softErr('table',e);}return f.apply(this,arguments);};}
 
+/* kept in by the weather, whoever has a house sits down at its table as long as there is a chair free, not on the floor between the beds */
+{const f=npcStart;npcStart=function(o){const r=f.apply(this,arguments);try{const l=o&&o.life,h=l&&l.act==='shelter'&&l.stage==='go'&&!WZ.sh&&o.spec.homeShared;if(typeof h==='string'&&/^b\d+$/.test(h)&&!isBaby(o)&&!(o.__hl&&o.__hl.chair)&&Math.random()<.75){const B=BLD.byId.get(+h.slice(1));
+  if(B&&B.stage>=5&&B.k!=='tower'&&B.K.spots&&B.K.spots.sit&&bldGoUse(o,B,'home')){const w=W.snow>.5?'snow':'rain';o.run=!isElder(o);l.fs=null;l.label='going home out of the '+w;l.fl=B.k==='orphan'?'watching the '+w+' through the window':pick(['watching the '+w+' from the table','waiting at the table for the '+w+' to stop','sitting at the table at home, out of the '+w]);}}}catch(e){softErr('in from the rain',e);}return r;};}
+
 /* ---------- words that fit the place ---------- */
 const GS_FLAT={'sitting outside at home':'sitting at home','sitting outside, alone with their thoughts':'sitting alone with their thoughts','sitting in the sun':'sitting by the window','sitting in front of the house':'sitting at home','mending the fence':'fixing a loose board','patching the roof':'fixing a crooked shelf',
  'sweeping the doorstep':'sweeping the floor at home','hanging laundry':'folding the washing at home','chopping firewood at home':'tidying up at home','watering the vegetables':'watering the plants by the window','tending their vegetable patch':'watering the plants by the window','tending the garden':'watering the plants by the window','pulling weeds':'tidying up at home','watering their own patch':'watering the plants by the window','weeding the beans at home':'watering the plants by the window','watering the cabbages':'watering the plants by the window','fixing up the tent':'tidying up at home','washing up at home':'washing up at home'};
 const GS_TABLE={'playing in front of the house':'playing a game at the table','playing at home':'playing a game at the table','sitting in front of the house':'sitting at the table at home','washing up at home':'peeling potatoes at home','sweeping the doorstep':'shelling peas at home','sweeping the floor at home':'shelling peas at home','stacking firewood at home':'darning socks at home','tidying up at home':'darning socks at home','whittling on the doorstep':'whittling at the table','whittling by the window':'whittling at the table','drawing in the dirt at home':'drawing at the table','helping out at home':'folding the washing at home'};
 function gsAtTable(s,B){const t=GS_TABLE[s]||s;return B&&B.k!=='home'?t.replace(/ at the table( at home)?$/,' at home'):t;}
+/* and that fit the weather */
+const GS_WET={'hanging laundry':'taking the laundry in','watering the vegetables':'propping up the beans','watering the garden':'digging the water out of the beds','watering the flowers':'moving the flower pots in','watering their own patch':'digging a drain round the patch','watering the cabbages':'covering the cabbages','sitting in the sun':'sitting out in the rain, and not minding','airing the bedding':'getting the bedding in'};
 function gsWords(o){const l=o&&o.life;if(!l||l.stage!=='do'||typeof l.label!=='string'||!o.person||o.seated||!/^(home|alone|garden|chores|rest)$/.test(l.act||''))return;const s=l.label,p=o.g.position;let t=s;
  const B=GS_FLAT[s]&&bldAt(p.x,p.z);if(B&&/^(tower|home|residence|orphan)$/.test(B.k))t=GS_FLAT[s];
  else if(/^(mending the fence|patching the roof|watering the vegetables|tending their vegetable patch|tending the garden|fixing up the tent)$/.test(s)){const h=homeRec(o),lv=h?h.lvl||0:-1;
@@ -53,6 +59,7 @@ function gsWords(o){const l=o&&o.life;if(!l||l.stage!=='do'||typeof l.label!=='s
   else if(s==='patching the roof')t=lv>=3||lv<0?s:'patching the tent';
   else if(s==='fixing up the tent')t=lv>=0&&lv<3?s:'tidying up at home';
   else if(!(typeof CAMP!=='undefined'&&CAMP.garden&&Math.hypot(CAMP.garden.x-p.x,CAMP.garden.z-p.z)<5))t=lv>=2?(s[0]==='w'?'watering the flowers':'tending their flowers'):lv>=0?'airing the bedding':'sweeping the doorstep';}
+ if((W.rain||0)>.5&&GS_WET[t]&&!bldAt(p.x,p.z))t=GS_WET[t];
  if(t!==s)l.label=t;if(t!==s&&/^(chores|garden)$/.test(l.act)||l.act==='home'&&/^(sweep|fixing)/.test(t)&&!o.lpose)poseSuit(o);else if(l.act==='home'&&/^tidying/.test(t)&&o.lifeAnim==='crouch')o.lifeAnim='work';}
 {const f=npcArrive;npcArrive=function(o){const l0=o&&o.life,eh=l0&&l0.act==='bgo'&&l0.fl==='eating at home'&&!l0.fs,r=f.apply(this,arguments);try{if(eh&&l0.stage==='do'){const C=campState();if(C.meals>0)C.meals--;else if(C.food>0)C.food=Math.max(0,C.food-.5);}if(l0&&l0.stage==='do'&&l0.act==='bgo'&&l0.why==='home'&&o.seated&&/^(eating|having)/.test(l0.label||''))poseEat(o);gsWords(o);}catch(e){softErr('words',e);}return r;};}
 /* ---------- and Job ----------

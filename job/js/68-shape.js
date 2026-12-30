@@ -24,17 +24,17 @@ function Being(){this.id=this.spec=this.alive=this.hp=this.maxhp=this.g=this.sta
  this.__hyB=this.__in=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lot=this.__lwFear=this.__lwScare=this.__lyT=this.__mdk=this.__mk=this.__mo=this.__nlTip=
  this.__noH=this.__on=this.__ownMiss=this.__ownTry=this.__ox=this.__oz=this.__pace=this.__pair=this.__pet=this.__poseT=this.__pt=this.__pxS=this.__q=this.__rec=this.__rf=this.__riseIn=
  this.__rsT=this.__sailed=this.__sc=this.__slL=this.__slx=this.__slz=this.__sol=this.__soothed=this.__spNo=this.__spWv=this.__srv=this.__stay=this.__sy59=this.__sz=this.__tk=
- this.__trip=this.__u=this.__via=this.__vk=this.__wfl=this.__wk=this.__wn=this.__wo=this.__wp=this.__wr=this.__wx=this.__wyK=this.__wyS=this.__wzB=this.__wzF=this.__wzP=this.__wzR=
- this.__ygT=this.__zy=this._cl=this._crwNeed=this._cvBad=this._d=this._fcHit=this._fcP=this._fcS=this._fcT=this._glow=this._gone=this._h=this._nm48=this._oy=this._su=this._tries=
- this._w=this.bonds=this.flash=this.flk=this.fst=this.ft=this.hairColor=this.images=this.old=this.penB=this.seaWild=this.sitY=this.tail=this.vpose=this.vy=this._colH=this._colR=
- this._colT=this._leaving=this.wildZ=undefined;}
+ this.__tp=this.__trip=this.__u=this.__uv=this.__via=this.__vk=this.__wfl=this.__wk=this.__wn=this.__wo=this.__wp=this.__wr=this.__wx=this.__wyK=this.__wyS=this.__wzB=this.__wzF=
+ this.__wzP=this.__wzR=this.__ygT=this.__zy=this._cl=this._crwNeed=this._cvBad=this._d=this._fcHit=this._fcP=this._fcS=this._fcT=this._glow=this._gone=this._h=this._nm48=this._oy=
+ this._su=this._tries=this._w=this.bonds=this.flash=this.flk=this.fst=this.ft=this.hairColor=this.images=this.old=this.penB=this.seaWild=this.sitY=this.tail=this.vpose=this.vy=
+ this._colH=this._colR=this._colT=this._leaving=this.wildZ=undefined;}
 function LifeNow(){this.act=this.until=this.stage=this.label=this.gt=this.fc=this.blk=this.priv=this.sw0=this.seat=this.amb=this.lz=this.js=this.haul=this.sub=this.wait=this.with=this.spot=this.b=
  this.why=this.sk=this.fs=this.fl=this.hn=this.fi=this.tvs=this.place=this.pl=this.hops=this.ns=this.bw=this.chT=this.jd=this.jl=this.jn=this.jk=this.n=this.thing=this.n2=this.leg=
  this.wi=this.rs=this.ri=this.rT=this.lead=this.ft=this.jp=this.pk=this.cw=this.cas=this.miss=this.jt=this.hT=this.ham=this.b0=this.tr=this.tick=this.tg=this.gT=this.ch=this.tag=
  this.to=this.lap=this.ambG=this.wb=this.cf=this.cu=this.br=this.hg=this.li=this.laps=this.cT=this.ltT=this.fd=this.fdT=this.bk=this.via=this.wp=this.ex=this.exT=this.t1=this.pT=
  this.ct=this.lvl=this.gpok=this.pose=this.fxT=this.det=this.side=this.cid=this.tk=this.met=this.bs=this.runT=this.sold=this.babyDue=this.parentId=this.pendingBirth=this.spouse=
- this.bn=this.boat=this.bt=this.castShadow=this.cn=this.cr=this.el=this.ev=this.eyeT=this.gc=this.gift=this.gpl=this.hs=this.hsR=this.it=this.k=this.kids=this.nm=this.pE=this.piano=
- this.pj=this.qT=this.read=this.receiveShadow=this.scold=this.stand=this.tn=this.tries=this.tvw=this.vy=this.wh=this.what=this.zT=this.zq=undefined;}
+ this.__uv=this.aside=this.bn=this.boat=this.bt=this.castShadow=this.cn=this.cr=this.el=this.ev=this.eyeT=this.gc=this.gift=this.gpl=this.hs=this.hsR=this.it=this.k=this.kids=
+ this.nm=this.pE=this.piano=this.pj=this.qT=this.read=this.receiveShadow=this.scold=this.stand=this.tn=this.tries=this.tvw=this.vy=this.wh=this.what=this.zT=this.zq=undefined;}
 function newBeing(o){const b=new Being();for(const k in o)b[k]=o[k];for(const n of KIN.kinds[0].late)b[n]=undefined;return b;}
 function lifeBlank(){const l=new LifeNow();l.act=null;l.until=0;l.stage='idle';l.label='';for(const n of KIN.kinds[1].late)l[n]=undefined;return l;}
 /* who somebody is, as it comes out of the save: the same, in one order */

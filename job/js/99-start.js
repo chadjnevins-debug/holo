@@ -31,7 +31,7 @@ async function boot(){
  S.needs.hunger=S.needs.hunger??85;S.needs.thirst=S.needs.thirst??90;
  if(mem.needs){if(typeof mem.needs.hunger==='number')S.needs.hunger=mem.needs.hunger;if(typeof mem.needs.thirst==='number')S.needs.thirst=mem.needs.thirst;}
  setArmorVisibleInstant(mem.armor!==false);
- if(mem.weather)setWeather(mem.weather);
+ if(mem.weather){WXE.keep=1;setWeather(mem.weather);WXE.keep=0;}
  try{initialState();}catch(e){console.warn(e);}
  try{await restoreWorld();}catch(e){console.warn('restore',e);}
  jvWorldBack();try{initVoice(cl);}catch(e){console.warn(e);}
