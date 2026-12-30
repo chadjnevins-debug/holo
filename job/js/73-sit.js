@@ -27,7 +27,7 @@ function gsName(o,kind){return kind==='talk'?'Sit_ground_t':o.lpose||((o.id||0)*
 const gsDown=o=>!!o.curA&&o.curA.charCodeAt(4)===103&&o.curA.startsWith('Sit_');   // ("Sit_g…")
 // down by way of the knees, and up again the same way, when somebody can see it
 {const f=playObj;playObj=function(o,kind,once){if(GS.bad<8&&!once&&GS.K[kind]&&o&&o.life&&o.mixer&&!o.moving)try{const dn=gsDown(o);if((dn||o.life.stage==='do')&&(GS.ok>0||gsClips())){const s=gsSit(o,kind);if(s){const n=gsName(o,kind);if(o.curA===n){o.__gsT=0;return;}
-    if(!dn&&o._vis!==false&&!o._slow&&!(o.__gsT>T-1)){o.__gsT=T+.3;return f.call(this,o,'crouch');}if(o.__gsT>T)return;gsAct(o,n);return;}
+    if(!dn&&CRW.wk!==o&&o._vis!==false&&!o._slow&&!(o.__gsT>T-1)){o.__gsT=T+.3;return f.call(this,o,'crouch');}if(o.__gsT>T&&CRW.wk!==o)return;gsAct(o,n);return;}
    if(dn&&o._vis!==false&&!o._slow&&!o.held&&!o.air&&!o.seated){o.__gsT=T+.3;return f.call(this,o,'crouch');}if(o.__gsT>T&&kind!=='crouch'&&o.curA==='Crouch_Idle_Loop')return;}}catch(e){GS.bad++;softErr('sit',e);}return f.apply(this,arguments);};}
 /* somebody drawn as a stand-in: are they sitting on the ground? Asked for each of them a few times a second only */
 function gsFar(c,o){if(((CRW.gf=CRW.gf||0)+(o.id||0))%12===0||c.gs===undefined){const k=o.lifeAnim||'idle';c.gs=!!(GS.K[k]&&!(o.__rise&&o.__rise.f>0)&&gsSit(o,k));}return c.gs;}

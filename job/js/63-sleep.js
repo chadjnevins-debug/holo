@@ -23,7 +23,7 @@ function slpAsleep(o){const l=o.life;return !!(l&&l.stage==='do'&&(l.act==='slee
 const SLP_W=['back','left','back','right','left','right'];
 function slpPose(o){const s=SLP.S.get(o.id);if(!s||s.o!==o)return 'rest';return s.pl?s.pl.pose:W.night>=.4?SLP_W[(o.id>>>0)%6]:'rest';}
 function slpAct(o,n,loop,fade){const c=CH.clips[n];if(!c)return;if(!fade)o.mixer.stopAllAction();const a=o.mixer.clipAction(c);a.reset();a.enabled=true;a.timeScale=1;a.setEffectiveWeight(1);a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,Infinity);a.clampWhenFinished=!loop;if(loop)a.time=((o.id||0)*.37)%c.duration;a.play();if(fade&&o.act&&o.act!==a)o.act.crossFadeTo(a,fade,false);o.act=a;o.curA=n;}
-function slpPlay(o){const want='Sleep_'+slpPose(o),cur=o.curA;if(cur===want)return;if(cur==='Lie_down'&&T<o.__lyT&&T>o.__lyT-3)return;const p=o.g.position,seen=running&&RT>=(SNS.open||0)&&o._vis!==false&&homeSeen(p.x,p.z);
+function slpPlay(o){const want='Sleep_'+slpPose(o),cur=o.curA;if(cur===want)return;if(cur==='Lie_down'&&T<o.__lyT&&T>o.__lyT-3)return;const p=o.g.position,seen=CRW.wk!==o&&running&&RT>=(SNS.open||0)&&o._vis!==false&&homeSeen(p.x,p.z);
  if(!seen)slpAct(o,want,true,0);else if(cur==='Lie_down'||cur==='Death01'||/^Sleep_/.test(cur||''))slpAct(o,want,true,.9);else{slpAct(o,'Lie_down',false,.3);o.__lyT=T+1.45;}}
 {const f=playObj;playObj=function(o,kind,once){if(kind==='lie'&&o&&o.mixer&&(SLP.ok>0||slpClips())&&slpLies(o))try{return slpPlay(o);}catch(e){slpErr('pose',e);}if(SLP.lg.size&&o)try{const s=SLP.S.get(o.id);if(s&&s.o===o&&SLP.lg.has(s))slpUntuck(s);}catch(e){}return f.apply(this,arguments);};}
 
@@ -76,10 +76,11 @@ function slpGeo(k){const C=SLP.geo||(SLP.geo={});if(C[k])return C[k];let g;
   g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));}
  return C[k]=g;}
 /* how large a tent has to be */
-function slpSize(o){try{if(!SLP.on)return 1;const h=o.spec.home;let n=1,K=slpTall(o);for(const q of slpKin().sh.get(o.spec.name)||[])if(q!==o&&Math.abs(q.spec.home.x-h.x)<2.6&&Math.abs(q.spec.home.z-h.z)<2.6){n++;K=Math.max(K,slpTall(q));}if(slpJobAt(o))n++;const m=slpTiny(o),f=m>1?1.4:m?1.3:n>=5?1.3:n>=3?1.16:1;return K>1.15?Math.max(f,slpBig(o,K)):f;}catch(e){return 1;}}
+function slpSize(o){try{if(!SLP.on)return 1;const h=o.spec.home;let n=1,K=slpTall(o);for(const q of slpKin().sh.get(o.spec.name)||[])if(q!==o&&Math.abs(q.spec.home.x-h.x)<2.6&&Math.abs(q.spec.home.z-h.z)<2.6){n++;K=Math.max(K,slpTall(q));}if(slpJobAt(o))n++;const m=slpTiny(o),f=m>1?1.4:m?1.3:n>=5?1.3:n>=3?1.16:1,w=Math.max(K*1.08,m>1?1.45:m?1.36:n>=5?1.45:n>=3?1.32:n===2?1.18:1);return w>f+.02?Math.max(f,slpBig(o,w)):f;}catch(e){return 1;}}
 /* somebody three metres tall slept with the head through one side of the tent and the feet through the other: their tent is as large as they are, as far as the neighbours leave room */
-function slpBig(o,K){let f=Math.min(2.5,Math.ceil(K*1.04*10)/10);const h=o.spec.home;for(const r of HOMES.values())if(r.owner!==o){const d=Math.hypot(r.pos.x-h.x,r.pos.z-h.z);if(d<6)f=Math.min(f,Math.floor((d-.2-1.07*(r.f||1))/1.07*10)/10);}
- for(const B of BLD.list)if(Math.hypot(B.x-h.x,B.z-h.z)<(B.R||4)+3){const l=bldLocal(B,h.x,h.z),d=Math.hypot(Math.max(0,Math.abs(l[0])-B.hw),Math.max(0,Math.abs(l[1])-B.hd));f=Math.min(f,Math.floor((d-.2)/1.07*10)/10);}return Math.max(1,f);}
+// (and a grown man of ordinary height was as long as the tent is wide: the top of his head came out through the cloth)
+function slpBig(o,w){let f=Math.min(2.5,Math.ceil(w*20-.01)/20);const h=o.spec.home;for(const r of HOMES.values())if(r.owner!==o){const d=Math.hypot(r.pos.x-h.x,r.pos.z-h.z);if(d<6)f=Math.min(f,Math.floor((d-.2-1.07*(r.f||1))/1.07*20)/20);}
+ for(const B of BLD.list)if(Math.hypot(B.x-h.x,B.z-h.z)<(B.R||4)+3){const l=bldLocal(B,h.x,h.z),d=Math.hypot(Math.max(0,Math.abs(l[0])-B.hw),Math.max(0,Math.abs(l[1])-B.hd));f=Math.min(f,Math.floor((d-.2)/1.07*20)/20);}return Math.max(1,f);}
 {const f=npcDoor;npcDoor=function(o){const p=f.apply(this,arguments);try{const h=o.spec.home,r=h&&!o.spec.homeShared&&HOMES.get(o.id),F=r&&r.f||1;if(F>1.45){const k=(1.07*F+.4)/1.45;return {x:h.x+(p.x-h.x)*k,z:h.z+(p.z-h.z)*k};}}catch(e){}return p;};}   // (and one stands before it, not in it)
 /* in a tent: side by side, their heads to the back; the crib at the end of the row */
 function slpTent(rec){const F=slpFolk(rec);if(rec.__slL)return rec.__slL;const f=rec.f||1,hut=rec.lvl>=3,R=(hut?.82:.8)*f,m=rec.fl?0:Math.min(2,rec.__cr||0),ow=rec.owner,pn=ow&&ow.spec.partner,L=F.slice().sort((a,b)=>(a===ow?0:a.spec.name===pn?1:isKid(a)?3:2)-(b===ow?0:b.spec.name===pn?1:isKid(b)?3:2)||a.id-b.id),out=new Map();
@@ -110,6 +111,7 @@ function slpMove(dt){for(let i=SLP.mv.length-1;i>=0;i--){const s=SLP.mv[i],o=s.o
 /* a sleeper whom something stood up without waking them (their sleep goes on, nothing else has hold of them) lies down again, and is not left standing asleep by the bed till morning */
 function slpBack(o){const l=o.life;if(!l||l.act!=='sleep'||l.stage!=='do'||o.lifeAnim||!o.alive||!o.model||o.held||o.air||o.carried||o.moving||o.target||o.talking||o.__ev||o.__pair||o.__story||o.dying>0||o.downT>0||isBaby(o))return false;
  o.lifeAnim='lie';o.lifeOnce=true;return true;}
+{const f=crwPose;crwPose=function(o){f(o);const s=SLP.S.get(o.id);if(s&&s.o===o&&s.in)try{if(o._acc){s.hat=o._acc;slpHat(o,true);}slpCape(o,slpPose(o)!=='rest');SLP.tI=0;}catch(e){slpErr('body back',e);}};}   // (no hat and glasses on a sleeper for the blink of an eye, and the blanket at once)
 function slpDrop(id,s){SLP.S.delete(id);s.o._zz=0;slpUntuck(s);if(s.hat&&s.o._acc===s.hat)slpHat(s.o,false);slpCape(s.o,false);}
 function slpRound(dt){const L=pplAll(),n=L.length,now=RT;let i=SLP.ri||0;if(i>=n)i=0;if(!i){const g=++SLP.sg;for(const [id,s] of SLP.S)if(s.g<g-2){if(slpBack(s.o)){s.g=g;continue;}slpDrop(id,s);}}
  const sg=SLP.sg,end=Math.min(n,i+Math.max(30,Math.ceil(n*Math.min(dt>0?dt:.033,.1)/.3)));SLP.ri=end>=n?0:end;

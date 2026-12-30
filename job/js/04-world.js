@@ -457,7 +457,7 @@ For anything that is NOT a library model and NOT an ordinary-looking person, giv
   Build with care: a cake has tiers, frosting, candles with glowing flames; a boat has hull pieces, deck, mast, sail; a house has walls, a door, windows, a sloped roof, a chimney. Use many parts for detail.
 "description": one sentence.`;
 async function createThing(desc,by='visitor',at){
- if(!AI.fn){toast('Creating needs AI. Open in the Claude app.');return null;}
+ const pho=phoIs(desc);if(!AI.fn&&!pho){toast('Creating needs AI. Open in the Claude app.');return null;}   // (somebody from a photo: 74-photo.js)
  const mark=at||null;if(mark)marker(mark);
  if(by==='visitor')toast('✨ Creating…');
  const prompt=`You are the world-builder for a 3D life game. The player (a god) wants to create: "${desc}".
@@ -467,6 +467,7 @@ ${libSummary()}
 Anyone who can talk like a person is category "person" with no model: ordinary people (a wife, a friend, a child, a stranger, a villain) and equally any character, hero, robot, alien, giant, humanoid or talking animal the player asks for (see OWN LOOK below). Only an elf/orc/imp/goblin uses a library model. Animals, monsters, vehicles, furniture, food and nature should use a library model when one truly matches; otherwise build from parts.
 ${CREATE_SCHEMA}`;
  let spec=null;
+ if(pho){spec=await phoTake(desc);if(!spec)return null;desc=spec.name;}else
  try{const r=await AI.fn(prompt,aiNow(Object.assign(brain('create'),{cache:false})));spec=parseJSON(r&&r.text);}catch(e){if(e&&e.code==='not_granted'){AI.fn=null;AI.state='denied';updNote();}}
  if(!spec||typeof spec!=='object'){if(by==='visitor')toast('Hmm, that one fizzled. Try describing it differently.');return null;}
  if(spec.model&&!LIB[spec.model])void(spec.model=undefined);

@@ -26,8 +26,8 @@ function Being(){this.id=this.spec=this.alive=this.hp=this.maxhp=this.g=this.sta
  this.__rsT=this.__sailed=this.__sc=this.__slL=this.__slx=this.__slz=this.__sol=this.__soothed=this.__spNo=this.__spWv=this.__srv=this.__stay=this.__sy59=this.__sz=this.__tk=
  this.__trip=this.__u=this.__via=this.__vk=this.__wfl=this.__wk=this.__wn=this.__wo=this.__wp=this.__wr=this.__wx=this.__wyK=this.__wyS=this.__wzB=this.__wzF=this.__wzP=this.__wzR=
  this.__ygT=this.__zy=this._cl=this._crwNeed=this._cvBad=this._d=this._fcHit=this._fcP=this._fcS=this._fcT=this._glow=this._gone=this._h=this._nm48=this._oy=this._su=this._tries=
- this._w=this.bonds=this.flash=this.flk=this.fst=this.ft=this.old=this.penB=this.seaWild=this.sitY=this.tail=this.vpose=this.vy=this._colH=this._colR=this._colT=this._leaving=
- this.wildZ=undefined;}
+ this._w=this.bonds=this.flash=this.flk=this.fst=this.ft=this.hairColor=this.images=this.old=this.penB=this.seaWild=this.sitY=this.tail=this.vpose=this.vy=this._colH=this._colR=
+ this._colT=this._leaving=this.wildZ=undefined;}
 function LifeNow(){this.act=this.until=this.stage=this.label=this.gt=this.fc=this.blk=this.priv=this.sw0=this.seat=this.amb=this.lz=this.js=this.haul=this.sub=this.wait=this.with=this.spot=this.b=
  this.why=this.sk=this.fs=this.fl=this.hn=this.fi=this.tvs=this.place=this.pl=this.hops=this.ns=this.bw=this.chT=this.jd=this.jl=this.jn=this.jk=this.n=this.thing=this.n2=this.leg=
  this.wi=this.rs=this.ri=this.rT=this.lead=this.ft=this.jp=this.pk=this.cw=this.cas=this.miss=this.jt=this.hT=this.ham=this.b0=this.tr=this.tick=this.tg=this.gT=this.ch=this.tag=
@@ -49,7 +49,7 @@ function WhoIs(){this.name=this.category=this.role=this.age_stage=this.gender=th
  this.whd=this.widow=this.pull=this.spared=this.wat=this.water=this.eng=this.belongs_to=this.lover=this.lvr=this.own=this.ownT=this.ownTemp=this.model=this.ill=this.apprentice=
  this.mom=this.many=this.companion=this.role0=this.ret=this.useLine=this.usedT=this.beard_style=this.buff=this.gid=this.hab=this.hok=this.hx=this.legs=this.say=this.tattoo=
  this.way=this.wear=this.doused=this.dream=this.gift=this.hello=this.hurt=this.incarnate=this.ownFor=this.pbond=this.sire=this.sky=this.step=this.twin=this.wantsAns=this.wldTmp=
- this.wzd=this.dueJob=this.sireBy=this.mis=undefined;}
+ this.wzd=this.lk=this.dueJob=this.sireBy=this.mis=undefined;}
 /* and should the game ever hang something on somebody that is not on these lists, everybody gets that pocket too, in the order the new ones were met: a dozen people a second are looked at */
 const KIN={i:0,t:0,n:0,kinds:[{get:o=>o,n:Object.keys(new Being()).length,has:null,late:[]},{get:o=>o.life,n:Object.keys(new LifeNow()).length,has:null,late:[]}]};
 function kinLook(){const P=pplAll();if(!P.length)return;for(let q=0;q<12;q++){if(++KIN.i>=P.length)KIN.i=0;const o=P[KIN.i];for(const k of KIN.kinds){const x=k.get(o);if(!x||(k===KIN.kinds[0]?!(x instanceof Being):!(x instanceof LifeNow)))continue;const L=Object.keys(x);if(L.length<=k.n+k.late.length&&k.late.every(n=>n in x))continue;

@@ -126,7 +126,7 @@ function gyBox(){const n=gyN();let s0=0,s1=0,d1=0;for(const g of graves())if(g&&
 cemIn=function(x,z,mg){const m=mem.cem;if(!m)return false;const B=GY.box&&RT<GY.box.t?GY.box:gyBox(),dx=x-m.x,dz=z-m.z,cs=Math.cos(m.r),sn=Math.sin(m.r),lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;mg=mg||0;return lx>B.x0-mg&&lx<B.x1+mg&&lz>B.z0-mg&&lz<B.z1+mg;};
 {const f=landFar;landFar=function(){let r=f.apply(this,arguments);try{if(mem.cem)for(const g of mem.graves||[])if(g&&g.c&&g.x!=null){const d=Math.hypot(+g.x,+g.z);if(isFinite(d)&&d>r)r=d;}}catch(e){}return r;};}
 /* ---------- very many stones before the oldest make way; and what a grave remembers of the one who lies there ---------- */
-function gySlim(s){const o={slim:1};for(const k of ['category','name','fam','gender','age','age_stage','role','born','height','hair_color','hair_style','outfit_color','skin_tone','eye_color','personality'])if(s[k]!=null)o[k]=s[k];return o;}
+function gySlim(s){const o={slim:1};for(const k of ['category','name','fam','gender','age','age_stage','role','born','height','hair_color','hair_style','outfit_color','skin_tone','eye_color','personality','lk'])if(s[k]!=null)o[k]=s[k];return o;}
 lvYard=function(){try{const c=gyDear,A=graves(),S=A.filter(g=>g&&g.c);
   if(S.length>GY.cap){const L=S.filter(g=>!c(g)).sort((a,b)=>(a.t||0)-(b.t||0));let n=S.length;while(n>GY.cap&&L.length>4){gyOut(L.shift());n--;}}
   // everything about the latest and about the ones Job was close to; of the others, who they were

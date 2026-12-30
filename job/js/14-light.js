@@ -93,7 +93,10 @@ if(SKQ.on){(()=>{const C=THREE.ShaderChunk,L=THREE.ShaderLib,k='envmap_physical_
 		float b = ((((((0.00184*y+0.01093)*y+0.09449)*y-0.07753)*y-0.34207)*y+0.08818)*y+0.29617);
 		float s = max( 0., ((((((-0.00524*u-0.00130)*u+0.04035)*u+0.10103)*u+0.13843)*u+0.10415)*u+0.03070) );
 		return uSq[0] * a + uSq[1] * b + uSq[2] * ( 1. - a - b ) + uSq[3] * s; }`).replace(a1,'vec4 envMapColor = vec4( skqFill( worldNormal ), 1.0 );').replace(a2,`vec4 envMapColor;
-			if ( roughness > 0.5 && metalness < 0.3 ) envMapColor = vec4( skqFill( reflectVec ), 1.0 ); else envMapColor = textureCubeUV( envMap, reflectVec, roughness );`);
+			float skW = metalness < 0.3 ? smoothstep( 0.36, 0.5, roughness ) : 0.;   // from the picture of the sky over to the formula, gradually: skin lies right around one half, and a hard line there left light specks all over it
+			envMapColor = vec4( 0. );
+			if ( skW < 1. ) envMapColor = textureCubeUV( envMap, reflectVec, roughness ) * ( 1. - skW );
+			if ( skW > 0. ) envMapColor += vec4( skqFill( reflectVec ), 1.0 ) * skW;`);
  const p='lights_fragment_begin',r0='RE_Direct( directLight, geometry, material, reflectedLight );',ip=C[p].indexOf(r0);
  if(ip>C[p].indexOf('NUM_POINT_LIGHTS')&&ip<C[p].indexOf('NUM_SPOT_LIGHTS'))C[p]=C[p].replace(r0,'if ( directLight.visible ) { '+r0+' }');else softErr('light',new Error('piece '+p));
  try{skqSet();}catch(e){}
