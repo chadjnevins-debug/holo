@@ -1,0 +1,58 @@
+/* ================= sitting down =================
+   Without a chair nobody could sit: "sitting alone by the lake" stood there with folded arms, a family "sitting in front of the house" half crouched as if hiding.
+   Now whoever sits, rests, reads, eats or fishes on the ground sits on it: legs crossed, or knees up with the arms round them. And the words on the card fit what is there:
+   no fence is mended where there is none, nobody sweeps a doorstep while sitting at the table, nobody sits outside on the seventh floor. ================= */
+const GS={ok:0,bad:0,n:0,
+ P:{a:{thigh_l:[.5839,.2206,-.1317,.7701],calf_l:[.8025,-.3477,.4356,.213],foot_l:[-.3646,.1346,.1247,.9129],thigh_r:[.5461,-.2116,.1918,.7875],calf_r:[.7613,.3999,-.4253,.2822],foot_r:[-.2423,.0269,-.0761,.9668]},
+  b:{spine_01:[.0138,0,0,.9999],spine_02:[.0944,.0001,.0002,.9955],spine_03:[.1449,.0003,.0003,.9894],neck_01:[-.0693,-.0002,-.0003,.9976],Head:[-.1391,.0946,-.0161,.9856],upperarm_l:[.1107,.155,-.8076,.5581],lowerarm_l:[.42,.2855,-.3702,.7779],thigh_l:[.1813,.2042,-.0672,.9596],calf_l:[.8444,-.1323,.1746,.4889],foot_l:[-.3778,.0304,-.0657,.923],upperarm_r:[.1391,-.1606,.8677,.4493],lowerarm_r:[.3182,-.3073,.2667,.8562],thigh_r:[.1754,-.1364,.0835,.9714],calf_r:[.8565,.1013,-.0982,.4964],foot_r:[-.3816,.0807,.0031,.9208]}},
+ D:[0,-.2115,-.4185],
+ // the words that mean somebody is sitting, whatever else they do; and what people do crouched that is really sitting
+ W:/^(sitting|resting|reading(?! a script)|thinking the day over|listening to (a|the) story|whittling|drawing (at|in)|knitting|sewing|folding napkins|mending (clothes|the nets|nets|socks)|counting the day|taking shelter|sheltering|taking it easy|having (breakfast|supper)|eating at home)\b/,
+ A:/^(home|rest|eat|eathome|alone|lean|bench|shelter|fam|jail|fishing|storytime|listen|wander)$/,NO:/^(wash|sweep|tidying|fixing|digging|picking|gather|search|petting|making a fuss|pray|kneel|building|pulling|planting|driving)/,
+ K:{idle:1,fold:1,lantern:1,nod:1,no:1,talk:2,crouch:3,interact:1,work:1},LP:/^(eatb|hold|type|bzfine|bzwrite|mug|cower)$/};
+/* the ways to sit on the ground, made once out of the way they sit on a chair: the same breathing and the same talking hands, other legs */
+function gsClips(){if(GS.ok)return GS.ok>0;const C=CH.clips,S=C&&C.Sitting_Idle_Loop,H=C&&(C.Sitting_Talking_Loop||S);if(!S||!CRW_AMAP)return false;GS.ok=-1;try{
+  const q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),qt=new THREE.Quaternion();
+  const mk=(name,from,P)=>{C[name]=new THREE.AnimationClip(name,from.duration,from.tracks.map(t=>{const i=t.name.lastIndexOf('.'),n=t.name.slice(0,i),w=t.name.slice(i+1);
+    if(n==='pelvis'&&w==='position'){const v=Float32Array.from(t.values);for(let j=0;j<v.length;j+=3)for(let k=0;k<3;k++)v[j+k]+=GS.D[k];return new THREE.VectorKeyframeTrack(t.name,Array.from(t.times),Array.from(v));}
+    const p=w==='quaternion'&&P[n];if(!p)return t;const v=[];q0.fromArray(t.values,0).invert();qt.fromArray(p).normalize();
+    for(let j=0;j<t.values.length;j+=4){q1.fromArray(t.values,j).premultiply(q0).premultiply(qt);v.push(q1.x,q1.y,q1.z,q1.w);}return new THREE.QuaternionKeyframeTrack(t.name,Array.from(t.times),v);}));};
+  mk('Sit_ground_a',S,GS.P.a);mk('Sit_ground_b',S,GS.P.b);mk('Sit_ground_t',H,GS.P.a);GS.ok=1;}catch(e){softErr('sitting',e);}return GS.ok>0;}
+/* 2: their words say they sit. 1: they sit when they would crouch. 0: neither */
+function gsWant(o,l){if(o.__gsL===l.label&&o.__gsA===l.act)return o.__gsV;const s=o.__gsL=l.label,a=o.__gsA=l.act;return o.__gsV=typeof s!=='string'?0:GS.W.test(s)?2:(GS.A.test(a||'')?!GS.NO.test(s):a==='bgo'&&/television/.test(s))?1:0;}
+function gsSit(o,kind){const l=o.life;if(!l||l.stage!=='do'||o.moving||o.seated||!o.person||o.bb||o.talking||o.held||o.air||o.carried||o.__ev||o.__pair||o.downT>0||o.dying>0||o.__wet||o.__sea||o.__lf)return false;
+ const V=gsWant(o,l);if(!V||V===1&&kind!=='crouch')return false;if(o.__hl&&o.__hl.chair||o.ageStage==='baby')return false;return !o.lpose||GS.LP.test(o.lpose);}
+function gsAct(o,n){const c=CH.clips[n],a=o.mixer.clipAction(c);a.reset();a.timeScale=1;a.setLoop(THREE.LoopRepeat,Infinity);a.clampWhenFinished=false;a.time=((o.id||0)*.37)%c.duration;a.play();if(o.act&&o.act!==a)o.act.crossFadeTo(a,.55,false);o.act=a;o.curA=n;GS.n++;}
+function gsName(o,kind){return kind==='talk'?'Sit_ground_t':o.lpose||((o.id||0)*7+(o.__gsL||'').length)%5<3?'Sit_ground_a':'Sit_ground_b';}
+const gsDown=o=>!!o.curA&&o.curA.charCodeAt(4)===103&&o.curA.startsWith('Sit_');   // ("Sit_g…")
+// down by way of the knees, and up again the same way, when somebody can see it
+{const f=playObj;playObj=function(o,kind,once){if(GS.bad<8&&!once&&GS.K[kind]&&o&&o.life&&o.mixer&&!o.moving)try{const dn=gsDown(o);if((dn||o.life.stage==='do')&&(GS.ok>0||gsClips())){const s=gsSit(o,kind);if(s){const n=gsName(o,kind);if(o.curA===n){o.__gsT=0;return;}
+    if(!dn&&o._vis!==false&&!o._slow&&!(o.__gsT>T-1)){o.__gsT=T+.3;return f.call(this,o,'crouch');}if(o.__gsT>T)return;gsAct(o,n);return;}
+   if(dn&&o._vis!==false&&!o._slow&&!o.held&&!o.air&&!o.seated){o.__gsT=T+.3;return f.call(this,o,'crouch');}if(o.__gsT>T&&kind!=='crouch'&&o.curA==='Crouch_Idle_Loop')return;}}catch(e){GS.bad++;softErr('sit',e);}return f.apply(this,arguments);};}
+/* somebody drawn as a stand-in: are they sitting on the ground? Asked for each of them a few times a second only */
+function gsFar(c,o){if(((CRW.gf=CRW.gf||0)+(o.id||0))%12===0||c.gs===undefined){const k=o.lifeAnim||'idle';c.gs=!!(GS.K[k]&&!(o.__rise&&o.__rise.f>0)&&gsSit(o,k));}return c.gs;}
+
+/* ---------- a place to sit in front of a tent: beside its steps, not in them; next to the cooking pot, not on it; not against the lamp post ---------- */
+function gsYard(x,z,o){for(const Y of ydNear(x,z)){const dx=x-Y.x,dz=z-Y.z,r=Y.rec;if(dx*dx+dz*dz>9||!r)continue;const f=r.f||1,lx=dx*Y.cos-dz*Y.sin,lz=dx*Y.sin+dz*Y.cos;if(lz<.8*f)continue;
+  let s=0;if(r.stp&&Math.abs(lx)<.66&&lz<.96*f+.3+r.stp*.26)s=lx>.04||lx>=-.04&&(o.id||0)%2?1:-1;else if(Math.hypot(lx+.95*f,lz-1.35*f)<.45)s=-1;else if(Math.hypot(lx-.8*f,lz-f)<.3)s=1;else continue;
+  const w=s<0?ydW(Y,-Math.max(.74,.95*f-.2),1.35*f+.5):ydW(Y,Math.max(.8,.8*f),Math.max(lz,f+.45));return plcWet(w.x,w.z,.3)||bldAt(w.x,w.z,.2)?null:w;}return null;}
+{const f=plcGo;plcGo=function(o,x,z,lab,run){try{const l=o.life;if(YD.n&&l&&/^(fam|home|eathome|alone|chores|garden|rest)$/.test(l.act||'')){const w=gsYard(x,z,o);if(w){x=w.x;z=w.z;}}}catch(e){softErr('yard spot',e);}return f.call(this,o,x,z,lab,run);};}
+
+/* whoever lives in a house eats at its table, on a chair if one is free, not on the floor beside it */
+{const f=plcDoor;plcDoor=function(o,act){try{const h=act==='eathome'&&o.spec.homeShared,B=typeof h==='string'&&/^b\d+$/.test(h)&&BLD.byId.get(+h.slice(1));if(B&&B.stage>=5&&B.k!=='tower'&&B.K.spots&&B.K.spots.sit&&!(o.__hl&&o.__hl.chair)&&bldGoUse(o,B,'home')){const l=o.life;l.fs=null;l.fl='eating at home';l.label='going home to eat';return;}}catch(e){softErr('table',e);}return f.apply(this,arguments);};}
+
+/* ---------- words that fit the place ---------- */
+const GS_FLAT={'sitting outside at home':'sitting at home','sitting outside, alone with their thoughts':'sitting alone with their thoughts','sitting in the sun':'sitting by the window','sitting in front of the house':'sitting at home','mending the fence':'fixing a loose board','patching the roof':'fixing a crooked shelf',
+ 'sweeping the doorstep':'sweeping the floor at home','hanging laundry':'folding the washing at home','chopping firewood at home':'tidying up at home','watering the vegetables':'watering the plants by the window','tending their vegetable patch':'watering the plants by the window','tending the garden':'watering the plants by the window','pulling weeds':'tidying up at home','fixing up the tent':'tidying up at home','washing up at home':'washing up at home'};
+const GS_TABLE={'playing in front of the house':'playing a game at the table','playing at home':'playing a game at the table','sitting in front of the house':'sitting at the table at home','washing up at home':'peeling potatoes at home','sweeping the doorstep':'shelling peas at home','sweeping the floor at home':'shelling peas at home','stacking firewood at home':'darning socks at home','tidying up at home':'darning socks at home','whittling on the doorstep':'whittling at the table','whittling by the window':'whittling at the table','drawing in the dirt at home':'drawing at the table','helping out at home':'folding the washing at home'};
+function gsAtTable(s,B){const t=GS_TABLE[s]||s;return B&&B.k!=='home'?t.replace(/ at the table( at home)?$/,' at home'):t;}
+function gsWords(o){const l=o&&o.life;if(!l||l.stage!=='do'||typeof l.label!=='string'||!o.person||o.seated||!/^(home|alone|garden|chores|rest)$/.test(l.act||''))return;const s=l.label,p=o.g.position;let t=s;
+ const B=GS_FLAT[s]&&bldAt(p.x,p.z);if(B&&B.k==='tower')t=GS_FLAT[s];
+ else if(/^(mending the fence|patching the roof|watering the vegetables|tending their vegetable patch|tending the garden|fixing up the tent)$/.test(s)){const h=homeRec(o),lv=h?h.lvl||0:-1;
+  if(s==='mending the fence')t=lv>=2?s:lv>=0?'fixing a loose tent peg':'fixing a loose board';
+  else if(s==='patching the roof')t=lv>=3||lv<0?s:'patching the tent';
+  else if(s==='fixing up the tent')t=lv>=0&&lv<3?s:'tidying up at home';
+  else if(!(typeof CAMP!=='undefined'&&CAMP.garden&&Math.hypot(CAMP.garden.x-p.x,CAMP.garden.z-p.z)<5))t=lv>=2?(s[0]==='w'?'watering the flowers':'tending their flowers'):lv>=0?'airing the bedding':'sweeping the doorstep';}
+ if(t!==s)l.label=t;if(t!==s&&/^(chores|garden)$/.test(l.act)||l.act==='home'&&/^(sweep|fixing)/.test(t)&&!o.lpose)poseSuit(o);else if(l.act==='home'&&/^tidying/.test(t)&&o.lifeAnim==='crouch')o.lifeAnim='work';}
+{const f=npcArrive;npcArrive=function(o){const l0=o&&o.life,eh=l0&&l0.act==='bgo'&&l0.fl==='eating at home'&&!l0.fs,r=f.apply(this,arguments);try{if(eh&&l0.stage==='do'){const C=campState();if(C.meals>0)C.meals--;else if(C.food>0)C.food=Math.max(0,C.food-.5);}if(l0&&l0.stage==='do'&&l0.act==='bgo'&&l0.why==='home'&&o.seated&&/^(eating|having)/.test(l0.label||''))poseEat(o);gsWords(o);}catch(e){softErr('words',e);}return r;};}
+setTimeout(()=>{try{gsClips();}catch(e){}try{Object.assign(window.__JOB,{GS,gsSit,gsClips});}catch(e){}},0);

@@ -97,7 +97,7 @@ function solCross(ax,az,bx,bz,far,m){const l=Math.hypot(bx-ax,bz-az),n=Math.min(
 /* whoever is sent into something is sent beside it */
 function solAim(o,p,t){if(!t||(o.__slA===t&&o.__slX===t.x&&o.__slZ===t.z))return;o.__slA=t;const q=solOpen(t.x,t.z,o.person?.3:Math.min(.9,bdySize(o).r)+.08,p.x,p.z);if(q){t.x=q.x;t.z=q.z;SOL.aim++;}o.__slX=t.x;o.__slZ=t.z;}
 {const _nw=npcWalk;npcWalk=function(o,p,d,dist,dt){const t=o.target;if(!SOL.off&&t&&SOL.g.size&&!o.__sea)try{const x=t.x,z=t.z;solAim(o,p,t);if(t.x!==x||t.z!==z){d.x=t.x-p.x;d.z=t.z-p.z;dist=Math.hypot(d.x,d.z);const l=dist||1;d.x/=l;d.z/=l;}
-   if(!o.__path&&T>(o.__slT||0)){o.__slT=T+.45+(o.id%7)*.05;if(dist>1.2&&solCross(p.x,p.z,t.x,t.z,7,.16)){const r=pthFor(o,t.x,t.z);if(r>0)SOL.path++;else if(r<0){SOL.none++;o.__slT=T+5;}else o.__slT=T+.1;}}}catch(e){softErr('solid walk',e);}return _nw(o,p,d,dist,dt);};}
+   if(!o.__path&&T>(o.__slT||0)){o.__slT=T+(pthNear(o)?.45:1.3)+(o.id%7)*.05;if(dist>1.2&&solCross(p.x,p.z,t.x,t.z,7,.16)){const r=pthFor(o,t.x,t.z);if(r>0)SOL.path++;else if(r<0){SOL.none++;o.__slT=T+5;}else o.__slT=T+.03;}}}catch(e){softErr('solid walk',e);}return _nw(o,p,d,dist,dt);};}
 /* animals: a few times a second */
 function solBeasts(){if(RT<(SOL.t2||0)||SOL.off)return;SOL.t2=RT+.3;for(const o of critList()){const t=o.target;if(!t||o.hostile)continue;const p=o.g.position;solAim(o,p,t);if(!o.__via&&T>(o.__slT||0)){o.__slT=T+1.2;const r=Math.min(.7,bdySize(o).r);if(solCross(p.x,p.z,t.x,t.z,7,r*.7)){if(pthFor(o,t.x,t.z)<0)o.__slT=T+6;}}}}
 /* and Job: where he is sent, and round what is in the way */

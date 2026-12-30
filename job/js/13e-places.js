@@ -137,7 +137,7 @@ function eatBowl(o){if(!EATB.m){const L=[[0,0],[.045,0],[.082,.03],[.096,.066],[
   EATB.s=mergeGeos([{g:new THREE.CylinderGeometry(.006,.007,.15,5).translate(0,.03,0),c:LC('#b08a5a')},{g:new THREE.SphereGeometry(.02,7,5).scale(1,1.3,.6).translate(0,-.055,0),c:LC('#b08a5a')}]);EATB.m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});}
  const g=new THREE.Group();g.add(new THREE.Mesh(EATB.b,EATB.m),new THREE.Mesh(EATB.s,EATB.m));g.userData.keep=1;g.userData.owner=o;return vlMesh(g);}
 LP.eatb=function(o,B,ax,v,el,w){const c=((el+(o.id%5))%3.4)/3.4,m=c<.3?0:c<.45?smooth(.3,.45,c):c<.62?1:c<.78?1-smooth(.62,.78,c):0;
- lpArm(B,ax,'l',lpV(v,.36,-.88,-.16),lpV(v,.82,.2,.42),w);lpArm(B,ax,'r',lpV(v,.36+.2*m,-.86+.2*m,.2+.14*m),lpV(v,.82-.36*m,.24+.5*m,-.4-.16*m),w);if(!o.seated&&B.spine_02)rotWorld(B.spine_02,v.right,-.34*w);if(B.Head)rotWorld(B.Head,v.right,(o.seated?.2-.14*m:-.12*m)*w);
+ lpArm(B,ax,'l',lpV(v,.36,-.88,-.16),lpV(v,.82,.2,.42),w);lpArm(B,ax,'r',lpV(v,.36+.2*m,-.86+.2*m,.2+.14*m),lpV(v,.82-.36*m,.24+.5*m,-.4-.16*m),w);const cr=o.curA==='Crouch_Idle_Loop';if(cr&&B.spine_02)rotWorld(B.spine_02,v.right,-.34*w);if(B.Head)rotWorld(B.Head,v.right,(cr?-.12*m:.2-.14*m)*w);
  const p=o.g.position,cp=camera.position,near=(cp.x-p.x)**2+(cp.y-p.y)**2+(cp.z-p.z)**2<(o.rprop?784:625);if(!near||!B.hand_l||!B.hand_r){if(o.rprop){vlDispose(o.rprop);o.rprop=null;}return;}if(!o.rprop)o.rprop=eatBowl(o);
  const g=o.rprop,k=(o.model&&o.model.scale.y)||1,a=EATB.v1||(EATB.v1=new THREE.Vector3()),b=EATB.v2||(EATB.v2=new THREE.Vector3());B.hand_l.getWorldPosition(a);B.hand_r.getWorldPosition(b);
  g.position.copy(a).addScaledVector(v.fwd,.07*k).addScaledVector(v.side,.03*k);g.position.y+=.035*k;g.rotation.y=o.g.rotation.y;g.scale.setScalar(k);g.visible=o.g.visible!==false;
@@ -163,7 +163,7 @@ function poseSuit(o){const l=o&&o.life,s=l&&l.label;if(!s||typeof s!=='string'||
  if(/^stretching after/.test(s)){propOff(o);o.lifeAnim='idle';o.lifeOnce=false;lpSet(o,'stretch');return;}if(/^reading a script/.test(s)){propOff(o);vlProp(o,'scroll');vAnim(o,'fold','idle');return;}
  if(/^(sweeping|raking)/.test(s)){propOff(o);o.lifeAnim='idle';lpSet(o,'sweep');return;}if(!/^(chores|garden)$/.test(l.act||'')){poseBusy(o,l,s);return;}
  if(/^(chopping|splitting)/.test(s)&&va(o,'chop2')){const y=(o._yawT==null?o.g.rotation.y:o._yawT)+(o.id%2?1:-1)*1.35;o._yawT=y;o.lpose=null;o.lifeAnim='chop2';vlProp(o,'axe');plcBlock(o,y);}
- else if(/^(mending|fixing|patching|shoring up) the (fence|roof|door|wall)/.test(s)){o.lifeAnim='idle';lpSet(o,'hammer');vlProp(o,'hammer');}
+ else if(/^(mending|fixing|patching|shoring up) (the (fence|roof|door|wall)|a (loose|crooked))/.test(s)){o.lifeAnim='idle';lpSet(o,'hammer');vlProp(o,'hammer');}
  else if(/^carrying water to/.test(s)){l.label=s.replace('carrying water to','pouring out the water at');vAnim(o,'water','interact');vlProp(o,'bucket');}
  else if(/^watering/.test(s)){vAnim(o,'water','interact');vlProp(o,'can');}
  else if(/weed/.test(s))vAnim(o,'harvest','work');

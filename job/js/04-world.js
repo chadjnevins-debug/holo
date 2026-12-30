@@ -299,6 +299,7 @@ function updObjects(dt0){
    else if(/prop|rotor/i.test(k)){g.rotation.z=(g.rotation.z+dt*25)%6.2832;g.rotation.y=(g.rotation.y+dt*(/rotor/.test(k)?25:0))%6.2832;}
    else if(/head/i.test(k)){g.rotation.x=Math.sin(T*1.3+o.id)*.08;}}}
   if(KS.riding===o)continue;
+  if(o.__lf&&hrLift(o,dt))continue;                       // in the lift of a tower (41-tower.js)
   if(o.move==='swim'&&o.spec.wat==='sea'&&(o.spec.edible||o.spec.category==='structure'||o.spec.category==='item')&&seaIs(o)){seaKeep(o,p);continue;}
   if(o.move==='none'||o.spec.edible||o.spec.category==='structure'||o.spec.category==='item'){if(o.spec.category==='food'||o.spec.category==='item'){const gy=gY(p.x,p.z);if(p.y>gy+.01){o.vy=(o.vy||0)-9.8*dt;p.y=Math.max(gy,p.y+o.vy*dt);}}else if(o.person&&!o.seated&&!o.carried&&!isBaby(o)&&(p.x!==o._hx||p.z!==o._hz)){o._hx=p.x;o._hz=p.z;p.y=gY(p.x,p.z);}continue;}
   // AI behaviors

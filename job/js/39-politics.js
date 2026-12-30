@@ -67,8 +67,8 @@ function pxPost(o,l,B,side,golab){const lx=(B.K.doorX||0)+side*(B.k==='capitol'?
  if(plcNear(w.x,w.z,.6,o)||plcSolid(w.x,w.z,.22)||plcWet(w.x,w.z,.3))return false;l.place={x:w.x,z:w.z,face:{x:f.x,z:f.z}};vSetGo(o,w.x,w.z,golab);return true;}
 NR.senator={go(o,l){l.ns='';if(Math.random()<.6&&pxStep(o,l,'going to the capitol'))return;twIdle(o,l,'reading the bills at home');},
  arrive(o,l){twStand(o,l,['talk','idle','fold'],l.ns==='home'?'reading the bills at home':pick(PX_SEN_OUT),24,40);},tick(){},done(o,l){o.lpose=null;}};
-NR.aide={go(o,l){l.ns='';if(Math.random()<.55&&pxStep(o,l,'running an errand to the capitol'))return;twIdle(o,l,'catching up on sleep at home');},
- arrive(o,l){twStand(o,l,['interact','idle','fold'],l.ns==='home'?'catching up on sleep at home':pick(['waiting on the capitol steps with a message','looking for a senator who is hiding','carrying papers across to the capitol']),20,34);},tick(){},done(o,l){o.lpose=null;}};
+NR.aide={go(o,l){l.ns='';if(Math.random()<.55&&pxStep(o,l,'running an errand to the capitol'))return;twIdle(o,l,'resting at home');},
+ arrive(o,l){twStand(o,l,['interact','idle','fold'],l.ns==='home'?'resting at home':pick(['waiting on the capitol steps with a message','looking for a senator who is hiding','carrying papers across to the capitol']),20,34);},tick(){},done(o,l){o.lpose=null;}};
 NR.lobbyist={go(o,l){l.ns='';if(Math.random()<.78&&pxStep(o,l,'going to the capitol steps'))return;twIdle(o,l,'writing letters to senators at home');},
  arrive(o,l){twStand(o,l,['talk','idle','fold'],l.ns==='home'?'writing letters to senators at home':pick(PX_LOB),28,46);},tick(){},done(o,l){o.lpose=null;}};
 NR.bodyguard={go(o,l){l.ns='';const L=[],R=pxHouse(),C=civCap();if(R)L.push([R,'house']);if(C)L.push([C,'cap']);if(L.length>1&&Math.random()<.5)L.reverse();

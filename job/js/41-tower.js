@@ -9,7 +9,7 @@
    meeting and sleeping goes on as it always has.
 
    A flat is half a row of four beds; rows are shared out over the floors so that two rows of one floor never lie close. */
-const HR={pop:1000,NF:10,FH:3,L0:3.9,ZL:2.6,SW:.95,sd:1.5,peek:30,list:[],up:new Set(),none:[],bedF:null,segs:null,t5:0,mvT:0,look:null,ys:[],tall:2.6};
+const HR={pop:1000,NF:10,FH:3,L0:3.9,ZL:2.6,SW:.95,sd:1.5,peek:30,list:[],up:new Set(),none:[],bedF:null,segs:null,t5:0,mvT:0,look:null,ys:[],tall:2.6,lfN:[]};
 const HR_FZ=HR.ZL+.6,HR_LZ=HR.ZL-HR.sd-.6;                       // where the lift is boarded in the lobby, and where it lets out upstairs
 function hrSegs(){if(HR.segs)return HR.segs;const S=[],add=(cx,z)=>{const i=S.length;S.push({i,f:1+(i*3)%HR.NF,cx,z,c:[-1.17,-.39,.39,1.17].map(d=>[cx+d,z])});};
  for(let r=0;r<7;r++)for(const cx of [-3.9,0,3.9])add(cx,-4.1+r*.62);for(const z of [1.15,1.78])for(const cx of [-3.9,3.9])add(cx,z);return HR.segs=S;}
@@ -170,9 +170,35 @@ function hrDown(o){const st=o.__rise;if(!st)return;const m=o.model;if(m&&st.v!=n
 function hrNew(o,B){if(o.__rise)hrDown(o);HR.up.add(o);return o.__rise={id:B.id,f:0,w:0,v:null,hb:null,hT:0};}
 function hrFp(B,o){return bldWorld(B,(((o&&o.id||0)*37)%7-3)*.6,HR_FZ+.9);}
 function hrRide(o,B,lz,wide){const p=o.g.position,w=wide?bldWorld(B,Rn(-2.8,2.8),lz+Rn(.2,1.5)):bldWorld(B,Rn(-.3,.3),lz+Rn(-.12,.12));p.x=w.x;p.z=w.z;p.y=heightAt(w.x,w.z);o._hx=null;o.__cm=null;if(o.__nav)o.__nav.wp=null;}
+/* the ride, for whoever can be seen: up to the lift's doors, in, the time it takes, and out on the other side of the shaft on their own floor; the same way down. In on the one side, out on the other, one after the other.
+   Far from anybody's eyes nobody waits for a lift (hrRide) */
+const HR_IZ=HR.ZL-HR.sd/2;
+function hrEye(B){if((WATCH.speed||1)>1||document.hidden||B.__lv===-2)return false;const c=camera.position,dx=B.x-c.x,dz=B.z-c.z;if(dx*dx+dz*dz>4900)return false;const e=camera.matrixWorldInverse.elements;return -(e[2]*B.x+e[6]*(B.y+2)+e[10]*B.z+e[14])>-B.R;}
+function hrGo(o,B,dir,f){if(!hrEye(B)||o.hostile)return false;const n=dir==='down'?1:0,Q=B.__lq||(B.__lq=[0,0]),w=Math.max(T,Q[n]);if(w-T>5)return false;Q[n]=w+.6;const st=o.__rise,x=n?-.29:.29,a=[x,HR_FZ],i=[x,HR_IZ],u=[x,HR_LZ],e=[-.5-(o.id%4)*.4,HR_FZ+.75];
+ const c=dir==='up'?0:st&&st.f||f,l=bldLocal(B,o.g.position.x,o.g.position.z);o.__lf={id:B.id,cur:c,to:f,w,x:l[0],z:l[1],P:dir==='up'?[a,i,u]:dir==='down'?[u,i,a,e]:[u,i,u],k:0,r:0};return true;}
+function hrLift(o,dt){const L=o.__lf,B=BLD.byId.get(L.id),p=o.g.position;if(!B||!B.g||o.dying>0||o.carried||o.seated){o.__lf=null;return false;}
+ const stand=()=>{o.moving=false;o.curSpeed=0;o._v=0;playObj(o,'idle');};if(T<L.w){stand();return true;}
+ if(T>L.w+14){const q=L.P[L.P.length-1],w=bldWorld(B,q[0],q[1]);p.x=w.x;p.z=w.z;p.y=gY(p.x,p.z);o._hx=null;L.cur=L.to;o.__lf=null;return true;}
+ if(L.r){stand();if(T<L.r)return true;L.r=0;L.cur=L.to;}
+ const q=L.P[L.k],dx=q[0]-L.x,dz=q[1]-L.z,d=Math.hypot(dx,dz),v=clamp(strollV(o),.9,1.7),s=Math.min(d,v*dt);
+ if(d>1e-4){const w=bldWorld(B,L.x+=dx/d*s,L.z+=dz/d*s),y=Math.atan2(w.x-p.x,w.z-p.z);if(s>1e-4)o.g.rotation.y+=wrapA(y-o.g.rotation.y)*Math.min(1,dt*7);p.x=w.x;p.z=w.z;p.y=gY(p.x,p.z);}
+ o._bt=T;o._hx=null;o.moving=true;o.curSpeed=o._v=v;playObj(o,'walk');if(o.act&&o.curA==='Walk_Loop')o.act.timeScale=clamp(v/.9/(o.model?o.model.scale.x:1),.5,1.7);
+ if(d-s<.05){if(L.k===1){L.r=T+.5+.12*Math.abs(L.to-L.cur);}if(++L.k>=L.P.length){o.__lf=null;o.__cm=null;o._tg=null;if(o.__nav){o.__nav.wp=null;o.__nav.t=T;o.__nav.x=p.x;o.__nav.z=p.z;}}}
+ return true;}
+/* its doors stand open while somebody goes in or out: a lit cabin, in the hall and on the floor it has come to */
+function hrDoors(){for(const B of HR.list){let lo=0,hi=0;if(HR.lfN&&HR.lfN.length)for(const o of HR.lfN){const L=o.__lf;if(!L||L.id!==B.id||T<L.w)continue;const l=bldLocal(B,o.g.position.x,o.g.position.z)[1];if(!L.cur&&Math.abs(l-HR.ZL)<1.15)lo=1;else if(L.cur&&Math.abs(l-(HR.ZL-HR.sd))<1.15)hi=L.cur;}
+  if(lo)B.__lt=T+.35;else if(B.__lt>T)lo=1;if(hi){B.__ht=T+.35;B.__hf=hi;}else if(B.__ht>T)hi=B.__hf;
+  if((lo||hi)&&!B.__ld)B.__ld=[0,1].map(()=>{if(!HR.dg){const g=new THREE.BufferGeometry(),pos=[],col=[],w=new THREE.Color(),R=(x0,x1,y0,y1,z,a,b)=>{const c=[[x0,y0,b],[x1,y0,b],[x1,y1,a],[x0,y0,b],[x1,y1,a],[x0,y1,a]];for(const q of c){pos.push(q[0],q[1],z);w.set(q[2]).convertSRGBToLinear();col.push(w.r,w.g,w.b);}};
+     R(-.5,.5,.03,2.12,0,'#c9b184','#7d6544');R(-.56,-.44,.03,2.14,.006,'#c9a24a','#c9a24a');R(.44,.56,.03,2.14,.006,'#c9a24a','#c9a24a');R(-.34,.34,1.98,2.04,.006,'#fff3d2','#fff3d2');g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));HR.dg=g;HR.dm=new THREE.MeshBasicMaterial({vertexColors:true});}
+    const m=new THREE.Mesh(HR.dg,HR.dm);m.visible=false;scene.add(m);return m;});
+  const D=B.__ld;if(!D)continue;const dim=.28+.72*clamp(1-(W.night||0)*.5,0,1);HR.dm.color.setScalar(dim);
+  if(D[0].visible=!!lo){const w=bldWorld(B,0,HR.ZL+.222);D[0].position.set(w.x,B.y,w.z);D[0].rotation.y=B.rot;}
+  if(D[1].visible=!!hi&&!(B.__lv>=0&&hi>B.__lv)&&B.__lv!==-2){const w=bldWorld(B,0,HR.ZL-HR.sd-.062);D[1].position.set(w.x,B.y+hrFy(hi)-.03,w.z);D[1].rotation.y=B.rot+Math.PI;}}}
 function hrOne(o){const p=o.g.position,L=HR.list;let B=null,lx=0,lz=0;
  for(let i=0;i<L.length;i++){const A=L[i],dx=p.x-A.x,dz=p.z-A.z;if(dx*dx+dz*dz>A.R*A.R)continue;lx=dx*A.cos-dz*A.sin;lz=dx*A.sin+dz*A.cos;if(Math.abs(lx)<A.hw&&Math.abs(lz)<A.hd){B=A;break;}}
- let st=o.__rise;if(!B||o.held){if(st)hrDown(o);if(o.__riseIn)o.__riseIn=null;return;}
+ let st=o.__rise;if(!B||o.held){if(st)hrDown(o);if(o.__riseIn)o.__riseIn=null;if(o.__lf)o.__lf=null;return;}
+ if(o.__lf){if(o.air||o.carried||o.seated||o.__lf.id!==B.id)o.__lf=null;else{const F=o.__lf.cur,w=bldWorld(B,o.__lf.x,o.__lf.z);p.x=w.x;p.z=w.z;HR.lfN.push(o);           // (nobody is pushed out of the way that leads into it)
+   if(!F){if(st)hrDown(o);}else{if(!st||st.id!==B.id)st=hrNew(o,B);st.f=F;hrSet(o,st,hrFy(F));}return;}}
  let up=lz<HR.ZL;
  if(hrLow(o)){if(st)hrDown(o);if(o.__riseIn)o.__riseIn=null;                      // too tall for a floor: it keeps to the ground floor
   if(up&&!o.air&&!o.carried)hrRide(o,B,HR_FZ,1);else if(!up&&!o.air&&o.target&&hrUp(B,o.target.x,o.target.z)){o.target=null;const l=o.life;if(l&&l.until>T+1.5)l.until=T+1.5;}return;}
@@ -184,9 +210,9 @@ function hrOne(o){const p=o.g.position,L=HR.list;let B=null,lx=0,lz=0;
  if(o.__riseIn)o.__riseIn=null;
  const t=o.target,baby=isBaby(o);let f=0;
  if(t&&!o.carried&&!baby){const tu=hrUp(B,t.x,t.z),dF=lx*lx+(lz-HR_FZ)*(lz-HR_FZ),dL=lx*lx+(lz-HR_LZ)*(lz-HR_LZ);
-  if(!up&&tu){if(dF<.3||(Math.abs(lx)<3.4&&lz<B.hd-1)){hrRide(o,B,HR_LZ);up=true;f=hrWantT(o,B,t.x,t.z);}}   // the lift, up: whoever stands before its doors
-  else if(up&&!tu){if(dL<.8){hrRide(o,B,HR_FZ,1);up=false;}}                                 // and down
-  else if(up&&st&&st.f&&dL<.8){const w=hrWantT(o,B,t.x,t.z);if(w!==st.f)f=w;}}             // and from one floor to another
+  if(!up&&tu){if(dF<.3||(Math.abs(lx)<3.4&&lz<B.hd-1)){f=hrWantT(o,B,t.x,t.z);if(hrGo(o,B,'up',f))return;hrRide(o,B,HR_LZ);up=true;}}   // the lift, up: whoever stands before its doors
+  else if(up&&!tu){if(dL<.8){if(st&&st.f&&hrGo(o,B,'down',0))return;hrRide(o,B,HR_FZ,1);up=false;}}                                 // and down
+  else if(up&&st&&st.f&&dL<.8){const w=hrWantT(o,B,t.x,t.z);if(w!==st.f){if(hrGo(o,B,'floor',w))return;f=w;}}}             // and from one floor to another
  if(!up){if(st)hrDown(o);return;}
  if(o.carried){if(st)hrDown(o);return;}                                                        // in his arms, and he stands downstairs
  if(!st||st.id!==B.id)st=hrNew(o,B);
@@ -196,7 +222,7 @@ function hrOne(o){const p=o.g.position,L=HR.list;let B=null,lx=0,lz=0;
  hrSet(o,st,hrFy(st.f));}
 function hrCribs(){try{if(SNS.cribs.size)for(const C of SNS.cribs.values()){const t=C.pl&&C.pl.rise;if(!t)continue;const B=BLD.byId.get(t.id);if(B&&C.m)C.m.position.y=B.y+hrFy(t.f);}}catch(e){}}
 function hrFrame(dt){if(!HR.list.length){if(HR.up.size)for(const o of [...HR.up])hrDown(o);return;}
- const N=crwNow();for(let i=0;i<N.length;i++){const o=N[i];if(o.person&&o.model&&(o.alive||o.dying>0))hrOne(o);}
+ HR.lfN.length=0;const N=crwNow();for(let i=0;i<N.length;i++){const o=N[i];if(o.person&&o.model&&(o.alive||o.dying>0))hrOne(o);}hrDoors();
  // the lit windows follow slowly, and a baby's crib stands where its family lives
  const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of HR.list){const G=B.rise&&B.rise.gl;if(G)for(const g of G){const d=g.want-g.mat.emissiveIntensity;if(d>.002||d<-.002)g.mat.emissiveIntensity+=d*f;}}
  hrCribs();}

@@ -265,7 +265,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   let sx=c.sx,sy=c.sy,sz=c.sz,gl=false;if(c.snap||(sx-p.x)*(sx-p.x)+(sz-p.z)*(sz-p.z)>9){c.snap=false;sx=p.x;sy=p.y;sz=p.z;c.sr=g.rotation.y;}
   else{const dx=p.x-sx,dz=p.z-sz,l=Math.hypot(dx,dz);if(l>1e-4){const sp=o.speed||1,v=(o.run?sp*1.8:sp)*1.3*dt+.002;gl=l>.03;if(l<=v){sx=p.x;sz=p.z;}else{sx+=dx/l*v;sz+=dz/l*v;}}sy+=(p.y-sy)*k8;c.sr+=wrapA(g.rotation.y-c.sr)*k8;}
   c.sx=sx;c.sy=sy;c.sz=sz;const mv=o.moving||gl;c.wa+=((mv?1:0)-c.wa)*k6;if(mv){c.wp+=dt*4.7*clamp((o.curSpeed||o.speed||1)/(1.15*st.scale.y),.6,2.2);if(c.wp>628)c.wp-=628.3185307;}
-  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,mode=la==='lie'&&!mv?2:(hc||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:0,uf=up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js)
+  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,gs=!mv&&!hc&&la!=='lie'&&gsFar(c,o),mode=la==='lie'&&!mv?2:(hc||gs||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:gs?-.41*k:0,uf=gs?.21*k:up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js; down: on the ground, 73-sit.js)
   if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);continue;}
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;
@@ -273,7 +273,7 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx+ux;e[q+13]=y;e[q+14]=sz+uz;e[q+15]=1;
    const a=V.iA.array,r=V.n*4;a[r]=row;a[r+1]=mode;a[r+2]=ph;a[r+3]=wa;V.n++;}
   inst++;}
- CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
+ CRW.gf=(CRW.gf||0)+1;CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
  for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.count=V.n;im.visible=V.n>0;if(V.n){const m=im.instanceMatrix;m.updateRange.offset=0;m.updateRange.count=V.n*16;m.needsUpdate=true;V.iA.updateRange.offset=0;V.iA.updateRange.count=V.n*4;V.iA.needsUpdate=true;}}}
 {const _uo=updObjects;updObjects=function(dt){try{crwBefore(dt);}catch(e){crwErr('before',e);}const r=_uo.apply(this,arguments);try{crwAfter(dt);}catch(e){crwErr('after',e);}return r;};}
 

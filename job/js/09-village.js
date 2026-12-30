@@ -226,7 +226,7 @@ function buildHome(o){const s=o.spec,h=s.home;const g=new THREE.Group();g.positi
  const stoneM=new THREE.MeshStandardMaterial({color:LC('#8d8a82'),roughness:.95});for(let i=0;i<6;i++){const a=i/6*TAU;const st=new THREE.Mesh(new THREE.DodecahedronGeometry(.07,0),stoneM);st.position.set(-.95*F+Math.sin(a)*.22,.03+gl(-.95*F+Math.sin(a)*.22,1.35*F+Math.cos(a)*.22),1.35*F+Math.cos(a)*.22);g.add(st);}
  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.09,.07,.14,8),new THREE.MeshStandardMaterial({color:LC('#3a3430'),roughness:.6,metalness:.3}));pot.position.set(-.95*F,.07+gl(-.95*F,1.35*F),1.35*F);g.add(pot);
  clearGrass([[new THREE.Vector3(h.x,0,h.z),2.2]]);
- const rec={g,f:F,fl,__cr:slpTiny(o),lampM,halo,pos:{x:h.x,z:h.z},lvl:s.homeLvl||0,owner:o,lit:0,ph:Math.random()*TAU};HOMES.set(o.id,rec);COL.t=-1;return rec;}
+ const rec={g,f:F,fl,stp,__cr:slpTiny(o),lampM,halo,pos:{x:h.x,z:h.z},lvl:s.homeLvl||0,owner:o,lit:0,ph:Math.random()*TAU};HOMES.set(o.id,rec);COL.t=-1;return rec;}
 function dropHome(id){const r=HOMES.get(id);if(!r)return;scene.remove(r.g);r.g.traverse(m=>{if(m.geometry)m.geometry.dispose();});HOMES.delete(id);COL.t=-1;}
 let homesT=0;
 let homesF=0;
