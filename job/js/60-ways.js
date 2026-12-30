@@ -159,8 +159,9 @@ function jwLocal(talk){const n=S.needs,was=JW.in,wd=JW.dec;JW.in=1;JW.dec=0;try{
   const r=Math.random(),dusk=W.night>.3||W.dusk>.5,wet=W.rain>.5||W.snow>.5;
   if(r<.3){const q=jwOpen(2,11);if(q){Q(...toStand(),A.walk(q[0],q[1]),A.g('lookaround'));return 'stroll';}}
   if(r<.5&&!wet&&W.night<.6){doAct('pick_flowers');return 'flowers';}
-  if(r<.62&&dusk&&!wet){Q(...toStand(),A.base('lie'),A.fn(()=>{KS.lookSkyUntil=T+40;}));return 'sky';}
-  if(r<.84){Q(...toStand(),A.base('sit'),A.wait(Rn(12,22)));return 'sit';}
+  if(r<.62&&dusk&&!wet){Q(...toStand(),...jsdOut(),A.base('lie'),A.fn(()=>{KS.lookSkyUntil=T+40;}));return 'sky';}
+  if(r<.84){let H=null;try{const B=bldAt(KS.pos.x,KS.pos.z,0);if(B&&B.k!=='tower')H={k:'b',B};}catch(e){}
+   if(H)jsdSit(H,true);else Q(...toStand(),A.base('sit'));Q(A.wait(Rn(12,22)));return 'sit';}   // (indoors on a chair, when one is free)
   Q(...toStand(),A.g('stretch'),A.wait(.6),A.g('lookaround'));return 'look';}finally{JW.in=was;JW.dec=wd;}}
 {const _d=decide;decide=function(){if(JW.off||KS.cur||KS.queue.length||T<KS.nextAuto||KS.mode!=='normal'||KS.sleeping||KS.riding||KS.fight||KS.convo)return _d.apply(this,arguments);
   let ca=null,co=null,r,bt=null,rb=false,jc=null;const was=JW.in;try{bt=BCH.trip;rb=!!ROM.busy;jc=JCARRY.o;}catch(e){}try{ca=new Set(apples.filter(a=>a.claimed));co=new Set(OBJ.list.filter(o=>o.claimed));}catch(e){}

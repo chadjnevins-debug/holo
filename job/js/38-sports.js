@@ -168,7 +168,8 @@ function spCanPlay(o){const s=o.spec;return mdGrown(o)&&!isElder(o)&&s.age_stage
 function spSkill(o){const s=o.spec;return clamp(.55+(s.fit||0)*.04+(s.role==='athlete'?.45:0)+Math.min(.3,(s.wins||0)*.015),.3,1.6);}
 function spPower(t){let v=0,n=0;for(const nm of t.sq||[]){const o=SPT.nm.get(nm);if(o){v+=spSkill(o);n++;}}return (n?v/n:.6)*(.7+.3*Math.min(1,n/SP_SQ))+(t.co&&SPT.nm.get(t.co)?.12:0);}
 /* who is in which side: the ones who have gone are struck off, the places are filled round the teams in turn, and a true athlete takes the shirt of somebody who only plays on the side */
-function spDraft(){const m=spMem();if(!m.tm.length)return;const P=people(),by=new Map();for(const o of P)by.set(o.spec.name,o);SPT.nm=by;const used=new Set();let ch=false;
+function spDraft(){const m=spMem();if(!m.tm.length)return;const P=people(),by=new Map(),rk=o=>/^(athlete|coach)$/.test(o.spec.role||'')?2:spCanPlay(o)?1:0;for(const o of P){const q=by.get(o.spec.name);if(!q||rk(o)>rk(q))by.set(o.spec.name,o);}SPT.nm=by;   // (two of the same name: the one who plays is meant. They used to change shirts again and again)
+ const used=new Set();let ch=false;
  for(const t of m.tm){const n0=(t.sq||[]).length;t.sq=(t.sq||[]).filter(n=>{const o=by.get(n);if(!o||!spCanPlay(o)||used.has(n))return false;used.add(n);return true;});if(t.sq.length!==n0)ch=true;if(t.co){const c=by.get(t.co);if(!c||c.spec.role!=='coach'||lwIn(c)){t.co='';ch=true;}}}
  const sc=o=>(o.spec.role==='athlete'?10:0)+(o.spec.fit||0)*.3+vlRand(hashStr((o.spec.name||'')+'|sq'),3)*3-(o.spec.role==='villager'?0:JB[o.spec.role]?2.5:.8);
  const free=P.filter(o=>!used.has(o.spec.name)&&spCanPlay(o)&&o!==KS.obj).map(o=>[sc(o),o]).sort((a,b)=>b[0]-a[0]);let i=0;

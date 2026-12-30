@@ -245,7 +245,9 @@ function hrSeenAll(fn,self,args){if(!HR.up.size)return fn.apply(self,args);const
 {const f=updNB;updNB=function(){return NB.length?hrSeenAll(f,this,arguments):f.apply(this,arguments);};}
 {const f=hitPerson;hitPerson=function(x,y){if(!HR.up.size||canLift(hitObj(x,y)))return f.apply(this,arguments);return hrSeenAll(f,this,arguments);};}
 /* shown somebody who is upstairs: the view goes up to their floor, and stays there until it is slid off the tower */
-{const f=showPerson;showPerson=function(o){const r=f.apply(this,arguments);try{const st=o&&o.__rise;HR.look=st&&st.w?{o,id:st.id}:null;if(HR.look)controls.target.y+=st.w;}catch(e){HR.look=null;}return r;};}
+{const f=showPerson;showPerson=function(o){const r=f.apply(this,arguments);try{const st=o&&o.__rise;HR.look=st&&st.w?{o,id:st.id}:null;if(HR.look){controls.target.y+=st.w;const B=BLD.byId.get(st.id),t=controls.target;if(B)for(const d of [0,.45,-.45,.9,-.9,1.35,-1.35,1.8,-1.8,2.4,-2.4,Math.PI])if(hrSees(B,t.x,t.z,controls.az+d)){controls.az+=d;controls.azV=0;break;}}}catch(e){HR.look=null;}return r;};}
+/* is the way free from the camera to a spot upstairs? (the lift's shaft stood in front of every third person that was looked for) */
+function hrSees(B,x,z,az){const c=Math.cos(controls.el)*controls.r,a=bldLocal(B,x,z),b=bldLocal(B,x+Math.sin(az)*c,z+Math.cos(az)*c),x0=HR.SW+.35,z0=HR.ZL-HR.sd-.35,z1=HR.ZL+.35;for(let i=1;i<=16;i++){const k=i/16,lx=a[0]+(b[0]-a[0])*k,lz=a[1]+(b[1]-a[1])*k;if(Math.abs(lx)<x0&&lz>z0&&lz<z1)return false;}return true;}
 {const f=freeTick;freeTick=function(dt){const lk=HR.look,y0=controls.target.y,r=f.apply(this,arguments);if(lk)try{const st=lk.o.__rise,B=st&&BLD.byId.get(st.id),t=controls.target;
    if(!r||!st||!B||st.id!==lk.id||!lk.o.alive||CAM17.go||Math.hypot(t.x-B.x,t.z-B.z)>B.R+2)HR.look=null;else{const ty=B.y+1+st.w;t.y=y0+(ty-y0)*Math.min(1,dt*4);}}catch(e){HR.look=null;}return r;};}
 
