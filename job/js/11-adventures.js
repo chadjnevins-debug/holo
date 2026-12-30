@@ -369,7 +369,7 @@ function vprayAnswer(how,deed){const p=VPRAY.cur;if(!p)return;VPRAY.cur=null;con
  const s=o.spec,C=campState();if(o.life&&o.life.act==='worship'&&o.life.label==='praying to you'){o.life.until=T+2;}
  if(how==='grant'){s.faith=clamp(villagerFaith(o)+14,-100,100);for(const q of people())if(q!==o)q.spec.faith=clamp(villagerFaith(q)+3,-100,100);try{godShift(2,0);}catch(e){}
   const at=o.g.position.clone();for(let i=0;i<30;i++)emit('spark',at.clone().add(new THREE.Vector3(Rn(-.6,.6),Rn(.2,2.4),Rn(-.6,.6))),new THREE.Vector3(Rn(-.4,.4),Rn(.5,1.5),Rn(-.4,.4)),Rn(.8,1.6),.08,'#ffe39a',0,.95);
-  if(deed);else if(p.kind==='food'){C.food=(C.food||0)+10;C.fish=(C.fish||0)+2;try{for(let i=0;i<4;i++)setTimeout(()=>dropApple(CAMP.pos.x+Rn(-2,2),CAMP.pos.z+Rn(-2,2)),i*250);}catch(e){}}
+  if(deed);else if(p.kind==='food'){fdGift(1);C.food=(C.food||0)+10;C.fish=(C.fish||0)+2;try{for(let i=0;i<4;i++)setTimeout(()=>dropApple(CAMP.pos.x+Rn(-2,2),CAMP.pos.z+Rn(-2,2)),i*250);}catch(e){}}
   else if(p.kind==='heal'){s.sickUntil=0;s.woundedUntil=0;o.hp=o.maxHp||o.hp;}
   else if(p.kind==='lonely'){const cand=people().filter(q=>q!==o&&q.spec.role!=='baby');if(cand.length){const f=cand.sort((a,b)=>bondOf(o,b)-bondOf(o,a))[0];bondAdd(o,f,30);npcNeeds(o).social=80;o.forcePlan='stroll';setTimeout(()=>{if(f.alive)npcSay(f,pick(['Hey… want to take a walk?','You look like you could use some company.']),3,true);},2500);}else townNewcomer('They said a voice in a dream told them to come.');}
   else if(p.kind==='rain'){try{setWeather('rain');}catch(e){}C.garden&&(C.garden.watered=NOW());}

@@ -12,7 +12,7 @@ const SP_ST=2.35,SP_ZT=4.25;                                       // how deep t
 const SP_NAMES=[['Pond Herons','HER','#3f7fb5','#e9eef2'],['Campfire Comets','COM','#d8582c','#ffd24a'],['Hilltop Goats','GOA','#5f8f3a','#f1ead8'],['Thunder Lizards','LIZ','#2f8a6a','#f0e070'],['Flying Saucers','SAU','#8a6fd0','#c8f0e0'],
  ['Old Oaks','OAK','#8a5a2c','#e8d49a'],['Moon Rabbits','RAB','#e6e2ee','#5a5f8a'],['Orchard Bees','BEE','#e8b82c','#2a2418'],['Iron Kettles','KET','#59606a','#d8962c'],['Harbour Gulls','GUL','#e9eef2','#2f5fa8']];
 /* kick-off hours: working days, and Saturday and Sunday */
-const SP_SLOT=[[12.5,18,20,22.5],[11,14,16.5,19,21,22.5]];
+const SP_SLOT=[[12.5,18,20],[11,14,16.5,19,21]];   // (none so late that a village asleep gets up for it)
 const SP_STAFF=/^(coach|referee|groundsman)$/;
 function spMem(){const m=mem.sp=mem.sp&&typeof mem.sp==='object'?mem.sp:{};if(!Array.isArray(m.tm))m.tm=[];if(!Array.isArray(m.fx))m.fx=[];if(!Array.isArray(m.ch))m.ch=[];if(!Array.isArray(m.res))m.res=[];if(!(m.se>0))m.se=1;if(!(m.nx>=0))m.nx=0;return m;}
 const spTeam=id=>spMem().tm.find(t=>t.id===id)||null;
@@ -230,7 +230,8 @@ function spGoes(o){const C=SPT.call||(SPT.M&&SPT.M.C);if(!C)return false;let v=S
 /* the call goes out: the two sides, their coaches and the referee make for the ground, and the ones who want to watch follow */
 function spCall(by,lead,slot){const m=spMem(),B=SPT.B;if(!B||SPT.M||SPT.call||m.tm.length<2)return false;spDraft();const fx=spFixture(m);if(!fx||fx.a.sq.length<2||fx.b.sq.length<2)return false;
  const C=SPT.call={id:m.se+'.'+fx.idx+'.'+(m.n=(m.n||0)+1),a:fx.a,b:fx.b,idx:fx.idx,fin:fx.fin,by,t0:T,ko:T+lead,k:slot||'',h:routine().hr,gate:0};SPT.fan.clear();
- let sum=0;for(const o of people())sum+=spKeen(o,C);const cap=SPT.S?spSeats().H.length+spSeats().A.length:spSideOk(B).H.length+spSideOk(B).A.length;SPT.sc=clamp(cap*.92/Math.max(1,sum),.05,1);
+ let sum=0;for(const o of people())sum+=spKeen(o,C);const cap=SPT.S?spSeats().H.length+spSeats().A.length:spSideOk(B).H.length+spSideOk(B).A.length;SPT.sc=clamp(Math.min(cap*.92,Math.max(20,people().length*.15))/Math.max(1,sum),.05,1);   // (and never half the village at once)
+ 
  /* whoever is in the side and has nothing pressing on stops what they are doing */
  for(const nm of C.a.sq.concat(C.b.sq,[C.a.co,C.b.co])){const o=SPT.nm.get(nm);if(o)spSummon(o);}for(const o of people()){const l=o.life;if(o.spec.role==='referee'||o.spec.role==='groundsman')spSummon(o);else if(l&&bldInside(B,o.g.position.x,o.g.position.z,.3)&&(l.act==='work'||(l.act==='bgo'&&l.b===B.id&&!SP_ANY.test(l.why||''))))spSummon(o);}      // and whoever is at work or at play on the pitch clears off it
  try{for(const g of [...VLF.games])if(g.k!=='league'&&g.F&&g.F.bld===B.id)evEnd(g,true);}catch(e){}

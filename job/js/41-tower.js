@@ -215,6 +215,7 @@ function hrSeenAll(fn,self,args){if(!HR.up.size)return fn.apply(self,args);const
 {const f=spkHead;spkHead=function(o){return hrSeen(o,f,this,arguments);};}
 {const f=tkTagTick;tkTagTick=function(who){return hrSeen(who,f,this,arguments);};}
 {const f=tkRingTick;tkRingTick=function(who){return hrSeen(who,f,this,arguments);};}
+{const f=vIconTick;vIconTick=function(o){const st=o&&o.__rise;if(!st||!st.w)return f.apply(this,arguments);if(hrAbove(o)){if(o._ico)o._ico.visible=false;return;}return hrSeen(o,f,this,arguments);};}   // on their own floor, and gone when they are not to be seen
 {const f=updNB;updNB=function(){return NB.length?hrSeenAll(f,this,arguments):f.apply(this,arguments);};}
 {const f=hitPerson;hitPerson=function(x,y){if(!HR.up.size||canLift(hitObj(x,y)))return f.apply(this,arguments);return hrSeenAll(f,this,arguments);};}
 /* shown somebody who is upstairs: the view goes up to their floor, and stays there until it is slid off the tower */
@@ -339,7 +340,7 @@ function hrSecond(){const L=hrList(),night=W.night||0,ph=routine().ph;
  for(const B of L){
   // the flats' windows
   const G=B.rise&&B.rise.gl;if(G&&G.length){let home=0,awake=0,all=0;for(const o of bldResidents(B)){all++;if(hrUp(B,o.g.position.x,o.g.position.z)){home++;if(!(o.life&&o.life.act==='sleep'))awake++;}}
-   let lit=0;if(night>.45&&home){lit=ph==='night'&&!awake?1:Math.min(G.length,1+Math.ceil((G.length-1)*Math.min(1,awake/Math.max(4,all*.45))));}G.forEach((g,i)=>{g.want=i<lit?(i||lit>1?.95:.55):0;});}
+   let lit=0;if(night>.45&&home){lit=ph==='night'&&!awake?1:Math.min(G.length,1+Math.ceil((G.length-1)*Math.min(1,awake/Math.max(4,all*.45))));}const doze=night>.45?Math.min(G.length,Math.ceil(G.length*home/Math.max(4,all*.9))):0;G.forEach((g,i)=>{g.want=i<lit?(i||lit>1?.95:.55):i<doze&&i%3?.07+.07*(i%2):0;});}   // (behind the other windows a night light, wherever somebody is at home: a tower full of sleepers does not stand there black and empty)
   // an animal or a thing that got in behind the lift wall is put out at the door; one that wants to go up waits in the lobby
   for(const o of OBJ.list){if(o.person||!o.alive||!o.g||o.held||o.air||o.carried||o.oheld||o.oair)continue;const p=o.g.position;if((p.x-B.x)**2+(p.z-B.z)**2>B.R*B.R||!bldInside(B,p.x,p.z,0))continue;if(hrUp(B,p.x,p.z))hrOut(B,o);else if(o.target&&hrUp(B,o.target.x,o.target.z))o.target=null;}}
  // and so is he
@@ -357,10 +358,11 @@ function hrCutOne(B,sh,lev){for(const m of B.parts){const U=m.userData,c=U.cls;l
   const cur=U.a==null?1:U.a;if(cur===w)continue;const nx=cur+(w-cur)*.45,v=Math.abs(nx-w)<.03?w:nx;U.a=v;if(!U.own&&c!=='glass'){m.material=m.material.clone();U.own=1;}hrAlpha(m,v,cast);}}
 function hrCut(){const cam=camera.position,tg=controls.target,vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1,cd=cam.distanceTo(tg),off=CAVE.on||DRM.on,lk=HR.look,ls=lk&&lk.o.__rise;let jb=null;try{if(HR.list.length&&KS.mode==='normal')jb=hrAt(KS.pos.x,KS.pos.z);}catch(e){}
  for(const B of BLD.list){if(B.k!=='tower'||!B.g||B.stage<2)continue;const bx=B.x-cam.x,bz=B.z-cam.z,r=B.hw,hy=B.__cw?1.15:1,top=B.y+hrTop(B);let sh=1,lev=-1;
-  if(!off){const along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L;
+  if(!off){const along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,by=FREECAM.on&&!lk&&cd<HR.peek*1.5*hy&&Math.hypot(tg.x-B.x,tg.z-B.z)<r*2.7*hy;   // the free camera is about the tower: whoever looks there wants to see who is in
+   
    if(Math.hypot(tg.x-B.x,tg.z-B.z)<(r+1.4)*hy){if(cd<HR.peek*hy){sh=.14;lev=ls&&ls.id===B.id&&ls.f?ls.f:jb===B&&Math.hypot(tg.x-KS.pos.x,tg.z-KS.pos.z)<2.5?0:-1;}}           // looking at the tower itself: solid from afar, open from near
-   else if(along>-r&&along<L+r*.3&&lat<r*1.15*hy){const t=clamp(along/L,0,1);if(cam.y+(tg.y-cam.y)*t<top+1.5){sh=.14;lev=-2;}}                                               // it stands between the eye and what is looked at
-   if(sh===1&&Math.hypot(bx,bz)<r*1.5+1&&cam.y<top+2){sh=.14;lev=-2;}}
+   else if(along>-r&&along<L+r*.3&&lat<r*1.15*hy){const t=clamp(along/L,0,1);if(cam.y+(tg.y-cam.y)*t<top+1.5){sh=.14;lev=by?-1:-2;}}                                               // it stands between the eye and what is looked at
+   if(sh===1&&Math.hypot(bx,bz)<r*1.5+1&&cam.y<top+2){sh=.14;lev=by?-1:-2;}}
   B.__cw=sh<1;B.__lv=lev;hrCutOne(B,sh,lev);}}
 /* somebody (or something) on a storey that is see-through just now is not left hanging in the air */
 function hrAbove(o,t){t=t||o.__rise;if(!t||!t.f)return false;const B=BLD.byId.get(t.id),v=B&&B.__lv!=null?B.__lv:-1;return v===-2||v>=0&&t.f>v;}

@@ -4191,7 +4191,8 @@ function ppAttach(o,spec){ppDetach(o);if(!o.model||!o.mixer)return false;const B
  o.size=new THREE.Vector3(clamp(size.x,.45,1.6),size.y,clamp(size.z,.35,1.6));o.human=true;
  try{if(o.clips===CH.clips){o.mixer.stopAllAction();o.act=null;o.curA=null;o.clips=ppClips(o,B);}}catch(e){softErr('ownlook clips',e);}
  // the pose to measure every later pose against: standing idle, arms down, as the parts were drawn
- try{const c=o.clips&&o.clips['Idle_Loop'];if(c){const a=o.mixer.clipAction(c);a.reset();a.play();o.mixer.update(0);}}catch(e){}
+ // (it goes on as the one they are doing, so that whatever they do next takes its place: left running beside it, a sleeper stood half upright in bed)
+ try{const c=o.clips&&o.clips['Idle_Loop'];if(c){o.mixer.stopAllAction();const a=o.mixer.clipAction(c);a.reset();a.play();o.mixer.update(0);o.act=a;o.curA='Idle_Loop';}}catch(e){}
  o.pp.ref=ppRead(o,ppPose());o.pp.ry=hip/Math.max(.05,o.pp.ref.pp.y);PP.list.add(o);PP.n++;
  // which side is which: the drawn body names its limbs its own way, so go by where each one actually is
  {let sx=1;try{_ppM.multiplyMatrices(_ppI,B.upperarm_l.matrixWorld);sx=_ppM.elements[12]>=0?1:-1;}catch(e){}

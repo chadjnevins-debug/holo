@@ -20,9 +20,12 @@ function fdOff(o){const now=NOW();if(lwIn(o))return 'jail';if(nrSick(o)||(o.spec
 function fdCrew(){const C={};for(const r in FD_ROLE)C[r]={n:0,p:0,off:[]};for(const o of people()){const r=o.spec.role,q=C[r];if(!q||o.spec.visitor||o.spec.incarnate||isKid(o)||isBaby(o))continue;q.n++;const off=fdOff(o);if(off){q.off.push([o,off]);continue;}q.p+=clamp(1+(vtr(o).work||0)*.25,.7,1.25)*(isElder(o)?.7:1);}return C;}
 function fdCap(M){const barn=bldOne('barn')?1:0,ware=bldOne('ware')?1:0;return {g:M*(3+barn*3+ware*6),v:M*(2+barn*2+ware*3),f:M*(1.6+ware*1.5),d:M,b:M*1.3,m:M*1.3};}
 
+/* what a pair of hands gets out of the ground: more fields, a barn, and pumps and tractors once there is electricity */
+function fdLand(){const n=bldDone('farm').length;let k=n?1+.12*Math.min(4,n)+.05*clamp(n-4,0,12):.8;if(bldOne('barn'))k*=1.1;try{if(MD.pw)k*=1.25;}catch(e){}return k;}
+
 /* ---------- some hours go by ---------- */
-function fdStep(h,C,M,F){const s=F.s,k=h/24,se=fdSeason(),farms=bldDone('farm').length,cap=fdCap(M),D=M*k;if(!(D>0))return;
- const grow=C.gardener.p*3.4*(farms?1+.12*Math.min(4,farms):.8)*({spring:1.1,summer:1.2,autumn:1.45,winter:.72}[se]||1)*k,wild=(C.forager.p*2.3*({winter:.7,autumn:1.3}[se]||1)+M*.27*(se==='winter'?.7:1))*k;
+function fdStep(h,C,M,F){const s=F.s,k=h/24,se=fdSeason(),cap=fdCap(M),D=M*k;if(!(D>0))return;
+ const grow=C.gardener.p*3.4*fdLand()*({spring:1.1,summer:1.2,autumn:1.45,winter:.72}[se]||1)*k,wild=(C.forager.p*2.3*({winter:.7,autumn:1.3}[se]||1)+M*.27*(se==='winter'?.7:1))*k;
  s.g+=grow*.52;s.v+=grow*.48+wild;s.f+=C.fisher.p*2.8*(se==='winter'?.95:1)*k;s.d+=(F.herd||0)*.4*k*(C.gardener.p+C.forager.p>0?1:.4);
  // the ovens
  const ov=(C.baker.p*(bldOne('bake')?16:9)+C.cook.p*(C.baker.n?.8:2.2))*k+M*(C.baker.n||C.cook.n?.06:.24)*k,br=Math.max(0,Math.min(s.g,ov,cap.b-s.b+D*.42));s.g-=br;s.b+=br;
@@ -93,7 +96,7 @@ BK.farm={n:'Farm',i:'🌾',w:12.4,d:9,need:12,open:1,noslab:1,drape:1,slope:3.4,
   {const x=-hw+.2,z=hd-1.7,y=g(x,z);for(let i=0;i<3;i++){k.box(.045,1.4,.045,x+.12,y,z-.3+i*.26,BC.wood,{s:5,rz:.14});k.box(i===1?.05:.06,i===1?.26:.1,i===1?.2:.26,x+.02,y+1.28,z-.3+i*.26,BC.iron,{s:5});}}
   {const x=-hw-.7,z=-hd+1.1,y=g(x,z);for(const [a,b,c] of [[0,0,0],[0,0,.75],[0,.42,.36]])k.box(.95,.42,.62,x+a,y+b,z+c,BC.hay,{s:5,ry:.06*(b?1:-1)});}},
  spots:(()=>{const S1={};for(let i=0;i<6;i++){const z=FD_RZ(i);S1['r'+i]=[-3.9,-1.2,1.5,4.1].map(x=>[x,+(z+.62).toFixed(2),x,+(z-.6).toFixed(2)]);}S1.work=S1.r5;return S1;})(),
- want:c=>{const n=(c.has.farm||0)+(c.act.farm||0),w=clamp(1+Math.floor((c.n-6)/24),1,4);return c.n>=3&&n<w&&!(c.act.farm>0)?3.6-(n?1.2:0):0;}};
+ want:c=>{const n=(c.has.farm||0)+(c.act.farm||0),w=clamp(1+Math.floor((c.n-6)/24),1,4)+clamp(Math.floor((c.n-160)/75),0,10);return c.n>=3&&n<w&&!(c.act.farm>0)?3.6-(n?1.2:0):0;}};
 BLD_KINDS.unshift('farm');BLD_FOUND.farm=['gardener','forager','cook','baker'];
 
 /* what stands in the rows. One mesh for a whole farm, made again only when something in it has visibly grown */
@@ -208,7 +211,7 @@ function fdLine(){const F=mem.fd;if(!F||!FD.ready||people().length<3)return '';c
    else if(B.k==='barn'||B.k==='ware')I.l.splice(1,0,'The village has food put by for about '+(Math.round(fdDays(F,M)*10)/10)+' days.');}catch(e){}return I;};}
 {const _vs=villageSheet;villageSheet=function(){const el=_vs.apply(this,arguments);try{const t=el.querySelector('.tabs');if(t&&!t.querySelector('[data-vt="food"]')){const b=document.createElement('button');b.className='tab';b.dataset.vt='food';b.textContent='Food';b.onclick=()=>{VB_TAB='food';renderVillage();};const p=t.querySelector('[data-vt="people"]');t.insertBefore(b,p?p.nextSibling:t.lastElementChild);}}catch(e){}return el;};}
 function fdHTML(){const F=fdMem(),M=fdMouths(),C=fdCrew(),cap=fdCap(M),d=fdDays(F,M),s=F.s;let h='';if(M<1)return '<div class="empty">Nobody lives here yet, so nobody is hungry.</div>';
- h+=`<div class="vbLv"><div class="vbLvI">${F.fed<.74?'🥣':F.fed<.9?'🍲':'🍞'}</div><div><div class="vbLvN">${F.fed<.74?'People are hungry':F.fed<.9?'Meals are thin':'Everyone eats'}</div><div class="dim">Food put by for ${d<1?'less than a day':'about '+(Math.round(d*10)/10)+' days'}</div></div></div><div class="smSec">The larder</div>`;
+ h+=`<div class="vbLv"><div class="vbLvI">${F.fed<.74?'🥣':F.fed<.9?'🍲':'🍞'}</div><div><div class="vbLvN">${F.fed<.74?'People are hungry':F.fed<.9?'Meals are thin':'Everyone eats'}</div><div class="dim">Food put by for ${d<1?'less than a day':'about '+(Math.round(d*10)/10)+' days'}</div></div></div>${larHTML(C,M)}<div class="smSec">The larder</div>`;
  for(const k of ['g','v','f','d','b','m']){if(k==='d'&&s.d<.5)continue;h+=`<div class="vbReq${s[k]>cap[k]*.3?' ok':''}"><span>${FD_STORE[k][0]} ${FD_STORE[k][1]}</span><b><s style="width:${Math.round(clamp(s[k]/cap[k],0,1)*100)}%"></s></b><em>${Math.round(s[k])}</em></div>`;}
  h+='<div class="smSec">Who feeds them</div>';const nm={gardener:'Gardeners',fisher:'Fishers',forager:'Foragers',baker:'Bakers',cook:'Cooks'};for(const r in nm){const q=C[r],ic=(ROLE_NAME[r]||['🧑'])[0];if(!q.n){if(r==='baker'||r==='cook')h+=`<div class="vbTip">${ic} No ${r} yet.${r==='baker'?(bldOne('bake')?' Somebody will take it up soon.':' A bakery would help.'):''}</div>`;continue;}const off=q.off.slice(0,4).map(([o,w])=>esc(o.spec.name||'someone')+' '+({lazy:'is not working today',sick:'is sick',hurt:'is hurt',jail:'is locked up',strike:'is on strike'})[w]);h+=`<div class="vbTip">${ic} ${nm[r]}: ${q.n-q.off.length} of ${q.n} at work${off.length?'. '+off.join(', ')+(q.off.length>4?' and others':'')+'.':'.'}</div>`;}
  const farms=bldDone('farm');h+='<div class="smSec">The fields</div>';if(farms.length)farms.forEach((B,j)=>{const R=fdRowsOf(B),w=['🟫','🌱','🌱','🌿','🌿',''];h+=`<div class="vbTip">Farm ${farms.length>1?j+1:''} ${R.map(r=>{const st=fdRowSt(r[1]);return st>=5?FD_CROP[r[0]][0]:w[st];}).join(' ')}</div>`;});else h+=`<div class="vbTip">${bldActive().some(B=>B.k==='farm')?'The first field is being dug.':'No farm yet. They get by on the camp garden and what they find. They will dig a field when they can, or you can ask for one under Buildings.'}</div>`;

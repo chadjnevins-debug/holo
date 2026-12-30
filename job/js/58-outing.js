@@ -45,7 +45,7 @@ const OUT_STAY=/^(work|bgo|visit|social|worship|garden|beach|alone)$/;
 {const f=npcArrive;npcArrive=function(o){const l=o&&o.life,g=l&&l.stage==='go'?l.gt:0,a=l&&l.act,r=f.apply(this,arguments);if(g&&l.stage==='do'&&l.act===a){l.gt=0;if(OUT_STAY.test(a)&&l.why!=='play'&&!o.__ev){const w=Math.min(150,T-g);if(w>18&&l.until>T+3&&l.until-T<w*1.7)l.until=T+w*Rn(1.55,1.85);}}return r;};}
 
 /* ---------- people are where they would be ---------- */
-const OUT_AT=/^(work|bgo|home|eathome|garden|rest|social|visit|worship|alone|gossip|chores|play)$/;
+const OUT_AT=/^(work|bgo|fam|home|eathome|garden|rest|social|visit|worship|alone|gossip|chores|play)$/;
 function outSettle(all){if(SELFTEST.on||(typeof INC==='object'&&INC.on))return 0;let n=0;const night=routine().ph==='night',q0=performance.now();
  for(const o of people()){if(performance.now()-q0>110)break;const l=o.life;if(!l||!o.alive||!o.person||isBaby(o)||o.held||o.air||o.carried||o.__ev||o.__pair||o.__story||o.hostile||o.riding||(o.downT>0)||(o.dying>0)||o.spec.visitor||o.spec.incarnate||lwIn(o)||nrSick(o)||o.__wet||o.__sea||o.talking||hrLvl(o))continue;
   if(l.stage==='do'&&(all||l.act==='sleep'))continue;                                  // what is under way goes on
@@ -53,7 +53,7 @@ function outSettle(all){if(SELFTEST.on||(typeof INC==='object'&&INC.on))return 0
   const p=o.g.position;if(!all&&homeSeen(p.x,p.z))continue;
   try{if(!(l.stage==='go'&&OUT_AT.test(l.act||'')&&o.target&&!o.forcePlan&&all)){npcLeave(o);if(o.seated)o.seated=false;o.lpose=null;l.stage='idle';l.act=null;o.target=null;npcStart(o);}
    const t=o.target;if(l.stage!=='go'||!t||!OUT_AT.test(l.act||'')||(l.act==='bgo'&&l.why==='play'))continue;const x=t.x,z=t.z,B=bldAt(x,z,.05);
-   if((B&&B.k==='tower')||Math.hypot(x,z)>WR-2||plcWet(x,z,.3)||(!B&&solShut(x,z,.2))||(!all&&homeSeen(x,z)))continue;
+   if((B&&B.k==='tower'&&!(l.act==='fam'&&o.spec.homeShared==='b'+B.id&&hrUp(B,x,z)&&!hrLow(o)))||Math.hypot(x,z)>WR-2||plcWet(x,z,.3)||(!B&&solShut(x,z,.2))||(!all&&homeSeen(x,z)))continue;
    if(o.__rise)hrDown(o);p.x=x;p.z=z;p.y=gY(x,z);o.target=null;o.moving=false;o._hx=null;o.__nav=null;l.gt=0;npcArrive(o);if(l.stage==='do'&&l.until<T+400&&l.until>T+4)l.until=T+(l.until-T)*Rn(.3,1.5);n++;}catch(e){softErr('outing settle',e);}}
  OUT.put+=n;return n;}
 {const f=jhAll;jhAll=function(){const r=f.apply(this,arguments);OUT.open=1;OUT.r0=0;return r;};}
