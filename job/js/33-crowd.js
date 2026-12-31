@@ -94,7 +94,8 @@ function crwPoser(s){if(CRW.pose[s])return CRW.pose[s];
   dir(B.upperarm_l,kid('hand_l','lowerarm_l'),C.aL);dir(B.upperarm_r,kid('hand_r','lowerarm_r'),C.aR);dir(B.thigh_l,kid('foot_l','calf_l'),C.lL);dir(B.thigh_r,kid('foot_r','calf_r'),C.lR);return {m,C,R};};
  // the two ends of a stride: where the feet are furthest apart, and half a cycle later
  let bt=0,bd=-1e9,wd=1;{const fl=kid('foot_l','calf_l'),fr=kid('foot_r','calf_r');if(fl&&fr&&CH.clips.Walk_Loop){wd=CH.clips.Walk_Loop.duration;for(let i=0;i<24;i++){const t=wd*i/24;set('walk',t);rd(fl,v1);rd(fr,v2);const d=v1.z-v2.z;if(d>bd){bd=d;bt=t;}}}}
- const P={n:sk.bones.length,o,mx};set('idle',0);P.stand=grab();set('walk',bt);P.w1=grab();set('walk',(bt+wd/2)%wd);P.w2=grab();set('sit',0);P.sit=grab();{const c=CH.clips[CRW_AMAP.lie];set('lie',c?c.duration:0);P.lie=grab();}
+ const P={n:sk.bones.length,o,mx};set('idle',0);P.stand=grab();set('walk',bt);P.w1=grab();set('walk',(bt+wd/2)%wd);P.w2=grab();set('sit',0);P.sit=grab();P.gnd=P.sit;try{const c=gsClips()&&CH.clips.Sit_ground_a;if(c){mx.stopAllAction();const a=mx.clipAction(c);a.reset();a.play();mx.setTime(0);o.g.updateMatrixWorld(true);inv.copy(o.model.matrixWorld).invert();P.gnd=grab();CRW.gnd=1;}}catch(e){}   // (73-sit.js; without it they keep the way they sit on a chair)
+ {const c=CH.clips[CRW_AMAP.lie];set('lie',c?c.duration:0);P.lie=grab();}
  mx.stopAllAction();o.g.updateMatrixWorld(true);   // back as it was built: hats are fitted on it later
  // skin and hair come out darker than the colour asked for, because the pictures they are painted with are not white
  const Q=lookParts(s);P.skinK=crwTexAvg(Q.superhero);P.hairK=crwTexAvg(Q.hairlong||Q.eyebrows);
@@ -108,25 +109,25 @@ function crwTexAvg(part){const out=new THREE.Color(1,1,1);try{const t=crwTex(par
   if(n&&isFinite(r+g+b)&&r+g+b>.02*n)out.setRGB(r/n,g/n,b/n);}catch(e){}return out;}
 function crwMat(){if(CRW.mat)return CRW.mat;const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,metalness:0,side:THREE.DoubleSide});m.name='StandIn';
  m.onBeforeCompile=sh=>{sh.uniforms.uPal=CRW.uPal;sh.uniforms.uPalH=CRW.uPalH;
-  sh.vertexShader='attribute vec3 pW1,pW2,pSit,pLie,nLie,aZ,aM;attribute vec4 iA;uniform sampler2D uPal;uniform float uPalH;varying vec3 vCw,vTr;varying float vHt;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec3 pW1,pW2,pSit,pGnd,pLie,nLie,aZ,aM;attribute vec4 iA;uniform sampler2D uPal;uniform float uPalH;varying vec3 vCw,vTr;varying float vHt;\n'+sh.vertexShader
    .replace('#include <beginnormal_vertex>','vec3 objectNormal=iA.y>1.5?nLie:vec3(normal);')
    .replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
- if(iA.y>1.5)transformed=pLie;else if(iA.y>.5)transformed=pSit;else if(iA.w>.01){float w=sin(iA.z);transformed+=iA.w*(w>0.?(pW1-position)*w:(pW2-position)*(-w));}
+ if(iA.y>1.5)transformed=pLie;else if(iA.y>1.1)transformed=pGnd;else if(iA.y>.5)transformed=pSit;else if(iA.w>.01){float w=sin(iA.z);transformed+=iA.w*(w>0.?(pW1-position)*w:(pW2-position)*(-w));}
  {float rw=(iA.x+.5)/uPalH;vec3 c=texture2D(uPal,vec2((aZ.x+.5)/16.,rw)).rgb;c*=c;if(aZ.y>.004){vec3 s=texture2D(uPal,vec2(7.5/16.,rw)).rgb;c=mix(c,s*s,aZ.y);}
   vCw=c*aM;vHt=aZ.z;vTr=vCw;if(aZ.z>.5){vec3 t=texture2D(uPal,vec2(13.5/16.,rw)).rgb;vTr=t*t*aM;}}`);
   sh.fragmentShader='varying vec3 vCw,vTr;varying float vHt;\n'+sh.fragmentShader.replace('#include <map_fragment>','{vec3 cw=vCw;if(vHt>.85)cw=mix(cw,vTr,smoothstep(.9,.905,vHt)*(1.-smoothstep(.965,.97,vHt)));diffuseColor.rgb*=cw;}');};
- m.customProgramCacheKey=()=>'standin3';return CRW.mat=m;}
+ m.customProgramCacheKey=()=>'standin4';return CRW.mat=m;}
 /* a shape is gathered point by point: where the point is in each pose, how it is lit standing and lying, which colour it takes and how dark.
    Points of one kind that lie closer together than "cell" become one point, and triangles that shrink to nothing are left out.
-   d: 0 standing 3 its normal 6,9 the two ends of a stride 12 sitting 15 lying 18 its normal 21 shade (r g b) 24 how much shirt shows 25 height on a skirt 26 colour place */
+   d: 0 standing 3 its normal 6,9 the two ends of a stride 12 sitting 15 lying 18 its normal 21 shade (r g b) 24 how much shirt shows 25 height on a skirt 26 colour place 27 sitting on the ground */
 function crwGather(){return {C:new Map(),cl:[],tri:[],seen:new Set()};}
-function crwPoint(G,d,cell,tag){const key=tag+'|'+d[26]+'|'+Math.round(d[0]/cell)+'|'+Math.round(d[1]/cell)+'|'+Math.round(d[2]/cell);let q=G.C.get(key);if(q==null){q=G.cl.length;G.C.set(key,q);const k=new Float64Array(28);k[26]=d[26];G.cl.push(k);}
- const k=G.cl[q];for(let j=0;j<26;j++)k[j]+=d[j];k[27]++;return q;}
+function crwPoint(G,d,cell,tag){const key=tag+'|'+d[26]+'|'+Math.round(d[0]/cell)+'|'+Math.round(d[1]/cell)+'|'+Math.round(d[2]/cell);let q=G.C.get(key);if(q==null){q=G.cl.length;G.C.set(key,q);const k=new Float64Array(31);k[26]=d[26];G.cl.push(k);}
+ const k=G.cl[q];for(let j=0;j<26;j++)k[j]+=d[j];k[27]+=d[27];k[28]+=d[28];k[29]+=d[29];k[30]++;return q;}
 function crwTri(G,a,b,c){if(a===b||b===c||a===c)return;const lo=Math.min(a,b,c),hi=Math.max(a,b,c),mid=a+b+c-lo-hi,key=lo+'|'+mid+'|'+hi;if(G.seen.has(key))return;G.seen.add(key);G.tri.push(a,b,c);}
-function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const F=n=>new Float32Array(N*n),ps=F(3),nr=F(3),w1=F(3),w2=F(3),st=F(3),li=F(3),ln=F(3),az=F(3),am=F(3);
- for(let q=0;q<N;q++){const k=G.cl[q],d=1/k[27],o=q*3;for(let j=0;j<3;j++){ps[o+j]=k[j]*d;w1[o+j]=k[6+j]*d;w2[o+j]=k[9+j]*d;st[o+j]=k[12+j]*d;li[o+j]=k[15+j]*d;am[o+j]=k[21+j]*d;}
+function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const F=n=>new Float32Array(N*n),ps=F(3),nr=F(3),w1=F(3),w2=F(3),st=F(3),gd=F(3),li=F(3),ln=F(3),az=F(3),am=F(3);
+ for(let q=0;q<N;q++){const k=G.cl[q],d=1/k[30],o=q*3;for(let j=0;j<3;j++){ps[o+j]=k[j]*d;w1[o+j]=k[6+j]*d;w2[o+j]=k[9+j]*d;st[o+j]=k[12+j]*d;gd[o+j]=k[27+j]*d;li[o+j]=k[15+j]*d;am[o+j]=k[21+j]*d;}
   let l=Math.hypot(k[3],k[4],k[5]);if(l<1e-6)nr[o+1]=1;else for(let j=0;j<3;j++)nr[o+j]=k[3+j]/l;l=Math.hypot(k[18],k[19],k[20]);if(l<1e-6)ln[o+1]=1;else for(let j=0;j<3;j++)ln[o+j]=k[18+j]/l;az[o]=k[26];az[o+1]=k[24]*d;az[o+2]=k[25]*d;}
- const geo=new THREE.BufferGeometry(),BA=(a,n)=>new THREE.BufferAttribute(a,n);geo.setAttribute('position',BA(ps,3));geo.setAttribute('normal',BA(nr,3));geo.setAttribute('pW1',BA(w1,3));geo.setAttribute('pW2',BA(w2,3));geo.setAttribute('pSit',BA(st,3));geo.setAttribute('pLie',BA(li,3));geo.setAttribute('nLie',BA(ln,3));geo.setAttribute('aZ',BA(az,3));geo.setAttribute('aM',BA(am,3));
+ const geo=new THREE.BufferGeometry(),BA=(a,n)=>new THREE.BufferAttribute(a,n);geo.setAttribute('position',BA(ps,3));geo.setAttribute('normal',BA(nr,3));geo.setAttribute('pW1',BA(w1,3));geo.setAttribute('pW2',BA(w2,3));geo.setAttribute('pSit',BA(st,3));geo.setAttribute('pGnd',BA(gd,3));geo.setAttribute('pLie',BA(li,3));geo.setAttribute('nLie',BA(ln,3));geo.setAttribute('aZ',BA(az,3));geo.setAttribute('aM',BA(am,3));
  geo.setIndex(new THREE.BufferAttribute(N>65535?new Uint32Array(G.tri):new Uint16Array(G.tri),1));geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),4);
  const V={geo,im:null,iA:null,cap:0,n:0,tris:G.tri.length/3,pts:N};crwRoom(V,48);return V;}
 const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -137,7 +138,7 @@ const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv;let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
  const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=lods.plain?null:crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
  const cellOf=names.map(n=>/hand|arm|clavicle|thumb|index|middle|ring|pinky/i.test(n)?CELL*.6:/head|neck/i.test(n)?CELL*.7:CELL),AP=apr?LC('#ece4d2').multiplyScalar(.82):null;
- const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(27),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
+ const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(30),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
  if(tx){const W=[[1/3,1/3,1/3,1,1,1],[.64,.18,.18,2,0,0],[.18,.64,.18,0,2,0],[.18,.18,.64,0,0,2]];
   for(let t=0;t+2<I.length;t+=3){const a=I[t],b=I[t+1],c=I[t+2],zn=al[a*4];for(const w of W){const u=uv[a*2]*w[0]+uv[b*2]*w[1]+uv[c*2]*w[2],v=uv[a*2+1]*w[0]+uv[b*2+1]*w[1]+uv[c*2+1]*w[2],lin=Math.max(crwTx(tx,u,v,_crw3),0);let sh,li=0;
     if(kind===0){const lu=Math.sqrt(lin);let ref=((al[a*4+3]||127)*w[0]+(al[b*4+3]||127)*w[1]+(al[c*4+3]||127)*w[2])/255;if(zn===2){li=crwSS(l0,l1,lu);ref+=(.54-ref)*li;}sh=clamp(lu/ref,.42,1.7);}else sh=clamp(lin/kl,.45,1.7);
@@ -146,7 +147,7 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
   for(let j=0;j<4;j++){const w=sw[i*4+j];if(!w)continue;const e=si[i*4+j]*16;X+=w*(Ms[e]*x+Ms[e+4]*y+Ms[e+8]*z+Ms[e+12]);Y+=w*(Ms[e+1]*x+Ms[e+5]*y+Ms[e+9]*z+Ms[e+13]);Z+=w*(Ms[e+2]*x+Ms[e+6]*y+Ms[e+10]*z+Ms[e+14]);if(nat>=0){A1+=w*(Ms[e]*a+Ms[e+4]*b+Ms[e+8]*c);B1+=w*(Ms[e+1]*a+Ms[e+5]*b+Ms[e+9]*c);C1+=w*(Ms[e+2]*a+Ms[e+6]*b+Ms[e+10]*c);}}
   d[at]=X;d[at+1]=Y;d[at+2]=Z;if(nat>=0){const l=Math.hypot(A1,B1,C1)||1;d[nat]=A1/l;d[nat+1]=B1/l;d[nat+2]=C1/l;}};
  for(let t=0;t<I.length;t++){const i=I[t];if(used[i]>=0)continue;let bj=0,bw=-1;for(let j=0;j<4;j++)if(sw[i*4+j]>bw){bw=sw[i*4+j];bj=si[i*4+j];}
-  put(i,P.stand.m,0,3);put(i,P.w1.m,6,-1);put(i,P.w2.m,9,-1);put(i,P.sit.m,12,-1);put(i,P.lie.m,15,18);
+  put(i,P.stand.m,0,3);put(i,P.w1.m,6,-1);put(i,P.w2.m,9,-1);put(i,P.sit.m,12,-1);put(i,P.gnd.m,27,-1);put(i,P.lie.m,15,18);
   const ao=al[i*4+1]/255,sT=tN[i]?tS[i]/tN[i]:1,lT=tN[i]?tL[i]/tN[i]:0;let zn,li=0,ht=0,mr,mg,mb;
   if(kind===0){zn=al[i*4];li=zn===2?lT:0;const sh=1+(sT-1)*(zn===8?.4:.72),a=crwSS(0,.9,ao);mr=(.4+.6*a)*sh;mg=(.38+.62*a)*sh;mb=(.42+.58*a)*sh;if(zn>=9)ht=al[i*4+2]/255;
    if(AP&&pos[i*3+2]>0&&(zn===0||zn===2||zn===5||zn===9)){const y=pos[i*3+1],wd=y<1.04?.13+(1.04-y)*.2:.095;if(Math.abs(pos[i*3])<wd&&y<1.268&&y>.558){const q=(.4+.6*a)*(1+(sT-1)*.25);zn=15;li=0;ht=0;mr=AP.r*q;mg=AP.g*q;mb=AP.b*q;}}}
@@ -157,13 +158,13 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
  V=crwShape(G)||{geo:null,im:null,n:0,cap:0,tris:0,pts:0,none:1};slot[vkey]=V;if(!V.none)CRW.vars.set(V,V);return V;}
 // a hat, a scarf, an apron or a pack: fitted once on the hidden body, then carried by the bone it hangs on. null: nothing to draw
 function crwAccVar(s,acc,lv){const key=s+'|'+acc+'|'+lv;let V=CRW.accs.get(key);if(V!==undefined)return V;if(CRW.vb<=0)return undefined;CRW.vb--;V=null;CRW.accs.set(key,V);const CELL=lv?CRW.cell2:CRW.cell;
- const P=crwPoser(s),o=P.o,MARK='#ff00fe',mk=LC(MARK),G=crwGather(),d=new Float64Array(27),L=new THREE.Matrix4(),N3=new THREE.Matrix3(),v=new THREE.Vector3(),n=new THREE.Vector3(),inv=new THREE.Matrix4();
+ const P=crwPoser(s),o=P.o,MARK='#ff00fe',mk=LC(MARK),G=crwGather(),d=new Float64Array(30),L=new THREE.Matrix4(),N3=new THREE.Matrix3(),v=new THREE.Vector3(),n=new THREE.Vector3(),inv=new THREE.Matrix4();
  P.mx.stopAllAction();o._acc=null;o.g.updateMatrixWorld(true);buildAcc(o,o.model,{acc:acc.replace('~',''),lk:acc[0]==='~'?{}:void 0,accC:MARK,name:'~',gender:o.spec.gender,age_stage:'adult'});const list=o._acc||[];o._acc=null;o.g.updateMatrixWorld(true);
  const ap=(R,x,y,z,at)=>{d[at]=R[0]*x+R[4]*y+R[8]*z+R[12];d[at+1]=R[1]*x+R[5]*y+R[9]*z+R[13];d[at+2]=R[2]*x+R[6]*y+R[10]*z+R[14];},an=(R,x,y,z,at)=>{const a=R[0]*x+R[4]*y+R[8]*z,b=R[1]*x+R[5]*y+R[9]*z,c=R[2]*x+R[6]*y+R[10]*z,l=Math.hypot(a,b,c)||1;d[at]=a/l;d[at+1]=b/l;d[at+2]=c/l;};
  let mi=0;for(const root of list){let bone=root.parent;while(bone&&!bone.isBone)bone=bone.parent;if(!bone||!P.stand.R[bone.name])continue;inv.copy(bone.matrixWorld).invert();
   root.traverse(m=>{if(!m.isMesh||!m.geometry||!m.geometry.attributes.position)return;mi++;L.multiplyMatrices(inv,m.matrixWorld);N3.getNormalMatrix(L);const A=m.geometry.attributes,ix=m.geometry.index,mc=m.material&&m.material.color||mk,vc=m.material&&m.material.vertexColors&&A.color?A.color:null,ids=new Int32Array(A.position.count);
    for(let i=0;i<A.position.count;i++){v.fromBufferAttribute(A.position,i).applyMatrix4(L);if(A.normal)n.fromBufferAttribute(A.normal,i).applyMatrix3(N3).normalize();else n.set(0,1,0);
-    for(const [pn,at,nat] of [['stand',0,3],['w1',6,-1],['w2',9,-1],['sit',12,-1],['lie',15,18]]){const R=P[pn].R[bone.name];ap(R,v.x,v.y,v.z,at);if(nat>=0)an(R,n.x,n.y,n.z,nat);}
+    for(const [pn,at,nat] of [['stand',0,3],['w1',6,-1],['w2',9,-1],['sit',12,-1],['gnd',27,-1],['lie',15,18]]){const R=P[pn].R[bone.name];ap(R,v.x,v.y,v.z,at);if(nat>=0)an(R,n.x,n.y,n.z,nat);}
     let cr=mc.r,cg=mc.g,cb=mc.b;if(vc){cr*=vc.getX(i);cg*=vc.getY(i);cb*=vc.getZ(i);}
     if(Math.abs(cr-mk.r)+Math.abs(cg-mk.g)+Math.abs(cb-mk.b)<.06){d[21]=d[22]=d[23]=1;d[26]=14;}else{d[21]=cr;d[22]=cg;d[23]=cb;d[26]=15;}d[24]=0;d[25]=0;ids[i]=crwPoint(G,d,CELL*.55,'a'+mi);}
    const cnt=ix?ix.count:A.position.count;for(let t=0;t+2<cnt;t+=3){const a=ix?ix.getX(t):t,b=ix?ix.getX(t+1):t+1,c=ix?ix.getX(t+2):t+2;crwTri(G,ids[a],ids[b],ids[c]);if(m.material&&m.material.side===THREE.DoubleSide)crwTri(G,ids[a]+0,ids[c],ids[b]);}});}
@@ -193,7 +194,7 @@ function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D
 /* ---------- a made body with its skeleton put away: the poses of the shared model, at this body's size ---------- */
 const _cq1=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),_cq3=new THREE.Quaternion(),_cq4=new THREE.Quaternion(),_cv1=new THREE.Vector3(),_cv2=new THREE.Vector3();
 function crwPp(o,mode,ph,amp,ox,oy,oz){const P=o.pp,H=P.H;if(!H)return;if(o.__rise&&o.__rise.w)oy+=o.__rise.w;   // on a floor of a tower (41-tower.js)
- const Z=crwPoser(o.fem?'f':'m'),R=Z.stand.C,k=o.model.scale.y,C=mode===2?Z.lie.C:mode===1?Z.sit.C:R;
+ const Z=crwPoser(o.fem?'f':'m'),R=Z.stand.C,k=o.model.scale.y,C=mode===2?Z.lie.C:mode===1?Z.sit.C:mode===1.25?Z.gnd.C:R;
  let w=0,W=null;if(!mode&&amp>.01){w=Math.sin(ph)*amp;W=w>0?Z.w1.C:Z.w2.C;w=Math.abs(w);}
  const yaw=o.g.rotation.y,cs=Math.cos(yaw),sn=Math.sin(yaw),lx=ox*cs-oz*sn,lz=ox*sn+oz*cs;
  const Dp=_cq1.copy(C.pq).multiply(_cq2.copy(R.pq).invert()),Di=_cq3.copy(Dp).invert(),lim=kk=>{_cv1.copy(C[kk]);if(W)_cv1.lerp(W[kk],w).normalize();return _cv1.applyQuaternion(Di);};
@@ -264,14 +265,14 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
  let inst=0;const k8=Math.min(1,dt*8),k6=Math.min(1,dt*6);
  const RC=crwRecs();for(let i=0;i<RC.length;i++){const c=RC[i],o=c.o;if(!c.on)continue;const st=c.st,g=c.g,p=c.p,k=st.scale.y*(g.scale.y||1);
   S.center.set(p.x,p.y+.9*k+(st.position.y>1?st.position.y:0),p.z);S.radius=k>1?1.3*k:1.3;
-  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))||o.__rise&&hrAbove(o)){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
+  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))||(o.__bhd?bhdHid(o):o.__rise&&hrAbove(o))){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
   if(!c.vis){c.vis=true;o._vis=true;}
   if(o.rprop&&o.rprop.visible)o.rprop.visible=false;if(o.wmesh&&o.wmesh.visible)o.wmesh.visible=false;
   // where they are drawn glides after where they really are, at their own pace
   let sx=c.sx,sy=c.sy,sz=c.sz,gl=false;if(c.snap||(sx-p.x)*(sx-p.x)+(sz-p.z)*(sz-p.z)>9){c.snap=false;sx=p.x;sy=p.y;sz=p.z;c.sr=g.rotation.y;}
   else{const dx=p.x-sx,dz=p.z-sz,l=Math.hypot(dx,dz);if(l>1e-4){const sp=o.speed||1,v=(o.run?sp*1.8:sp)*1.3*dt+.002;gl=l>.03;if(l<=v){sx=p.x;sz=p.z;}else{sx+=dx/l*v;sz+=dz/l*v;}}sy+=(p.y-sy)*k8;c.sr+=wrapA(g.rotation.y-c.sr)*k8;}
   c.sx=sx;c.sy=sy;c.sz=sz;const mv=o.moving||gl;c.wa+=((mv?1:0)-c.wa)*k6;if(mv){c.wp+=dt*4.7*clamp((o.curSpeed||o.speed||1)/(1.15*st.scale.y),.6,2.2);if(c.wp>628)c.wp-=628.3185307;}
-  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,gs=!mv&&!hc&&la!=='lie'&&gsFar(c,o),mode=la==='lie'&&!mv?2:(hc||gs||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:gs?-.41*k:0,uf=gs?.21*k:up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js; down: on the ground, 73-sit.js)
+  const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,gs=!mv&&!hc&&la!=='lie'&&gsFar(c,o),mode=la==='lie'&&!mv?2:gs&&CRW.gnd?1.25:(hc||gs||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:gs&&mode===1?-.41*k:0,uf=gs?mode===1?.21*k:0:up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js; down, and 1.25: on the ground, 73-sit.js)
   if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);continue;}
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;

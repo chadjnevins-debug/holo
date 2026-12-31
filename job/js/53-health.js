@@ -146,7 +146,7 @@ function hlLift(o){const h=o.__hl;return !!(h&&h.chair&&hlWhere(o)===0);}
 function hlChair(m,a){hlAdd('chair',m);for(const s of [1,-1]){hlM2.makeRotationX(a);if(s<0)hlM2.multiply(hlFlip);hlM2.setPosition(.292*s,.31,-.34);hlM2.premultiply(m);hlAdd('wheel',hlM2);}}
 function hlStick(h,t,yw,k,white){hlV3.copy(h).sub(t);const L=hlV3.length();if(!(L>.1))return;hlQ.setFromUnitVectors(hlUP,hlV3.divideScalar(L));hlM.makeRotationY(yw).premultiply(hlM2.makeRotationFromQuaternion(hlQ));hlM.scale(hlV3.set(k,L,k));hlM.setPosition(h);hlAdd(white?'wcane':'cane',hlM);}
 function hlBefore(){const Z=HL.sets;for(const k in Z)Z[k].n=0;const U=HL.up;U.length=0;
- for(let i=0;i<HL.C.length;i++){const o=HL.C[i],h=o.__hl;if(!h||!h.chair||!o.g.parent||!o.model||!o.alive&&!(o.dying>0))continue;const w=hlWhere(o);if(w===3)continue;const k=o.model.scale.y*(o.g.scale.y||1),p=o.g.position,c=o._crw&&o._c;let x,y,z,q=hlQ;
+ for(let i=0;i<HL.C.length;i++){const o=HL.C[i],h=o.__hl;if(!h||!h.chair||!o.g.parent||!o.model||!o.alive&&!(o.dying>0))continue;const w=hlWhere(o);if(w===3||w!==2&&(o.__bhd?bhdHid(o):!!o.__rise&&hrAbove(o)))continue;const k=o.model.scale.y*(o.g.scale.y||1),p=o.g.position,c=o._crw&&o._c;let x,y,z,q=hlQ;
   if(w){const P=hlPark(o,w);x=P.x;y=P.y;z=P.z;q.setFromAxisAngle(hlUP,P.yaw);}
   else{o.__hlP=null;x=c?c.sx:p.x;y=(c?c.sy:p.y)+((o.__rise&&o.__rise.w)||0);z=c?c.sz:p.z;if(c)q.setFromAxisAngle(hlUP,c.sr);else{hlE.set(o.g.rotation.x,o.g.rotation.y,o.g.rotation.z,o.g.rotation.order);q.setFromEuler(hlE);}hlV1.set(0,0,HL.fwd*k).applyQuaternion(q);x+=hlV1.x;y+=hlV1.y;z+=hlV1.z;
    if(!c){const m=o.model.position,H=o.pp&&o.pp.H;m.y+=HL.lift*k;m.z+=HL.fwd*k;if(H){H.position.y+=HL.lift*k;H.position.z+=HL.fwd*k;}U.push(o,HL.lift*k,HL.fwd*k,H);}}

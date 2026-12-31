@@ -284,13 +284,13 @@ function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length
 // the bones only need walking through when the pose changed. A body that did nothing since is left alone; a built body's hidden bones are only walked when its pose is read
 function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4();o._fl=null;o._bk=0;
  m.updateMatrixWorld=function(force){if(this.matrixAutoUpdate)this.updateMatrix();if(this.parent===null)this.matrixWorld.copy(this.matrix);else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);this.matrixWorldNeedsUpdate=false;
-  const c=this.children;let F=o._fl,n=c.length;if(o._cm!==this){for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);return;}
+  const c=this.children;let F=o._fl,n=c.length;if(o._cm!==this){for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._bv=(o._bv|0)+1;return;}
   if(F)for(let i=0;i<F.length;i++)n+=F[i].children.length;
-  if(!F||n!==F.length){F=o._fl=[];let bk=0;this.traverse(x=>{if(x===m)return;F.push(x);if(!x.isBone&&x.parent.isBone)bk++;});o._bk=bk;o._bw=0;}   // something was put in a hand or taken off: look again
+  if(!F||n!==F.length){F=o._fl=[];let bk=0;this.traverse(x=>{if(x===m)return;F.push(x);if(!x.isBone&&x.parent.isBone)bk++;if(x.isSkinnedMesh&&x.skeleton)x.skeleton.__bnO=o;});o._bk=bk;o._bw=0;}   // something was put in a hand or taken off: look again
   const quiet=(o.pp?!o._bk:!this.visible||!o.g.visible)&&!THRONG.read;   // nothing to see hangs on these bones; or nothing of this body is drawn at all just now (out of the picture, indoors): its bones wait until it is, or until someone asks for its pose
   if(o._bw){const a=this.matrixWorld.elements,b=o._mw.elements;let same=true;for(let i=0;i<16;i++)if(a[i]!==b[i]){same=false;break;}if(same)return;}
   if(quiet)return;
-  for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;};}
+  for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;o._bv=(o._bv|0)+1;};}   // (_bv counts how often the bones moved: 82-bones.js)
 // who stands where, in 1 m squares, written down once a frame: making room for each other is then a look at the squares around you, not at the whole village
 const NEARBY={head:null,next:new Int16Array(8192),who:[],used:[],out:[],kx:0,kz:0,kn:0,ok:0};
 function nearFill(){const G=NEARBY,H=G.head||(G.head=new Int16Array(512*512).fill(-1)),U=G.used,W=G.who,L=OBJ.list;for(let i=0;i<U.length;i++)H[U[i]]=-1;U.length=0;W.length=0;G.ok=0;
@@ -310,11 +310,11 @@ function throngBones(o){o.g.updateWorldMatrix(true,false);if(!o.model)return;THR
 function updObjects(dt0){
  _ofm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_ofr.setFromProjectionMatrix(_ofm);THRONG.f++;if(RT>=THRONG.t||RT<THRONG.t-1)throngRank();nearFill();const TE=coolPaced()&&COOL.rate<=30?THRONG.ev30:THRONG.ev;
  for(const o of crwSteps(dt0)){let dt=dt0;if(o.__bad>40&&RT%5>.1)continue;OBJ.__cur=o;
-  if(o.mixer){o._mt=(o._mt||0)+dt;_osph.center.copy(o.g.position);if(o.model&&o.model.position.y>1)_osph.center.y+=o.model.position.y;const dc=camera.position.distanceTo(_osph.center);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph);o._vis=vis;
-   let ev=(!vis||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;else if(ev<4&&o._zz&&o.lifeAnim==='lie'&&!throngBusy(o))ev=4;   // nothing of them drawn: the animation only ticks over
+  if(o.mixer){o._mt=(o._mt||0)+dt;_osph.center.copy(o.g.position);if(o.model&&o.model.position.y>1)_osph.center.y+=o.model.position.y;const dc=camera.position.distanceTo(_osph.center);_osph.center.y+=.9;const vis=_ofr.intersectsSphere(_osph),hid=o.__bhd?bhdHid(o):!!o.__rise&&hrAbove(o);o._vis=vis;   // (hid: behind the closed walls of a house, 80-inside.js, or of a tower, 41-tower.js)
+   let ev=(!vis||hid||!o.g.visible)?(o._on===false?16:dc>10?8:4):Math.max(TE[o._tr||0],dc>75?3:dc>42?2:1);if(ev>1&&throngBusy(o))ev=1;else if(ev<4&&o._zz&&o.lifeAnim==='lie'&&!throngBusy(o))ev=4;   // nothing of them drawn: the animation only ticks over
    {const sl=THRONG.slow&&(ev>=4||MOBILE&&dc>38&&ev>1)&&o.person&&o.alive&&!o.hostile&&(o.g.position.x-KS.pos.x)**2+(o.g.position.z-KS.pos.z)**2>25;if(sl&&!o._slow)o._ld=(o._ld||0)+(o._ph&3)*.015;o._slow=sl;}
    // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
-   if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=(ev===1||!o._far||_ofr.intersectsSphere(_osph))&&!(o.__rise&&hrAbove(o));_osph.radius=1.4;o._on=on;
+   if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=(ev===1||!o._far||_ofr.intersectsSphere(_osph))&&!hid;_osph.radius=1.4;o._on=on;
     const mv=on&&!(o.pp&&o._fl&&!o._bk&&o._cm===o.model);if(o.model.visible!==mv)o.model.visible=mv;if(o.pp&&o.pp.H&&o.pp.H.visible!==on)o.pp.H.visible=on;}
    if((THRONG.f+(o._ph||0))%ev===0){o.mixer.update(Math.min(o._mt,.25));o._mt=0;o._pf=1;o._bw=0;}else o._pf=0;}
   if(o.flash>0){o.flash-=dt;o.g.position.x+=Math.sin(T*90)*.004;}

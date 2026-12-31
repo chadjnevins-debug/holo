@@ -91,7 +91,7 @@ ${awLog(1)}
  s+=kind==='greet'?'\nThe god has just come back. One or two short sentences he says out loud to the sky.':incJobFrame(p.text);
  if(did)s+='\nHe has just done this in answer: '+(did.slice(-4).join(' / ')||'something small')+'. Now only the words that go with it.';
  if(said)s+='\nHe has already begun his answer out loud: "'+said+'" and broke off. Go on from exactly there, without saying any of it again.';
- return s+'\nWrite only what he says: one to three short spoken sentences, straight to what was said. No stage directions, no asterisks, no name in front. What is not in these notes he has not heard of. He never speaks of a game or of being written.';}
+ return s+'\nWrite only what he says: short spoken sentences, straight to what was said. '+(kind==='chat'&&p&&p.text&&!said?mndLen(p.text)+' ':'One to three sentences. ')+' No stage directions, no asterisks, no name in front. What is not in these notes he has not heard of. He never speaks of a game or of being written.';}
 
 /* ---- no answer from Claude to be had: he answers from what he knows and sees ---- */
 const PLN={used:[],last:'',inc:false};

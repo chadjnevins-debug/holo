@@ -18,16 +18,17 @@ function Being(){this.id=this.spec=this.alive=this.hp=this.maxhp=this.g=this.sta
  this.__hlT=this.__sfT=this.rprop=this.__cplT=this.__psc=this.__psh=this.__prs=this.__wet=this.__xt=this.__sgp=this.__sgB=this.__fdH=this.__hlG=this.__wyT=this.__wyO=this.__todT=
  this.__tvs=this.__doorT=this.__spd0=this.__nk=this.__nlP=this._lookUntil=this.__story=this.__sp=this.__lvl=this.__grT=this.__tod=this.__cry=this.__doze=this._crwNo=this.__tries=
  this.__tryT=this.__spT=this.__hcl=this.__nlG=this.__vs=this.__svT=this.__sv0=this.__spW=this.__gpc=this.__sit60=this.__wetT=this.__hlP=this.__hlX=this.__hlZ=this.wmesh=this.__wyG=
- this.__spD=this.__lpEnd=this.__lost=this.__alb=this.__bad=this.__bb=this.__bi=this.__bib=this.__bnA=this.__bnC=this.__bnF=this.__bnT=this.__box=this.__bt=this.__bx=this.__bxA=
- this.__c17=this.__call=this.__cr=this.__ev=this.__evA=this.__evD=this.__evHold=this.__evI=this.__evL=this.__evS=this.__evSeat=this.__evT=this.__ez=this.__f57in=this.__f57p=
- this.__fire=this.__flT=this.__fnA=this.__fnR=this.__fst=this.__gr=this.__gsA=this.__gsL=this.__gsT=this.__gsV=this.__h=this.__hb=this.__heir=this.__hlA=this.__hold=this.__home=
- this.__hyB=this.__in=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lot=this.__lwFear=this.__lwScare=this.__lyT=this.__mdk=this.__mk=this.__mo=this.__nlTip=
- this.__noH=this.__on=this.__ownMiss=this.__ownTry=this.__ox=this.__oz=this.__pace=this.__pair=this.__pet=this.__poseT=this.__pt=this.__pxS=this.__q=this.__rec=this.__rf=this.__riseIn=
- this.__rsT=this.__sailed=this.__sc=this.__slL=this.__slx=this.__slz=this.__sol=this.__soothed=this.__spNo=this.__spWv=this.__srv=this.__stay=this.__sy59=this.__sz=this.__tk=
- this.__tp=this.__trip=this.__u=this.__uv=this.__via=this.__vk=this.__wfl=this.__wk=this.__wn=this.__wo=this.__wp=this.__wr=this.__wx=this.__wyK=this.__wyS=this.__wzB=this.__wzF=
- this.__wzP=this.__wzR=this.__ygT=this.__zy=this._cl=this._crwNeed=this._cvBad=this._d=this._fcHit=this._fcP=this._fcS=this._fcT=this._glow=this._gone=this._h=this._nm48=this._oy=
- this._su=this._tries=this._w=this.b=this.bonds=this.c2=this.flash=this.flk=this.fst=this.ft=this.h=this.hairColor=this.images=this.j=this.l=this.old=this.penB=this.s=this.seaWild=
- this.sitY=this.tail=this.vpose=this.vy=this.x=this._colH=this._colR=this._colT=this._leaving=this.wildZ=undefined;}
+ this.__spD=this.__lpEnd=this.__lost=this.__alb=this.__bad=this.__bb=this.__bhd=this.__bi=this.__bib=this.__bnA=this.__bnC=this.__bnF=this.__bnK=this.__bnO=this.__bnR=this.__bnT=
+ this.__bnV=this.__box=this.__bt=this.__bx=this.__bxA=this.__c17=this.__call=this.__cr=this.__ev=this.__evA=this.__evD=this.__evHold=this.__evI=this.__evL=this.__evS=this.__evSeat=
+ this.__evT=this.__ez=this.__f57in=this.__f57p=this.__fire=this.__flT=this.__fnA=this.__fnR=this.__fst=this.__gr=this.__gsA=this.__gsL=this.__gsT=this.__gsV=this.__h=this.__hb=
+ this.__heir=this.__hlA=this.__hold=this.__home=this.__hyB=this.__in=this.__jn=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lot=this.__lwFear=this.__lwScare=
+ this.__lyT=this.__mdk=this.__mk=this.__mo=this.__nlTip=this.__noH=this.__on=this.__ownMiss=this.__ownTry=this.__ox=this.__oz=this.__pace=this.__pair=this.__pet=this.__poseT=
+ this.__pt=this.__pxS=this.__q=this.__rec=this.__rf=this.__riseIn=this.__rsT=this.__sailed=this.__sc=this.__slL=this.__slx=this.__slz=this.__sol=this.__soothed=this.__spNo=
+ this.__spWv=this.__srv=this.__stay=this.__stl=this.__sy59=this.__sz=this.__tgt=this.__tk=this.__tp=this.__trip=this.__u=this.__uv=this.__via=this.__vk=this.__wfl=this.__wk=
+ this.__wn=this.__wo=this.__wp=this.__wr=this.__wx=this.__wyK=this.__wyS=this.__wzB=this.__wzF=this.__wzP=this.__wzR=this.__ygT=this.__zy=this._bv=this._cl=this._crwNeed=this._cvBad=
+ this._d=this._fcHit=this._fcP=this._fcS=this._fcT=this._glow=this._gone=this._h=this._nm48=this._oy=this._su=this._tries=this._w=this.b=this.bonds=this.c2=this.cache=this.effort=
+ this.flash=this.flk=this.fst=this.ft=this.h=this.hairColor=this.i=this.images=this.j=this.l=this.modelTier=this.n=this.old=this.onText=this.penB=this.s=this.seaWild=this.sitY=
+ this.tail=this.tools=this.vpose=this.vy=this.w=this.x=this._colH=this._colR=this._colT=this._leaving=this.wildZ=undefined;}
 function LifeNow(){this.act=this.until=this.stage=this.label=this.gt=this.fc=this.blk=this.priv=this.sw0=this.seat=this.amb=this.lz=this.js=this.haul=this.sub=this.wait=this.with=this.spot=this.b=
  this.why=this.sk=this.fs=this.fl=this.hn=this.fi=this.tvs=this.place=this.pl=this.hops=this.ns=this.bw=this.chT=this.jd=this.jl=this.jn=this.jk=this.n=this.thing=this.n2=this.leg=
  this.wi=this.rs=this.ri=this.rT=this.lead=this.ft=this.jp=this.pk=this.cw=this.cas=this.miss=this.jt=this.hT=this.ham=this.b0=this.tr=this.tick=this.tg=this.gT=this.ch=this.tag=

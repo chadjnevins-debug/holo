@@ -61,6 +61,11 @@ const MND_MOVES=[
  ['dodge','He isn\'t quite ready to answer that straight, and it shows; he says what he can.',.5]];
 function mndMove(t){t=String(t||'');const q=/\?\s*$/.test(t)||/^(?:who|what|where|when|why|how|do|does|did|is|are|can|could|will|would|should)\b/i.test(t),tiny=t.trim().split(/\s+/).length<=3;const L=MND_MOVES.filter(m=>!MND.moves.includes(m[0])&&!(q&&/^(?:ask|turn|half|odd|dodge)$/.test(m[0])&&!(m[0]==='dodge'&&/\b(?:love|secret|afraid|scared|lied|lie)\b/i.test(t)))&&!(tiny&&!q&&(m[0]==='dodge'||m[0]==='half'))&&!(m[0]==='dodge'&&!MND_DEEP.test(t)));
  let s=0;for(const m of L)s+=m[2]*(tiny&&m[0]==='short'?2.5:1)*(t.length>150&&m[0]==='short'?.15:1);let r=Math.random()*s;for(const m of L){r-=m[2]*(tiny&&m[0]==='short'?2.5:1)*(t.length>150&&m[0]==='short'?.15:1);if(r<=0)return m;}return L[0]||MND_MOVES[1];}
+/* how much he says. A "hi" is no question for a speech: he used to answer one or two words with sixty, half a minute of talk, and a small question with a hundred and forty.
+   The length goes by what was said to him, and he may always be briefer */
+const MND_TELL=/\b(?:tell me|story|stories|explain|describe|catch me up|update me|what(?:'s| is| has|s)? (?:happened|happening|been going on|going on|new)|how (?:was|were|did|come)|what (?:was|were|did)|why|remember|think (?:about|of)|feel about)\b/i;
+function mndLen(t){t=String(t||'').trim();const n=t?t.split(/\s+/).length:0,q=/\?\s*$/.test(t)||/^(?:who|what|whats|where|when|why|how|do|does|did|is|are|can|could|will|would|should)\b/i.test(t);
+ return MND_TELL.test(t)||n>30?'How long: he may tell it properly, up to five sentences, 70 words at the very most.':MND_DEEP.test(t)?'How long: a few sentences, 50 words at the very most.':q||n>3?'How long: one to three sentences, 35 words at the very most; a small question gets a small answer.':'How long: one sentence, two at the most, no more than 20 words. The rest can wait until they say more.';}
 // what he said twice over before this was put right is in what he remembers, twice over: he reads it, and does it again. It is put right once, as the game opens
 {const f=enterGame;enterGame=function(){try{for(const x of mem.log||[])if(x&&x.r==='knight'&&typeof x.text==='string'&&x.text.length>30){const t=ocOnce(x.text);if(t&&t.length<x.text.length-8)x.text=t;}}catch(e){softErr('said once',e);}return f.apply(this,arguments);};}
 // what he has told the voice in this talk: the answers of the last hour or so, newest last
@@ -75,7 +80,7 @@ function mndRule(kind,t){const mine=(mem.log||[]).filter(x=>x.r==='knight'&&x.te
  if(kind==='greet')o.push('He does not remark on them being back, on how long it was, on the hour, the moon or the sky. He is in the middle of something real and that is what he talks about.');
  if(kind==='chat'){if(/\?\s*$/.test(String(t||''))||/^(?:who|what|where|when|why|how|do|does|did|is|are|can|could|will|would|should|tell me)\b/i.test(String(t||'')))o.push('They asked him something: the first sentence answers it, with what he really knows from the notes above.');
   const m=mndMove(t);MND.moves.push(m[0]);if(MND.moves.length>2)MND.moves.shift();o.push('This time: '+m[1]+' If what they said clearly needs something else, do that instead.');}
- if(asked>=2)o.push('He has ended on a question a lot lately. Not this time.');if(same)o.push('His last few answers were all about '+Math.round((ln[0]+ln[1]+ln[2])/3)+' words long. Make this one clearly '+(ln[2]>18?'shorter':'longer or much shorter')+'.');
+ if(asked>=2)o.push('He has ended on a question a lot lately. Not this time.');if(same)o.push('His last few answers were all about '+Math.round((ln[0]+ln[1]+ln[2])/3)+' words long. Make this one clearly '+(ln[2]>18?'shorter':'a good deal shorter, or a little longer if there is room for it')+'.');
  return `\nHOW A PERSON TALKS (this outranks the rest)
 - He hears what's under the words as well as the words. Somebody who is hurting gets company, not advice and not a lesson. Somebody joking gets a joke back.
 - He's quick. He follows what they mean even when they put it badly or in two words, keeps the thread of the talk, puts things together by himself, and knows his own village.
@@ -89,7 +94,7 @@ ${o.map(x=>'- '+x).join('\n')}`;}
 {const _mf=museFlavor;museFlavor=function(){const op=mndLeft().filter(x=>!(NOW()-(MND.used.get(x)||0)<9e5));if(op.length&&NOW()-(mndDid().slice(-1)[0]||{t:0}).t>12e5&&Math.random()<.45){const x=pick(op);MND.used.set(x,NOW());MND.pend=x;return `\nTHIS TIME: he finally brings up something he's been meaning to: ${x}. He gets to it his own way. One to three sentences.`;}
   MND.pend=null;const nm=(mnd().on&&!(mnd().sc||{}).on&&Math.random()<.4)?mnd().on:'';return nm?`\nTHIS TIME: what's on his mind comes out, sideways or straight: ${nm} One to three sentences.`:_mf();};
  const _bp=buildPrompt;buildPrompt=function(kind,p){let s=_bp(kind,p);try{if(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event')s+=mndText(kind,p&&p.text)+mndRule(kind,p&&p.text);else if(kind==='thought')s+=mndText(kind);
-  if(kind==='chat'&&!INC.on&&p&&p.text)s+='\n\nThe voice just said: "'+String(p.text).slice(0,900)+'"\nJob, out loud:';}catch(e){softErr('mind text',e);}return s;};}
+  if(kind==='chat'&&!INC.on&&p&&p.text)s+='\n\nThe voice just said: "'+String(p.text).slice(0,900)+'"\n'+mndLen(p.text)+'\nJob, out loud:';else if(kind==='chat'&&p&&p.text)s+='\n'+mndLen(p.text);}catch(e){softErr('mind text',e);}return s;};}
 
 /* ---- sitting with it: once a talk is over, or when life has moved on without one ---- */
 function mndPeople(){try{const m=new Set();const L=people().filter(o=>o.alive&&o.spec.name&&!isBaby(o)&&!o.spec.visitor).sort((a,b)=>Math.abs(jfeel(b))-Math.abs(jfeel(a))||pdDist(a)-pdDist(b)).slice(0,14);return L.map(o=>o.spec.name+(o.spec.role?' ('+o.spec.role+')':'')).join(', ');}catch(e){return '';}}
