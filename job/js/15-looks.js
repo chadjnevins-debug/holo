@@ -46,7 +46,7 @@ function lookSkirt(s,prof,o){o=o||{};const P=lookParts(s),bi=n=>P.bones.indexOf(
  const seg=SEG[0];for(const inner of [0,1]){for(let r=0;r<rows;r++)for(let k=0;k<=seg;k++){const a=k/seg*TAU,sa=Math.sin(a),ca=Math.cos(a),[y,rx,rf,rb]=prof[r];const t=(y0-y)/(y0-y1);const rz=ca>0?rf:rb;
    const pl=1+(o.pleat==null?.075:o.pleat)*t*Math.cos(folds*a+Math.sin(a*3)*.8);const off=inner?-.006:0;pos.push((rx*pl+off)*sa,y-(o.wave||0)*t*t*(.5+.5*Math.cos(folds*a)),zc+(rz*pl+off)*ca);
    uv.push(.17+.24*(.5+.5*Math.sin(a*1.5)),.43+.19*t);
-   const f=lkS(-.55,.55,sa),h=lkS(.99,.74,y),c=lkS(.6,.28,y)*.5;const w=[1-h,h*(1-c)*f,h*(1-c)*(1-f),h*c*f,h*c*(1-f)];
+   const f=lkS(-.55,.55,sa),h=lkS(.99,.74,y),c=lkS(.63,.40,y)*.86;/* below the knee it hangs from the shin: of somebody who sits down it falls over the knees instead of standing out like an umbrella */const w=[1-h,h*(1-c)*f,h*(1-c)*(1-f),h*c*f,h*c*(1-f)];
    // four bones at most: at the front and the back below the knee the shin that matters less is left out
    let q=[[B.p,w[0]],[B.tl,w[1]],[B.tr,w[2]],[B.cl,w[3]],[B.cr,w[4]]].sort((x,z)=>z[1]-x[1]).slice(0,4),ws=q.reduce((x,z)=>x+z[1],0);for(const [b,v] of q){si.push(b);sw.push(v/ws);}
    al.push(9,inner?95:Math.round(255*(.8+.2*Math.min(1,t*3+.2))*(1-.18*t*(.5-.5*Math.cos(folds*a+Math.sin(a*3)*.8)))),Math.round(t*255),Math.round(.54*255));n++;}
@@ -67,13 +67,13 @@ function lookCape(s,y1){const P=lookParts(s),bi=n=>P.bones.indexOf(n),b3=bi('spi
  for(let l=0;l<3;l++){const st=l===2?4:l+1,rs=l===2?4:l+1,I=R.L[l];for(const inn of (l===2?[0]:[0,1]))for(let r=0;r<rows-1;r+=rs)for(let k=0;k<seg;k+=st){const r2=Math.min(rows-1,r+rs),a=id(inn,r,k),b=id(inn,r,k+st),c=id(inn,r2,k),d=id(inn,r2,k+st);if(inn)I.push(a,c,b,b,c,d);else I.push(a,b,c,b,d,c);}}
  const q=lookPiece(R,n,pos,uv,si,sw,al,0,0);return q;}
 const LK_CUT={ // what each kind of dress is made of: pieces of the garment, then cloth added to it
- f:{dress:[['arms','body','feet'],[[1.125,.128,.146,.08],[1.06,.178,.162,.135],[.97,.212,.176,.172],[.82,.238,.196,.198],[.6,.268,.224,.236],[.36,.298,.252,.27],[.11,.326,.284,.304]]],
-    skirt:[['arms','body','feet'],[[1.125,.128,.146,.08],[1.06,.178,.162,.135],[.97,.214,.178,.174],[.84,.244,.2,.204],[.68,.276,.232,.246],[.5,.306,.264,.284]]],
+ f:{dress:[['arms','body','feet'],[[1.125,.128,.146,.08],[1.06,.178,.162,.135],[.97,.212,.176,.172],[.82,.238,.196,.198],[.6,.268,.224,.236],[.48,.283,.238,.253],[.36,.298,.252,.27],[.11,.326,.284,.304]]],
+    skirt:[['arms','body','feet'],[[1.125,.128,.146,.08],[1.06,.178,.162,.135],[.97,.214,.178,.174],[.84,.244,.2,.204],[.68,.276,.232,.246],[.585,.291,.248,.265],[.5,.306,.264,.284]]],
     trousers:[['arms','body','legs','feet'],null],
-    robe:[['arms','body','feet'],[[1.2,.118,.15,.07],[1.06,.178,.166,.137],[.95,.212,.178,.176],[.78,.232,.192,.196],[.5,.258,.216,.226],[.09,.286,.25,.268]]]},
+    robe:[['arms','body','feet'],[[1.2,.118,.15,.07],[1.06,.178,.166,.137],[.95,.212,.178,.176],[.78,.232,.192,.196],[.63,.245,.204,.211],[.5,.258,.216,.226],[.3,.272,.233,.247],[.09,.286,.25,.268]]]},
  m:{work:[['arms','armsskin','body','legs','feet'],null],
     tunic:[['arms','armsskin','body','legs','feet'],[[1.085,.166,.164,.118],[1.02,.2,.164,.158],[.94,.222,.172,.186],[.82,.238,.186,.2],[.66,.26,.208,.224]]],
-    robe:[['arms','armsskin','body','feet'],[[1.085,.166,.164,.118],[1.02,.204,.168,.164],[.92,.222,.178,.188],[.74,.234,.19,.2],[.44,.246,.206,.216],[.13,.258,.222,.234]]]}};
+    robe:[['arms','armsskin','body','feet'],[[1.085,.166,.164,.118],[1.02,.204,.168,.164],[.92,.222,.178,.188],[.74,.234,.19,.2],[.58,.24,.198,.208],[.44,.246,.206,.216],[.3,.252,.213,.225],[.13,.258,.222,.234]]]}};
 function lookCloth(s,cut,cape){const k=s+'|'+cut+'|'+(cape||0);let g=LOOK.geo.get(k);if(g)return g;const C=LK_CUT[s][cut]||LK_CUT[s][s==='f'?'dress':'work'];const ex=[];if(C[1])ex.push(lookSkirt(s,C[1],cut==='robe'?{pleat:.05,folds:8}:cut==='tunic'?{pleat:.05,folds:7}:{}));if(cape)ex.push(lookCape(s,cape));
  g=lookJoin(s,C[0].filter(x=>x!=='armsskin'),ex);LOOK.geo.set(k,g);return g;}
 function lookSkinGeo(s){const k=s+'|skin';let g=LOOK.geo.get(k);if(!g){g=lookJoin(s,s==='m'?['superhero','armsskin']:['superhero']);LOOK.geo.set(k,g);}return g;}
@@ -175,7 +175,7 @@ function lookStyle(spec,fem,job){const st0=String(spec.hair_style||'long');retur
 function lookBody(scn,bones,spec,fem,o){if(!LOOK.on||!LOOK.F)return false;o=o||{};const s=fem?'f':'m';const P=lookParts(s);if(!P)return false;
  let body=null,eyes=null;const old=[];scn.traverse(m=>{if(!m.isSkinnedMesh)return;const n=m.material.name||'';if(/Superhero/.test(n))body=m;else if(/Eyes/.test(n))eyes=m;else old.push(m);});if(!body||!eyes)return false;
  const style=lookStyle(spec,fem,o.job);
- const D=lookDress(spec,fem,o.job);const gS=lookSkinGeo(s),gE=lookEyeGeo(s),gH=lookHairGeo(s,style),gC=lookCloth(s,D.cut,D.cape),fc=P.face||(P.face=lookFace(s));
+ const D=lookDress(spec,fem,o.job);const gS=lookSkinGeo(s,D.cut),gE=lookEyeGeo(s),gH=lookHairGeo(s,style),gC=lookCloth(s,D.cut,D.cape),fc=P.face||(P.face=lookFace(s));
  const U={uEye:{value:fc.eye},uLip:{value:fc.lip},uBlink:{value:0},uJaw:{value:0},uSmile:{value:0},uBrow:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uBeard:{value:new THREE.Vector4(0,0,0,0)},uGoat:{value:0},uTat:{value:0},uBuzz:{value:new THREE.Vector4(0,0,0,0)}};if(style==='buzz'){const c=LC(o.hairColor||spec.hair_color||'#5a3a22').multiplyScalar(.8);U.uBuzz.value.set(c.r,c.g,c.b,1);}if(!fem&&spec.beard>0&&(spec.age_stage||'adult')==='adult'){const c=LC(spec.hair_color||'#5a3a22').multiplyScalar(.7);U.uBeard.value.set(c.r,c.g,c.b,Math.min(1,+spec.beard||0));if(spec.beard_style==='goatee')U.uGoat.value=1;}if(spec.tattoo&&(spec.age_stage||'adult')==='adult')U.uTat.value=1;
  const sk=body.skeleton,parent=body.parent,bm=body.bindMatrix;for(const m of old)if(m.parent)m.parent.remove(m);
  const mk=(g,mat,nm)=>{const m=new THREE.SkinnedMesh(g[0],mat);m.name=nm;m.userData.lod=g;m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;parent.add(m);m.bind(sk,bm);return m;};

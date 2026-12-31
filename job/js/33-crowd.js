@@ -132,8 +132,9 @@ function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const 
 const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // kind: 0 clothes, 1 skin, 2 hair - the simplest version of the real shape
 // lv: 0 the finer shape for the middle distance, 1 the coarse one for far away. apr: with an apron painted on the front. null: not made yet, no time left this frame
+// (lods.plain: cloth without the village's own picture on it, whose colours are only those of its parts)
 function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv;let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,I=g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
- const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
+ const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=lods.plain?null:crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
  const cellOf=names.map(n=>/hand|arm|clavicle|thumb|index|middle|ring|pinky/i.test(n)?CELL*.6:/head|neck/i.test(n)?CELL*.7:CELL),AP=apr?LC('#ece4d2').multiplyScalar(.82):null;
  const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(27),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
  if(tx){const W=[[1/3,1/3,1/3,1,1,1],[.64,.18,.18,2,0,0],[.18,.64,.18,0,2,0],[.18,.18,.64,0,0,2]];
@@ -178,10 +179,10 @@ function crwRowNew(){if(CRW.free.length)return CRW.free.pop();if(CRW.top>=CRW.H)
  return CRW.top++;}
 const _crwC=new THREE.Color();
 function crwInk(row,i,c){let r=c.r,g=c.g,b=c.b;if(i!==15&&typeof mghCol==='function'){const q=mghCol(r,g,b);r=q.r;g=q.g;b=q.b;}const d=CRW.data,j=(row*16+i)*4;d[j]=Math.round(Math.sqrt(clamp(r,0,1))*255);d[j+1]=Math.round(Math.sqrt(clamp(g,0,1))*255);d[j+2]=Math.round(Math.sqrt(clamp(b,0,1))*255);d[j+3]=255;}
-function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||''):''].join('|');}
+function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||'')+wrSig(s):''].join('|');}
 // which shapes and which colours this person's stand-in has. false: a shape is still to be made and this frame has done enough - next frame
 function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D=lookDress(spec,fem,false),style=lookStyle(spec,fem,false),baby=spec.role==='baby'||spec.age_stage==='baby';
- const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s),lH=phOn(spec)&&phFar(spec,s)||lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
+ const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s,D.cut),lH=phOn(spec)&&phFar(spec,s)||lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
  for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,phOn(spec)&&/^(cap|beanie)$/.test(acc)?'~'+acc:acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
  o._cv=cv;if(o._crow==null)o._crow=crwRowNew();const row=o._crow;
  for(let i=0;i<11;i++)crwInk(row,i,D.pal[i]);
