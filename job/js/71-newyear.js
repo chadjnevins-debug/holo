@@ -48,7 +48,7 @@ function nyrOver(){const v=new THREE.Vector3(Rn(-.72,.72),Rn(.3,.86),.5).unproje
 firework=function(x,z,h){nyrShoot(x,z,h||12,6);};
 function nyrShow(gap){if(DRM.on||window.__inSpace)return;const n=gap>=3?(Math.random()<3/gap?1:0):Math.round(3/gap);for(let i=0;i<n;i++)setTimeout(()=>{try{if(!document.hidden)nyrOver();}catch(e){}},(i+Math.random()*.7)/Math.max(1,n)*3000);}
 /* the last night of the year is long: bedtime is midnight, and some stay up a little longer */
-{const f=routine;routine=function(){const r=f.apply(this,arguments);try{const d=new Date(NOW());if(d.getMonth()===11&&d.getDate()===31&&r.hr>=r.bed&&r.hr>12){r.ph='evening';r.bed=24;}else if(r.hr<.4&&d.getMonth()===0&&d.getDate()===1)r.ph='evening';}catch(e){}return r;};}
+{const f=routine,M={k:-1,h:-1,r:null};routine=function(){const k=Math.floor(NOW()/6e4);if(M.r&&M.k===k&&M.h===W.hr)return M.r;const r=f.apply(this,arguments);M.k=k;M.h=W.hr;M.r=r;try{const d=new Date(NOW());if(d.getMonth()===11&&d.getDate()===31&&r.hr>=r.bed&&r.hr>12){r.ph='evening';r.bed=24;}else if(r.hr<.4&&d.getMonth()===0&&d.getDate()===1)r.ph='evening';}catch(e){}return r;};}
 {const f=rtnBlock;rtnBlock=function(o){const b=f.apply(this,arguments);if(b!=='night')return b;try{const h=routine().hr;if(h<.6){const d=new Date(NOW());if(d.getMonth()===0&&d.getDate()===1&&!isKid(o)&&!isElder(o)&&h<.12+rtnH(o,'nyr')*.45)return 'late';}}catch(e){}return b;};}
 /* the minutes around midnight belong to the sky: whoever is up and at home comes out in front of the house with the family, and so does Job with his.
    nyrMid: how many seconds of it are left, 0 when it is not that time (or it rains) */

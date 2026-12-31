@@ -16,8 +16,12 @@ function openWrath(t){wrathTarget=t;const isJob=t==='job';const nm=esc(isJob?hei
  <button data-w="kill"><b>💀 Strike ${isJob?'him':'them'} down</b><span>${isJob?(heir()?'He dies. His son can take up his life.':'He dies. You decide what comes after.'):'They die. It cannot be undone.'}</span></button>
  <button data-w="x" class="rsX">Show mercy</button></div>`;
  el.classList.add('open');el.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==el)return;if(!b){el.classList.remove('open');return;}const k=b.dataset.w;
-  if(k==='kill'&&!b.dataset.sure){b.dataset.sure=1;b.querySelector('b').textContent='💀 Are you sure? Tap again';b.style.background='#7a1020';b.style.color='#fff';return;}
+  if(k==='kill'&&b.dataset.sure&&!sureYes(b,e))return;if(k==='kill'&&!b.dataset.sure){b.dataset.sure=1;sureAsk(b);b.querySelector('b').textContent='💀 Are you sure? Tap again';b.style.background='#7a1020';b.style.color='#fff';return;}
   el.classList.remove('open');if(k==='x'){if(!isJob)villagerFaith(t)&&(t.spec.faith=clamp(t.spec.faith+1,-100,100));return;}userAct();wrath(wrathTarget,k);};}
+/* "Are you sure? Tap again" counts only when the finger came down after the question had been on the screen for a moment: on a busy phone a quick double tap answered it before anybody could have read it */
+const SURE={d:0};addEventListener('pointerdown',e=>{SURE.d=e.timeStamp;},{capture:true,passive:true});
+function sureAsk(b){b.__sure=0;requestAnimationFrame(()=>requestAnimationFrame(()=>{b.__sure=performance.now();}));}
+function sureYes(b,e){const now=performance.now(),at=Math.min(...[e&&e.detail===0?0:SURE.d,e&&e.timeStamp,now].filter(v=>v>0&&v<=now));return b.__sure>0&&at-b.__sure>700;}
 function wrath(t,k){if(!t)return;stat('wrath');if(t==='job'){wrathJob(k);return;}if(!t.alive)return;const o=t,nm=o.spec.name||'someone',p=o.g.position.clone();
  sfx('thunder',.5);for(let i=0;i<10;i++)emit('spark',p.clone().add(new THREE.Vector3(0,1.4,0)),new THREE.Vector3(Rn(-2,2),Rn(1,3),Rn(-2,2)),Rn(.3,.6),.08,'#ffdfb0',0,.9);
  villagerFaith(o);

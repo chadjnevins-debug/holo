@@ -236,8 +236,9 @@ function updHomes(dt){if(RT>homesT){homesT=RT+2;const ps=people();const ids=new 
  const night=W.night||0,dusk=W.dusk||0,dark=Math.max(night,dusk*.7);
  // (with hundreds of homes, a quarter of the lamps are seen to each frame)
  const part=HOMES.size>240?4:1,turn=(homesF=(homesF+1)%4);let hi=0;if(part>1)dt*=4;
- for(const r of HOMES.values()){if(part>1&&(hi++&3)!==turn)continue;const o=r.owner;const asleep=o.life&&o.life.act==='sleep'&&o.life.stage==='do';const want=dark>.25&&!(asleep&&Math.sin(o.id*1.7)>0)?1:0;r.lit+=(want-r.lit)*Math.min(1,dt*.8);
-  const f=r.lit*(1+Math.sin(T*9+r.ph)*.06+Math.sin(T*23+r.ph)*.04);r.lampM.emissiveIntensity=f*2.2;if(r.g.userData.win)r.g.userData.win.material.emissiveIntensity=r.lit*(1+Math.sin(T*.9+r.ph)*.04)*1.6;r.halo.material.opacity=f*.85;r.halo.visible=r.lit>.02;}}
+ for(const r of HOMES.values())if(part===1||(hi++&3)===turn)homLamp(r,dt,dark);}
+function homLamp(r,dt,dark){if(r.off&&dark<=.25)return;const o=r.owner;const asleep=o.life&&o.life.act==='sleep'&&o.life.stage==='do';const want=dark>.25&&!(asleep&&Math.sin(o.id*1.7)>0)?1:0;r.lit+=(want-r.lit)*Math.min(1,dt*.8);if(!want&&r.lit<1e-4)r.lit=0;r.off=r.lit===0?1:0;   // (by day a lamp that is out is left alone)
+  const f=r.lit*(1+Math.sin(T*9+r.ph)*.06+Math.sin(T*23+r.ph)*.04);r.lampM.emissiveIntensity=f*2.2;if(r.g.userData.win)r.g.userData.win.material.emissiveIntensity=r.lit*(1+Math.sin(T*.9+r.ph)*.04)*1.6;r.halo.material.opacity=f*.85;r.halo.visible=r.lit>.02;}
 /* ---------- worn paths: where people walk often, the grass wears down to dirt ---------- */
 /* The worn spots used to be up to nine hundred flat, half see-through squares laid level over the grass. On any slope one half of each stuck into the hill and ended there in a hard
    straight line, and where many lay over each other the phone lit the same bit of ground three and four times. Now they are painted into a small map of the land (one number for every

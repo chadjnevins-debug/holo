@@ -13,7 +13,7 @@ function flmFind(t){if(DRM.on||CAVE.on||(SPACE.alt||0)>2)return null;let b=null,
 /* how many of those inside are up (nobody there: the lamp is low) */
 function flmUp(A){let n=0,u=0;const c=o=>{if(!o||!o.alive||isBaby(o))return;n++;if(!(o.life&&o.life.act==='sleep'&&o.life.stage==='do')&&o.lifeAnim!=='lie')u++;};
  if(A.K){if(A.k==='tower'){for(const o of HR.up)if(o.__rise&&o.__rise.id===A.id)c(o);}else for(const [o,b] of BHD.S)if(b===A)c(o);if(Math.hypot(KS.pos.x-A.x,KS.pos.z-A.z)<Math.max(A.hw,A.hd)){n++;if(!KS.sleeping)u++;}}
- else for(const o of nearPeople(A.pos.x,A.pos.z,1.6*(A.f||1)))c(o);
+ else for(const o of nearPeople(A.pos.x,A.pos.z,Math.ceil(1.6*(A.f||1))))c(o);
  return n?.3+.7*Math.min(1,u/n*1.6):.5;}
 function flmTick(dt){const L=campLight,dk=clamp(((W.night||0)-.28)/.3,0,1),t=controls.target,c=camera.position,want=dk>0?flmFind(t):null;
  if(want!==FLM.A&&(FLM.k<.04||!FLM.A)){FLM.A=want;FLM.k=0;FLM.t=0;}

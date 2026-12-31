@@ -109,9 +109,9 @@ function nurWalk(b,dt){const D=b.__tod,g=b.g,p=g.position;if(!nurFree(b)||b.__ev
  const q=D.P[D.i],dx=q.x-p.x,dz=q.z-p.z,h=Math.hypot(dx,dz);if(h<.05){if(++D.i>=D.P.length){D.ph='up';D.t=0;return;}D.ph='rest';D.sit=Math.random()<.35;D.t=D.sit?Rn(2.5,5):Rn(.7,2);return;}
  const y=Math.atan2(dx,dz),t=wrapA(y-g.rotation.y);g.rotation.y+=clamp(t,-3.2*dt,3.2*dt);b._yawT=g.rotation.y;const v=Math.min(h,(Math.abs(t)>1?.1:.36)*dt);p.x+=dx/h*v;p.z+=dz/h*v;p.y=gY(p.x,p.z);play('toddle');}
 /* ---------- solid: outside, people walk round the crib, the chair and the basket ---------- */
-{const f=solidObstacles;solidObstacles=function(){const fresh=RT>=COL.t,L=f.apply(this,arguments);if(fresh)try{for(const C of SNS.cribs.values()){const q=C.pl;if(!q||!/^[yh]/.test(C.key))continue;const s=Math.sin(q.rot)*.24,c=Math.cos(q.rot)*.24;
+{const f=solidObstacles;solidObstacles=function(){if(RT<COL.t&&COL.qt===COL.t&&!OWNS.carry.size)return COL.ql;const fresh=RT>=COL.t,L=f.apply(this,arguments);if(fresh)try{for(const C of SNS.cribs.values()){const q=C.pl;if(!q||!/^[yh]/.test(C.key))continue;const s=Math.sin(q.rot)*.24,c=Math.cos(q.rot)*.24;
     L.push({x:q.c.x+s,z:q.c.z+c,r:.23,s:1,o:C.b},{x:q.c.x-s,z:q.c.z-c,r:.23,s:1,o:C.b});if(C.chair)L.push({x:q.d.x,z:q.d.z,r:.2,s:1,o:C.b});}
-   for(const q of NUR.bk)if(q.b&&q.m.visible){const p=q.m.position;if(!bldAt(p.x,p.z,0))L.push({x:p.x,z:p.z,r:.26,s:1,o:q.b});}}catch(e){}return L;};}
+   for(const q of NUR.bk)if(q.b&&q.m.visible){const p=q.m.position;if(!bldAt(p.x,p.z,0))L.push({x:p.x,z:p.z,r:.26,s:1,o:q.b});}}catch(e){}if(fresh&&!OWNS.carry.size){COL.ql=L;COL.qt=COL.t;}return L;};}   // (this is the last who has something to add: until the list is made anew nobody needs to be asked again)
 /* ---------- growing ---------- */
 const NUR_ST=['baby','child','teen','adult'];
 function nurDue(s){const bo=s.born||s.gb;if(!bo||s.visitor)return 0;const d=(NOW()-bo)/NUR_DAY,i=d<7?0:d<21?1:d<45?2:3;return i>Math.max(0,NUR_ST.indexOf(s.age_stage||'adult'))?i:0;}

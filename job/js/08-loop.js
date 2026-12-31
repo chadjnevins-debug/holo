@@ -20,52 +20,73 @@ function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document
  if(HEAT.lvlAt!==QG.lvl){HEAT.lvlAt=QG.lvl;HEAT.g.length=0;HEAT.hot=0;}
  const a=HEAT.g;a.push(w);if(a.length>5)a.shift();const s=a.slice().sort((x,y)=>x-y);HEAT.med=s[s.length>>1];HEAT.n++;
  if(!COOL.on||!coolPaced()||a.length<3||QG.probe)return;const per=1000/(COOL.rate||30);
- if(HEAT.med>per*.52&&QG.lvl<qgNear(1.2)||QG.lad[QG.lvl]>1.25&&heatLoad(HEAT.med)>.72){if(++HEAT.hot>=2){HEAT.hot=0;qgLevel(QG.lvl+1);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}else HEAT.hot=0;}
+ if(HEAT.med>per*.52&&QG.lvl<qgNear(1.2)||QG.lad[QG.lvl]>1.25&&ts-QG.t0>15000&&heatLoad(HEAT.med)>(QG.b>=0&&QG.lvl>=qgFree()?.92:.72)){   // (the first seconds in the village are busy ones: they say nothing about warmth)
+ if(++HEAT.hot>=2){HEAT.hot=0;qgLevel(QG.lvl+1);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}else HEAT.hot=0;}
 // how much of each frame's time everything together takes, the game's own work and the chip's: 0 idle, 1 flat out
 function heatLoad(g){return (Math.max(0,HEAT.js)+Math.max(0,g))*(COOL.rate||30)/1000;}
 // may the picture go one step sharper? With "Keep cool" on, only if the chip would still idle for more than half of each frame afterwards. Beyond the step where fine things stand still, a finer
 // picture is a luxury that is paid for with warmth: there the whole of the work counts, and nearly half of every frame has to stay free (or all that the game saves would go into more dots)
-function heatRoom(){if(SHY.on||SHY.cam)return false;if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,n=L[QG.lvl-1],k=n/L[QG.lvl],g=HEAT.med*k*k;return g<1000/(COOL.rate||30)*.42&&!(n>1.25&&heatLoad(g)>.55);}
+function heatRoom(){if(SHY.on||SHY.cam)return false;if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,n=L[QG.lvl-1],k=n/L[QG.lvl],as=QG.b>=0,g=as?HEAT.med+qgPay(QG.lvl-1,QG.lvl):HEAT.med*k*k,fr=as&&QG.lvl>qgFree();
+ return g<1000/(COOL.rate||30)*(fr?.5:.42)&&!(n>1.25&&heatLoad(g)>(fr?.85:.55));}   // (where dots are as good as free they do not have to wait for quite so much room)
+// could it be 30 pictures a second again? As far as the measured work goes
+function heatFit(){return (Math.max(0,HEAT.js)+Math.max(0,HEAT.med))*30<1000;}
 function heatText(){return 'work '+(HEAT.js>0?HEAT.js.toFixed(1):'?')+'+'+(HEAT.med>=0?HEAT.med.toFixed(1):'?')+' of '+(1000/(coolPaced()?COOL.rate||30:60)).toFixed(0)+' ms';}
-/* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
-const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0,kept:0};
+/* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed.
+   It used to judge a phone by its busiest half minute, the one right after the village has been opened, and gave up on 30 pictures a second when one in five came a sixtieth late - and since a visit lasts a few minutes, that was
+   that until the end of it, at the softest picture as well, although on that phone the softer picture saved nothing at all. So now: nothing is judged while the village settles in; a softer picture is only chosen where
+   it really spares the drawing chip something (b: what a million dots cost on this very phone, measured behind the start menu, 91-ready.js); and 20 pictures a second are for a phone that cannot manage 23, not for one that stumbles. */
+const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,low:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,lBack:20000,r60Fail:0,changes:0,kept:0,b:-1,t0:0,L:[]};
+/* how much sooner (thousandths of a second) the chip is done with a picture at rung b than at the sharper rung a; while the price is not known a softer picture is taken to be worth it */
+function qgPay(a,b){const L=QG.lad,p=L[a],q=L[Math.min(b,L.length-1)];return QG.b<0?9:(p*p-q*q)*innerWidth*innerHeight/1e6*QG.b;}
+/* the sharpest rung whose dots are as good as free: about a thousandth of a second more, all of them together, than at the rung where fine things stand still */
+function qgFree(){const n=qgNear(1.2);if(QG.b<0)return n;let i=0;while(i<n&&qgPay(i,n)>1.2)i++;return i;}
+/* what was decided and when, for the visit's record */
+function qgNote(){if(QG.t0&&QG.L.length<12)QG.L.push([Math.round((performance.now()-QG.t0)/1000),COOL.rate,+dprCur.toFixed(2)]);}
 function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GFX==='auto'?(COOL.on?1.7:2):DPR_MAX),L=[+top.toFixed(2)];for(let d=top*.85;d>DPR_MIN*1.1;d*=.85)L.push(+d.toFixed(2));if(L[L.length-1]>DPR_MIN+.04)L.push(DPR_MIN);if(GFX==='auto')L.push(+Math.max(.9,L[L.length-1]*.85).toFixed(2));return L;}
 function qgNear(v){let b=0;for(let i=1;i<QG.lad.length;i++)if(Math.abs(QG.lad[i]-v)<Math.abs(QG.lad[b]-v))b=i;return b;}
 function qgReset(){QG.winT=0;QG.iv=[];}
 function qgIdle(){return HEAT.on&&HEAT.g.length>=3&&HEAT.lvlAt===QG.lvl&&HEAT.med>=0&&HEAT.med<1000/(COOL.rate||30)*.3;}   // the drawing chip needs less than a third of each frame
 function qgInit(){QG.lad=qgLadder();QG.map0=sun.shadow.mapSize.x;let l=qgNear(dprCur);const t=performance.now();QG.upAt=t+30000;QG.rAt=t+12000;
- try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0)l=Math.max(l,qgNear(Math.min(s.d,QG.lad[0])));}catch(e){}   // what this phone settled on is kept across updates of the game (it used to start from the top again after each one); it still climbs by itself when a version runs lighter
+ try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0){if(s.b>=0)QG.b=s.b;l=Math.max(l,qgNear(Math.min(HEAT.on&&!(s.b>=0)?Math.max(s.d,1.2):s.d,QG.lad[0])));}}catch(e){}   // what this phone settled on is kept across updates of the game (it used to start from the top again after each one); it still climbs by itself when a version runs lighter
  qgLevel(l,true);QG.hold=3000;}
 function qgLevel(l,quiet){const L=QG.lad;l=Math.max(0,Math.min(L.length-1,l));if(l===QG.lvl)return;QG.lvl=l;const n=L[l],w=innerWidth,h=innerHeight;
  if(Math.abs(n-dprCur)>.04){dprCur=n;renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(w,h);}QG.changes++;}
  const low=L.length>1&&l===L.length-1,map=low?Math.min(QG.map0,1024):QG.map0;
  if(sun.shadow.mapSize.x!==map){sun.shadow.mapSize.set(map,map);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}renderer.shadowMap.needsUpdate=true;}
  if(low!==PERF.thinned){PERF.thinned=low;thinGrass(low?.7:1);}
- QG.hold=2000;QG.clean=0;QG.bad=0;qgReset();if(!quiet){try{localStorage.setItem('job.qg',JSON.stringify({d:L[l],w,h,g:GFX,v:window.__JOBV,t:Date.now()}));}catch(e){}}}
-function qgRate(r){if(r===COOL.rate)return;COOL.rate=r;COOL.next=0;QG.hold=700;QG.clean=0;QG.bad=0;qgReset();}
-function qgJudge(step,per){const a=QG.iv,n=a.length;let late=0;for(let i=0;i<n;i++)if(a[i]>step+per*.5)late++;a.sort((x,y)=>x-y);const med=n?a[n>>1]:step;QG.iv=[];QG.winT=0;return {f:n?late/n:0,slow:med>step*1.06,far:med>step*1.75};}
+ QG.hold=Math.max(QG.hold,2000);QG.clean=0;QG.bad=0;QG.low=0;qgReset();if(!quiet){qgNote();qgKeep();}}
+function qgKeep(){try{localStorage.setItem('job.qg',JSON.stringify({d:QG.lad[QG.lvl],w:innerWidth,h:innerHeight,g:GFX,v:window.__JOBV,t:Date.now(),b:QG.b<0?-1:+QG.b.toFixed(2)}));}catch(e){}}
+function qgRate(r){if(r===COOL.rate)return;COOL.rate=r;COOL.next=0;QG.hold=Math.max(QG.hold,700);QG.clean=0;QG.bad=0;QG.low=0;qgReset();qgNote();}
+function qgJudge(step,per){const a=QG.iv,n=a.length;let late=0,sum=0;for(let i=0;i<n;i++){sum+=a[i];if(a[i]>step+per*.5)late++;}a.sort((x,y)=>x-y);const med=n?a[n>>1]:step;QG.iv=[];QG.winT=0;return {f:n?late/n:0,slow:med>step*1.06,far:med>step*1.75,m:n?sum/n/step:1};}   // (m: how much longer than asked a picture stands, all in all)
 function adaptRes(dtms){fpsTick(dtms);if(PIP.active)return;if(!QG.lad)qgInit();
  const per=COOL.per,step=COOL.step||Math.max(per,16.667),auto=MOBILE&&!COOL.on&&coolPaced(),ts=performance.now();
  if(!auto&&COOL.rate===60){QG.probe=null;qgRate(30);}                                 // "Keep cool" was switched on: an even 30 at once
+ if(startOpen)QG.hold=Math.max(QG.hold,1000);                                         // (behind the start menu much is made ready: that says nothing about how the game runs)
  if(dtms>250){qgReset();QG.hold=Math.max(QG.hold,1000);return;}                       // a hitch or a return from the background is not evidence
  if(QG.hold>0){QG.hold-=dtms;return;}                                                 // let a change settle before judging it
  ftAvg+=(dtms-ftAvg)*.05;QG.iv.push(dtms);QG.winT+=dtms;
  if(QG.probe){if(QG.winT<1000)return;const j=qgJudge(step,per),p=QG.probe;p.t+=1000;     // on trial after a step up: out at the first bad second
-  if(j.f>.12||j.slow){QG.probe=null;if(p.kind==='rate'){if(p.to===60)QG.r60Fail++;qgRate(p.from);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}else{qgLevel(p.from);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}
+  const up=p.kind==='rate'&&p.to===30;
+  if(up){if(j.m>1.32&&++p.bad>1){QG.probe=null;qgRate(20);QG.lBack=Math.min(QG.lBack*2,18e4);QG.rAt=ts+QG.lBack;}else if(p.t>=6000){QG.probe=null;QG.lBack=Math.max(20000,QG.lBack/2);}return;}   // (from 20 to 30: single late ones do not count)
+  if(j.f>(p.free?.25:.12)||j.slow){QG.probe=null;if(p.kind==='rate'){if(p.to===60)QG.r60Fail++;qgRate(p.from);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}else{qgLevel(p.from);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}
   else if(p.t>=6000)QG.probe=null;return;}
- if(QG.winT<2000)return;const j=qgJudge(step,per);
+ if(QG.winT<2000)return;const j=qgJudge(step,per),last=QG.lad.length-1;
+ if(COOL.rate===20&&coolPaced()){if(ts>=QG.rAt&&heatFit()){QG.probe={kind:'rate',from:20,to:30,t:0,bad:0};qgRate(30);}return;}
+ if(COOL.rate===30&&coolPaced()&&j.m>1.32&&(QG.lvl>=last||qgPay(QG.lvl,QG.lvl+1)<.8)){if(++QG.low>=4){QG.low=0;qgRate(20);QG.rAt=ts+QG.lBack;return;}}else QG.low=0;   // the last resort: eight seconds on end under 23 pictures a second, and no softer picture that would help
  if(j.f>=.5||j.far||((j.f>=.2||j.slow)&&++QG.bad>=2)){QG.bad=0;QG.clean=0;
   if(COOL.rate===60){qgRate(30);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}            // 1) 60 -> 30: free and instant
+  else if(QG.lvl<last&&qgPay(QG.lvl,QG.lvl+1)<.8){}                                                  //    (what a softer picture would save here is not worth having: it is not the dots)
   else if(qgIdle()&&QG.lad[QG.lvl+1]<1.15&&++QG.kept<5){}                                         //    (a softer picture is no cure while the chip has plenty of time left, and below this one everything fine flickers: only if it stays bad)
   else if(QG.lvl<QG.lad.length-1){QG.kept=0;qgLevel(QG.lvl+(j.far&&!qgIdle()?2:1));QG.upAt=ts+QG.upBack;}   // 2) one rung of resolution (two if far off)
-  else if(COOL.rate===30&&coolPaced()){qgRate(20);QG.rAt=ts+QG.rBack;}                              // 3) last resort: an even 20 beats a ragged 24
   return;}
- const soft=QG.lad[QG.lvl]<1.15&&qgIdle();   // back up to the rung where fine things stand still: sooner than any further step
+ const free=QG.b>=0&&QG.lvl>qgFree(),soft=free||QG.lad[QG.lvl]<1.15&&qgIdle();   // back up to the rung where fine things stand still: sooner than any further step
  if(j.f<.2&&!j.slow){QG.bad=0;QG.kept=0;}if(j.f<=(soft?.08:.03)&&!j.slow)QG.clean+=2000;else QG.clean=0;
  if(QG.clean<(soft?10000:20000))return;
- if(COOL.rate===20&&ts>=QG.rAt){QG.probe={kind:'rate',from:20,to:30,t:0};qgRate(30);return;}
  if(auto&&COOL.rate===30&&QG.lvl<=qgNear(1.75)&&ts>=QG.rAt&&per<20){QG.probe={kind:'rate',from:30,to:60,t:0};qgRate(60);return;}
- if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&heatRoom()&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0};qgLevel(QG.lvl-1);}}
+ if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&heatRoom()&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0,free};qgLevel(QG.lvl-1);}}
+/* the first quarter of a minute in the village, and the first seconds after coming back to it, are not judged: everything is looked at, built and read in at once then. (The drawing chip is watched all the while, see heatProbe) */
+{const f=enterGame;enterGame=function(){QG.hold=Math.max(QG.hold,15000);QG.bad=QG.low=0;QG.t0=performance.now();qgReset();return f.apply(this,arguments);};}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){QG.hold=Math.max(QG.hold,5000);QG.bad=QG.low=0;qgReset();}});
 function thinGrass(k){for(const o of VEG)if(o.userData.veg==='grass'){o.userData.thin=k<1?1:0;o.userData.thinK=k;}vegSnow(VEG.q);}   // only notes the wish (1 brings every blade back): vegSnow sets the count, so snow and thinning never fight over it
 let rzT=0;const rz=()=>{clearTimeout(rzT);rzT=setTimeout(()=>{dprCur=Math.min(fitDpr(innerWidth,innerHeight),Math.max(dprCur,DPR_MIN));resize();},60);};
 addEventListener('resize',rz);addEventListener('orientationchange',rz);if(window.visualViewport)visualViewport.addEventListener('resize',rz);try{new ResizeObserver(rz).observe(document.documentElement);}catch(e){}
@@ -376,7 +397,8 @@ function people(){return OBJ.list.filter(o=>o.alive&&o.person&&!o.hostile&&!(o.d
 function npcInit(o){const s=o.spec;if(s.role&&!s.nw&&!s.bonds&&s.age_stage!=='baby'&&o.created&&NOW()-o.created<12e4)rtnFresh(o);   /* made just now with a trade already: it keeps the trade, and knows nobody yet */
  if(!s.role){rtnFresh(o);const age=s.age_stage||'adult';s.role=age==='baby'?'baby':age==='child'?'child':rtnFresh(o)?'villager':ROLES[hashStr((s.name||'')+o.id)%ROLES.length];}
  if(!s.home||s.homeV!==2||Math.hypot(s.home.x,s.home.z)>WR-1.5){if(!o.life)o.life=lifeBlank();assignHome(o);}
- if(!o.life)o.life=lifeBlank();if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
+ if(!o.life)o.life=lifeBlank();if(!o.handR&&o.model&&!o._crw)npcHand(o);}   // (whoever is drawn with the crowd has no bones to look for)
+function npcHand(o){o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
 function npcLeave(o){const l=o.life;if(!l)return;if(l.seat&&l.seat.by===o)l.seat.by=null;l.seat=null;propOff(o);o.lifeAnim=null;o.lifeOnce=false;if(o.sitY){o.g.position.y-=0;o.sitY=0;}}
 function npcGo(o,x,z,run){o.target=new THREE.Vector3(x,0,z);o.run=run===2?2:!!run;}
 // a longer way on an ordinary errand: children run, everybody else walks briskly (2), unless it really is far
@@ -484,7 +506,7 @@ function npcSay(o,text,dur,force){if(!o||!o.alive||!text)return;
  if(!force){const vis=NB.filter(b=>RT<b.until&&b.o!==o).length;if(playerChatting()||vis>=2||(RT<TALK.until&&vis>=1)||(T<(KS.speakingUntil||0)&&camera.position.distanceTo(o.g.position)<14))return;}let b=NB.find(x=>x.o===o);if(!b){const el=document.createElement('div');el.className='nb';document.body.appendChild(el);b={el,o};NB.push(b);}
  b.el.innerHTML='<b>'+esc((o.spec.name||'').split(' ')[0])+'</b>'+esc(text);b.until=RT+(dur||Math.max(2.6,text.length/11));b.el.classList.add('show');o.speakUntil=T+Math.min(4,text.length/12);
  if(VOICE.on&&(WATCH.speed||1)===1&&npcHear(o)>0&&T>(KS.speakingUntil||0)&&RT>NBvoice&&(force||RT>NBgap)&&!document.hidden){const d=Math.max(2.5,String(text).length/11.5+.9);NBvoice=RT+d;NBgap=RT+d+14;try{speakLine(text,true,o);}catch(e){}}}
-function updNB(){for(let i=NB.length-1;i>=0;i--){const b=NB[i];if(!b.o.alive){b.el.remove();NB.splice(i,1);continue;}if(RT>b.until){b.el.classList.remove('show');continue;}
+function updNB(){for(let i=NB.length-1;i>=0;i--){const b=NB[i];if(!b.o.alive){b.el.remove();NB.splice(i,1);continue;}if(RT>b.until){if(!b.off){b.off=1;b.el.classList.remove('show');}continue;}b.off=0;
  const v=b.o.g.position.clone();v.y+=(b.o.size?Math.min(b.o.size.y,2.2):1.8)+.25;const c=v.project(camera);if(c.z>1||Math.abs(c.x)>1.1||Math.abs(c.y)>1.1){b.el.style.visibility='hidden';continue;}b.el.style.visibility='';b.el.style.transform='translate('+clamp((c.x*.5+.5)*innerWidth,100,innerWidth-112)+'px,'+((-c.y*.5+.5)*innerHeight)+'px) translate(-50%,-100%)';}}
 const NPC_LINES={
  toJob:['Morning, Job.','You look tired. Sleep, maybe?','Need a hand with anything?','The sky\'s been quiet today. I don\'t trust it.','Thanks for letting me stay here.','Did you eat yet?'],

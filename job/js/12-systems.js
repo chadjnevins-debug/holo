@@ -1288,7 +1288,8 @@ const BADOBS=new Set();
 {const _so2=solidObstacles;solidObstacles=function(){const L=_so2();if(L&&L.__chk!==COL.t){L.__chk=COL.t;for(let i=L.length-1;i>=0;i--){const c=L[i];if(!c||!(isFinite(c.x)&&isFinite(c.z)&&isFinite(c.r))){L.splice(i,1);const who=(()=>{try{const o=OBJ.list.find(o=>o._colR!=null&&!isFinite(o._colR)||(o.g&&!(isFinite(o.g.position.x)&&isFinite(o.g.position.z))));if(o){o._colR=.5;o._colT=RT+1e9;return o.spec&&o.spec.name||'an object';}}catch(e){}return 'something';})();if(!BADOBS.has(who)){BADOBS.add(who);softErr('obstacle','dropped a broken obstacle: '+who);}}else if(c.r>4)c.r=4;}}return L;};}
 {const _sa=steerAround;steerAround=function(p,d,rad,tgt){const x=d.x,z=d.z;const r=_sa(p,d,rad,tgt);if(!(isFinite(d.x)&&isFinite(d.z))){d.x=x;d.z=z;}return r||d;};}
 // if anything still produces a broken position, put that person back exactly where they just were, not at the camp
-{const _ng=nanGuard;nanGuard=function(){try{for(const o of crwNow()){const p=o.g&&o.g.position;if(!p)continue;if(isFinite(p.x)&&isFinite(p.y)&&isFinite(p.z)){(o.__lp||(o.__lp=new THREE.Vector3())).copy(p);}else if(o.__lp){p.copy(o.__lp);o.target=null;o._v=0;if(o.vel&&o.vel.set)o.vel.set(0,0,0);const n=o.spec&&o.spec.name||'object';SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20||SAFE.nan%500===0)softErr('nan','held '+n+' in place');}}
+function nanOne(o){const p=o.g&&o.g.position;if(!p)return;if(isFinite(p.x+p.y+p.z)){const q=o.__lp||(o.__lp=new THREE.Vector3());q.x=p.x;q.y=p.y;q.z=p.z;}else if(o.__lp){p.copy(o.__lp);o.target=null;o._v=0;if(o.vel&&o.vel.set)o.vel.set(0,0,0);const n=o.spec&&o.spec.name||'object';SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20||SAFE.nan%500===0)softErr('nan','held '+n+' in place');}}
+{const _ng=nanGuard;nanGuard=function(){try{const N=crwNow();for(let i=0;i<N.length;i++)nanOne(N[i]);
  const k=KS.pos;if(isFinite(k.x)&&isFinite(k.y)&&isFinite(k.z))(KS.__lp||(KS.__lp=new THREE.Vector3())).copy(k);else if(KS.__lp){k.copy(KS.__lp);SAFE.nan=(SAFE.nan||0)+1;if(SAFE.nan<20)softErr('nan','held Job in place');}}catch(e){}_ng();};}
 /* ===== calmer camera: only real buildings pull it in, it never tilts by itself, and it eases back out slowly ===== */
 const CAMOC={v:null,t:0};
@@ -1716,9 +1717,12 @@ function babyCry(){if(!here())return;const bs=people().filter(o=>isBaby(o)&&o.al
  try{if(window.TOUCH&&TOUCH.start)TOUCH.start('soothe',par,b);else{npcLeave(par);par.life.act='alone';par.life.stage='go';par.life.label='going to the crying baby';npcGo(par,b.g.position.x+.7,b.g.position.z+.4,true);}}catch(e){}}
 // elders say elder things now and then
 const ELDER_LINES=['These knees aren\'t what they used to be.','In my day we didn\'t have a god in the sky. We had weather.','Slow down, child. The day isn\'t going anywhere.','I\'ve buried better men than this winter.','Mark my words.','Sit with me a while.'];
-{const _uo24=updObjects;updObjects=function(dt){_uo24(dt);try{for(const o of crwNow()){if(o._pf===0&&!o.__story||!o.person||!o.alive)continue;ageSpeed(o);if(o._pf!==0&&isElder(o))elderPose(o);
-   if(o.__story&&AGE.story){if(o.lifeAnim)playObj(o,o.lifeAnim);}}
-  for(const o of OBJ.list)if(o.person&&o.alive&&isBaby(o))babyTick(o);storyTick24();
+function ageOne(o){if(o._pf===0&&!o.__story||!o.person||!o.alive)return;ageSpeed(o);if(o._pf!==0&&isElder(o))elderPose(o);if(o.__story&&AGE.story&&o.lifeAnim)playObj(o,o.lifeAnim);}
+/* the babies there are: looked for when somebody comes or goes, and four times a second (one of them may have grown), not among everybody in every picture */
+const BBL={L:[],n:-1,v:-1,t:0};
+function babAll(){const A=OBJ.list;if(BBL.n!==A.length||BBL.v!==PPL.v||RT>=BBL.t||BBL.t>RT+1){BBL.n=A.length;BBL.v=PPL.v;BBL.t=RT+.25;const L=BBL.L=[];for(let i=0;i<A.length;i++)if(A[i].person&&isBaby(A[i]))L.push(A[i]);}return BBL.L;}
+{const _uo24=updObjects;updObjects=function(dt){_uo24(dt);try{const N=crwNow();for(let i=0;i<N.length;i++)ageOne(N[i]);
+  const B=babAll();for(let i=0;i<B.length;i++)if(B[i].alive&&isBaby(B[i]))babyTick(B[i]);storyTick24();
   if(here()&&T>AGE.cryT){AGE.cryT=T+Rn(150,320);babyCry();}
   if(here()&&T>AGE.elderT){AGE.elderT=T+Rn(110,240);const es=people().filter(o=>isElder(o)&&o.alive&&o.life&&o.life.act!=='sleep'&&camera.position.distanceTo(o.g.position)<25);if(es.length)npcSay(pick(es),pick(ELDER_LINES),3);}}catch(e){softErr('age',e);}};}
 {const _nt24=npcTick;npcTick=function(o,dt){if(o&&o.__story){if(AGE.story&&AGE.story.phase==='do')o.target=null;return true;}return _nt24(o,dt);};}
@@ -1848,7 +1852,8 @@ rimPatch=function(m,skinned){if(!skinned||!m||RIM.seen.has(m)||!(m.isMeshStandar
  const pk=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):null;const ph=prev?hashStr(prev.toString()):0;m.customProgramCacheKey=function(){return (pk?pk():'')+'|rim2|'+ph;};m.needsUpdate=true;};
 rimScan=function(){const roots=[K.anchor,...people().map(o=>o.g)];for(const r of roots){if(!r)continue;r.traverse(x=>{if(!x.isSkinnedMesh||!x.material)return;(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>rimPatch(m,true));});}const n=Math.min(1,Math.max(0,W.night||0));RIM.k.value=.3-.14*n;};
 /* ---- people lying down rest ON the ground, not half inside it ---- */
-{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{for(const o of crwNow()){if(!o.person||!o.model||!o.human)continue;const k=o.model.scale.y||1;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried&&!slpLies(o))?1:0;const cur=o.__lieY||0;if(cur===want)continue;const v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}}catch(e){}};}
+{const _uo29b=updObjects;updObjects=function(dt){_uo29b(dt);try{const N=crwNow();for(let i=0;i<N.length;i++)lieOne(N[i],dt);}catch(e){}};}
+function lieOne(o,dt){if(!o.person||!o.model||!o.human)return;const want=(o.lifeAnim==='lie'&&o.alive&&!o.held&&!o.air&&!o.carried&&!slpLies(o))?1:0,cur=o.__lieY||0;if(cur===want)return;const k=o.model.scale.y||1,v=Math.abs(want-cur)<.02?want:cur+(want-cur)*Math.min(1,dt*3);o.__lieY=v;o.model.position.y=.03*k+v*.12*k;}
 /* ---- a sense of space: when someone is walking but getting nowhere, they pick a way around instead of pushing into the thing ---- */
 {const _nw29=npcWalk;npcWalk=function(o,p,d,dist,dt){const N=o.__nav||(o.__nav={t:T,x:p.x,z:p.z,wp:null,until:0,n:0});
  if(N.wp){if(T>N.until||Math.hypot(N.wp.x-p.x,N.wp.z-p.z)<.35){N.wp=null;N.t=T;N.x=p.x;N.z=p.z;}else{const dx=N.wp.x-p.x,dz=N.wp.z-p.z,l=Math.hypot(dx,dz)||1;d.x=dx/l;d.z=dz/l;}}
@@ -3276,9 +3281,10 @@ NR.merchant={go(o,l){const s=nrSpot('market',CAMP.pos.x+Rn(3.5,5.5)*(Math.random
   const p=o.g.position;const c=people().filter(q=>q!==o&&evFree(q)&&!isKid(q)&&(q.life.stage==='idle'||/^(wander|explore|errand)$/.test(q.life.act||''))&&Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<14);if(c.length&&Math.random()<.6){const q=pick(c);npcLeave(q);const ql=q.life;ql.act='listen';ql.stage='go';ql.with=o;ql.label='haggling with '+(o.spec.name||'the merchant');const f=vFrame(o).fwd;npcGo(q,p.x+f.x*1.2+Rn(-.3,.3),p.z+f.z*1.2+Rn(-.3,.3));ql.until=T+18;l.sold++;}},
  done(o,l){if(l.sold&&Math.random()<.6){try{campState().food+=1;}catch(e){}}}};
 // the per-frame part of work and play
-function vlLifeTick(dt){for(const o of pplNow()){const l=o.life;if(!l||l.stage!=='do'||o.__ev||o.held||o.air)continue;
+function vlLifeTick(dt){const N=pplNow();for(let i=0;i<N.length;i++)vlOne(N[i]);}
+function vlOne(o){const l=o.life;if(!l||l.stage!=='do'||o.__ev||o.held||o.air)return;
   if(l.act==='work'&&NR[o.spec.role]){const R=NR[o.spec.role];try{R.tick&&R.tick(o,l);}catch(e){softErr('vl work',e);}if(o.spec.role==='musician'&&o.__instr){vlPlay(o,o.__instr);vlListeners(o,l);}}
-  else if(l.act==='music'&&o.__instr){vlPlay(o,o.__instr);vlListeners(o,l);}}}
+  else if(l.act==='music'&&o.__instr){vlPlay(o,o.__instr);vlListeners(o,l);}}
 
 /* ---------- who does what: the village fills the new occupations by itself, a little at a time ---------- */
 function vlJobs(){if(T<VLF.jobsT)return;VLF.jobsT=T+Rn(150,240);const A=people().filter(o=>!isKid(o)&&!isBaby(o)&&!o.spec.visitor&&!o.spec.incarnate&&!(o.spec.storyTag)&&o.spec.role&&o.spec.role!=='child'&&o.spec.role!=='baby'&&o.spec.role!=='villager');if(A.length<3)return;
@@ -3469,7 +3475,8 @@ function vlSweep(){for(const o of OBJ.list){if(o.rprop&&(!o.alive||!o.lpose)){vl
  try{let acc=null;for(const m of [...VLF.meshes]){if(m.userData&&m.userData.owner)continue;if(!(T-(m.userData.t0||0)>5))continue;if(!acc){acc=new Set();const all=[...VLF.games];if(VLF.ev)all.push(VLF.ev);for(const E of all){for(const x of E.meshes)acc.add(x);if(E.ball)acc.add(E.ball.m);if(E.optBall)acc.add(E.optBall.m);}if(JOBM.loose)acc.add(JOBM.loose.m);if(JOBM.m)acc.add(JOBM.m);}if(!acc.has(m)){VLF.swept=(VLF.swept||0)+1;vlDispose(m);}}}catch(e){}}
 /* a person who leaves the world takes their instrument and their work with them */
 {const _ro43=removeObj;removeObj=function(o,fx){try{if(o&&o.person)vlClean(o);}catch(e){}return _ro43.apply(this,arguments);};}
-{const _uo43=updObjects;updObjects=function(dt){_uo43(dt);try{evTick(dt);vlLifeTick(dt);looseTick(dt);for(const o of crwNow()){if(o.lpose&&o.person&&o.alive&&!o.vpose&&!o.held&&!o.air){if(o._pf!==0&&!lpFar(o)&&!(o.moving&&(o.lpose==='bow'||o.lpose==='clap')))lpApply(o);}else if(o.rprop&&(!o.alive||!o.lpose)){vlDispose(o.rprop);o.rprop=null;}}}catch(e){softErr('vlife',e);}};}
+{const _uo43=updObjects;updObjects=function(dt){_uo43(dt);try{evTick(dt);vlLifeTick(dt);looseTick(dt);const N=crwNow();for(let i=0;i<N.length;i++)lpOne(N[i]);}catch(e){softErr('vlife',e);}};}
+function lpOne(o){if(o.lpose&&o.person&&o.alive&&!o.vpose&&!o.held&&!o.air){if(o._pf!==0&&!lpFar(o)&&!(o.moving&&(o.lpose==='bow'||o.lpose==='clap')))lpApply(o);}else if(o.rprop&&(!o.alive||!o.lpose)){vlDispose(o.rprop);o.rprop=null;}}
 {const _uw43=updWorld;updWorld=function(dt){_uw43(dt);try{if(RT>VLF.t2){VLF.t2=RT+1;vlDirect();vlAuto();vlJobs();vlSweep();}}catch(e){softErr('vlife2',e);}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{npcLeave:(...a)=>npcLeave(...a),colonyInit:()=>colonyInit(),VLF,EVK,NR,NR_ALL,AMAP43,LP,PLAYS,JOBM,va,vAnim,lpSet,vlInstr,vlInstrOn,vlJobs,vlField,vlOpen,evStart,evEnd,evCall,evFree,vlDirect,vlAuto,makeProp:(...a)=>makeProp(...a),makeInstr,ballMake,doAct:(...a)=>doAct(...a),npcStart:(...a)=>npcStart(...a),ACTS,P4:()=>P4()});}catch(e){}},0);
 
@@ -3516,8 +3523,14 @@ function bldPush(p,rad){const a=bldNear(p.x,p.z);if(!a)return;rad=Math.min(.3,ra
 {const _po44=pushOut;pushOut=function(p,rad,skip,tx,tz){_po44(p,rad,skip,tx,tz);if(BLD.list.length)try{bldPush(p,rad);}catch(e){}};}
 
 /* ---------- finding the way: round the corners, in and out by the door ---------- */
-function bldSegHits(B,ax,az,bx,bz,m){const [x0,z0]=bldLocal(B,ax,az),[x1,z1]=bldLocal(B,bx,bz);const hw=B.hw+m,hd=B.hd+m;let t0=0,t1=1;const dx=x1-x0,dz=z1-z0;
- for(const [p,q] of [[-dx,x0+hw],[dx,hw-x0],[-dz,z0+hd],[dz,hd-z0]]){if(Math.abs(p)<1e-9){if(q<0)return false;}else{const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}}return t1-t0>1e-4;}
+function bldSegHits(B,ax,az,bx,bz,m){const c=B.cos,s=B.sin,ux=ax-B.x,uz=az-B.z,vx=bx-B.x,vz=bz-B.z,x0=ux*c-uz*s,z0=ux*s+uz*c,dx=vx*c-vz*s-x0,dz=vx*s+vz*c-z0,hw=B.hw+m,hd=B.hd+m;let t0=0,t1=1;
+ if(Math.abs(dx)<1e-9){if(x0+hw<0||hw-x0<0)return false;}else{const a=(x0+hw)/-dx,b=(hw-x0)/dx,lo=dx>0?a:b,hi=dx>0?b:a;if(lo>t1)return false;if(lo>t0)t0=lo;if(hi<t0)return false;if(hi<t1)t1=hi;}
+ if(Math.abs(dz)<1e-9){if(z0+hd<0||hd-z0<0)return false;}else{const a=(z0+hd)/-dz,b=(hd-z0)/dz,lo=dz>0?a:b,hi=dz>0?b:a;if(lo>t1)return false;if(lo>t0)t0=lo;if(hi<t0)return false;if(hi<t1)t1=hi;}
+ return t1-t0>1e-4;}
+/* the nearest house that stands in the way of a straight line. Where they all stand is written down in one row, once a picture: for every walker to look up eighty houses one by one cost more than the rest of finding the way */
+const BFL={a:new Float64Array(300),n:-1,t:-1};
+function bldFirst(px,pz,gx,gz,L){const A=BLD.list,n=A.length;if(BFL.t!==RT||BFL.n!==n){BFL.t=RT;BFL.n=n;if(BFL.a.length<n*3)BFL.a=new Float64Array(n*3+90);for(let i=0;i<n;i++){const B=A[i];BFL.a[i*3]=B.x;BFL.a[i*3+1]=B.z;BFL.a[i*3+2]=B.R;}}
+ const a=BFL.a;let hit=null,hd=1e9;for(let i=0;i<n;i++){const x=a[i*3]-px,z=a[i*3+1]-pz,m=a[i*3+2]+L+.61;if(x*x+z*z>m*m)continue;const B=A[i],d=Math.hypot(B.x-px,B.z-pz);if(d>B.R+L+.6||d>hd||bldBare(B)||B.K.open)continue;if(bldSegHits(B,px,pz,gx,gz,.45)){hit=B;hd=d;}}return hit;}
 function bldCorner(B,px,pz,qx,qz){{const [lx,lz]=bldLocal(B,px,pz),ex=B.hw+.34-Math.abs(lx),ez=B.hd+.34-Math.abs(lz);if(ex>0&&ez>0){const w=ex<ez?bldWorld(B,(lx<0?-1:1)*(B.hw+.34),lz):bldWorld(B,lx,(lz<0?-1:1)*(B.hd+.34));px=w.x;pz=w.z;}}   /* close up against the wall: the corners are seen from half a step out */
  const m=.75,hw=B.hw+m,hd=B.hd+m;const C=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(c=>bldWorld(B,c[0],c[1]));const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);const P={x:px,z:pz},Q={x:qx,z:qz};
  const dq=C.map(c=>bldSegHits(B,c.x,c.z,qx,qz,.3)?1e9:D(c,Q));for(let r=0;r<3;r++)for(let i=0;i<4;i++)for(const j of [(i+1)%4,(i+3)%4]){const v=D(C[i],C[j])+dq[j];if(v<dq[i])dq[i]=v;}
@@ -3534,8 +3547,7 @@ function bldWay(px,pz,tx,tz,o){if(!BLD.list.length)return null;let Bt=bldAt(tx,t
  if(Bt){const [lx,lz]=bldLocal(Bt,px,pz),dx=Bt.K.doorX||0,dw=(Bt.K.doorW||1.5)/2;
   if(Bt.K.nofront){if(lz>Bt.hd-.1&&lz<Bt.hd+1.6&&Math.abs(lx)<Bt.hw-.3)return null;G=bldWorld(Bt,clamp(lx,-Bt.hw+.6,Bt.hw-.6),Bt.hd+.9);}
   else{if(lz>Bt.hd-.05&&lz<Bt.hd+1.5&&Math.abs(lx-dx)<dw-.2)return bldWorld(Bt,dx,Bt.hd-.8);G=bldDoor(Bt,.95);if(Math.hypot(G.x-px,G.z-pz)<.3)return bldWorld(Bt,dx,Bt.hd-.8);}}
- const gx=G?G.x:tx,gz=G?G.z:tz;let hit=null,hdist=1e9;const L=Math.hypot(gx-px,gz-pz);
- for(const B of BLD.list){if(bldBare(B)||B.K.open)continue;const d=Math.hypot(B.x-px,B.z-pz);if(d>B.R+L+.6||d>hdist)continue;if(bldSegHits(B,px,pz,gx,gz,.45)){hit=B;hdist=d;}}
+ const gx=G?G.x:tx,gz=G?G.z:tz,hit=bldFirst(px,pz,gx,gz,Math.hypot(gx-px,gz-pz));
  return hit?bldCorner(hit,px,pz,gx,gz):G;}
 /* the fire and its ring of seats are walked round, not through, by anyone just passing */
 function bldRoundCamp(px,pz,gx,gz){const c=CAMP.pos,R=2.9;if(Math.hypot(px-c.x,pz-c.z)<R+.15||Math.hypot(gx-c.x,gz-c.z)<R+.3)return null;const sx=gx-px,sz=gz-pz,L2=sx*sx+sz*sz;if(L2<.01)return null;const t=((c.x-px)*sx+(c.z-pz)*sz)/L2;if(t<=0||t>=1)return null;
@@ -4037,13 +4049,14 @@ function bldEventField(use,len,wid){const B=bldOne(use);if(!B)return null;for(co
 
 /* ---------- every frame, and once a second ---------- */
 function bldFrame(dt){if(PLYG.size)try{plyTick(Math.min(dt,.1));}catch(e){PLYG.clear();}if(BLD.list.length||YD.n){try{bldJobWay();}catch(e){}bldCut();}else if(!BLD.syOn)return;let any=false;{const f=1-Math.exp(-Math.min(dt,.2)/2.2);for(const B of BLD.list){const g=B.glass;if(!g||B.gw==null)continue;const d=B.gw-g.emissiveIntensity;if(d>.002||d<-.002)g.emissiveIntensity+=d*f;}}
- for(const o of crwNow()){if(!o.person||!o.alive||!o.model)continue;const l=o.life;
+ const N=crwNow();for(let i=0;i<N.length;i++)if(bldOneF(N[i],dt))any=true;BLD.syOn=any||crwRest().length>0;}
+function bldOneF(o,dt){if(!o.person||!o.alive||!o.model)return false;const l=o.life;let any=false;
   if(o.__sy&&(o.held||o.air||o.carried||(!o.__dkT&&(!l||l.stage!=='do'||(l.act!=='bgo'&&!o.__evSeat&&!bldHoused(o)))))){o.__sy=0;}if(o.__sy||o.__syOn)any=true;
   if(l&&l.stage==='do'&&!o.held&&!o.air){if(l.act==='build'&&l.ham&&T>l.hT){l.hT=T+1.208;const B=BLD.byId.get(l.b);if(!B||B.stage>=5){l.until=Math.min(l.until,T+.2);}else try{const p=o.g.position.clone();p.x+=(l.spot.fx-p.x)*.25;p.z+=(l.spot.fz-p.z)*.25;p.y+=1.0;sfxAt('clink',.26,p);if(Math.random()<.5)emit('puff',p,new THREE.Vector3(Rn(-.4,.4),Rn(.3,.8),Rn(-.4,.4)),.5,.035,'#d8b77e',0,.9);}catch(e){}}
    else if(l.act==='build'&&!l.ham&&T>l.hT){l.hT=T+Rn(1.6,2.6);try{const p=o.g.position;sfxAt('step',.3,p);emit('puff',new THREE.Vector3(p.x,p.y+.15,p.z),new THREE.Vector3(Rn(-.4,.4),Rn(.3,.7),Rn(-.4,.4)),.6,.05,'#a89878',0,.9);}catch(e){}const B=BLD.byId.get(l.b);if(!B||B.stage>=5)l.until=Math.min(l.until,T+.2);}
    else if(l.act==='bgo'){const B=BLD.byId.get(l.b);if(!B){l.until=Math.min(l.until,T);}else{if(o.seated&&!o.__sy&&o.lifeAnim==='sit'){const D=BGO[l.why];if(D&&D.anim==='sit'&&D.seat)o.__sy=D.seat;}try{bldUseTick(o,l,B,dt);}catch(e){}}}}
   // on a seat: the pose itself already sits as high as a chair, with the hips behind the feet. So the hips come down onto the seat and over it, the feet to the floor (a child's dangle), and nobody floats above the stool with the boots on it
-  const k=o.model.scale.y||1;if(o.__sy){const sit=o.lifeAnim==='sit'||o.lifeAnim==='sitTalk';o.model.position.y=.03*k+(o.__lieY||0)*.12*k+(sit?Math.max(-.025,o.__sy-.4*k):o.__sy);o.model.position.z=sit?(.02-(CH.sitPelvisZ||0))*k:0;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;o.model.position.z=0;}}BLD.syOn=any||crwRest().length>0;}
+  const k=o.model.scale.y||1;if(o.__sy){const sit=o.lifeAnim==='sit'||o.lifeAnim==='sitTalk';o.model.position.y=.03*k+(o.__lieY||0)*.12*k+(sit?Math.max(-.025,o.__sy-.4*k):o.__sy);o.model.position.z=sit?(.02-(CH.sitPelvisZ||0))*k:0;o.__syOn=1;}else if(o.__syOn){o.__syOn=0;o.model.position.y=.03*k+(o.__lieY||0)*.12*k;o.model.position.z=0;}return any;}
 function bldSecond(){if(!BLD.ready){if(!running)return;bldInit();}bldTime();const night=W.night||0,ph=routine().ph;
  for(const B of BLD.list)B.crew=0;for(const o of people()){const l=o.life;if(l&&l.act==='build'&&l.stage==='do'){const B=BLD.byId.get(l.b);if(B)B.crew++;}if(l&&l.bn&&l.act!=='sleep')l.bn=0;
   // someone with a home who nodded off on the way gets up and goes the rest of the way to bed
@@ -4095,7 +4108,7 @@ function bldSheet(){const d=document.getElementById('bldPick');if(!d)return;cons
  const c=document.createElement('div');c.id='bldCard';c.innerHTML='<div class="ip"><div class="hd"><div class="bi"></div><div><h3></h3><div class="bs"></div></div></div><div class="bar"><i></i></div><div class="bl"></div><button class="bless"></button><button class="tear"></button><button class="x">Close</button></div>';document.body.appendChild(c);
  c.addEventListener('click',e=>{const b=e.target.closest('button');const B=BLD.card;if(e.target===c||(b&&b.classList.contains('x'))){c.classList.remove('open');return;}if(!b||!B||!BLD.byId.has(B.id)){c.classList.remove('open');return;}
   if(b.classList.contains('bless')){try{audioInit();}catch(_){}try{if(bldBless(B))c.classList.remove('open');}catch(err){softErr('bless',err);}}
-  else if(b.classList.contains('tear')){if(!b.dataset.sure){let wt='';try{const a=B.k==='hosp'?mvBusy(B):'';if(a)wt=a;}catch(e){}if(wt){toast(wt);return;}b.dataset.sure=1;b.textContent='💥 Are you sure? Tap again';return;}c.classList.remove('open');try{bldTear(B);}catch(err){softErr('tear',err);}}});
+  else if(b.classList.contains('tear')){if(!b.dataset.sure){let wt='';try{const a=B.k==='hosp'?mvBusy(B):'';if(a)wt=a;}catch(e){}if(wt){toast(wt);return;}b.dataset.sure=1;sureAsk(b);b.textContent='💥 Are you sure? Tap again';return;}if(!sureYes(b,e))return;c.classList.remove('open');try{bldTear(B);}catch(err){softErr('tear',err);}}});
  const add=()=>{if(document.getElementById('pBuild'))return true;const pw=document.getElementById('powers');if(!pw)return false;const b=document.createElement('button');b.className='pw glass';b.id='pBuild';b.innerHTML='<i class="pl">What they build</i>🏗️';const w=document.getElementById('pEvent')||document.getElementById('pWalk');if(w&&w.parentNode)w.parentNode.insertBefore(b,w.nextSibling);else (document.getElementById('pwPanel')||pw).appendChild(b);
   b.addEventListener('click',e=>{e.stopPropagation();try{document.body.classList.remove('pwOpen');}catch(_){}BLD.msg='';bldSheet();});return true;};
  if(!add())setTimeout(add,1500);setTimeout(add,4200);})();
@@ -5565,12 +5578,12 @@ function lwStart(o,cr){cr=cr||lwPick(o);if(!cr)return false;try{npcLeave(o);}cat
   cr.t1=T+(talk?Rn(5,8):cr.k==='murder'?Rn(1.6,2.4):Rn(3.5,6));l.until=cr.t1+20;
   if(talk&&tgt&&LAW.live&&here())try{npcSay(o,pick(cr.k==='threat'?['You saw nothing. Understand?','Be a shame if something happened to you.','Keep your mouth shut.']:cr.k==='con'?['Trust me. You\'ll double it by spring.','I only need it for a week.','Between friends. No need to tell anyone.']:['I shouldn\'t say, but you ought to know…','You didn\'t hear it from me.','Do you know what they said about you?']),3);}catch(e){}
  }catch(e){softErr('crime arrive',e);l.until=T+3;}};}
-function lwLive(){for(const o of pplNow()){const l=o.life;if(!l)continue;
-  if(l.act==='crime'&&l.stage==='go'&&l.cr&&l.cr.follow&&T>(l.ft||0)){l.ft=T+1.2;const v=l.cr.v;if(!v||!v.alive){l.act='crimeflee';l.until=T;continue;}const vp=v.g.position;if(Math.hypot(vp.x-l.cr.x,vp.z-l.cr.z)>1.5){const an=Math.atan2(o.g.position.x-vp.x,o.g.position.z-vp.z);l.cr.x=vp.x+Math.sin(an)*.9;l.cr.z=vp.z+Math.cos(an)*.9;npcGo(o,l.cr.x,l.cr.z,false);}}
+function lwCrime(o,l){if(l.act==='crime'&&l.stage==='go'&&l.cr&&l.cr.follow&&T>(l.ft||0)){l.ft=T+1.2;const v=l.cr.v;if(!v||!v.alive){l.act='crimeflee';l.until=T;return;}const vp=v.g.position;if(Math.hypot(vp.x-l.cr.x,vp.z-l.cr.z)>1.5){const an=Math.atan2(o.g.position.x-vp.x,o.g.position.z-vp.z);l.cr.x=vp.x+Math.sin(an)*.9;l.cr.z=vp.z+Math.cos(an)*.9;npcGo(o,l.cr.x,l.cr.z,false);}}
   if(l.act==='crime'&&l.stage==='do'&&l.cr&&l.cr.t1&&T>=l.cr.t1){const cr=l.cr;l.cr=null;o.lpose=null;let c=null;try{c=lwDo(o,cr);}catch(e){softErr('crime',e);}lwNext(o);
     // a guard close by takes them there and then
-    const g=people().find(q=>q!==o&&q.spec.role==='guard'&&lwAwake(q)&&!lwIn(q)&&lwDist(q,o.g.position.x,o.g.position.z)<11);if(c&&g&&c.st==='open'){lwEv(c,c.by,6);if(!c.w.includes(lwNm(g)))c.w.push(lwNm(g));lwArrest(c,o,g);continue;}
+    const g=people().find(q=>q!==o&&q.spec.role==='guard'&&lwAwake(q)&&!lwIn(q)&&lwDist(q,o.g.position.x,o.g.position.z)<11);if(c&&g&&c.st==='open'){lwEv(c,c.by,6);if(!c.w.includes(lwNm(g)))c.w.push(lwNm(g));lwArrest(c,o,g);return;}
     const d=npcDoor(o);l.act='crimeflee';l.stage='go';o.lifeAnim=null;o.lifeOnce=false;vSetGo(o,d.x,d.z,'heading home',cr.k==='assault'||cr.k==='murder'||cr.k==='arson');}}
+function lwLive(){const N=pplNow();for(let i=0;i<N.length;i++){const l=N[i].life;if(l&&l.act==='crime')lwCrime(N[i],l);}
  const F=LAW.fire;if(F){if(T>F.until)LAW.fire=null;else if(LAW.live&&here()&&T>(F.e||0)){F.e=T+.12;try{const y=gY(F.x,F.z);emit('spark',new THREE.Vector3(F.x+Rn(-.5,.5),y+Rn(.2,.9),F.z+Rn(-.4,.4)),new THREE.Vector3(Rn(-.3,.3),Rn(1.2,2.6),Rn(-.3,.3)),Rn(.5,1),Rn(.12,.22),pick(['#ff7a1a','#ffb84a','#ff4a1a']),.2,.96);
     if(Math.random()<.25)emit('puff',new THREE.Vector3(F.x,y+1.4,F.z),new THREE.Vector3(Rn(-.3,.3),Rn(.8,1.4),Rn(-.3,.3)),Rn(1.5,2.5),.35,'#55504a',.6,.97);}catch(e){}}}}
 /* ---------- arrest and custody ---------- */
@@ -5732,11 +5745,12 @@ NR.jailer={go(o,l){const P=lwPrisoners();if(P.length&&Math.random()<.6){const q=
  arrive(o,l){l.until=T+Rn(14,26);if(l.ns==='feed'&&l.with&&l.with.alive){const q=l.with;evFace(o,q.g.position.x,q.g.position.z);o.lifeAnim=va(o,'interact')||'idle';l.label='feeding the prisoners';try{npcNeeds(q).food=Math.min(100,npcNeeds(q).food+40);}catch(e){}if(Math.random()<.4)evSay(o,pick(['Eat. It\'s all you get.','Stand back from the bars.','Quiet in there.']),2.4);}
   else{vAnim(o,'fold','idle');l.label=lwPrisoners().length?'watching the prisoners':'keeping the lock-up';const B=lwJail();if(B)evFace(o,B.x,B.z);}},done(o,l){}};
 /* ---------- the engine ---------- */
-function lwTick(dt){if(!running||S.dead)return;LAW.live=true;try{lwLive();}catch(e){softErr('law live',e);}
- for(const o of pplNow()){const I=lwIn(o),l=o.life;if(!I||!l)continue;if(o.__ev)continue;
+function lwOne(o){const l=o.life;if(!l||o.__ev)return;
   if(l.act==='jail'&&l.stage==='do'&&!o.held&&!o.air){const sp=lwSpot(o),night=routine().ph==='night',key=sp.k+(night?'n':'d');if(l.jk&&l.jk!==key){l.jk=key;lwHold(o);}else{l.jk=key;l.until=Math.max(l.until,T+12);if(lwDist(o,sp.x,sp.z)>1.4)lwHold(o);}
    if(sp.k==='rock'&&T>(l.jt||0)){l.jt=T+Rn(.9,1.5);if(here())try{sfxAt('clink',.2,o.g.position);}catch(e){}}}
   else if(l.act!=='jail'&&l.act!=='birth'&&l.stage!=='idle'&&!o.held&&!o.air){lwKick(o);}}
+function lwTick(dt){if(!running||S.dead)return;LAW.live=true;try{lwLive();}catch(e){softErr('law live',e);}
+ {const N=pplNow();for(let i=0;i<N.length;i++)if(lwIn(N[i]))lwOne(N[i]);}
  if(RT<LAW.t)return;LAW.t=RT+5;const m=lwMem(),day=routine().ph!=='night';
  for(const o of lwPrisoners())try{const n=npcNeeds(o);if(n.food<30)n.food=30;}catch(e){}   // somebody always brings them bread
  // murders come to light at first light, or when someone walks by
@@ -6944,7 +6958,7 @@ function frame(ts){requestAnimationFrame(frame);if(!(ts>0))ts=performance.now();
  if(!coolPaced()){COOL.step=0;COOL.k=1;COOL.n++;tick(ts);return;}
  const step=Math.max(1,Math.round(1000/COOL.rate/COOL.per))*COOL.per;if(ts<COOL.next-COOL.per*.5)return;{const e=ts-COOL.next;COOL.next=(e>step)?ts+step:COOL.next+step+(Math.abs(e)<COOL.per*.5?e*.15:0);}
  COOL.step=step;COOL.k=step/16.667;COOL.lastF=ts;COOL.n++;tick(ts);}
-function tick(ts){const t0=performance.now();try{tick0(ts);}finally{const D=performance.now()-t0,d=D-(HEAT.w||0);HEAT.ld=D;HEAT.w=0;if(d>=0&&d<250)HEAT.js+=(d-HEAT.js)*(HEAT.js?.04:1);}}
+function tick(ts){const t0=performance.now();try{tick0(ts);}finally{const D=performance.now()-t0,d=D-(HEAT.w||0);HEAT.ld=D;HEAT.w=0;if(d>=0&&d<250)HEAT.js+=HEAT.js?(Math.min(d,HEAT.js*2+8)-HEAT.js)*.04:Math.min(d,30);}}   // (one long step, a save or a clean-up, is no sign of a warm phone: it counts as twice the usual work and a little)
 function tick0(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,now-last);if(!document.hidden&&last)adaptRes(el*1000);{const p=COOL.per/1000;if(COOL.step&&el>p*.5&&el<p*6.5)el=Math.round(el/p)*p;}const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),el);last=now;RT+=dt0;
  const sp=WATCH.speed||1,ag=Math.min(sp,4),steps=Math.max(ag>1?Math.round(ag):1,Math.ceil(dt0*ag/(.0501*(window.__dtScale||1))-1e-6)),dt=dt0*ag/steps;if(sp>1)SKEW+=dt0*(sp-1)*1000;
  for(let i=0;i<steps;i++){T+=dt;

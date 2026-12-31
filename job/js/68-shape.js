@@ -21,7 +21,7 @@ function Being(){this.id=this.spec=this.alive=this.hp=this.maxhp=this.g=this.sta
  this.__spD=this.__lpEnd=this.__lost=this.__alb=this.__bad=this.__bb=this.__bhd=this.__bi=this.__bib=this.__bnA=this.__bnC=this.__bnF=this.__bnK=this.__bnO=this.__bnR=this.__bnT=
  this.__bnV=this.__box=this.__bt=this.__bx=this.__bxA=this.__c17=this.__call=this.__cr=this.__ev=this.__evA=this.__evD=this.__evHold=this.__evI=this.__evL=this.__evS=this.__evSeat=
  this.__evT=this.__ez=this.__f57in=this.__f57p=this.__fire=this.__flT=this.__fnA=this.__fnR=this.__fst=this.__gr=this.__gsA=this.__gsL=this.__gsT=this.__gsV=this.__h=this.__hb=
- this.__heir=this.__hlA=this.__hold=this.__home=this.__hyB=this.__in=this.__jn=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lot=this.__lwFear=this.__lwScare=
+ this.__heir=this.__hlA=this.__hold=this.__home=this.__hyB=this.__in=this.__jn=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lmb=this.__lot=this.__lwFear=this.__lwScare=
  this.__lyT=this.__mdk=this.__mk=this.__mo=this.__nlTip=this.__noH=this.__on=this.__ownMiss=this.__ownTry=this.__ox=this.__oz=this.__pace=this.__pair=this.__pet=this.__poseT=
  this.__pt=this.__pxS=this.__q=this.__rec=this.__rf=this.__riseIn=this.__rsT=this.__sailed=this.__sc=this.__slL=this.__slx=this.__slz=this.__sol=this.__soothed=this.__spNo=
  this.__spWv=this.__srv=this.__stay=this.__stl=this.__sy59=this.__sz=this.__tgt=this.__tk=this.__tp=this.__trip=this.__u=this.__uv=this.__via=this.__vk=this.__wfl=this.__wk=

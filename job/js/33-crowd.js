@@ -280,9 +280,14 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
  CRW.pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);F.setFromProjectionMatrix(CRW.pm);for(const V of CRW.vars.values())V.n=0;CRW.vb=2;const cp=camera.position,F2=CRW.far*CRW.far;
  if(CRW.st!==STYLE){CRW.st=STYLE;for(const o of L)if(o._cv&&!o.pp)crwDress(o);}
  let inst=0;const k8=Math.min(1,dt*8),k6=Math.min(1,dt*6);
- const RC=crwRecs();for(let i=0;i<RC.length;i++){const c=RC[i],o=c.o;if(!c.on)continue;const st=c.st,g=c.g,p=c.p,k=st.scale.y*(g.scale.y||1);
+ const RC=crwRecs();for(let i=0;i<RC.length;i++)if(RC[i].on)inst+=crwShow(RC[i],dt,k8,k6,F,S,cp,F2);
+ CRW.gf=(CRW.gf||0)+1;CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
+ if(cwsOn()){let n=0,b=0;for(const V of CRW.vars.values())n+=V.n;cwsRoom(n);const A=CWS.a,o=CWS.D*CWS.W*4;for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.visible=V.n>0;V.geo.instanceCount=V.n;if(V.n){A[V.ix]=b;A.set(V.a.subarray(0,V.n*12),o+b*12);b+=V.n;}}CWS.n=b;return;}
+ for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.count=V.n;im.visible=V.n>0;if(V.n){const m=im.instanceMatrix;m.updateRange.offset=0;m.updateRange.count=V.n*16;m.needsUpdate=true;V.iA.updateRange.offset=0;V.iA.updateRange.count=V.n*4;V.iA.needsUpdate=true;}}}
+/* one stand-in: where it glides to, what it does, and into the lists of what is drawn (1: it is in the picture) */
+function crwShow(c,dt,k8,k6,F,S,cp,F2){const o=c.o,st=c.st,g=c.g,p=c.p,k=st.scale.y*(g.scale.y||1);
   S.center.set(p.x,p.y+.9*k+(st.position.y>1?st.position.y:0),p.z);S.radius=k>1?1.3*k:1.3;
-  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))||(o.__bhd?bhdHid(o):o.__rise&&hrAbove(o))){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}continue;}
+  if(!(g.visible&&st.visible!==false&&F.intersectsSphere(S))||(o.__bhd?bhdHid(o):o.__rise&&hrAbove(o))){if(c.vis){c.vis=false;c.snap=true;o._vis=false;if(o.pp&&o.pp.H)o.pp.H.visible=false;}return 0;}
   if(!c.vis){c.vis=true;o._vis=true;}
   if(o.rprop&&o.rprop.visible)o.rprop.visible=false;if(o.wmesh&&o.wmesh.visible)o.wmesh.visible=false;
   // where they are drawn glides after where they really are, at their own pace
@@ -290,17 +295,14 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   else{const dx=p.x-sx,dz=p.z-sz,l=Math.hypot(dx,dz);if(l>1e-4){const sp=o.speed||1,v=(o.run?sp*1.8:sp)*1.3*dt+.002;gl=l>.03;if(l<=v){sx=p.x;sz=p.z;}else{sx+=dx/l*v;sz+=dz/l*v;}}sy+=(p.y-sy)*k8;c.sr+=wrapA(g.rotation.y-c.sr)*k8;}
   c.sx=sx;c.sy=sy;c.sz=sz;const mv=o.moving||gl;c.wa+=((mv?1:0)-c.wa)*k6;if(mv){c.wp+=dt*4.7*clamp((o.curSpeed||o.speed||1)/(1.15*st.scale.y),.6,2.2);if(c.wp>628)c.wp-=628.3185307;}
   const hc=!!(o.__hl&&o.__hl.chair),la=mv&&!hc?null:o.lifeAnim,gs=!mv&&!hc&&la!=='lie'&&gsFar(c,o),mode=la==='lie'&&!mv?2:gs&&CRW.gnd?1.25:(hc||gs||la==='sit'||la==='sitTalk')?1:0,up=hc&&hlLift(o)?.12*k:gs&&mode===1?-.41*k:0,uf=gs?mode===1?.21*k:0:up+(mode===1?st.position.z:0),ux=uf*Math.sin(c.sr),uz=uf*Math.cos(c.sr);   // (up: into a wheelchair, 53-health.js; down, and 1.25: on the ground, 73-sit.js)
-  if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);continue;}
-  let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
+  if(o.pp){if(!o.pp.H.visible)o.pp.H.visible=true;crwPp(o,mode,c.wp,hc?0:c.wa,sx-p.x+ux,sy-p.y+up,sz-p.z+uz);return 0;}
+  let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)return 0;try{if(!crwDress(o))return 0;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);return 0;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;
   const cd=(sx-cp.x)*(sx-cp.x)+(y-cp.y)*(y-cp.y)+(sz-cp.z)*(sz-cp.z);let lv=c.lv;if(lv?cd<F2*.8:cd>F2*1.2)c.lv=lv=1-lv;const CV=CVS[lv];
   for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);if(V.a){const e=V.a,q=V.n++*12;e[q]=cs;e[q+1]=sn;e[q+2]=k;e[q+3]=row;e[q+4]=sx+ux;e[q+5]=y;e[q+6]=sz+uz;e[q+7]=mode;e[q+8]=ph;e[q+9]=wa;continue;}
    const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx+ux;e[q+13]=y;e[q+14]=sz+uz;e[q+15]=1;
    const a=V.iA.array,r=V.n*4;a[r]=row;a[r+1]=mode;a[r+2]=ph;a[r+3]=wa;V.n++;}
-  inst++;}
- CRW.gf=(CRW.gf||0)+1;CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
- if(cwsOn()){let n=0,b=0;for(const V of CRW.vars.values())n+=V.n;cwsRoom(n);const A=CWS.a,o=CWS.D*CWS.W*4;for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.visible=V.n>0;V.geo.instanceCount=V.n;if(V.n){A[V.ix]=b;A.set(V.a.subarray(0,V.n*12),o+b*12);b+=V.n;}}CWS.n=b;return;}
- for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.count=V.n;im.visible=V.n>0;if(V.n){const m=im.instanceMatrix;m.updateRange.offset=0;m.updateRange.count=V.n*16;m.needsUpdate=true;V.iA.updateRange.offset=0;V.iA.updateRange.count=V.n*4;V.iA.needsUpdate=true;}}}
+  return 1;}
 {const _uo=updObjects;updObjects=function(dt){try{crwBefore(dt);}catch(e){crwErr('before',e);}const r=_uo.apply(this,arguments);try{crwAfter(dt);}catch(e){crwErr('after',e);}return r;};}
 
 /* ================= thousands of homes =================

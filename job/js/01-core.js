@@ -10,6 +10,8 @@ function tmrName(f){const m=String(f).slice(0,400).replace(/\b(?:if|try|for|whil
 function tmrRun(f,self,a){const t=performance.now();try{return f.apply(self,a);}finally{const e=performance.now(),d=e-t;if(d>=TMR.min){TMR.L.push([tmrName(f),d,e]);if(TMR.L.length>8)TMR.L.shift();}}}
 function setTimeout(f,ms,...a){return window.setTimeout(typeof f==='function'?function(){return tmrRun(f,this,a);}:f,ms);}
 function setInterval(f,ms,...a){return window.setInterval(typeof f==='function'?function(){return tmrRun(f,this,a);}:f,ms);}
+/* the browser's own Math.hypot is a slow call on an iPhone, and the way round a wall is measured with it a few thousand times a second. For two or three numbers it is this plain sum */
+{const H=Math.hypot;Math.hypot=function(x,y,z){return arguments.length===2?Math.sqrt(x*x+y*y):arguments.length===3?Math.sqrt(x*x+y*y+z*z):H.apply(Math,arguments);};}
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
