@@ -338,7 +338,7 @@ async function callAI(kind,p){
   else if(silent&&t){const th=splitThoughts(txt);const tt=ocOnce((th.spoken+' '+th.thoughts.join(' ')).replace(/\s+/g,' ').trim())||t;caption('',tt,jobHeadAnchor,{thought:true});}
   else if(t){showThoughts(txt);   // it came all at once: the same rules, then he says it
    if(live){if(oc.pre)t=ocGoOn(t,oc.pre);const P=ocSplit(t),Q=P.filter(s=>!before(s));if(Q.length)t=Q.join('').trim();else if(kind!=='chat'&&kind!=='greet'){oc.done=1;return null;}}
-   oc.done=1;say(t);t=(oc.pre?oc.pre+' ':'')+t;logLine('knight',t);}else if(kind==='chat'||kind==='greet'){BUB.until=T;}
+   oc.done=1;if(kind==='chat')ansSay(t);else say(t);t=(oc.pre?oc.pre+' ':'')+t;logLine('knight',t);}else if(kind==='chat'||kind==='greet'){BUB.until=T;}
   AI.state='ok';updNote();return t||null;
  }catch(e){clearTimeout(qT);const code=e&&e.code;if(AI.ctrl!==ctrl||oc.done)return null;let begun='';
   // the connection went while he was speaking: a whole sentence is an answer. Otherwise he goes on from where he was, once

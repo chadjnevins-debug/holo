@@ -25,10 +25,11 @@ function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document
 function heatRoom(){if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,k=L[QG.lvl-1]/L[QG.lvl];return HEAT.med*k*k<1000/(COOL.rate||30)*.42;}
 function heatText(){return 'work '+(HEAT.js>0?HEAT.js.toFixed(1):'?')+'+'+(HEAT.med>=0?HEAT.med.toFixed(1):'?')+' of '+(1000/(coolPaced()?COOL.rate||30:60)).toFixed(0)+' ms';}
 /* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
-const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0};
+const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0,kept:0};
 function qgLadder(){const top=Math.min(fitDpr(innerWidth,innerHeight),MOBILE&&GFX==='auto'?(COOL.on?1.7:2):DPR_MAX),L=[+top.toFixed(2)];for(let d=top*.85;d>DPR_MIN*1.1;d*=.85)L.push(+d.toFixed(2));if(L[L.length-1]>DPR_MIN+.04)L.push(DPR_MIN);if(GFX==='auto')L.push(+Math.max(.9,L[L.length-1]*.85).toFixed(2));return L;}
 function qgNear(v){let b=0;for(let i=1;i<QG.lad.length;i++)if(Math.abs(QG.lad[i]-v)<Math.abs(QG.lad[b]-v))b=i;return b;}
 function qgReset(){QG.winT=0;QG.iv=[];}
+function qgIdle(){return HEAT.on&&HEAT.g.length>=3&&HEAT.lvlAt===QG.lvl&&HEAT.med>=0&&HEAT.med<1000/(COOL.rate||30)*.3;}   // the drawing chip needs less than a third of each frame
 function qgInit(){QG.lad=qgLadder();QG.map0=sun.shadow.mapSize.x;let l=qgNear(dprCur);const t=performance.now();QG.upAt=t+30000;QG.rAt=t+12000;
  try{const s=JSON.parse(localStorage.getItem('job.qg')||'null');if(s&&s.w===innerWidth&&s.h===innerHeight&&s.g===GFX&&Date.now()-s.t<7*864e5&&s.d>0)l=Math.max(l,qgNear(Math.min(s.d,QG.lad[0])));}catch(e){}   // what this phone settled on is kept across updates of the game (it used to start from the top again after each one); it still climbs by itself when a version runs lighter
  qgLevel(l,true);QG.hold=3000;}
@@ -52,11 +53,13 @@ function adaptRes(dtms){fpsTick(dtms);if(PIP.active)return;if(!QG.lad)qgInit();
  if(QG.winT<2000)return;const j=qgJudge(step,per);
  if(j.f>=.5||j.far||((j.f>=.2||j.slow)&&++QG.bad>=2)){QG.bad=0;QG.clean=0;
   if(COOL.rate===60){qgRate(30);QG.rBack=Math.min(QG.rBack*2,6e5);QG.rAt=ts+QG.rBack;}            // 1) 60 -> 30: free and instant
-  else if(QG.lvl<QG.lad.length-1){qgLevel(QG.lvl+(j.far?2:1));QG.upAt=ts+QG.upBack;}                // 2) one rung of resolution (two if far off)
+  else if(qgIdle()&&QG.lad[QG.lvl+1]<1.15&&++QG.kept<5){}                                         //    (a softer picture is no cure while the chip has plenty of time left, and below this one everything fine flickers: only if it stays bad)
+  else if(QG.lvl<QG.lad.length-1){QG.kept=0;qgLevel(QG.lvl+(j.far&&!qgIdle()?2:1));QG.upAt=ts+QG.upBack;}   // 2) one rung of resolution (two if far off)
   else if(COOL.rate===30&&coolPaced()){qgRate(20);QG.rAt=ts+QG.rBack;}                              // 3) last resort: an even 20 beats a ragged 24
   return;}
- if(j.f<.2&&!j.slow)QG.bad=0;if(j.f<=.03&&!j.slow)QG.clean+=2000;else QG.clean=0;
- if(QG.clean<20000)return;
+ const soft=QG.lad[QG.lvl]<1.15&&qgIdle();   // back up to the rung where fine things stand still: sooner than any further step
+ if(j.f<.2&&!j.slow){QG.bad=0;QG.kept=0;}if(j.f<=(soft?.08:.03)&&!j.slow)QG.clean+=2000;else QG.clean=0;
+ if(QG.clean<(soft?10000:20000))return;
  if(COOL.rate===20&&ts>=QG.rAt){QG.probe={kind:'rate',from:20,to:30,t:0};qgRate(30);return;}
  if(auto&&COOL.rate===30&&QG.lvl<=qgNear(1.75)&&ts>=QG.rAt&&per<20){QG.probe={kind:'rate',from:30,to:60,t:0};qgRate(60);return;}
  if(COOL.rate!==20&&QG.lvl>0&&ts>=QG.upAt&&heatRoom()&&(!auto||COOL.rate===60||QG.r60Fail>0||QG.lvl>qgNear(1.75))){QG.probe={kind:'lvl',from:QG.lvl,t:0};qgLevel(QG.lvl-1);}}
@@ -67,7 +70,21 @@ if(window.visualViewport){const vv=window.visualViewport;const u=()=>{const kb=M
 resize();
 let last=performance.now()/1000,ftAcc=0,ftN=0,qTimer=0,running=false;
 /* how close to the lens things may come: with a hair's breadth for a camera that stands twenty metres back, two surfaces a finger apart could not be told apart across the village, and flickered */
-function camNear(){let n=.05;if(!INC.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>12?.3:d>7?.2:d>4?.1:.05;}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
+const CNR={t:-9,x:0,y:0,z:0,v:0,s:[.1,.2,.3,.5,.75,1]};
+/* how much room there is round the lens, in metres (it looks no farther than three): the ground, people and animals, Job, buildings, tents, and everything one cannot walk through */
+function camRoom(){const c=camera.position,mv=Math.hypot(c.x-CNR.x,c.y-CNR.y,c.z-CNR.z);if(RT>=CNR.t&&RT<CNR.t+.15&&mv<CNR.v*.2)return CNR.v-mv;
+ let m=3;const gap=(x,z,r,y0,y1)=>{const h=Math.max(0,Math.hypot(x-c.x,z-c.z)-r);if(h>=m)return;const v=c.y>y1?c.y-y1:c.y<y0?y0-c.y:0,d=Math.hypot(h,v);if(d<m)m=d;};
+ m=Math.min(m,Math.max(0,c.y-gY(c.x,c.z)));for(let i=0;i<8;i++){const a=i*TAU/8,q=i%2?1.1:2.2,y=gY(c.x+Math.sin(a)*q,c.z+Math.cos(a)*q);m=Math.min(m,y>=c.y?q*.8:Math.hypot(q,c.y-y));}
+ for(const o of THRONG.list){if(o._cd>64)break;const p=o.g.position,y=p.y+(o.model&&o.model.position.y||0),h=Math.max(1.9,o.size?o.size.y*1.15:0);gap(p.x,p.z,h*.4,y-.2,y+h);}
+ {const p=K.anchor.position;gap(p.x,p.z,.8,p.y-1.2,p.y+2.2);}
+ for(const B of BLD.list){const dx=c.x-B.x,dz=c.z-B.z;if(Math.abs(dx)>B.R+4||Math.abs(dz)>B.R+4)continue;const lx=Math.max(0,Math.abs(dx*B.cos-dz*B.sin)-B.hw-.7),lz=Math.max(0,Math.abs(dx*B.sin+dz*B.cos)-B.hd-.7),cut=(B.cutA==null?1:B.cutA)<.5,v=Math.max(0,c.y-B.y-(B.k==='tower'?60:cut?2.1:(B.K.h||3)*2+3)),d=Math.max(cut?.6:0,Math.hypot(lx,lz,v));if(d<m)m=d;}   // (a house one looks into: its walls are faded out already, only what stands in it counts)
+ for(const h of HOMES.values()){const q=m,cut=h.g.userData.cutA<.5;gap(h.pos.x,h.pos.z,1.7*(h.f||1),-1e9,gY(h.pos.x,h.pos.z)+(cut?1.6:3.4)*(h.f||1));if(cut)m=Math.max(m,Math.min(q,.6));}
+ for(const o of solidObstacles()){if(Math.abs(o.x-c.x)>6||Math.abs(o.z-c.z)>6)continue;const y=gY(o.x,o.z),h=o.h||(o.o&&o.o._colH)||3;gap(o.x,o.z,o.r+(h>2.4&&o.r<1?1.6:.3),y-1,y+Math.max(h,1)*1.3);}
+ try{for(const g of EVG.values())gap(g.position.x,g.position.z,3,g.position.y-3,g.position.y+7);}catch(e){}
+ if(groveK(c.x,c.z)>0)m=Math.min(m,.5);
+ CNR.t=RT;CNR.x=c.x;CNR.y=c.y;CNR.z=c.z;return CNR.v=m;}
+function camNear(){let n=.05;if(!INC.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>12?.3:d>7?.2:d>4?.1:.05;
+  if(!KS.riding&&(SPACE.alt||0)<6){let q=0;try{q=Math.min((camRoom()-.25)*.6,d*.3);}catch(e){}for(const s of CNR.s)if(q>=s&&s>n)n=s;}}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
 function render(){CNV.blank=0;if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();vegFar();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0)+(MOBILE&&LT.on&&LT.ext>21?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else{renderer.render(scene,camera);heatProbe();}}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
@@ -325,20 +342,20 @@ function sitLog(seat){seat.by=KS;const fwd=new THREE.Vector3(Math.sin(seat.yaw),
 /* ---------- Job's real work ---------- */
 function jobWork(kind){const C=campState(),L=lifeInit();const H=CH.bones.hand_r;
  if(kind==='chop'){const b=CAMP.block;const a=Math.atan2(CAMP.pos.x-b.x,CAMP.pos.z-b.z)+Math.PI;const sx=b.x+Math.sin(a)*.75,sz=b.z+Math.cos(a)*.75;const seq=[...toStand(),A.fn(()=>{if(ARMOR.on)armorOff();}),A.walk(sx,sz,.08),A.fn(()=>{facePoint(b);propOn(H,'axe',KS);})];
-  for(let i=0;i<5;i++)seq.push(CH.clips.TreeChopping_Loop?A.anim('TreeChopping_Loop',.97,{once:true}):A.anim('Sword_Attack',1.05,{once:true}),A.fn(()=>{sfx('chop',.55);for(let k=0;k<5;k++)emit('puff',new THREE.Vector3(b.x,gY(b.x,b.z)+.45,b.z),new THREE.Vector3(Rn(-1,1),Rn(.8,1.6),Rn(-1,1)),.6,.05,'#d8b77e',0,.9);}),A.wait(.25));
+  for(let i=0;i<5;i++)seq.push(CH.clips.TreeChopping_Loop?A.anim('TreeChopping_Loop',.97,{once:true}):A.anim('Sword_Attack',1.05,{once:true}),A.fn(()=>{sfxJ('chop',.55);for(let k=0;k<5;k++)emit('puff',new THREE.Vector3(b.x,gY(b.x,b.z)+.45,b.z),new THREE.Vector3(Rn(-1,1),Rn(.8,1.6),Rn(-1,1)),.6,.05,'#d8b77e',0,.9);}),A.wait(.25));
   seq.push(A.fn(()=>{propOff(KS);C.wood=Math.min(30,C.wood+2);updCampVisuals();bodyAdd('dirt',.05);bodyAdd('fit',.01);skillUp('building',.4);S.needs.energy=Math.max(0,S.needs.energy-4);think('🪓',pick(['That should keep the fire going tonight.','Good. Arms are burning.','One more stack. Done.']));addEvent('Job chopped firewood.');}));Q(...seq);return;}
  if(kind==='fish'){const a=Math.atan2(KS.pos.x-POND.pos.x,KS.pos.z-POND.pos.z)+Rn(-.6,.6);const r=(POND.rEff||POND.r)+.55;const sx=POND.pos.x+Math.sin(a)*r,sz=POND.pos.z+Math.cos(a)*r;const wait=Rn(14,26);
-  Q(...toStand(),A.walk(sx,sz,.08),A.fn(()=>{facePoint(POND.pos);propOn(H,'rod',KS);sfx('splash',.25);}),A.anim('Crouch_Idle_Loop',wait),A.fn(()=>{const ok=Math.random()<.45+L.skills.foraging/220;propOff(KS);
-   if(ok){C.fish++;skillUp('foraging',1);sfx('splash',.5);propOn(H,'fish',KS);setTimeout(()=>propOff(KS),2600);think('🐟',pick(['Got one! Dinner.','Ha! Look at the size of it.','Finally. Come here, you.']));addEvent('Job caught a fish.');}
+  Q(...toStand(),A.walk(sx,sz,.08),A.fn(()=>{facePoint(POND.pos);propOn(H,'rod',KS);sfxJ('splash',.25);}),A.anim('Crouch_Idle_Loop',wait),A.fn(()=>{const ok=Math.random()<.45+L.skills.foraging/220;propOff(KS);
+   if(ok){C.fish++;skillUp('foraging',1);sfxJ('splash',.5);propOn(H,'fish',KS);setTimeout(()=>propOff(KS),2600);think('🐟',pick(['Got one! Dinner.','Ha! Look at the size of it.','Finally. Come here, you.']));addEvent('Job caught a fish.');}
    else think('🎣',pick(['Nothing. They\'re laughing at me down there.','Not a nibble.','Fish are smarter than they look.']));}),A.anim('Interact',1.2,{once:true}));return;}
  if(kind==='garden'){const g=CAMP.garden;const ripe=C.garden.growth>=1;Q(...toStand(),A.walk(g.x+1.5,g.z+.2,.15),A.fn(()=>{facePoint(g);if(!ripe)propOn(H,'bucket',KS);}),...(CH.clips.Farm_Watering?(ripe?[A.anim('Farm_Harvest',2.5,{once:true}),A.anim('Farm_Harvest',2.5,{once:true}),A.anim('Farm_Harvest',2.5,{once:true})]:[A.anim('Farm_Watering',3.8,{once:true}),A.anim('Farm_PlantSeed',2.7,{once:true})]):[A.anim('Fixing_Kneeling',ripe?7:6)]),A.fn(()=>{propOff(KS);
   if(ripe){C.food+=9;C.garden.growth=.08;updCampVisuals();skillUp('foraging',2);think('🥕','Look at these. Grew them myself.');addEvent('Job harvested the garden.');addMajor('Job harvested his first garden.');}
   else{C.garden.watered=NOW();C.garden.growth=Math.min(1,C.garden.growth+.02);updCampVisuals();think('🌱',pick(['Grow, you little bastards.','Coming along.','Needs more sun.']));}bodyAdd('dirt',.06);}));return;}
  if(kind==='eatcamp'){const fp=CAMP.pos;const hasFish=C.fish>0,hasFood=C.food>0||C.meals>0;if(!hasFish&&!hasFood)return;
   Q(...toStand(),A.walk(fp.x+.9,fp.z+.6,.25),A.fn(()=>facePoint(fp)),A.base('kneel'),A.wait(hasFish&&!CAMPFIRE.spec.doused?6:3.5),A.fn(()=>{let gain;if(C.meals>0){C.meals--;gain=38;}else if(hasFish&&!CAMPFIRE.spec.doused){C.fish--;gain=30+L.skills.cooking*.2;skillUp('cooking',1.2);}else if(C.food>0){C.food--;gain=18;}else{C.fish--;gain=14;}
-   S.needs.hunger=Math.min(100,S.needs.hunger+gain);S.needs.fun=Math.min(100,S.needs.fun+3);sfx('crunch',.5);L.day.cooked=true;think('🍲',gain>=30?pick(['Hot food. Thank god. Or… you.','That hit the spot.']):pick(['Raw carrot again. Living the dream.','It\'s food.']));}),A.base('stand'));return;}
+   S.needs.hunger=Math.min(100,S.needs.hunger+gain);S.needs.fun=Math.min(100,S.needs.fun+3);sfxJ('crunch',.5);L.day.cooked=true;think('🍲',gain>=30?pick(['Hot food. Thank god. Or… you.','That hit the spot.']):pick(['Raw carrot again. Living the dream.','It\'s food.']));}),A.base('stand'));return;}
  if(kind==='fireside'){const s=freeSeat(KS);if(!s)return;Q(...sitLog(s));return;}
- if(kind==='sharpen'){const s=freeSeat(KS);const seq=s?sitLog(s):[...toStand()];Q(...seq,A.fn(()=>{startPractice();}),A.wait(6),A.fn(()=>{for(let i=0;i<6;i++)setTimeout(()=>{sfx('clink',.25);},i*700);}),A.wait(4.5),A.fn(()=>{endPractice();think('🗡️','Edge you could shave with.');}));return;}}
+ if(kind==='sharpen'){const s=freeSeat(KS);const seq=s?sitLog(s):[...toStand()];Q(...seq,A.fn(()=>{startPractice();}),A.wait(6),A.fn(()=>{for(let i=0;i<6;i++)setTimeout(()=>{sfxJ('clink',.25);},i*700);}),A.wait(4.5),A.fn(()=>{endPractice();think('🗡️','Edge you could shave with.');}));return;}}
 /* ---------- everyone else's lives ---------- */
 const ROLES=['woodcutter','gardener','fisher','cook','builder','forager'];
 const ROLE_LABEL={woodcutter:'chopping firewood',gardener:'tending the garden',fisher:'fishing at the pond',cook:'cooking at the fire',builder:'working on a building',forager:'gathering food'};

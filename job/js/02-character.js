@@ -253,18 +253,18 @@ function setArmorVisibleInstant(on){ARMOR.on=on;ARMOR.pieces.forEach(p=>p.m.visi
 function armorOff(){if(!ARMOR.on||ARMOR.busy)return;ARMOR.busy=true;ARMOR.on=false;const order=['helm','gauntlet','pauldron','gorget','breastplate','vambrace','couter','rerebrace','fauld','cuisse','poleyn','greave','sabaton'];
  const ps=ARMOR.pieces.slice().sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name));
  const pileC=new THREE.Vector3(KS.pos.x+Math.sin(KS.yaw+1.6)*.8,0,KS.pos.z+Math.cos(KS.yaw+1.6)*.8);
- ps.forEach((p,i)=>setTimeout(()=>{scene.attach(p.m);p.fly={v:new THREE.Vector3(Rn(-1,1),Rn(1.5,2.6),Rn(-1,1)).add(pileC.clone().sub(p.m.position).setY(0).multiplyScalar(.9)),spin:new THREE.Vector3(Rn(-6,6),Rn(-6,6),Rn(-6,6)),rest:false};flying.push(p);if(p.name==='helm'){CH.hairMeshes.forEach(h=>h.visible=true);}sfx('clink');if(i===ps.length-1)setTimeout(()=>{ARMOR.busy=false;saveSoon();},700);},i*110));
+ ps.forEach((p,i)=>setTimeout(()=>{scene.attach(p.m);p.fly={v:new THREE.Vector3(Rn(-1,1),Rn(1.5,2.6),Rn(-1,1)).add(pileC.clone().sub(p.m.position).setY(0).multiplyScalar(.9)),spin:new THREE.Vector3(Rn(-6,6),Rn(-6,6),Rn(-6,6)),rest:false};flying.push(p);if(p.name==='helm'){CH.hairMeshes.forEach(h=>h.visible=true);}sfxJ('clink');if(i===ps.length-1)setTimeout(()=>{ARMOR.busy=false;saveSoon();},700);},i*110));
 }
 function armorOn(){if(ARMOR.on||ARMOR.busy)return;ARMOR.busy=true;ARMOR.on=true;
  ARMOR.pieces.forEach((p,i)=>setTimeout(()=>{const fi=flying.indexOf(p);if(fi>=0)flying.splice(fi,1);if(p.m.parent!==scene){scene.add(p.m);}p.m.visible=true;p.back={t:0,from:p.m.position.clone(),fq:p.m.quaternion.clone()};backing.push(p);},i*70));
  setTimeout(()=>{ARMOR.busy=false;saveSoon();},ARMOR.pieces.length*70+600);}
 const flying=[],backing=[];
 function updArmor(dt){
- for(const p of flying){if(!p.fly||p.fly.rest)continue;const f=p.fly;f.v.y-=9.8*dt;p.m.position.addScaledVector(f.v,dt);p.m.rotation.x+=f.spin.x*dt;p.m.rotation.y+=f.spin.y*dt;p.m.rotation.z+=f.spin.z*dt;const gy=gY(p.m.position.x,p.m.position.z)+.06;if(p.m.position.y<gy){p.m.position.y=gy;if(Math.abs(f.v.y)<1.2){f.rest=true;}else{f.v.y*=-.3;f.v.x*=.5;f.v.z*=.5;f.spin.multiplyScalar(.4);sfx('clink',.4);}}}
+ for(const p of flying){if(!p.fly||p.fly.rest)continue;const f=p.fly;f.v.y-=9.8*dt;p.m.position.addScaledVector(f.v,dt);p.m.rotation.x+=f.spin.x*dt;p.m.rotation.y+=f.spin.y*dt;p.m.rotation.z+=f.spin.z*dt;const gy=gY(p.m.position.x,p.m.position.z)+.06;if(p.m.position.y<gy){p.m.position.y=gy;if(Math.abs(f.v.y)<1.2){f.rest=true;}else{f.v.y*=-.3;f.v.x*=.5;f.v.z*=.5;f.spin.multiplyScalar(.4);sfxJ('clink',.4);}}}
  for(let i=backing.length-1;i>=0;i--){const p=backing[i];p.back.t+=dt*2.2;const t=smooth(0,1,p.back.t);const B=CH.bones[p.bone];B.updateWorldMatrix(true,false);
   const tw=p.lp.clone().applyMatrix4(B.matrixWorld);const tqW=B.getWorldQuaternion(new THREE.Quaternion()).multiply(p.lq);
   const arc=Math.sin(t*Math.PI)*.6;p.m.position.copy(p.back.from).lerp(tw,t);p.m.position.y+=arc;p.m.quaternion.copy(p.back.fq).slerp(tqW,t);
-  if(p.back.t>=1){B.add(p.m);p.m.position.copy(p.lp);p.m.quaternion.copy(p.lq);p.m.scale.copy(p.ls);backing.splice(i,1);sfx('clink',.5);emit('spark',tw,new THREE.Vector3(Rn(-.5,.5),Rn(.3,1),Rn(-.5,.5)),.5,.07,'#fff3c0',0,.9);if(p.name==='helm')CH.hairMeshes.forEach(h=>h.visible=false);}}
+  if(p.back.t>=1){B.add(p.m);p.m.position.copy(p.lp);p.m.quaternion.copy(p.lq);p.m.scale.copy(p.ls);backing.splice(i,1);sfxJ('clink',.5);emit('spark',tw,new THREE.Vector3(Rn(-.5,.5),Rn(.3,1),Rn(-.5,.5)),.5,.07,'#fff3c0',0,.9);if(p.name==='helm')CH.hairMeshes.forEach(h=>h.visible=false);}}
 }
 
 /* ---------- swords ---------- */
@@ -323,8 +323,8 @@ function makeBundle(kind){const g=new THREE.Group();
   for(let i=0;i<5;i++){const L=Rn(.62,.78),r=Rn(.035,.05);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,8),[bark,cut,cut]);c.rotation.z=Math.PI/2;c.rotation.y=Rn(-.12,.12);c.position.set(Rn(-.04,.04),(i<3?0:.075)+Rn(-.01,.01),(i<3?(i-1)*.085:(i-3.5)*.085));c.castShadow=true;g.add(c);}}
  return g;}
 function holdBundle(kind){dropBundle(true);const b=makeBundle(kind);const sp=CH.bones.spine_03;sp.updateWorldMatrix(true,false);const p=new THREE.Vector3();sp.getWorldPosition(p);
- const cq=charQuat();p.add(new THREE.Vector3(0,-.22,.3).applyQuaternion(cq));b.position.copy(p);b.quaternion.copy(cq);scene.add(b);sp.attach(b);KS.bundle=b;sfx('thud',.25);}
-function dropBundle(silent){const b=KS.bundle;KS.bundle=null;if(!b)return;const w=new THREE.Vector3();b.getWorldPosition(w);scene.attach(b);if(!silent){b.position.y=gY(w.x,w.z)+.06;dust(new THREE.Vector3(w.x,gY(w.x,w.z),w.z),6);sfx('thud',.4);setTimeout(()=>{if(b.parent)b.parent.remove(b);},2600);}else if(b.parent)b.parent.remove(b);}
+ const cq=charQuat();p.add(new THREE.Vector3(0,-.22,.3).applyQuaternion(cq));b.position.copy(p);b.quaternion.copy(cq);scene.add(b);sp.attach(b);KS.bundle=b;sfxJ('thud',.25);}
+function dropBundle(silent){const b=KS.bundle;KS.bundle=null;if(!b)return;const w=new THREE.Vector3();b.getWorldPosition(w);scene.attach(b);if(!silent){b.position.y=gY(w.x,w.z)+.06;dust(new THREE.Vector3(w.x,gY(w.x,w.z),w.z),6);sfxJ('thud',.4);setTimeout(()=>{if(b.parent)b.parent.remove(b);},2600);}else if(b.parent)b.parent.remove(b);}
 function gatherPoint(from){
  /* the largest land: the woods at the old edge are gone, and wood comes from a grove: the nearest (now and then the next nearest), at its edge on the side he comes from */
  if(LBIG&&GROVES.length){const L=GROVES.map(g=>[Math.hypot(g.x-from.x,g.z-from.z),g]).sort((p,q)=>p[0]-q[0]),[d,g]=L[L.length>1&&Math.random()<.3?1:0];
@@ -333,7 +333,7 @@ function gatherPoint(from){
 function buildSequence(what,onDone){const home=KS.pos.clone();const bx=home.x+Math.sin(KS.yaw)*1.4,bz=home.z+Math.cos(KS.yaw)*1.4;const stone=/stone|rock|well|wall|oven|forge|fire ?pit/i.test(what||'');
  const [gx,gz]=gatherPoint(home);let trips=/house|home|cabin|hut|cottage|boat|raft|bridge|shelter|barn|shed|tower|wall/i.test(what||'')?2:1;const seq=[...toStand()];
  for(let t=0;t<trips;t++){seq.push(A.walk(gx+Rn(-1,1),gz+Rn(-1,1),.3),A.anim('PickUp_Table',.85,{once:true,fade:.2}),A.fn(()=>holdBundle(stone?'stones':'logs')),A.walk(home.x+Rn(-.4,.4),home.z+Rn(-.4,.4),.3),A.fn(()=>{facePoint(new THREE.Vector3(bx,0,bz));dropBundle(false);}),A.wait(.4));}
- seq.push(A.base('kneel'),A.fn(()=>{let k=0;const iv=setInterval(()=>{if(++k>6||KS.base!=='kneel'){clearInterval(iv);return;}sfx('clink',.35);dust(new THREE.Vector3(bx,gY(bx,bz),bz),3);},600);}),A.wait(3.8),A.fn(()=>{createThing(what,'job',new THREE.Vector3(bx,0,bz));onDone&&onDone();}),A.base('stand'),A.g(pick(['nod','stretch','cheer'])));
+ seq.push(A.base('kneel'),A.fn(()=>{let k=0;const iv=setInterval(()=>{if(++k>6||KS.base!=='kneel'){clearInterval(iv);return;}sfxJ('clink',.35);dust(new THREE.Vector3(bx,gY(bx,bz),bz),3);},600);}),A.wait(3.8),A.fn(()=>{createThing(what,'job',new THREE.Vector3(bx,0,bz));onDone&&onDone();}),A.base('stand'),A.g(pick(['nod','stretch','cheer'])));
  Q(...seq);}
 const GDUR={stretch:2.8,scratch:2.2,lookaround:3.2,cry:7,pray:9,ponder:5,wave:2.4,bow:2.2,nod:1.4,shake:1.6,laugh:2.2,cheer:2.2,shrug:1.8,facepalm:2.4,dance:6,highfive:1.8,practice:7,eat:3.4,drink:3,hold:6,pet:2.6,hug:2.6,point:1.8};
 const A={base:(v,dur)=>({t:'base',v,dur}),g:(v,dur,o)=>Object.assign({t:'gesture',v,dur:dur||GDUR[v]||2},o||{}),walk:(x,z,stop,run)=>({t:'walk',x,z,stop:stop||.1,run}),wait:d=>({t:'wait',dur:d}),fn:f=>({t:'fn',f}),anim:(n,dur,o)=>({t:'anim',n,dur,o})};
@@ -363,7 +363,7 @@ function processQueue(dt){
   if(a.bestD==null||dist<a.bestD-.15||(KS.pos.x-a.bx)**2+(KS.pos.z-a.bz)**2>.36){a.bestD=dist;a.bestT=a.el;a.bx=KS.pos.x;a.bz=KS.pos.z;}else if(a.el-a.bestT>2.2){finishAction();return;} // stuck against something: give up
   KS.walking=true;const far=(a.run||dist>7)&&!KS.bundle;KS.run=far&&!(OJ.f&&(OJ.f.norun||OJ.f.chair));KS.yawT=Math.atan2(dx,dz);const turn=Math.abs(wrapA(KS.yawT-KS.yaw));const spd=ojSpd(far)*((S.health<45||T<(KS.limpUntil||0))?.62:1);const want=(turn>1.2?.25:turn>.6?.6:1)*spd*Math.min(1,.35+dist/1.1);KS.spdCur=(KS.spdCur||0)+(want-(KS.spdCur||0))*Math.min(1,dt*(want>(KS.spdCur||0)?3.2:5));const sp=Math.min(dist,KS.spdCur*dt);{const dv={x:dx/dist,z:dz/dist};if(dist>.6)steerAround(KS.pos,dv,.3,{x:tx,z:tz});KS.pos.x+=dv.x*sp;KS.pos.z+=dv.z*sp;}
   if(AN.cur&&(AN.key==='Walk_Loop'||AN.key==='Jog_Fwd_Loop'))AN.cur.timeScale=legPace(AN.key,KS.spdCur,1);
-  KS.stepT-=dt*(AN.cur?AN.cur.timeScale:1);if(KS.stepT<=0){KS.stepT=KS.run?.36:.66;if(!ojIn())sfx('step');}
+  KS.stepT-=dt*(AN.cur?AN.cur.timeScale:1);if(KS.stepT<=0){KS.stepT=KS.run?.36:.66;if(!ojIn())sfxJ('step');}
   if(Math.hypot(KS.pos.x-OAK.x,KS.pos.z-OAK.z)>3)KS.loc='meadow';return;}
  if(a.el>=(a.dur||0))finishAction();
 }

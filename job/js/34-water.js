@@ -168,7 +168,7 @@ function wetFrame(dt){const B=wetBodies();
   if(WET.dead||d>r||KS.mode!=='normal'||KS.riding||(W.flood||0)>.08)return _jw.apply(this,arguments);
   if(POND.frozen){if(d>r-.05)return _jw.apply(this,arguments);if(KS.swimming){KS.swimming=false;KS.diveT=0;KS.swP=0;}KS.onIce=true;return POND.m.position.y+.04;}
   if(d>r*.82||POND.m.position.y-gY(p.x,p.z)<.42)return _jw.apply(this,arguments);                    // the shallows: he wades
-  if(!KS.swimming){KS.swimming=true;KS.swimT=T;if(KS.base!=='stand')KS.base='stand';sfx('splash',.4);for(let i=0;i<8;i++)emit('drop',new THREE.Vector3(p.x,POND.m.position.y+.1,p.z),new THREE.Vector3(Rn(-1.3,1.3),Rn(1.4,2.8),Rn(-1.3,1.3)),Rn(.5,.9),.07,'#cfe9ff',0,.96);}
+  if(!KS.swimming){KS.swimming=true;KS.swimT=T;if(KS.base!=='stand')KS.base='stand';sfxJ('splash',.4);for(let i=0;i<8;i++)emit('drop',new THREE.Vector3(p.x,POND.m.position.y+.1,p.z),new THREE.Vector3(Rn(-1.3,1.3),Rn(1.4,2.8),Rn(-1.3,1.3)),Rn(.5,.9),.07,'#cfe9ff',0,.96);}
   KS.onIce=false;KS.diveT=0;KS.swP=(KS.swP||0)+((KS.walking?1:.25)-(KS.swP||0))*Math.min(1,dt*2.5);KS.swPitch=.02+KS.swP*.08;return POND.m.position.y-lerp(.36,.05,KS.swP)+Math.sin(T*2.2)*.02;};}
 /* a few rounds on the ice, on the pond or on the lake */
 function wetJobSkate(){try{const B=wetBodies(),L=[B.pond,B.lake].filter(b=>b.ok&&b.frozen);if(!L.length)return false;const far=b=>Math.hypot(KS.pos.x-b.x,KS.pos.z-b.z);L.sort((a,b)=>far(a)-far(b));

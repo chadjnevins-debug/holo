@@ -68,7 +68,7 @@ void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 d=normalize(w.xyz-cameraPo
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aD',new THREE.Float32BufferAttribute(D,1));g.setIndex(X);
  const m=new THREE.ShaderMaterial({uniforms:LND.u,fog:false,side:THREE.DoubleSide,
   vertexShader:`uniform vec4 uEdge;attribute float aD;varying vec3 vW;varying float vD,vE;void main(){vec3 p=position;vE=length(p.xz);if(uEdge.z>0.){float q=min(vE,uEdge.w*.98);p.y-=uEdge.z*(uEdge.w-sqrt(uEdge.w*uEdge.w-q*q));}
- vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vD=aD;gl_Position=projectionMatrix*viewMatrix*w;if(gl_Position.w>700.)gl_Position.z=min(gl_Position.z,gl_Position.w*.9995);}`,
+ vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vD=aD;gl_Position=projectionMatrix*viewMatrix*w;if(gl_Position.w>700.)gl_Position.z=min(gl_Position.z,gl_Position.w*.99999);}`,
   fragmentShader:LND_HAZE+`uniform vec3 uTop,uHorizon,uSunColor,uMoonDir,uAmb,uSunC;uniform float uTime,uNight,uGray,uDen,uDay;uniform vec4 uEdge;varying vec3 vW;varying float vD,vE;
 void main(){if(uEdge.z>.02&&vE>mix(uEdge.y,uEdge.x*.8,uEdge.z))discard;
  vec3 V=vW-cameraPosition;float dist=length(V);V/=dist;vec2 p=vW.xz;float near=1./(1.+dist*.011);

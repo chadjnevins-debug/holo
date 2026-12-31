@@ -36,7 +36,7 @@ function updNeeds(dt){needT+=dt;if(needT<1||S.dead)return;const m=needT/60;needT
  for(const k in n)n[k]=clamp(n[k],0,100);
  if(n.hunger<=0||n.thirst<=0)S.health=Math.max(0,(S.health||100)-.06*m*60/60*1);else if(n.hunger>40&&n.thirst>40)S.health=Math.min(100,(S.health||100)+.08*m);
  if(S.health<=0&&!S.dead)die('He went too long without food or water.');
- if(n.thirst<35&&!KS.cur&&!KS.queue.length&&KS.mode==='normal'&&!KS.sleeping&&!KS.riding&&!KS.fight&&T>(KS.drinkCD||0)){KS.drinkCD=T+90;const a=Math.atan2(KS.pos.z-POND.pos.z,KS.pos.x-POND.pos.x);Q(...toStand(),A.walk(POND.pos.x+Math.cos(a)*(POND.r+.55),POND.pos.z+Math.sin(a)*(POND.r+.55)),A.fn(()=>facePoint(POND.pos)),A.base('kneel'),A.wait(2.5),A.fn(()=>{n.thirst=100;sfx('gulp');think('💧','Cold water. Perfect.');}),A.base('stand'));}
+ if(n.thirst<35&&!KS.cur&&!KS.queue.length&&KS.mode==='normal'&&!KS.sleeping&&!KS.riding&&!KS.fight&&T>(KS.drinkCD||0)){KS.drinkCD=T+90;const a=Math.atan2(KS.pos.z-POND.pos.z,KS.pos.x-POND.pos.x);Q(...toStand(),A.walk(POND.pos.x+Math.cos(a)*(POND.r+.55),POND.pos.z+Math.sin(a)*(POND.r+.55)),A.fn(()=>facePoint(POND.pos)),A.base('kneel'),A.wait(2.5),A.fn(()=>{n.thirst=100;sfxJ('gulp');think('💧','Cold water. Perfect.');}),A.base('stand'));}
  if(n.hunger<25&&T>(KS.hungerCD||0)){KS.hungerCD=T+120;think('🍽️',pick(["I'm starving. Anything to eat around here?","My stomach's growling.","Could really use some food."]));}
 }
 function die(reason){S.dead={t:NOW(),reason};mem.dead=S.dead;clearQ();KS.mode='normal';KS.base='lie';KS.sleeping=false;setEmotion('sad',3,99999);addEvent('Job died. '+reason);saveNow();

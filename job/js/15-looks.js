@@ -5,7 +5,7 @@
    people.json holds the lists of what to draw at each distance (made from the same models). Without it everyone is drawn the old way. */
 const LOOK={on:true,F:null,P:{},geo:new Map(),t:0,sway:{value:0},T:{value:0},near:4.6,mid:15,n:0};
 try{if(localStorage.getItem('job.looks')==='0')LOOK.on=false;}catch(e){}
-{const _la=loadAssets;loadAssets=async function(onP){const p=LOOK.on?fetch('people.json?v=1').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.p)LOOK.F=j.p;}).catch(()=>{}):null;await _la(onP);if(p)try{await withTO(p,15000);}catch(e){}};}
+{const _la=loadAssets;loadAssets=async function(onP){const p=LOOK.on?fetch('people.json?v=2').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.p)LOOK.F=j.p;}).catch(()=>{}):null;await _la(onP);if(p)try{await withTO(p,15000);}catch(e){}};}
 function lookB64(s,T){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return T===Uint8Array?u:new T(u.buffer);}
 // the pieces of one body, all moved into the body's own resting pose so they can share its bones
 function lookParts(s){if(LOOK.P[s])return LOOK.P[s];const F=LOOK.F,out={},A=s==='f'?[ASSETS.female,ASSETS.fclothes]:[ASSETS.body,ASSETS.clothes];const got=[];
@@ -23,7 +23,7 @@ function lookParts(s){if(LOOK.P[s])return LOOK.P[s];const F=LOOK.F,out={},A=s===
    for(let j=0;j<4;j++){const w=sw[i*4+j]=sw[i*4+j]/(ws||1);if(!w)continue;if(same)continue;const e=M[si[i*4+j]];X+=w*(e[0]*x+e[4]*y+e[8]*z+e[12]);Y+=w*(e[1]*x+e[5]*y+e[9]*z+e[13]);Z+=w*(e[2]*x+e[6]*y+e[10]*z+e[14]);A1+=w*(e[0]*a+e[4]*b+e[8]*c);B1+=w*(e[1]*a+e[5]*b+e[9]*c);C1+=w*(e[2]*a+e[6]*b+e[10]*c);}
    if(same){X=x;Y=y;Z=z;A1=a;B1=b;C1=c;}const l=Math.hypot(A1,B1,C1)||1;pos[i*3]=X;pos[i*3+1]=Y;pos[i*3+2]=Z;nor[i*3]=A1/l;nor[i*3+1]=B1/l;nor[i*3+2]=C1/l;uv[i*2]=U.getX(i);uv[i*2+1]=U.getY(i);}
   const idx=f.L[0]?lookB64(f.L[0],Uint16Array):g.index.array;
-  out[k.slice(2)]={n,pos,nor,uv,si,sw,ao:lookB64(f.a,Uint8Array),z:f.z?lookB64(f.z,Uint8Array):null,L:[idx,lookB64(f.L[1],Uint16Array),lookB64(f.L[2],Uint16Array)],m};}
+  out[k.slice(2)]={n,pos,nor,uv,si,sw,ao:lookB64(f.a,Uint8Array),z:f.z?lookB64(f.z,Uint8Array):null,L:[idx].concat(f.L.slice(1).map(x=>lookB64(x,Uint16Array))),S:f.S?f.S.map(x=>x?lookB64(x,Uint16Array):null):null,B:f.B?f.B.map(x=>lookB64(x,Uint16Array)):null,m};}
  if(s==='m'&&out.superhero){const p=out.superhero.pos;for(let i=0;i<out.superhero.n;i++){const y=p[i*3+1],z=p[i*3+2];if(y>1.4&&y<1.55&&z<-.04){const x=p[i*3],dz=z+.05,r=Math.hypot(x,dz)||1,k=Math.min(1,(1.55-y)/.025)*Math.min(1,(-.04-z)/.03),t=Math.max(0,r-.014*k)/r;p[i*3]=x*t;p[i*3+2]=-.05+dz*t;}}}   // the nape of a man's neck stood a few millimetres outside his collar, and its ragged lower edge showed on a light shirt: tucked under
  out.bones=base[1].skeleton.bones.map(b=>b.name);return LOOK.P[s]=out;}
 // how light or dark each kind of cloth is in the picture it is painted with, so any colour comes out as chosen
@@ -36,12 +36,12 @@ function lookJoin(s,keys,extra,short){const P=lookParts(s),R=LK_REF[s];let nv=0;
   const z=p.z?p.z[i]:0;al[j*4]=p.brow?1:z;al[j*4+1]=p.ao[i];al[j*4+3]=Math.round((R[z]||.5)*255);}});
  let o=vb;for(const e of ex){pos.set(e.pos,o*3);nor.set(e.nor,o*3);uv.set(e.uv,o*2);si.set(e.si,o*4);sw.set(e.sw,o*4);al.set(e.al,o*4);e.at=o;o+=e.n;}
  const A={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3),uv:new THREE.BufferAttribute(uv,2),skinIndex:new THREE.BufferAttribute(si,4),skinWeight:new THREE.BufferAttribute(sw,4),aL:new THREE.BufferAttribute(al,4)};
- const lods=[];for(let l=0;l<3;l++){const T=[];src.forEach((p,q)=>{const mp=maps[q],I=(short&&p.short)?(l?p.shortL[l]:p.short):p.L[l],hid=p===P.superhero;for(let i=0;i<I.length;i+=3){if(hid){const Y=(p.pos[I[i]*3+1]+p.pos[I[i+1]*3+1]+p.pos[I[i+2]*3+1])/3,X=Math.abs(p.pos[I[i]*3]+p.pos[I[i+1]*3]+p.pos[I[i+2]*3])/3;if(s==='f'?Y<1.452:Y<1.505&&X>.036)continue;}const a=mp[I[i]],b=mp[I[i+1]],c=mp[I[i+2]];if(a>=0&&b>=0&&c>=0)T.push(a,b,c);}});for(const e of ex)for(const i of e.L[l])T.push(i+e.at);
+ const lods=[],far=src.every(p=>p.L.length>4)?[]:null;for(let l=0;l<(far?5:3);l++){const T=[];src.forEach((p,q)=>{const mp=maps[q],I=(short&&p.short)?(l?p.shortL[l]:p.short):p.L[l],hid=p===P.superhero;for(let i=0;i<I.length;i+=3){if(hid){const Y=(p.pos[I[i]*3+1]+p.pos[I[i+1]*3+1]+p.pos[I[i+2]*3+1])/3,X=Math.abs(p.pos[I[i]*3]+p.pos[I[i+1]*3]+p.pos[I[i+2]*3])/3;if(s==='f'?Y<1.452:Y<1.505&&X>.036)continue;}const a=mp[I[i]],b=mp[I[i+1]],c=mp[I[i+2]];if(a>=0&&b>=0&&c>=0)T.push(a,b,c);}});for(const e of ex)for(const i of e.L[Math.min(l,e.L.length-1)])T.push(i+e.at);if(l>2){far.push(new Uint16Array(T));continue;}
   const g=new THREE.BufferGeometry();for(const k in A)g.setAttribute(k,A[k]);g.setIndex(new THREE.BufferAttribute(nv>65535?new Uint32Array(T):new Uint16Array(T),1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),2);g.userData.bigBS=1;lods.push(g);}
- return lods;}
+ if(far)lods.far=far;return lods;}
 const lkS=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 // a skirt, tunic or robe: rings of cloth around the hips that hang from both legs. prof: [height, to the side, to the front, to the back]
-function lookSkirt(s,prof,o){o=o||{};const P=lookParts(s),bi=n=>P.bones.indexOf(n),B={p:bi('pelvis'),tl:bi('thigh_l'),tr:bi('thigh_r'),cl:bi('calf_l'),cr:bi('calf_r'),s1:bi('spine_01')};const zc=-.03,SEG=[40,20,12],rows=prof.length,folds=o.folds||9,R={L:[[],[],[]]};
+function lookSkirt(s,prof,o){o=o||{};const P=lookParts(s),bi=n=>P.bones.indexOf(n),B={p:bi('pelvis'),tl:bi('thigh_l'),tr:bi('thigh_r'),cl:bi('calf_l'),cr:bi('calf_r'),s1:bi('spine_01')};const zc=-.03,SEG=[40,20,12],rows=prof.length,folds=o.folds||9,R={L:[[],[],[],[]]};
  const pos=[],uv=[],si=[],sw=[],al=[],ids=[];let n=0;const y0=prof[0][0],y1=prof[rows-1][0];
  const seg=SEG[0];for(const inner of [0,1]){for(let r=0;r<rows;r++)for(let k=0;k<=seg;k++){const a=k/seg*TAU,sa=Math.sin(a),ca=Math.cos(a),[y,rx,rf,rb]=prof[r];const t=(y0-y)/(y0-y1);const rz=ca>0?rf:rb;
    const pl=1+(o.pleat==null?.075:o.pleat)*t*Math.cos(folds*a+Math.sin(a*3)*.8);const off=inner?-.006:0;pos.push((rx*pl+off)*sa,y-(o.wave||0)*t*t*(.5+.5*Math.cos(folds*a)),zc+(rz*pl+off)*ca);
@@ -52,19 +52,19 @@ function lookSkirt(s,prof,o){o=o||{};const P=lookParts(s),bi=n=>P.bones.indexOf(
    al.push(9,inner?95:Math.round(255*(.8+.2*Math.min(1,t*3+.2))*(1-.18*t*(.5-.5*Math.cos(folds*a+Math.sin(a*3)*.8)))),Math.round(t*255),Math.round(.54*255));n++;}
  }
  const id=(inn,r,k)=>(inn?rows*(seg+1):0)+r*(seg+1)+k;
- for(let l=0;l<3;l++){const st=l===0?1:l===1?2:Math.round(seg/10),rs=l===2?2:1;const I=R.L[l];for(const inn of (l===2?[0]:[0,1])){let r=0;while(r<rows-1){const r2=Math.min(rows-1,r+rs);for(let k=0;k<seg;k+=st){const a=id(inn,r,k),b=id(inn,r,k+st),c=id(inn,r2,k),d=id(inn,r2,k+st);if(inn)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d);}r=r2;}}}
+ for(let l=0;l<4;l++){const st=l===0?1:l===1?2:Math.round(seg/10),rs=l>1?2:1;const I=R.L[l];for(const inn of (l===3?[0]:[0,1])){let r=0;while(r<rows-1){const r2=Math.min(rows-1,r+rs);for(let k=0;k<seg;k+=st){const a=id(inn,r,k),b=id(inn,r,k+st),c=id(inn,r2,k),d=id(inn,r2,k+st);if(inn)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d);}r=r2;}}}
  return lookPiece(R,n,pos,uv,si,sw,al,(rows)*(seg+1),seg);}
 function lookPiece(R,n,pos,uv,si,sw,al,half,seg){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(R.L[0].slice());g.computeVertexNormals();const N=g.attributes.normal;
  if(seg)for(let r=0;r*(seg+1)<n;r++){const a=r*(seg+1),b=a+seg;const x=N.getX(a)+N.getX(b),y=N.getY(a)+N.getY(b),z=N.getZ(a)+N.getZ(b),l=Math.hypot(x,y,z)||1;N.setXYZ(a,x/l,y/l,z/l);N.setXYZ(b,x/l,y/l,z/l);}
  return {n,pos:Float32Array.from(pos),nor:Float32Array.from(N.array),uv:Float32Array.from(uv),si:Uint8Array.from(si),sw:Float32Array.from(sw),al:Uint8Array.from(al),L:R.L};}
 // a cape: hangs from the shoulders down the back
-function lookCape(s,y1){const P=lookParts(s),bi=n=>P.bones.indexOf(n),b3=bi('spine_03'),b1=bi('spine_01'),bp=bi('pelvis'),bn=bi('neck_01');const f=s==='f',top=f?1.475:1.525,W=f?.165:.215,rows=9,seg=16,R={L:[[],[],[]]},pos=[],uv=[],si=[],sw=[],al=[];let n=0;
+function lookCape(s,y1){const P=lookParts(s),bi=n=>P.bones.indexOf(n),b3=bi('spine_03'),b1=bi('spine_01'),bp=bi('pelvis'),bn=bi('neck_01');const f=s==='f',top=f?1.475:1.525,W=f?.165:.215,rows=9,seg=16,R={L:[[],[],[],[]]},pos=[],uv=[],si=[],sw=[],al=[];let n=0;
  for(const inner of [0,1])for(let r=0;r<rows;r++)for(let k=0;k<=seg;k++){const t=r/(rows-1),y=top+(y1-top)*t,a=Math.PI*(.56+.88*k/seg),sa=Math.sin(a),ca=Math.cos(a);const sh=lkS(0,.16,t);
    const rx=(f?.07:.085)+(W-(f?.07:.085))*sh+.075*t,rz=.095+.045*sh+(.13)*t;const pl=1+.07*t*Math.cos(k/seg*TAU*3.5);const off=inner?-.007:0;
    pos.push(-(rx*pl+off)*sa,y+(sh<1?(1-sh)*.0:0),-.045+(rz*pl+off)*ca);uv.push(.17+.24*k/seg,.43+.19*t);
    const lo=lkS(.25,.75,t);si.push(b3,b1,bp,bn);const wn=(1-sh)*.35;sw.push((1-lo)*(1-wn),lo*.45,lo*.55,(1-lo)*wn);al.push(10,inner?90:Math.round(255*(.78+.22*sh)*(1-.16*t*(.5-.5*Math.cos(k/seg*TAU*3.5)))),Math.round(t*255),Math.round(.54*255));n++;}
  const id=(inn,r,k)=>(inn?rows*(seg+1):0)+r*(seg+1)+k;
- for(let l=0;l<3;l++){const st=l===2?4:l+1,rs=l===2?4:l+1,I=R.L[l];for(const inn of (l===2?[0]:[0,1]))for(let r=0;r<rows-1;r+=rs)for(let k=0;k<seg;k+=st){const r2=Math.min(rows-1,r+rs),a=id(inn,r,k),b=id(inn,r,k+st),c=id(inn,r2,k),d=id(inn,r2,k+st);if(inn)I.push(a,c,b,b,c,d);else I.push(a,b,c,b,d,c);}}
+ for(let l=0;l<4;l++){const st=l?2:1,rs=l===1?1:l?2:1,I=R.L[l];for(const inn of (l===3?[0]:[0,1]))for(let r=0;r<rows-1;r+=rs)for(let k=0;k<seg;k+=st){const r2=Math.min(rows-1,r+rs),a=id(inn,r,k),b=id(inn,r,k+st),c=id(inn,r2,k),d=id(inn,r2,k+st);if(inn)I.push(a,c,b,b,c,d);else I.push(a,b,c,b,d,c);}}
  const q=lookPiece(R,n,pos,uv,si,sw,al,0,0);return q;}
 const LK_CUT={ // what each kind of dress is made of: pieces of the garment, then cloth added to it
  f:{dress:[['arms','body','feet'],[[1.125,.128,.146,.08],[1.06,.178,.162,.135],[.97,.212,.176,.172],[.82,.238,.196,.198],[.6,.268,.224,.236],[.48,.283,.238,.253],[.36,.298,.252,.27],[.11,.326,.284,.304]]],
@@ -80,7 +80,7 @@ function lookSkinGeo(s){const k=s+'|skin';let g=LOOK.geo.get(k);if(!g){g=lookJoi
 function lookEyeGeo(s){const k=s+'|eyes';let g=LOOK.geo.get(k);if(!g){g=lookJoin(s,['eyes']);LOOK.geo.set(k,g);}return g;}
 // hair and eyebrows together. "short" is the long hair with everything below the ears cut away
 function lookHairGeo(s,style){const k=s+'|hair|'+style;let g=LOOK.geo.get(k);if(g)return g;const P=lookParts(s);if(P.eyebrows)P.eyebrows.brow=1;const h=style==='bald'||style==='buzz'?null:style==='buns'?'hairbuns':'hairlong';
- if(style==='short'&&!P.hairlong.short){const q=P.hairlong,Y=s==='f'?1.6:1.648;const cut=I=>{const o=[];for(let i=0;i<I.length;i+=3){let lo=9;for(let j=0;j<3;j++)lo=Math.min(lo,q.pos[I[i+j]*3+1]);if(lo>Y)o.push(I[i],I[i+1],I[i+2]);}return o;};q.short=cut(q.L[0]);q.shortL=[q.short,cut(q.L[1]),cut(q.L[2])];}
+ if(style==='short'&&!P.hairlong.short){const q=P.hairlong,Y=s==='f'?1.6:1.648;const cut=I=>{const o=[];for(let i=0;i<I.length;i+=3){let lo=9;for(let j=0;j<3;j++)lo=Math.min(lo,q.pos[I[i+j]*3+1]);if(lo>Y)o.push(I[i],I[i+1],I[i+2]);}return o;};q.short=cut(q.L[0]);q.shortL=[q.short].concat(q.S?q.S.slice(1):[cut(q.L[1]),cut(q.L[2])]);}
  g=lookJoin(s,h?['eyebrows',h]:['eyebrows'],null,style==='short');LOOK.geo.set(k,g);return g;}
 /* ---- the finishes ---- */
 const LK_HEAD='attribute vec4 aL;\nvarying float vAO;\n';

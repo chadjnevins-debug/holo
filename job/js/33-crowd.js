@@ -130,10 +130,11 @@ function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const 
  geo.setIndex(new THREE.BufferAttribute(N>65535?new Uint32Array(G.tri):new Uint16Array(G.tri),1));geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),4);
  const V={geo,im:null,iA:null,cap:0,n:0,tris:G.tri.length/3,pts:N};crwRoom(V,48);return V;}
 const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-// kind: 0 clothes, 1 skin, 2 hair - the simplest version of the real shape
+// kind: 0 clothes, 1 skin, 2 hair - the simplest version of the real shape. Bodies bring lists of their own for this (lods.far), in which nothing that is covered can come through;
+// where there are none, points that lie close together become one
 // lv: 0 the finer shape for the middle distance, 1 the coarse one for far away. apr: with an apron painted on the front. null: not made yet, no time left this frame
 // (lods.plain: cloth without the village's own picture on it, whose colours are only those of its parts)
-function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv;let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,I=g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
+function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv;let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
  const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=lods.plain?null:crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
  const cellOf=names.map(n=>/hand|arm|clavicle|thumb|index|middle|ring|pinky/i.test(n)?CELL*.6:/head|neck/i.test(n)?CELL*.7:CELL),AP=apr?LC('#ece4d2').multiplyScalar(.82):null;
  const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(27),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
@@ -151,7 +152,7 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
    if(AP&&pos[i*3+2]>0&&(zn===0||zn===2||zn===5||zn===9)){const y=pos[i*3+1],wd=y<1.04?.13+(1.04-y)*.2:.095;if(Math.abs(pos[i*3])<wd&&y<1.268&&y>.558){const q=(.4+.6*a)*(1+(sT-1)*.25);zn=15;li=0;ht=0;mr=AP.r*q;mg=AP.g*q;mb=AP.b*q;}}}
   else if(kind===1){zn=11;const a=crwSS(0,.85,ao);mr=(.62+.38*a)*sT;mg=(.5+.5*a)*sT;mb=(.46+.54*a)*sT;}
   else{zn=12;const brow=al[i*4]>.5;mr=mg=mb=(brow?.85:.42+.66*crwSS(0,.9,ao))*sT;}
-  d[21]=mr;d[22]=mg;d[23]=mb;d[24]=li;d[25]=ht;d[26]=zn;used[i]=crwPoint(G,d,cellOf[bj]||CELL,bj);}
+  d[21]=mr;d[22]=mg;d[23]=mb;d[24]=li;d[25]=ht;d[26]=zn;used[i]=crwPoint(G,d,own?.004:cellOf[bj]||CELL,bj);}
  for(let t=0;t+2<I.length;t+=3)crwTri(G,used[I[t]],used[I[t+1]],used[I[t+2]]);
  V=crwShape(G)||{geo:null,im:null,n:0,cap:0,tris:0,pts:0,none:1};slot[vkey]=V;if(!V.none)CRW.vars.set(V,V);return V;}
 // a hat, a scarf, an apron or a pack: fitted once on the hidden body, then carried by the bone it hangs on. null: nothing to draw

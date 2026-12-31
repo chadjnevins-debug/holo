@@ -5,7 +5,7 @@
    Now every question goes over one desk that knows what is under way, lets go of what has fallen silent, and clears the way when the player speaks. A quick second mind steps in when
    the first is slow to begin; only one of the two ever speaks, and nothing is done twice. When there is no answer to be had at all he still answers, from what he knows and sees.
    And a voice that does not come is started afresh at once, with the words kept. ================= */
-const ASKQ={live:new Set(),ok:0,had:false,lost:{q:0,d:0,c:0},pace:[],hid:0,hidAt:0,back:0,plainT:0,mute:0,noteT:0,met:0,away:0,gone:0,bx:{n:[0,0,0],w:[],x:{},h:0,p:0,v:0,e:0,u:0}};
+const ASKQ={live:new Set(),ok:0,had:false,lost:{q:0,d:0,c:0},pace:[],hid:0,hidAt:0,back:0,plainT:0,mute:0,met:0,away:0,gone:0,bx:{n:[0,0,0],w:[],x:{},h:0,p:0,v:0,e:0,u:0,q:0}};
 try{ASKQ.had=localStorage.getItem('job.aiOk')==='1';}catch(e){}
 const ASK_MAX={q:20000,d:60000,c:110000},askSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const askWait=ms=>{const t0=askNow();return new Promise(r=>{(function go(){const d=ms-(askNow()-t0);if(d<=0)return r();setTimeout(go,Math.min(500,d+5));})();});};
@@ -246,7 +246,7 @@ function plnJob(text,why){const raw=String(text||'').trim(),t=raw.toLowerCase().
  return Object.assign(q?A(['Good question. Let me chew on it a minute.','Hm. I want to answer that properly. Give me a bit.','Let me think that one through. I\'ll tell you.']):A(['I heard you. I\'m turning it over.','Huh. Let me sit with that a minute.','Give me a moment with that.']),{hit:false});}
 /* he says it, does what goes with it, and it is noted like anything else he says */
 function plnSay(text,code){const lim=/rate_limited|session_expired/.test(code||''),why=lim||/^none$|not_granted|sampling_disabled|capability_/.test(code||'')?'limit':'';let r=null;try{r=plnJob(text,why);}catch(e){softErr('plain answer',e);}if(!r||!r.t)r={t:plnPick(['I\'m listening.','Go on.']),hit:false};ASKQ.bx.p++;if(lim)ASKQ.plainT=Date.now();
- try{jvStop();}catch(e){}if(r.act)try{doAct(r.act);}catch(e){}else if(r.go)setTimeout(()=>{try{if(KS.mode==='normal'&&r.go.alive&&!r.go.held)useObject(r.go,'talk');}catch(e){}},1800);TLK.chat=true;say(r.t);logLine('knight',r.t);return r;}
+ try{jvStop();}catch(e){}if(r.act)try{doAct(r.act);}catch(e){}else if(r.go)setTimeout(()=>{try{if(KS.mode==='normal'&&r.go.alive&&!r.go.held)useObject(r.go,'talk');}catch(e){}},1800);ansSay(r.t);logLine('knight',r.t);return r;}
 /* what he did not really answer comes back to him by itself, once or twice; if nothing ever comes, he says that too */
 function askAgain(text,was,n,ms){clearTimeout(AI.retryT);const r=AI.retry={text,n};AI.retryT=setTimeout(function go(){if(AI.retry!==r)return;if(document.hidden||AI.busy||jobSpeaking()||playerChatting()||TALKTO.o||KS.sleeping){AI.retryT=setTimeout(go,5000);return;}AI.retry=null;callAI('chat',{text,again:n,was});},ms);}
 function plnGreet(){try{if(S.dead||KS.sleeping||jobSpeaking()||playerChatting())return;const x=plnNews(),gn=godNameGuess(),t=plnPick([gn?`There you are, ${gn}.${x?' '+x:''}`:'',`You're back.${x?' You missed some things. '+x:' It\'s been quiet.'}`,'There you are. I can always tell.']);if(t){lookUp(5);say(t);logLine('knight',t);}}catch(e){softErr('plain greeting',e);}}
@@ -274,28 +274,55 @@ function plnNpc(o,text){const s=o.spec,t=String(text||'').toLowerCase().replace(
  return '';}
 function pdKeyRx(n){return String(n||'job').toLowerCase().split(' ')[0].replace(/[^a-z]/g,'')||'job';}
 
-/* ---- the line under the chat box: only for what the player has to know ---- */
-{const f=updNote;updNote=function(){const el=$('#note');if(ASKQ.noteT>performance.now())return;if(AI.state==='limited'){if(Date.now()-ASKQ.plainT<6e5){el.textContent='Claude is busy or your usage limit is used up, so '+heirName()+' gives simple answers for now. '+HE('His','Her')+' full mind comes back by itself.';el.style.display='block';}else el.style.display='none';return;}return f.apply(this,arguments);};}
-/* what he said and nobody could hear: shown there once, quietly, for as long as it takes to read */
-function askUnheard(t){try{t=String(t||'').trim();if(!t||document.hidden||TK.open)return;ASKQ.bx.u++;const el=$('#note'),now=performance.now(),old=ASKQ.noteT>now&&ASKQ.noteX||'',x=cutNice((old?old+' ':'')+t,220);ASKQ.noteX=x;ASKQ.noteT=now+3200+x.length*62;el.textContent=heirName()+': “'+x+'”';el.style.display='block';clearTimeout(ASKQ.noteTm);ASKQ.noteTm=setTimeout(()=>{ASKQ.noteT=0;ASKQ.noteX='';updNote();},ASKQ.noteT-now+30);}catch(e){}}
+/* ---- he does not cut himself off ----
+   A remark of his own (a clink of the hammer, something glinting over there) used to take the voice away from the answer you were waiting for, while that was still being made.
+   Now it waits until he is through, six seconds at most, and is then let go; villagers wait for him too. What you do to him meanwhile, and danger, still come first. ---- */
+const ANS={n:0,id:0,t:0,q:-1e9,turn:-1,own:0,x:null,tm:0,held:0};
+function ansSays(){return VOICE.on&&(ANS.n>0&&askNow()-ANS.t<7e4||ANS.turn===JV.turn&&vcSpeaking());}           // his answer is being made, or is being heard
+function ansOn(){return ansSays()||VOICE.on&&AI.busy&&AI.kind==='chat';}                                         // or he is still thinking about it
+function ansSay(t){ANS.own=1;try{say(t);}finally{ANS.own=0;}TLK.chat=true;}                                      // an answer that comes in one piece
+function ansTick(){const x=ANS.x,n=askNow();if(x&&n<x.e){if(ansOn()){x.q=n;return;}if(n-x.q<900)return;}ANS.x=null;clearInterval(ANS.tm);ANS.tm=0;if(x&&n<x.e)try{x.f.call(null,x.t,x.opts);}catch(e){softErr('say after',e);}}
+{const f=say;say=function(t,opts){if(t&&!ANS.own&&!(opts&&opts.silent)&&KS.mode==='normal'&&ansOn()&&!(lastUser>ANS.q+.6&&T-lastUser<8)&&!CV_URG.test(String(t))){const n=askNow();ANS.held++;ANS.x={f,t,opts,e:n+6000,q:n};if(!ANS.tm)ANS.tm=setInterval(ansTick,150);return;}ANS.x=null;if(t)VFIX.st=(VFIX.st||0)+1;return f.apply(this,arguments);};}
+{const f=speechStream;speechStream=function(){const st=f.apply(this,arguments);if(!(AI.busy&&AI.kind==='chat'))return st;const g=st.push,my=++ANS.id;ANS.n=0;
+  st.push=function(){const r=g.apply(st,arguments);if(ANS.id===my){ANS.n++;ANS.t=askNow();const end=()=>{if(ANS.id===my){ANS.n=Math.max(0,ANS.n-1);ANS.turn=JV.turn;}};st.play.then(end,end);}return r;};return st;};}
+{const f=speakLine;speakLine=function(text,alt,obj){const r=f.apply(this,arguments);if(ANS.own&&!alt&&!obj&&r&&r.then){const my=++ANS.id,end=()=>{if(ANS.id===my)ANS.n=0;};ANS.n=1;ANS.t=askNow();r.then(end,end);}return r;};}
+{const f=apvJobBusy;apvJobBusy=function(){return f()||ansSays();};}
+{const f=callAI;callAI=function(kind){if(kind==='chat')ANS.q=T;return f.apply(this,arguments);};}
+
+/* ---- the line under the chat box: only for what the player has to know, never his words ---- */
+{const f=updNote;updNote=function(){const el=$('#note');if(AI.state==='limited'){if(Date.now()-ASKQ.plainT<6e5){el.textContent='Claude is busy or your usage limit is used up, so '+heirName()+' gives simple answers for now. '+HE('His','Her')+' full mind comes back by itself.';el.style.display='block';}else el.style.display='none';return;}return f.apply(this,arguments);};}
+/* what he said and nobody could hear: counted for the black box. The subtitles have it, for whoever opens them; nothing of it comes up on the screen by itself */
+function askUnheard(){ASKQ.bx.u++;}
 
 /* ---- his voice: a line that does not come is not given up, the engine is started afresh and says it then ---- */
 function jvAfresh(V){ASKQ.bx.v++;if(V!==JV){V.late=1;jvLate(V);if(V===JVM)setTimeout(()=>{try{jvLoadM();}catch(e){}},300);return;}const w0=JV.worker;JV.late=0;try{w0.terminate();}catch(e){}JV.worker=null;jvOut(w0);JV.pending.forEach(p=>{try{p(null);}catch(e){}});JV.pending.clear();JV.why='the voice stopped answering';JV.state='error';vNote('voice silent: started afresh');setTimeout(()=>{try{if(JV.state==='error'&&!VOICE.tts&&VOICE.mode!=='device')jvLoad();}catch(e){}},350);}
+/* a voice that is still on its way (just after opening) is waited for, longer when you are the one who asked; only one that fails three times lets the answer go */
 {const f=jvSynth;jvSynth=async function(text,len,noise,nw,V,sid){V=V||JV;if(V!==JV&&V!==JVM||V===JVM&&JVM.key!==JOBV)return f(text,len,noise,nw,V,sid);
-  const my=JV.turn,want=()=>JV.turn===my&&VOICE.on;if(ASKQ.mute===my){if(want())askUnheard(text);return null;}for(let n=0;n<2;n++){
-   if(V.state==='ready'){const w=V.worker,pcm=await Promise.race([f(text,len,noise,nw,V,sid),askWait((n?11000:8500)+String(text).length*35).then(async()=>{for(let i=0;i<8&&JV_SLOTS.some(q=>q!==V&&q.state==='loading');i++)await askWait(1000);return 'late';})]);
-    if(pcm&&pcm!=='late')return pcm;if(!want())return null;if(pcm==='late'&&V.worker===w&&V.state==='ready')jvAfresh(V);else if(pcm===null&&V.state==='ready')continue;}
-   if(n||!await vWait(()=>V.state==='ready'||!want(),9000)||!want())break;}
-  if(want()){ASKQ.mute=my;askUnheard(text);}return null;};}
+  const my=JV.turn,want=()=>JV.turn===my&&VOICE.on,t0=askNow(),lost=()=>V.state==='error'&&(V!==JV||(VFIX.lf||0)>=3),max=TALK.chatT&&RT-TALK.chatT<90?60000:15000;if(ASKQ.mute===my){if(want())askUnheard();return null;}
+  for(let bad=0;bad<3&&want()&&!lost()&&askNow()-t0<max;){
+   if(V.state!=='ready'){await vWait(()=>V.state==='ready'||!want()||lost(),5000);continue;}
+   const w=V.worker,pcm=await Promise.race([f(text,len,noise,nw,V,sid),askWait(8500+bad*2500+String(text).length*35).then(async()=>{for(let i=0;i<8&&JV_SLOTS.some(q=>q!==V&&q.state==='loading');i++)await askWait(1000);return 'late';})]);
+   if(pcm&&pcm!=='late'){if(AU.ctx&&AU.ctx.state!=='running')await askAwake(9000);return pcm;}
+   if(!want())return null;bad++;if(pcm==='late'&&V.worker===w&&V.state==='ready')jvAfresh(V);else await askWait(150);}
+  if(want()){ASKQ.mute=my;askUnheard();}return null;};}
+/* a phone takes the sound away for a call, for dictation, for another app: he waits until it is back */
+async function askAwake(ms){const c=AU.ctx,t0=askNow();while(c&&c===AU.ctx&&c.state!=='running'&&!document.hidden&&askNow()-t0<ms){await Promise.race([Promise.resolve(c.resume()).catch(()=>{}),askSleep(500)]);if(c.state!=='running')await askSleep(300);}return !!c&&c.state==='running';}
 /* sound that says it is running and stands still (a phone does that when the game comes back from behind another app), or that is asleep: woken before he speaks */
 async function askEar(){const c=AU.ctx;if(!c||ASKQ.earOn||!VOICE.on&&!AU.on&&!AU.music)return;ASKQ.earOn=1;try{if(c.state!=='running'){await Promise.race([Promise.resolve(c.resume()).catch(()=>{}),askSleep(700)]);}
   for(let i=0;i<2;i++){const t=c.currentTime;await askSleep(320);if(document.hidden||c.state!=='running'||c.currentTime>t){AU.stuck=0;break;}ASKQ.bx.e++;vNote('sound stood still: woken');await Promise.race([Promise.resolve(c.suspend()).catch(()=>{}),askSleep(500)]);await Promise.race([Promise.resolve(c.resume()).catch(()=>{}),askSleep(900)]);const t2=c.currentTime;await askSleep(320);AU.stuck=c.state==='running'&&c.currentTime===t2?1:0;if(!AU.stuck)break;}}catch(e){}finally{ASKQ.earOn=0;}}
 {const h=document.getElementById('sndHint');if(h)h.addEventListener('click',()=>askEar());}
 {const f=sendMsg;sendMsg=function(){ASKQ.met=1;askEar();return f.apply(this,arguments);};}
-/* a voice that is switched off, or cannot be had just now: what he answers you is still there to be read */
+/* a voice that is switched off, or cannot be had just now: his answers are only in the subtitles, and counted apart */
 function askQuietNow(){return !VOICE.on||AU.stuck||!VOICE.tts&&VOICE.mode!=='device'&&(!AU.ctx||AU.ctx.state!=='running'||JV.state==='error'&&(VFIX.lf||0)>=3);}
-{const f=logLine;logLine=function(r,t){try{if(r==='knight'&&t&&TALK.chatT&&RT-TALK.chatT<45&&askQuietNow()&&!/^\((?:to|said to)\b/i.test(t))askUnheard(clean(String(t)));}catch(e){}return f.apply(this,arguments);};}
+{const f=logLine;logLine=function(r,t){try{if(r==='knight'&&t&&TALK.chatT&&RT-TALK.chatT<45&&askQuietNow()&&!/^\((?:to|said to)\b/i.test(t))ASKQ.bx.q++;}catch(e){}return f.apply(this,arguments);};}
+
+/* ---- what was to be heard: which sounds were asked for, how often the phone did not keep up with them (the clock of the sound falls behind), how often it was taken away ---- */
+const EAR={n:{},g:0,ms:0,i:0,t:0,c:0,on:false};
+{const f=sfx;sfx=function(k){EAR.n[k]=(EAR.n[k]||0)+1;return f.apply(this,arguments);};}
+{const f=sfEmit;sfEmit=function(k){const r=f.apply(this,arguments);if(r)EAR.n['~'+k]=(EAR.n['~'+k]||0)+1;return r;};}
+setInterval(()=>{const c=AU.ctx,on=!!c&&c.state==='running'&&!document.hidden,n=performance.now();if(EAR.on&&!on&&c&&!document.hidden)EAR.i++;if(on&&EAR.t){const w=n-EAR.t,d=w-(c.currentTime-EAR.c)*1000;if(d>50&&w<4000){EAR.g++;EAR.ms+=d;}}EAR.on=on;EAR.t=on?n:0;EAR.c=on?c.currentTime:0;},2000);
+function earBox(){const L=Object.entries(EAR.n).sort((a,b)=>b[1]-a[1]).slice(0,6),o={};if(L.length)o.s=Object.fromEntries(L);if(EAR.g)o.g=[EAR.g,Math.round(EAR.ms)];if(EAR.i)o.i=EAR.i;if(ANS.held)o.l=ANS.held;if(AU.ctx)o.r=Math.round(AU.ctx.sampleRate/100)/10;return o;}
 
 /* ---- numbers for the black box: requests by kind, seconds to his first words, what went wrong, how often somebody stepped in ---- */
-function askBox(){const b=ASKQ.bx,o={};if(b.n[0]+b.n[1]+b.n[2])o.n=b.n;if(b.w.length)o.w=b.w;if(Object.keys(b.x).length)o.x=b.x;for(const k of ['h','p','v','e','u','f'])if(b[k])o[k]=b[k];return o;}
+function askBox(){const b=ASKQ.bx,o={};if(b.n[0]+b.n[1]+b.n[2])o.n=b.n;if(b.w.length)o.w=b.w;if(Object.keys(b.x).length)o.x=b.x;for(const k of ['h','p','v','e','u','q','f'])if(b[k])o[k]=b[k];return Object.assign(o,earBox());}
 setTimeout(()=>{try{Object.assign(window.__JOB,{ASKQ,PLN,askPlan,askShort,askEar,plnJob,plnNpc,plnSay});}catch(e){}},0);

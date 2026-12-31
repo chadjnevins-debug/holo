@@ -124,9 +124,45 @@ function pgeo(shape){if(geoCache[shape])return geoCache[shape];let g;
   case 'halfsphere':g=new THREE.SphereGeometry(.5,20,10,0,TAU,0,Math.PI/2);break;
   default:g=new THREE.BoxGeometry(1,1,1);}
  return geoCache[shape]=g;}
+/* parts lying in exactly the same plane (a belt as deep as the body, hair as big as the head) flicker: the drawing can't tell which one is in front.
+   Those stand out a hair's breadth from one another, the smaller one on top; only in the drawing, nothing in the save changes */
+const PRT={m:new WeakMap()};
+function prtFlush(parts){if(!Array.isArray(parts))return null;if(PRT.m.has(parts))return PRT.m.get(parts);let G=null;try{G=prtFlush0(parts);}catch(e){}PRT.m.set(parts,G);return G;}
+function prtFlush0(parts){const L=[],F=[];let lo=1e9,hi=-1e9;
+ const n=Math.min(90,parts.length),e=new THREE.Euler(),m4=new THREE.Matrix4();
+ for(let i=0;i<n;i++){const p=parts[i];if(!p||typeof p!=='object')continue;const s=(Array.isArray(p.size)?p.size:[.3,.3,.3]).map(x=>clamp(+x||.1,.005,20)),c=(Array.isArray(p.pos)?p.pos:[0,0,0]).map(x=>clamp(+x||0,-30,30)),r=(Array.isArray(p.rot)?p.rot:[0,0,0]).map(x=>(+x||0)*Math.PI/180);
+  while(s.length<3)s.push(.1);while(c.length<3)c.push(0);while(r.length<3)r.push(0);
+  e.set(r[0],r[1],r[2]);const q=m4.makeRotationFromEuler(e).elements,ax=[[q[0],q[1],q[2]],[q[4],q[5],q[6]],[q[8],q[9],q[10]]],k=String(p.shape||'box');
+  const t=/^(sphere|ellipsoid|halfsphere)$/.test(k)?'s':k==='cylinder'?'c':k==='capsule'?'p':k==='cone'?'o':k==='torus'?'t':k==='wedge'?'w':'b';
+  const o={i,s,c,ax,t,v:s[0]*s[1]*s[2],l:0};L.push(o);lo=Math.min(lo,c[1]-s[1]/2);hi=Math.max(hi,c[1]+s[1]/2);
+  for(const a of t==='b'?[0,1,2]:t==='c'||t==='o'?[1]:t==='w'?[0]:[])for(const g of t==='o'?[-1]:[1,-1]){const N=ax[a].map(x=>x*g),h=s[a]/2,C=[c[0]+N[0]*h,c[1]+N[1]*h,c[2]+N[2]*h],b=(a+1)%3,d=(a+2)%3;
+   F.push({o,a,N,d:C[0]*N[0]+C[1]*N[1]+C[2]*N[2],C,u:ax[b],v:ax[d],hu:s[b]/2,hv:s[d]/2,r:t!=='b',A:s[b]*s[d]});}}
+ const up=[],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+ const over=(a,b,A,B,x)=>{const top=A<B*.98?a:B<A*.98?b:a.i>b.i?a:b;up.push({a:top,b:top===a?b:a,x:top===a?x:[x[1],x[0]],k:Math.min(A,B)/Math.max(A,B)});};
+ for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){const a=F[i],b=F[j];if(a.o===b.o||Math.abs(a.d-b.d)>.0006||dot(a.N,b.N)<.9999)continue;
+  const [p,q]=a.A<b.A?[a,b]:[b,a];let hit=0;for(let x=-4;x<=4&&!hit;x++)for(let y=-4;y<=4;y++){const fx=x/4.4,fy=y/4.4;if(p.r&&fx*fx+fy*fy>1)continue;
+   const D=[p.C[0]+p.u[0]*p.hu*fx+p.v[0]*p.hv*fy-q.C[0],p.C[1]+p.u[1]*p.hu*fx+p.v[1]*p.hv*fy-q.C[1],p.C[2]+p.u[2]*p.hu*fx+p.v[2]*p.hv*fy-q.C[2]],X=dot(D,q.u)/q.hu,Y=dot(D,q.v)/q.hv;if(q.r?X*X+Y*Y<1:Math.abs(X)<1&&Math.abs(Y)<1){hit=1;break;}}
+  if(hit)over(a.o,b.o,a.A,b.A,[1<<a.a,1<<b.a]);}
+ // round things of the same size in the same place: hair on a head, a band round a neck
+ const same=(a,b,k)=>k.every(i=>Math.abs(a.s[i]-b.s[i])<.0012);
+ for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],D=sub(a.c,b.c);
+  if(a.t==='s'&&b.t==='s'){if(dot(D,D)<1e-6&&same(a,b,[0,1,2]))over(a,b,1,1,[7,7]);}
+  else if('cp'.includes(a.t)&&'cp'.includes(b.t)&&Math.abs(dot(a.ax[1],b.ax[1]))>.9999){const h=dot(D,a.ax[1]),w=Math.sqrt(Math.max(0,dot(D,D)-h*h));
+   if(w<.0006&&Math.abs(h)<(a.s[1]+b.s[1])/2-.001&&same(a,b,[0,2]))over(a,b,a.s[1],b.s[1],[5,5]);}}
+ // a band round an arm or a leg, set a little off its middle: as wide as the limb needs on that side, or the limb pokes out through it in jagged bits
+ const bd=[];for(const b of L)if(b.t==='c')for(const l of L){if(l===b||!'cp'.includes(l.t)||l.s[1]<b.s[1]*1.3||Math.abs(dot(b.ax[1],l.ax[1]))<.999||Math.abs(dot(b.ax[0],l.ax[0]))<.99)continue;
+  const D=sub(b.c,l.c),h=Math.max(0,Math.abs(dot(D,l.ax[1]))-b.s[1]/2),q=l.s[1]/(l.t==='p'?4:2);if(h>=q*(l.t==='p'?2:1))continue;
+  const f=l.t==='p'&&h>q?Math.sqrt(1-(h/q-1)*(h/q-1)):1,w=[0,2].map(k=>2*Math.abs(dot(D,l.ax[k]))+l.s[k]*f+.004-b.s[k]);
+  if((b.s[0]>l.s[0]*f||b.s[2]>l.s[2]*f)&&Math.max(w[0],w[1])>.001&&Math.max(w[0]/l.s[0],w[1]/l.s[2])<.1)bd.push([b.i,w]);}
+ if(!up.length&&!bd.length)return null;
+ // who lies over whom, the clearest cases first; never round in a circle
+ up.sort((p,q)=>p.k-q.k);const on=new Map(),reach=(a,b,s)=>{if(a===b)return true;if(s.has(a))return false;s.add(a);for(const q of on.get(a)||[])if(reach(q,b,s))return true;return false;};
+ for(const q of up){if(reach(q.b,q.a,new Set())){const a=q.a;q.a=q.b;q.b=a;q.x=[q.x[1],q.x[0]];}let s=on.get(q.a);if(!s)on.set(q.a,s=new Set());s.add(q.b);}
+ const lev=o=>{if(o.l)return o.l;let l=0;for(const q of on.get(o)||[])l=Math.max(l,lev(q)+1);return o.l=l;};
+ const E=clamp((hi-lo)*.0013,.0007,.0035),G=new Float32Array(n*3);for(const q of up){const g=2*E*lev(q.a);for(let k=0;k<3;k++)if(q.x[0]>>k&1)G[q.a.i*3+k]=g;}for(const [i,w] of bd){G[i*3]=Math.max(G[i*3],w[0]);G[i*3+2]=Math.max(G[i*3+2],w[1]);}return G;}
 function buildPrimitive(spec){const root=new THREE.Group();const groups={};
- const parts=(spec.parts||[]).slice(0,90);
- for(const p of parts){const s=(p.size||[.3,.3,.3]).map(v=>clamp(+v||.1,.005,20));const m=new THREE.Mesh(pgeo(p.shape),pmat(p.color,p.metal,p.rough,p.glow,p.opacity));
+ const parts=(spec.parts||[]).slice(0,90),pf=prtFlush(spec.parts);let pi=-1;
+ for(const p of parts){pi++;const s=(p.size||[.3,.3,.3]).map((v,k)=>clamp(+v||.1,.005,20)+(pf&&k<3?pf[pi*3+k]:0));const m=new THREE.Mesh(pgeo(p.shape),pmat(p.color,p.metal,p.rough,p.glow,p.opacity));
   m.scale.set(s[0],s[1],s[2]);const pos=(p.pos||[0,0,0]).map(v=>clamp(+v||0,-30,30));const rot=(p.rot||[0,0,0]).map(v=>(+v||0)*Math.PI/180);
   m.castShadow=true;m.receiveShadow=true;
   let parent=root;const gname=p.group&&p.group!=='body'?p.group:null;
@@ -213,7 +249,7 @@ function playObj(o,kind,once){if(!o.mixer||!o.clips)return;const name=(o.amap&&o
  const a=o.mixer.clipAction(c);a.reset();a.timeScale=1;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=!!once;a.play();if(o.act&&o.act!==a)o.act.crossFadeTo(a,.3,false);o.act=a;o.curA=name;}
 function removeObj(o,fx=true){o.alive=false;pplDirty();const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);if(fx)poof(o.g.position.clone().add(new THREE.Vector3(0,.4,0)),14,'#ffffff');scene.remove(o.g);saveWorldSoon();}
 function damageObj(o,d,src){if(!o.alive)return;o.hp-=d;o.flash=.3;if(o.person||/animal|monster|creature|dino|enemy|beast/i.test((o.spec&&o.spec.category)||''))blood(o.g.position.clone().add(new THREE.Vector3(0,(o.size?o.size.y:1)*.6,0)),10);playObj(o,'hit',true);
- if(o.hp<=0){o.alive=false;o.dying=1.6;pplDirty();playObj(o,'death',true);sfx('thud',.6);if(o.person)try{scoreSting('death');}catch(e){}
+ if(o.hp<=0){o.alive=false;o.dying=1.6;pplDirty();playObj(o,'death',true);sfxAt('thud',.8,o.g.position);if(o.person)try{scoreSting('death');}catch(e){}
   const nm=o.spec.name||'it';
   if(src==='lightning'){addEvent('The visitor destroyed the '+nm+' with lightning.');try{if(o.person||(o.creature&&!o.hostile)){addGrudge('god','killed '+nm,o.person?6:3);addMajor('The god killed '+nm+' with lightning.');}}catch(e){}}
   else if(src==='storm')addEvent('The storm destroyed the '+nm+'.');
@@ -368,7 +404,7 @@ function collideJob(){if(KS.mode!=='normal'||KS.riding||KS.base==='sit'||KS.base
  // (the people around him, from the squares of who stands where: not the whole village)
  for(const o of nearPeople(p.x,p.z,1).slice()){if(!o.alive||!o.person||o.carried||o.talking||o===KS.fight||o.dying>0||(o.__rise&&o.__rise.f))continue;const op=o.g.position,dx=p.x-op.x,dz=p.z-op.z,d=Math.hypot(dx,dz);
   if(d<.6&&d>1e-4&&!(tx!=null&&Math.hypot(tx-op.x,tz-op.z)<1.2)){const k=(.6-d)/d*.5;p.x+=dx*k;p.z+=dz*k;}}}
-function jobHit(o){if(KS.mode!=='normal')return;try{bodyAdd('dirt',.08);if(Math.random()<.12)addScar('a fight with '+((o&&o.spec&&o.spec.name)||'a beast'));}catch(e){}sfx('hit');if(!ARMOR.on||Math.random()<.3)blood(bodyCenter(),ARMOR.on?5:12);lockAnim('Hit_Chest',.45,{once:true,fade:.08});S.needs.comfort=Math.max(0,S.needs.comfort-(ARMOR.on?4:9));S.needs.energy=Math.max(0,S.needs.energy-2);stat('hitsTaken');
+function jobHit(o){if(KS.mode!=='normal')return;try{bodyAdd('dirt',.08);if(Math.random()<.12)addScar('a fight with '+((o&&o.spec&&o.spec.name)||'a beast'));}catch(e){}sfxJ('hit');if(!ARMOR.on||Math.random()<.3)blood(bodyCenter(),ARMOR.on?5:12);lockAnim('Hit_Chest',.45,{once:true,fade:.08});S.needs.comfort=Math.max(0,S.needs.comfort-(ARMOR.on?4:9));S.needs.energy=Math.max(0,S.needs.energy-2);stat('hitsTaken');
  KS.hurtCount=(KS.hurtCount||0)+1;if(!ARMOR.on)S.health=Math.max(0,(S.health||100)-6);else S.health=Math.max(0,(S.health||100)-2);
  if(!KS.fight&&o.alive)startFight(o);setEmotion(KS.hurtCount>4?'scared':'angry',2,40);}
 
@@ -380,7 +416,7 @@ function useObject(o,how){if(how==='romance'){setTimeout(()=>openRomance(o),50);
  const nm=o.spec.name||'thing';KS.nextAuto=T+30;
  switch(how){
   case 'eat':case 'drink':{o.claimed=true;const [x,z]=approach(o,.4);Q(...toStand(),A.walk(x,z,.1),A.fn(()=>facePoint(o.g.position)),A.anim('PickUp_Table',.85,{once:true,fade:.2}),A.fn(()=>{if(!o.alive)return;if((o.spec.servings||1)>1){o.spec.servings--;o.claimed=false;const m=makeApple();if(o.spec.drink)m.traverse(x=>{if(x.isMesh)x.material=pmat('#8a5a3a');});scene.add(m);holdInHand({m,baseScale:1,temp:true});}else{const s=o.size.y>.35?.35/o.size.y:1;holdInHand({m:o.g,baseScale:o.g.scale.x*s,obj:o});o.g.scale.multiplyScalar(s);o.g.rotation.set(0,0,0);}}),A.fn(faceCamera),A.g(how==='drink'?'drink':'eat'),A.fn(()=>finishConsume(o,how)));return true;}
-  case 'pet':{const [x,z]=approach(o,.5);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>{facePoint(o.g.position);o.t=4;o.target=null;}),A.g('pet'),A.fn(()=>{hearts(5,o.g.position.clone().add(new THREE.Vector3(0,o.size.y,0)));S.needs.fun=Math.min(100,S.needs.fun+8);S.needs.social=Math.min(100,S.needs.social+5);setEmotion('happy',2,60);sfx('sparkle',.5);addEvent('Job spent time with the '+nm+'.');}));return true;}
+  case 'pet':{const [x,z]=approach(o,.5);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>{facePoint(o.g.position);o.t=4;o.target=null;}),A.g('pet'),A.fn(()=>{hearts(5,o.g.position.clone().add(new THREE.Vector3(0,o.size.y,0)));S.needs.fun=Math.min(100,S.needs.fun+8);S.needs.social=Math.min(100,S.needs.social+5);setEmotion('happy',2,60);sfxJ('sparkle',.5);addEvent('Job spent time with the '+nm+'.');}));return true;}
   case 'ride':{if(!o.spec.rideable&&!(o.seat))return false;const [x,z]=approach(o,.3);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>mount(o)));return true;}
   case 'sit':{const fw=new THREE.Vector3(Math.sin(o.g.rotation.y),0,Math.cos(o.g.rotation.y));const front=o.g.position.clone().add(fw.clone().multiplyScalar(o.radius+.45));Q(...toStand(),A.walk(front.x,front.z,.12),A.fn(()=>{KS.yawT=o.g.rotation.y;}),A.wait(.45),A.fn(()=>{const p=o.g.position.clone().add(fw.clone().multiplyScalar(-(CH.sitPelvisZ||0)+.02));KS.slide={from:KS.pos.clone(),to:new THREE.Vector3(p.x,0,p.z),t:0};KS.seatH=o.seatH||Math.min(o.size.y,.6);}),A.base('sit'));return true;}
   case 'sleep':{const [x,z]=approach(o,.2);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>{if(ARMOR.on)armorOff();}),A.wait(1),A.base('lie'),A.fn(()=>{KS.sleeping=true;S.needs.comfort=Math.min(100,S.needs.comfort+10);}));return true;}
@@ -391,21 +427,21 @@ function useObject(o,how){if(how==='romance'){setTimeout(()=>openRomance(o),50);
   case 'flee':{const p=o.g.position;const d=new THREE.Vector3(KS.pos.x-p.x,0,KS.pos.z-p.z).setLength(8);const t=new THREE.Vector3(KS.pos.x+d.x,0,KS.pos.z+d.z);const r=Math.hypot(t.x,t.z);if(r>WR-2)t.multiplyScalar((WR-2)/r);Q(...toStand(),A.walk(t.x,t.z,.3,true),A.fn(()=>facePoint(o.g.position)));setEmotion('scared',2,30);return true;}
   case 'look':case 'inspect':{const [x,z]=approach(o,1.2);Q(...toStand(),A.walk(x,z,.3),A.fn(()=>{facePoint(o.g.position);KS.lookAt=o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.6)*.6,0));setTimeout(()=>{KS.lookAt=null;},5000);}),A.wait(4));return true;}
   case 'train':{const [x,z]=approach(o,.7);Q(...toStand(),A.fn(()=>{if(!ARMOR.on)armorOn();}),A.walk(x,z,.15),A.fn(()=>facePoint(o.g.position)),A.g('practice',7),A.fn(()=>{S.needs.fun=Math.min(100,S.needs.fun+12);addEvent('Job trained with the '+nm+'.');}));return true;}
-  case 'open':{const [x,z]=approach(o,.4);Q(...toStand(),A.walk(x,z,.12),A.fn(()=>facePoint(o.g.position)),A.base('kneel'),A.wait(1.5),A.fn(()=>{poof(o.g.position.clone().add(new THREE.Vector3(0,.6,0)),10,'#ffe27a');sfx('sparkle');setEmotion('excited',3,90);S.needs.fun=Math.min(100,S.needs.fun+20);stat('treasures');addEvent('Job opened the '+nm+'.');}),A.base('stand'),A.g('cheer'));return true;}
+  case 'open':{const [x,z]=approach(o,.4);Q(...toStand(),A.walk(x,z,.12),A.fn(()=>facePoint(o.g.position)),A.base('kneel'),A.wait(1.5),A.fn(()=>{poof(o.g.position.clone().add(new THREE.Vector3(0,.6,0)),10,'#ffe27a');sfxJ('sparkle');setEmotion('excited',3,90);S.needs.fun=Math.min(100,S.needs.fun+20);stat('treasures');addEvent('Job opened the '+nm+'.');}),A.base('stand'),A.g('cheer'));return true;}
  }
  return false;
 }
 function finishConsume(o,how){const c=KS.carry;if(c){if(c.m.parent)c.m.parent.remove(c.m);KS.carry=null;}if(!c||!c.temp){if(o.alive){o.alive=false;pplDirty();const i=OBJ.list.indexOf(o);if(i>=0)OBJ.list.splice(i,1);scene.remove(o.g);saveWorldSoon();}}
  const n=S.needs;if(how==='drink'){n.thirst=Math.min(100,n.thirst+35);if(o.spec.magic){n.energy=100;S.health=100;setEmotion('joyful',3,90);poof(headWorld(),10,'#b6a0ff');}}else{n.hunger=Math.min(100,n.hunger+(o.spec.nutrition||28));}
- n.comfort=Math.min(100,n.comfort+5);sfx(how==='drink'?'gulp':'crunch');if(emotion().name!=='joyful')setEmotion('happy',2,60);addEvent('Job '+(how==='drink'?'drank':'ate')+' the '+(o.spec.name||'food')+'.');}
+ n.comfort=Math.min(100,n.comfort+5);sfxJ(how==='drink'?'gulp':'crunch');if(emotion().name!=='joyful')setEmotion('happy',2,60);addEvent('Job '+(how==='drink'?'drank':'ate')+' the '+(o.spec.name||'food')+'.');}
 function startFight(o){if(!o||!o.alive||KS.mode!=='normal')return;if(KS.riding)dismount(true);KS.queue.length=0;KS.cur=null;KS.gesture=null;KS.walking=false;KS.sleeping=false;if(KS.base!=='stand')Q(A.base('stand'));
- KS.fight={o,t:0};if(swordHand){swordHand.visible=true;swordGround.visible=false;}if(!ARMOR.on&&Math.random()<.5)armorOn();sfx('draw');}
+ KS.fight={o,t:0};if(swordHand){swordHand.visible=true;swordGround.visible=false;}if(!ARMOR.on&&Math.random()<.5)armorOn();sfxJ('draw');}
 function updFight(dt){const F=KS.fight;if(!F)return;const o=F.o;if(!o.alive){KS.fight=null;if(swordHand){swordHand.visible=false;plantSword();swordGround.visible=true;}return;}
  if(KS.mode!=='normal'||KS.cur)return;
  const p=o.g.position;const d=Math.hypot(p.x-KS.pos.x,p.z-KS.pos.z);const reach=o.radius+1.05;
- if(d>reach+.2){KS.walking=true;KS.run=d>3;facePoint(p);const sp=Math.min(d-reach,(KS.run?3:1.3)*dt);KS.pos.x+=(p.x-KS.pos.x)/d*sp;KS.pos.z+=(p.z-KS.pos.z)/d*sp;KS.stepT-=dt;if(KS.stepT<=0){KS.stepT=.4;sfx('step');}return;}
+ if(d>reach+.2){KS.walking=true;KS.run=d>3;facePoint(p);const sp=Math.min(d-reach,(KS.run?3:1.3)*dt);KS.pos.x+=(p.x-KS.pos.x)/d*sp;KS.pos.z+=(p.z-KS.pos.z)/d*sp;KS.stepT-=dt;if(KS.stepT<=0){KS.stepT=.4;sfxJ('step');}return;}
  KS.walking=false;facePoint(p);F.t-=dt;
- if(F.t<=0){F.t=1.55;const sw=CH.clips.Sword_Regular_A?pick([['Sword_Attack',1.5],['Sword_Regular_A',.75],['Sword_Regular_B',.8],['Sword_Regular_C',1.5]]):['Sword_Attack',1.5];lockAnim(sw[0],sw[1],{once:true,fade:.12,key:'atk'+T});sfx('swoosh');setTimeout(()=>{if(o.alive&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<reach+.6){damageObj(o,1,'sword');sfx('hit');const hp=o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.5)*.6,0));for(let i=0;i<8;i++)emit('spark',hp,new THREE.Vector3(Rn(-2,2),Rn(0,2),Rn(-2,2)),.4,.08,'#fff2c0',0,.9);}},620);}
+ if(F.t<=0){F.t=1.55;const sw=CH.clips.Sword_Regular_A?pick([['Sword_Attack',1.5],['Sword_Regular_A',.75],['Sword_Regular_B',.8],['Sword_Regular_C',1.5]]):['Sword_Attack',1.5];lockAnim(sw[0],sw[1],{once:true,fade:.12,key:'atk'+T});sfxJ('swoosh');setTimeout(()=>{if(o.alive&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<reach+.6){damageObj(o,1,'sword');sfxJ('hit');const hp=o.g.position.clone().add(new THREE.Vector3(0,Math.min(o.size.y,1.5)*.6,0));for(let i=0;i<8;i++)emit('spark',hp,new THREE.Vector3(Rn(-2,2),Rn(0,2),Rn(-2,2)),.4,.08,'#fff2c0',0,.9);}},620);}
 }
 function mount(o){if(!o.alive)return;KS.riding=o;o.target=null;o.rideT=Rn(18,28);KS.base='stand';stat('rides');sfx('pop');setEmotion('excited',2,60);addEvent('Job rode the '+(o.spec.name||'mount')+'.');
  if(o.move==='fly')o.flyPhase=0;}
@@ -416,7 +452,7 @@ function updRide(dt){const o=KS.riding;if(!o)return;if(!o.alive){dismount(true);
  if(o.move==='fly'){o.flyPhase=(o.flyPhase||0)+dt*.25;const r=7;const tx=Math.cos(o.flyPhase)*r,tz=Math.sin(o.flyPhase)*r;const ty=gY(tx,tz)+5+Math.sin(o.flyPhase*2)*1.5;const prev=p.clone();p.lerp(new THREE.Vector3(tx,ty,tz),Math.min(1,dt*1.2));const v=p.clone().sub(prev);if(v.lengthSq()>1e-6)o.g.rotation.y=Math.atan2(v.x,v.z);o.g.rotation.z=-.25;o.moving=true;playObj(o,'walk');}
  else if(seaIs(o))seaRide(o,p,dt);
  else if(o.move==='swim'||boatName(o.spec.name)){o.flyPhase=(o.flyPhase||0)+dt*.3;const r=(POND.rEff||POND.r)*.6;const tx=POND.pos.x+Math.cos(o.flyPhase)*r,tz=POND.pos.z+Math.sin(o.flyPhase)*r;const prev=p.clone();p.set(tx,POND.pos.y-.05+Math.sin(T*2)*.03,tz);const v=p.clone().sub(prev);o.g.rotation.y=Math.atan2(v.x,v.z);}
- else{if(!o.target||Math.hypot(o.target.x-p.x,o.target.z-p.z)<1){const [x,z]=diskPointR(2,12);o.target=new THREE.Vector3(x,0,z);}const d=new THREE.Vector3(o.target.x-p.x,0,o.target.z-p.z);const dist=d.length();const spd=o.move==='drive'?6:o.speed*2.2;d.normalize();p.x+=d.x*Math.min(dist,spd*dt);p.z+=d.z*Math.min(dist,spd*dt);p.y=gY(p.x,p.z);o.g.rotation.y+=wrapA(Math.atan2(d.x,d.z)-o.g.rotation.y)*Math.min(1,dt*3);o.moving=true;o.curSpeed=spd;playObj(o,'run');if(o.move==='drive'&&Math.random()<dt*.3)sfx('engine',.3);}
+ else{if(!o.target||Math.hypot(o.target.x-p.x,o.target.z-p.z)<1){const [x,z]=diskPointR(2,12);o.target=new THREE.Vector3(x,0,z);}const d=new THREE.Vector3(o.target.x-p.x,0,o.target.z-p.z);const dist=d.length();const spd=o.move==='drive'?6:o.speed*2.2;d.normalize();p.x+=d.x*Math.min(dist,spd*dt);p.z+=d.z*Math.min(dist,spd*dt);p.y=gY(p.x,p.z);o.g.rotation.y+=wrapA(Math.atan2(d.x,d.z)-o.g.rotation.y)*Math.min(1,dt*3);o.moving=true;o.curSpeed=spd;playObj(o,'run');if(o.move==='drive'&&Math.random()<dt*.3)sfxJ('engine',.3);}
  // place Job on seat
  const seat=(o.seat||new THREE.Vector3(0,Math.max(o.size.y*.75,.5),0)).clone();const w=seat.applyMatrix4(o.g.matrixWorld);
  K.anchor.position.set(w.x,w.y-(CH.sitPelvis||.5)+.06,w.z);KS.pos.set(w.x,0,w.z);KS.yaw=KS.yawT=o.g.rotation.y;K.swing.rotation.set(0,0,o.g.rotation.z||0);

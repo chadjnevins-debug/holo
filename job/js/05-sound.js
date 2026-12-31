@@ -2,15 +2,12 @@
 const AU={ctx:null,on:true,music:true,voice:true,started:false};
 function audioInit0(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let c;try{c=new AC();}catch(e){return;}AU.ctx=c;
  AU.master=c.createGain();AU.master.gain.value=.85;AU.master.connect(c.destination);
- // the echo. On a phone four short delays that feed each other: about a tenth of the work of the real one, and not one of them has to be worked out in advance
- if(MOBILE)AU.rev=echoRing(c);else{AU.rev=c.createConvolver();AU.rev.buffer=impulse(c,3,2.4,2);AU.rev.out=AU.rev;}
- {const rg=c.createGain();rg.gain.value=.3;AU.rev.out.connect(rg);rg.connect(AU.master);}
- AU.mus=c.createGain();AU.mus.gain.value=AU.music?.2:0;AU.mus.connect(AU.master);const mr=c.createGain();mr.gain.value=.8;AU.mus.connect(mr);mr.connect(AU.rev);
+ // the echo behind the music and the effects: not on a phone. A small speaker gives next to nothing of a low note but all of its echo, which is then louder than the note and sounds like tapping
+ AU.rev=null;if(!MOBILE){AU.rev=c.createConvolver();AU.rev.buffer=impulse(c,3,2.4,2);const rg=c.createGain();rg.gain.value=.3;AU.rev.connect(rg);rg.connect(AU.master);}
+ AU.mus=c.createGain();AU.mus.gain.value=AU.music?.2:0;AU.mus.connect(AU.master);if(AU.rev){const mr=c.createGain();mr.gain.value=.8;AU.mus.connect(mr);mr.connect(AU.rev);}
  AU.amb=c.createGain();AU.amb.gain.value=AU.on?.55:0;AU.amb.connect(AU.master);
- AU.fx=c.createGain();AU.fx.gain.value=AU.on?.8:0;AU.fx.connect(AU.master);const fr=c.createGain();fr.gain.value=.2;AU.fx.connect(fr);fr.connect(AU.rev);
+ AU.fx=c.createGain();AU.fx.gain.value=AU.on?.8:0;AU.fx.connect(AU.master);if(AU.rev){const fr=c.createGain();fr.gain.value=.2;AU.fx.connect(fr);fr.connect(AU.rev);}
  AU.noise=noiseBuf(c,2);startAmbience();startMusic();AU.started=true;}
-function echoRing(c){const inn=c.createGain(),out=c.createGain(),D=[.0613,.0737,.0893,.1019],L=D.map((d,i)=>{const q=c.createDelay(.3),f=c.createBiquadFilter(),g=c.createGain();q.channelCount=1;q.channelCountMode='explicit';q.delayTime.value=d;f.type='lowpass';f.frequency.value=3500;f.Q.value=-3;g.gain.value=Math.pow(10,-3*d/2.2)*(i%2?-1:1);inn.connect(q);q.connect(f);f.connect(g);g.connect(out);return {q,g};});
- L.forEach((x,i)=>x.g.connect(L[(i+1)%4].q));out.gain.value=.4;inn.out=out;return inn;}
 function impulse(c,sec,decay,chs){const n=Math.floor(c.sampleRate*sec);const b=c.createBuffer(chs,n,c.sampleRate);for(let ch=0;ch<chs;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay);}return b;}
 function noiseBuf(c,sec){const n=c.sampleRate*sec;const b=c.createBuffer(1,n,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b;}
 function noiseSrc(loop=true){const s=AU.ctx.createBufferSource();s.buffer=AU.noise;s.loop=loop;return s;}
@@ -54,12 +51,15 @@ function sfx(kind,vol=1){if(!AU.ctx||!AU.on||!AU.started)return;const c=AU.ctx,t
   case 'sparkle':[0,.07,.14,.21,.28].forEach((d,i)=>tone(midi(84+SCALE[i%5]),'sine',t+d,.003,.06*v,.5));break;
   case 'magic':[0,.06,.12,.18,.24,.3,.36].forEach((d,i)=>tone(midi(72+SCALE[i%5]+(i>4?12:0)),'triangle',t+d,.004,.05*v,.7));nz(.8,800,6000,'bandpass',.6,.08,.2);break;
   case 'thunder':{nz(.25,4000,800,'bandpass',.6,.5*v,.002);const s=noiseSrc(false);const f=c.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(400,t+.25);f.frequency.exponentialRampToValueAtTime(60,t+3);const g=c.createGain();g.gain.setValueAtTime(.0001,t+.2);g.gain.exponentialRampToValueAtTime(.7*v,t+.4);g.gain.exponentialRampToValueAtTime(.0001,t+3.2);s.connect(f);f.connect(g);g.connect(AU.fx);s.start(t+.2);s.stop(t+3.4);break;}
-  case 'splash':nz(.6,2500,400,'lowpass',.5,.5,.01);for(let i=0;i<5;i++)tone(Rn(600,1400),'sine',t+Rn(.05,.4),.003,.05,.1);break;
+  case 'splash':nz(.6,2500,400,'lowpass',.5,.5,.01);for(let i=0;i<5;i++)tone(Rn(600,1400),'sine',t+Rn(.05,.4),.003,.05*v,.1);break;
   case 'step':nz(.12,Rn(1500,2600),500,'bandpass',1.2,.06*(W.snow>.5?1.5:1),.005);break;
   case 'clap':nz(.08,2500,1200,'bandpass',1,.5,.001);break;
   case 'engine':tone(70,'sawtooth',t,.05,.04*v,.5);break;
   case 'ui':tone(880,'sine',t,.003,.05,.08);break;
  }}
+/* what Job does himself (his steps, his sword, his armour) is heard from where the camera is, like everybody else's doings: all of it close by, nothing once he is out of sight */
+function jobEar(){try{const p=KS.pos,c=camera.position;return clamp(1.6-Math.hypot(c.x-p.x,c.y-gY(p.x,p.z)-(p.y||0),c.z-p.z)/20,0,1);}catch(e){return 1;}}
+function sfxJ(kind,vol=1){const k=jobEar();if(k>.04)sfx(kind,vol*k);}
 function setMusic(on){AU.music=on;if(AU.mus)AU.mus.gain.setTargetAtTime(on?.2:0,AU.ctx.currentTime,.3);}
 function duck(on){if(AU.mus&&AU.music)AU.mus.gain.setTargetAtTime(on?.07:.2,AU.ctx.currentTime,.25);}
 

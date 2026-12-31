@@ -237,7 +237,7 @@ function underwaterTick(){const c=camera.position;const under=inPond(c.x,c.z,.05
 /* ---------- Job in the water ---------- */
 const SWIM_LINES={in:['Oh that\'s COLD.','Brrr— okay, okay, it\'s nice.','The water\'s deeper than I thought.'],dive:['*deep breath*','Going under!'],up:['*gasps* There\'s a whole world down there!','Fish! Little ones. They nibbled me.','*splutters*'],dropped:['*SPLASH* — WHY?!','*coughing* You could have WARNED me!','I can\'t— I can swim! I can swim. Okay.']};
 function jobWater(dt){const p=KS.pos;const d=LAKE.frozen?0:waterDepthAt(p.x,p.z);const sw=KS.mode==='normal'&&!KS.riding&&d>.95;
- if(sw&&!KS.swimming){KS.swimming=true;KS.swimT=T;if(KS.base!=='stand')KS.base='stand';sfx('splash',.5);for(let i=0;i<10;i++)emit('drop',new THREE.Vector3(p.x,LAKE.m.position.y+.1,p.z),new THREE.Vector3(Rn(-1.5,1.5),Rn(1.5,3),Rn(-1.5,1.5)),Rn(.5,.9),.07,'#cfe9ff',0,.96);if(chatterOK()&&Math.random()<.6)say(pick(SWIM_LINES.in));}
+ if(sw&&!KS.swimming){KS.swimming=true;KS.swimT=T;if(KS.base!=='stand')KS.base='stand';sfxJ('splash',.5);for(let i=0;i<10;i++)emit('drop',new THREE.Vector3(p.x,LAKE.m.position.y+.1,p.z),new THREE.Vector3(Rn(-1.5,1.5),Rn(1.5,3),Rn(-1.5,1.5)),Rn(.5,.9),.07,'#cfe9ff',0,.96);if(chatterOK()&&Math.random()<.6)say(pick(SWIM_LINES.in));}
  if(!sw&&KS.swimming){KS.swimming=false;KS.diveT=0;KS.swP=0;}
  if(!KS.swimming){if(LAKE.frozen&&inLake(p.x,p.z)&&KS.mode==='normal'){KS.onIce=true;return LAKE.m.position.y+.04;}KS.onIce=false;return null;}
  const surf=LAKE.m.position.y,bot=gY(p.x,p.z);const moving=KS.walking;KS.swP=(KS.swP||0)+((moving?1:.25)-(KS.swP||0))*Math.min(1,dt*2.5);

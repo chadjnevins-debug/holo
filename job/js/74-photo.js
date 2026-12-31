@@ -117,7 +117,7 @@ function phMove(lods,W,s,brow){const A=lods[0].attributes,P=A.position,N=A.norma
   W.f(x,y,z,a);if(Math.abs(a[0]-x)+Math.abs(a[1]-y0)+Math.abs(a[2]-z)<1e-6)continue;pos[j]=a[0];pos[j+1]=a[1];pos[j+2]=a[2];
   W.f(x+h,y,z,b);W.f(x,y+h,z,c);W.f(x,y,z+h,d);for(let k=0;k<3;k++){b[k]=(b[k]-a[k])/h;c[k]=(c[k]-a[k])/h;d[k]=(d[k]-a[k])/h;}
   const nx=nor[j],ny=nor[j+1],nz=nor[j+2],X=(c[1]*d[2]-c[2]*d[1])*nx+(d[1]*b[2]-d[2]*b[1])*ny+(b[1]*c[2]-b[2]*c[1])*nz,Y=(c[2]*d[0]-c[0]*d[2])*nx+(d[2]*b[0]-d[0]*b[2])*ny+(b[2]*c[0]-b[0]*c[2])*nz,Z=(c[0]*d[1]-c[1]*d[0])*nx+(d[0]*b[1]-d[1]*b[0])*ny+(b[0]*c[1]-b[1]*c[0])*nz,L=Math.hypot(X,Y,Z)||1;nor[j]=X/L;nor[j+1]=Y/L;nor[j+2]=Z/L;}
- const PA=new THREE.BufferAttribute(pos,3),NA=new THREE.BufferAttribute(nor,3);return lods.map(g=>{const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,k==='position'?PA:k==='normal'?NA:g.attributes[k]);q.setIndex(g.index);q.boundingSphere=g.boundingSphere.clone();q.userData.bigBS=1;return q;});}
+ const PA=new THREE.BufferAttribute(pos,3),NA=new THREE.BufferAttribute(nor,3),out=lods.map(g=>{const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,k==='position'?PA:k==='normal'?NA:g.attributes[k]);q.setIndex(g.index);q.boundingSphere=g.boundingSphere.clone();q.userData.bigBS=1;return q;});if(lods.far)out.far=lods.far;return out;}
 
 /* ---------- putting it on ---------- */
 function phSetup(){if(PHO.uv)return;const a=lookFace('m').eye.y,b=lookFace('f').eye.y;PHO.dy=b-a;PHO.by={};for(const s of ['m','f']){const e=lookParts(s).eyebrows;let y=0;for(let i=0;i<e.n;i++)y+=e.pos[i*3+1];PHO.by[s]=y/e.n;}

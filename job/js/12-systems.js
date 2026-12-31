@@ -1027,7 +1027,7 @@ function vTalk(a,b,lines){let t=0;lines.forEach((ln,i)=>{const who=i%2===0?a:b;s
   case 'argue':{l.until=T+Rn(10,16);if(!w){o.lifeAnim='idle';break;}face(w.g.position);if(w.life&&!w.seated&&w.life.act!=='sleep'){npcLeave(w);w.target=null;w.life.stage='do';w.life.act='social';w.life.label='arguing with '+s.name;w.life.until=T+l.until-T;w._yawT=Math.atan2(p.x-w.g.position.x,p.z-w.g.position.z);w.lifeAnim=o.clips.Idle_No_Loop?'no':'talk';}
    o.lifeAnim='talk';setTimeout(()=>{if(o.alive&&o.life&&o.life.act==='argue')o.lifeAnim=o.clips.Idle_No_Loop?'no':'talk';},4000);bondAdd(o,w,-8);vLines('argue',o,w).then(L=>vTalk(o,w,L));
    const watchers=people().filter(q=>q!==o&&q!==w&&q.life&&q.life.act!=='sleep'&&Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<9);for(const q of watchers.slice(0,2)){q._yawT=Math.atan2(p.x-q.g.position.x,p.z-q.g.position.z);}
-   if(vtr(o).temper>.6&&vtr(o).kind<-.3&&Math.random()<.3){setTimeout(()=>{if(!w.alive||!o.alive)return;const dx=w.g.position.x-p.x,dz=w.g.position.z-p.z,d=Math.hypot(dx,dz)||1;w.g.position.x+=dx/d*.6;w.g.position.z+=dz/d*.6;try{sfx('thud',.4);}catch(e){}npcSay(w,pick(['Don\'t you touch me!','Hey!','You shoved me!']),2.6,true);bondAdd(o,w,-15);drama(s.name+' shoved '+w.spec.name+' during an argument.',true,'😠');},5000);}
+   if(vtr(o).temper>.6&&vtr(o).kind<-.3&&Math.random()<.3){setTimeout(()=>{if(!w.alive||!o.alive)return;const dx=w.g.position.x-p.x,dz=w.g.position.z-p.z,d=Math.hypot(dx,dz)||1;w.g.position.x+=dx/d*.6;w.g.position.z+=dz/d*.6;try{sfxAt('thud',.5,w.g.position);}catch(e){}npcSay(w,pick(['Don\'t you touch me!','Hey!','You shoved me!']),2.6,true);bondAdd(o,w,-15);drama(s.name+' shoved '+w.spec.name+' during an argument.',true,'😠');},5000);}
    else drama(s.name+' and '+w.spec.name+' had a loud argument.',bondOf(o,w)<-40,'😠');
    if(bondOf(o,w)<-45&&!(s.rivals||[]).includes(w.spec.name)){s.rivals=(s.rivals||[]).concat(w.spec.name).slice(-3);w.spec.rivals=(w.spec.rivals||[]).concat(s.name).slice(-3);drama(s.name+' and '+w.spec.name+' are sworn rivals now.',true,'⚔️');}break;}
   case 'steal':{l.until=T+Rn(6,10);o.lifeAnim='crouch';if(!w)break;const d=npcDoor(w);face(d);setTimeout(()=>{if(!o.alive||!o.life||o.life.act!=='steal')return;const seen=people().find(q=>q!==o&&q.life&&q.life.act!=='sleep'&&Math.hypot(q.g.position.x-o.g.position.x,q.g.position.z-o.g.position.z)<7);
@@ -2294,7 +2294,7 @@ speakLine=function(text,altVoice,obj){const cont=APV.cont;APV.cont=0;return new 
   if(JV.state==='error'&&(VFIX.lf||0)<3&&performance.now()-(VFIX.failT||0)>5000){try{jvLoad();}catch(e){}}   // (it also tries again by itself; see vDone)
   if(JV.state==='error'&&(VFIX.lf||0)>=3){if(mine&&performance.now()-(VFIX.failT||0)>45000){try{jvLoad();}catch(e){}}done();return;}     // it has given up for now: nothing to wait for, but it is tried again behind the line
   const ready=()=>altVoice?JV.state==='ready':jobVoiceReady();
-  const lim=early?12000:mine&&JV.state==='loading'&&(JV.stage!=='download'||JV.pct>70)?9000:1500;
+  const lim=mine&&JV.state==='loading'&&TALK.chatT&&RT-TALK.chatT<60?45000:early?12000:mine&&JV.state==='loading'&&(JV.stage!=='download'||JV.pct>70)?9000:1500;
   if(!ready())await vWait(()=>ready()||(mine&&mine!==VFIX.sq),lim);if(mine&&mine!==VFIX.sq&&performance.now()-t0>1200&&!JV.cur.length){done();return;}
   if(!ready()||(!early&&performance.now()-t0>lim+2000)){if(!altVoice&&!ready())vTell();done();return;}
   if(vill&&apvJobBusy()&&!await apvAfterJob()){done();return;}                                  // Job is still talking: they let him finish
@@ -2321,7 +2321,7 @@ function vDone(){try{
   vNote('built-in voice cannot load; text only for now');
   if(VFIX.lf<7){if(VOICE.on&&VFIX.lf===3)voiceNote('🔇 Job\'s voice would not load ('+why+'). His words show as text for now. It will try again in a few minutes.');
    setTimeout(()=>{try{if(JV.state==='error'&&!VOICE.tts&&VOICE.mode!=='device'&&VFIX.lf>=3)jvLoad();}catch(e){}},(VFIX.lf-2)*120000);}
-  else if(VOICE.on&&VFIX.lf===7)toast('🔇 Job\'s voice would not load ('+why+'). His words will show as text. The Test button in Settings tries again.');
+  else if(VOICE.on&&VFIX.lf===7)toast('🔇 Job\'s voice would not load ('+why+'). You can read along in the subtitles. The Test button in Settings tries again.');
   try{voiceRows();}catch(e){}}catch(e){}}
 {const _jl66=jvLoad;jvLoad=function(){const was=JV.state,p=_jl66.apply(this,arguments);if((was==='idle'||was==='error')&&p&&p.then)p.then(vDone,vDone);return p;};}
 document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&JV.state==='error'&&VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'&&performance.now()-(VFIX.failT||0)>8000)jvLoad();}catch(e){}});   // back in the game: his voice is tried again
@@ -2657,7 +2657,7 @@ function vcPart(part,at,dur,obj){const sp=VC.sp;if(!sp||(obj&&obj.narrator))retu
 {const _jsp41=jvSpeak;jvSpeak=async function(text,obj){const sp=VC.sp={key:speakable(text),meta:undefined};VC.busy++;try{if(!(obj&&obj.narrator)&&(obj?narrOn():narrReading()))return true;return await _jsp41(text,obj);}
   finally{VC.busy=Math.max(0,VC.busy-1);if(sp.meta===undefined){const p=vcClaim(sp.key);if(p)vcTimer(p.who,p.text,p.anchor);}if(VC.sp===sp)VC.sp=null;}};}
 // the streamed voice, with every sentence pinned to its sound
-speechStream=function(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Promise.resolve(),t:0,turn:0};
+speechStream=function(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Promise.resolve(),t:0,turn:0},no=VFIX.st=(VFIX.st||0)+1;   // (what an older speech still has waiting is over with that: the rest of a greeting used to cut into the answer)
  const useJV=VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'&&!VFIX.dev&&JV.state==='ready'&&c&&jobVoiceReady();
  const V=(JOBV!=='ryan'&&JVM.state==='ready'&&JVM.key===JOBV)?JVM:JV;if(JOBV!=='ryan'&&V===JV)jvLoadM();
  const begin=()=>{jvChain(c);jvStop();JV.turn=(JV.turn||0)+1;st.turn=JV.turn;st.t=c.currentTime+.03;};st.gate=Promise.resolve();
@@ -2673,7 +2673,7 @@ speechStream=function(){const c=AU.ctx;const st={synth:Promise.resolve(),play:Pr
     const at=Math.max(st.t,c.currentTime+.02);s.start(at);JV.cur.push(s);if(MND.sT){const L=MND.lag[MND.lag.length-1];if(L)L[1]=+((performance.now()-MND.sT)/1000+at-c.currentTime).toFixed(1);MND.sT=0;}vcAdd(sent,at,buf.duration,meta);st.t=at+buf.duration+(/[?!.…]["”']?$/.test(sent)?.13:.03);VOICE.speaking=true;duck(true);KS.speakingUntil=Math.max(KS.speakingUntil||0,T+(st.t-c.currentTime));
     setTimeout(()=>{if(JV.turn===st.turn&&c.currentTime>=st.t-.05){VOICE.speaking=false;duck(false);}},(st.t-c.currentTime)*1000+80);}catch(e){}finally{VC.busy=Math.max(0,VC.busy-1);}});}
   else if(VOICE.on){if(VOICE.tts){const first=!st.apv;st.apv=1;APV.cont=first?0:1;let p;try{p=speakLine(sent);}finally{APV.cont=0;}st.play=st.play.then(()=>p);}   // the app's voice: handed over at once, so the app reads the reply as one piece
-   else st.play=st.play.then(()=>speakLine(sent));}};
+   else st.play=st.play.then(()=>VFIX.st===no&&speakLine(sent));}};
  return st;};
 
 /* ---- the narrator finishes ---- */
@@ -3445,7 +3445,7 @@ NEWG.lute=(B,el,w,v)=>{const s=Math.sin(el*9.5);const V=(f,u,sd)=>v.fwd.clone().
  aimBone(B.upperarm_l,CH.axis.upperarm_l,V(.45,-.5,-.55),w);aimBone(B.lowerarm_l,CH.axis.lowerarm_l,V(.5,.62,-.25),w);aimBone(B.upperarm_r,CH.axis.upperarm_r,V(.3,-.85,.3),w);aimBone(B.lowerarm_r,CH.axis.lowerarm_r,V(.62,.02+s*.1,-.75),w);
  if(!JOBM.m)JOBM.m=vlMesh(makeInstr('lute'));const p=B.spine_03.getWorldPosition(new THREE.Vector3()).add(V(.24,-.13,.1));const m=JOBM.m;m.position.copy(p);m.rotation.set(0,0,0);m.rotation.order='YXZ';m.rotation.y=Math.atan2(v.fwd.x,v.fwd.z);m.rotation.x=.1;m.rotation.z=-.95;m.scale.setScalar(1.08);JOBM.k.g.position.copy(KS.pos);if(w>.5)vlPlay(JOBM.k,'lute');};
 NEWG.kickb=(B,el,w,v)=>{const a=el<.25?el/.25*.55:el<.45?.55-(el-.25)/.2*1.75:el<.8?-1.2*(1-(el-.45)/.35):0;if(B.thigh_r)rotWorld(B.thigh_r,v.right,a);if(B.calf_r&&a>0)rotWorld(B.calf_r,v.right,a*.9);
- if(el>.34&&JOBM.loose&&!JOBM.loose.kicked){const b=JOBM.loose;b.kicked=1;const d=Rn(6,9);ballKick(b,KS.pos.x+v.fwd.x*d+Rn(-1.5,1.5),KS.pos.z+v.fwd.z*d+Rn(-1.5,1.5),1.0,Rn(2.5,4.5));try{sfx('thud',.35);}catch(e){}JOBM.looseT=T+2.2;}};
+ if(el>.34&&JOBM.loose&&!JOBM.loose.kicked){const b=JOBM.loose;b.kicked=1;const d=Rn(6,9);ballKick(b,KS.pos.x+v.fwd.x*d+Rn(-1.5,1.5),KS.pos.z+v.fwd.z*d+Rn(-1.5,1.5),1.0,Rn(2.5,4.5));try{sfxJ('thud',.35);}catch(e){}JOBM.looseT=T+2.2;}};
 {const _da43=doAct;doAct=function(n,arg){if(n==='play_lute'||n==='kick_ball'){if(KS.mode!=='normal'||DRM.on)return;if(KS.sleeping)KS.sleeping=false;
    if(n==='play_lute'){Q(...toStand(),A.g('lute'),A.fn(()=>{try{skillUp('charm',.9);S.needs.fun=Math.min(100,S.needs.fun+8);lifeInit().day.played=true;}catch(e){}}));}
    else{Q(...toStand(),A.fn(()=>{try{if(JOBM.loose){vlDispose(JOBM.loose.m);JOBM.loose=null;}const f=new THREE.Vector3(0,0,1).applyQuaternion(charQuat());JOBM.loose=ballMake(KS.pos.x+f.x*.5-f.z*.12,KS.pos.z+f.z*.5+f.x*.12);JOBM.looseT=T+40;}catch(e){}}),A.g('kickb'),A.fn(()=>{try{S.needs.fun=Math.min(100,S.needs.fun+6);bodyAdd('fit',.006);}catch(e){}}));}return;}
@@ -3556,15 +3556,25 @@ function bldGlassSh(sh){sh.vertexShader='attribute vec4 win;attribute vec3 trm;v
   .replace('#include <tonemapping_fragment>',' vec3 wTr=vTrm*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb*(1.-metalnessFactor),vec3(1e-3));\n#include <tonemapping_fragment>')
   .replace('#include <encodings_fragment>','#include <encodings_fragment>\n if(wGl<1.){vec4 wG=gl_FragColor;gl_FragColor=vec4(wTr,wG.a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n gl_FragColor=mix(gl_FragColor,wG,wGl);}');}
 function bldMat(cls){if(BMAT[cls])return BMAT[cls];let m;if(cls==='glass')m=new THREE.MeshStandardMaterial({color:LC('#6c98b2'),emissive:LC('#ffb65a'),emissiveIntensity:0,roughness:.35,metalness:.1});
- else m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0,flatShading:true});m.userData.bld=cls;return BMAT[cls]=m;}
+ else m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0,flatShading:true,shadowSide:THREE.FrontSide});m.userData.bld=cls;   /* (shadows from the lit side: from the far side, light leaked in along the foot of every wall and table, a bright thread that flickered) */return BMAT[cls]=m;}
 const BGEO={m4:new THREE.Matrix4(),q:new THREE.Quaternion(),e:new THREE.Euler(),v:new THREE.Vector3(),s:new THREE.Vector3(1,1,1),c:new THREE.Color()};
 function bldGable(w,h,d){const a=w/2,b=d/2;const P=[[-a,0,-b],[a,0,-b],[a,0,b],[-a,0,b],[0,h,-b],[0,h,b]];const F=[[3,2,5],[1,0,4],[0,3,5],[0,5,4],[2,1,4],[2,4,5],[0,1,2],[0,2,3]];const pos=[];for(const f of F)for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
+function bldBoard(w,d,b,h){const e=b*.4,a=w/2+e,c=d/2+e,y=-h*.4,P=[[-a,-.03,-c],[a,-.03,-c],[a,-.03,c],[-a,-.03,c],[-a,y,-c],[a,y,-c],[a,y,c],[-a,y,c],[b+e-a,h,b+e-c],[a-b-e,h,b+e-c],[a-b-e,h,c-b-e],[b+e-a,h,c-b-e]],pos=[];for(const f of [[11,10,9],[11,9,8],[7,6,10],[7,10,11],[6,5,9],[6,9,10],[5,4,8],[5,8,9],[4,7,11],[4,11,8],[3,2,6],[3,6,7],[2,1,5],[2,5,6],[1,0,4],[1,4,5],[0,3,7],[0,7,4]])for(const i of f)pos.push(...P[i]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
 function bldKit(seed,fu){const bk=new Map();let rs=(seed>>>0)||1;const rnd=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};
  const put=(geo,col,x,y,z,o)=>{o=o||{};const g=geo.index?geo.toNonIndexed():geo;if(!g.attributes.normal)g.computeVertexNormals();BGEO.e.set(o.rx||0,o.ry||0,o.rz||0,'YXZ');BGEO.q.setFromEuler(BGEO.e);BGEO.v.set(x,y,z);BGEO.m4.compose(BGEO.v,BGEO.q,BGEO.s);const wn=[];if((o.c||'')==='glass'){const p0=g.attributes.position,n0=g.attributes.normal;for(let i=0;i<p0.count;i++){if(!o.win)wn.push(0,0,-1,-1);else if(Math.abs(n0.getZ(i))>.5)wn.push(p0.getX(i),p0.getY(i),o.win[0],o.win[1]);else wn.push(9,9,o.win[0],o.win[1]);}}g.applyMatrix4(BGEO.m4);if(fu&&o.u==null&&(o.s==null||o.s>=3)){const P=g.attributes.position.array;let a=1e9,b=-1e9,c=1e9,d=-1e9,e=1e9,f=-1e9;for(let i=0;i<P.length;i+=3){a=Math.min(a,P[i]);b=Math.max(b,P[i]);c=Math.min(c,P[i+1]);d=Math.max(d,P[i+1]);e=Math.min(e,P[i+2]);f=Math.max(f,P[i+2]);}if(d>.24&&c<1.1)fu.push([a,b,e,f]);}   // (where the furniture stands: 64-indoors.js)
    const cls=o.c||'shell',s=o.s==null?5:o.s,u=o.u==null?9:o.u,key=s+'|'+u+'|'+cls;let b=bk.get(key);if(!b)bk.set(key,b={s,u,cls,pos:[],nor:[],col:[],win:[]});const P=g.attributes.position.array,N=g.attributes.normal.array;const c=BGEO.c.set(col).convertSRGBToLinear();const k=(o.flat?1:.93+rnd()*.14)*.58;const r=c.r*k,gg=c.g*k,bb=c.b*k;
    for(let i=0;i<P.length;i+=3){b.pos.push(P[i],P[i+1],P[i+2]);b.nor.push(N[i],N[i+1],N[i+2]);b.col.push(r,gg,bb);}for(const v of wn)b.win.push(v);g.dispose();if(g!==geo)geo.dispose();};
+ /* two surfaces in exactly the same plane (a pillar flush with the wall behind it, a sign as thick as its beam) flicker with every move of the camera: the phone can't tell which one is in front.
+    A box laid flush with one that is there already stands out by the thickness of a card, or back from it if it is the larger of the two */
+ const FL=new Map(),DU=new Map(),flush=(c,q,col,o)=>{const s=o.s==null?5:o.s,u=o.u==null?9:o.u;
+  for(let a=0;a<3;a++)for(const g of [1,-1]){const b=(a+1)%3,e=(a+2)%3,r=[c[b]-q[b],c[b]+q[b],c[e]-q[e],c[e]+q[e]],A=q[b]*q[e];
+   const hit=v=>{for(let i=Math.round(v*500)-1,n=i+2;i<=n;i++){const L=FL.get(a*2+(g>0?1:0)+'|'+i);if(L)for(const f of L)if(Math.abs(f.v-v)<.0008&&f.s<u&&s<f.u&&Math.min(f.r[1],r[1])-Math.max(f.r[0],r[0])>.004&&Math.min(f.r[3],r[3])-Math.max(f.r[2],r[2])>.004)return f;}return null;};
+   let v=c[a]+g*q[a];const f=hit(v);if(f&&q[a]>.004){for(const k of A<=f.A?[1,2,3,-1,-2]:[-1,-2,1,2]){const w=v+g*k*.0025;if(!hit(w)){v=w;break;}}const lo=c[a]-g*q[a];c[a]=(v+lo)/2;q[a]=Math.abs(v-lo)/2;}
+   const key=a*2+(g>0?1:0)+'|'+Math.round(v*500);let L=FL.get(key);if(!L)FL.set(key,L=[]);L.push({v,r,A,s,u});}};
  const k={rnd,bk,
-  box(w,h,d,x,y,z,col,o){put(new THREE.BoxGeometry(w,h,d),col,x,y+h/2,z,o);},
+  box(w,h,d,x,y,z,col,o){{const q=o||{},id=[w,h,d,x,y,z,q.rx||0,q.ry||0,q.rz||0].map(v=>Math.round(v*500)).join()+col+(q.c||''),s=q.s==null?5:q.s,u=q.u==null?9:q.u,f=DU.get(id);if(f&&f[0]<=s&&f[1]>=u){if(!q.flat)rnd();return;}if(!f)DU.set(id,[s,u]);}   // (the very same piece twice: two fences sharing a corner post)
+   y+=h/2;const n=o?Math.abs(Math.sin(o.ry||0)):0,t=n>.999999;if(!(o&&(o.rx||o.rz))&&(n<1e-6||t)){const c=[x,y,z],q=t?[d/2,h/2,w/2]:[w/2,h/2,d/2];flush(c,q,col,o||{});[x,y,z]=c;h=q[1]*2;w=(t?q[2]:q[0])*2;d=(t?q[0]:q[2])*2;}
+   put(new THREE.BoxGeometry(w,h,d),col,x,y,z,o);},
   cyl(rt,rb,h,x,y,z,col,o){put(new THREE.CylinderGeometry(rt,rb,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
   cone(r,h,x,y,z,col,o){put(new THREE.ConeGeometry(r,h,(o&&o.seg)||8),col,x,y+h/2,z,o);},
   sph(r,x,y,z,col,o){put(new THREE.SphereGeometry(r,(o&&o.seg)||8,6),col,x,y,z,o);},
@@ -3583,7 +3593,7 @@ function bldDispose(B){if(!B.g)return;scene.remove(B.g);for(const m of B.parts||
 /* see inside: the walls and roof of whatever the camera is looking at fade, the floor and furniture stay */
 function bldCut(){if(RT<BLD.cutT)return;BLD.cutT=RT+.12;if(!BLD.list.length)return;const cam=camera.position,tg=controls.target;const vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1;
  for(const B of BLD.list){if(B.stage<3||(B.K.open&&!B.K.roofed)||B.K.fence||!B.g)continue;const bx=B.x-cam.x,bz=B.z-cam.z,along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,r=Math.max(B.hw,B.hd);
-  const hy=B.__cw?1:0,inWay=along>0&&along<L+r*(.4+hy*.25)&&lat<r*(.8+hy*.2);const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2+hy*.8&&Math.hypot(bx,bz)<40+hy*3;let want=(inWay||focused)&&!CAVE.on&&!DRM.on?.14:1;B.__cw=want<1;
+  const hy=B.__cw?1:0,inWay=along>0&&along<L+r*(.4+hy*.25)&&lat<r*(.8+hy*.2);const focused=Math.hypot(tg.x-B.x,tg.z-B.z)<r+1.2+hy*.8&&Math.hypot(bx,bz)<40+hy*3;const inside=cam.y<B.y+(B.K.h||2.5)+3.2&&bldInside(B,cam.x,cam.z,.5+hy*.3);   /* the eye itself stands in the house: its walls would fill the whole picture */let want=(inWay||focused||inside)&&!CAVE.on&&!DRM.on?.14:1;B.__cw=want<1;
   const cur=B.cutA==null?1:B.cutA;const nx=cur+(want-cur)*.45;const v=Math.abs(nx-want)<.03?want:nx;if(v===cur&&B.cutA!=null)continue;B.cutA=v;
   for(const m of B.parts){if((m.userData.cls!=='shell'&&m.userData.cls!=='glass')||m.userData.s<3)continue;if(!m.userData.own&&m.userData.cls!=='glass'){m.material=m.material.clone();m.userData.own=1;}const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=v>.6&&m.userData.cls!=='glass';}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=m.userData.cls!=='glass';}}}}
 
@@ -3603,7 +3613,7 @@ function bldBase(k,B){const K=B.K,hw=B.hw,hd=B.hd,dip=B.dip;const WOOD='#8a6a44'
  // the sign out front stays up until the last day
  const sx=Math.min(hw-.4,(K.doorX||0)+1.3),sz=hd+.75,sy=K.drape?bldGy(B,sx,sz):0;k.cyl(.06,.07,1.15,sx,sy,sz,WOOD,{s:0,u:5,seg:6});k.box(.8,.46,.05,sx,sy+.86,sz+.02,'#e6d3a8',{s:0,u:5});k.box(.6,.07,.02,sx,sy+1.14,sz+.05,K.col||'#b5533c',{s:0,u:5});k.box(.5,.09,.02,sx,sy+.96,sz+.05,'#a08c6a',{s:0,u:5});
  // slab and its skirt down the slope
- if(!K.noslab){k.box(K.w+.36,dip+.02,K.d+.36,0,-dip-.02,0,STONE,{s:1});k.box(K.w-(K.open?0:.06),.05,K.d-(K.open?0:.06),0,-.03,0,K.floor||'#8f6f4c',{s:1,c:'in'});}
+ if(!K.noslab){k.box(K.w+.36,dip+.02,K.d+.36,0,-dip-.02,0,STONE,{s:1});k.geo(bldBoard(K.w-(K.open?0:.03),K.d-(K.open?0:.03),.22,.02),K.floor||'#8f6f4c',0,0,0,{s:1,c:'in'});}   // (its rim slopes down to the stone and on below its top, so gently that it keeps the floor's own shade: upright, or steep, it was a line two fingers wide, thinner than a pixel from across the green)
  else if(!K.drape)k.box(K.w+.2,dip+.02,K.d+.2,0,-dip-.05,0,K.ground||'#8a8f6a',{s:1,c:'in'});
  // timber, stone, a sawhorse, a ladder
  const px=-hw-.75,pz=hd-.9,g1=bldGy(B,px,pz);for(let i=0;i<5;i++)k.cyl(.09,.09,1.7,px+((i%3)+(i>2?.5:0))*.17-.16,g1+Math.floor(i/3)*.145-.76,pz,WOOD,{s:0,u:5,rx:Math.PI/2,seg:6});
@@ -3721,7 +3731,7 @@ function bCrate(k,x,z,col,o){o=o||{};k.box(.55,.38,.45,x,o.y||0,z,BC.plank,Objec
 function bBarrel(k,x,z,o){k.cyl(.26,.23,.62,x,0,z,BC.wood,Object.assign({s:5,seg:9},o||{}));k.cyl(.27,.27,.05,x,.42,z,BC.iron,Object.assign({s:5,seg:9},o||{}));}
 function bLantern(k,x,y,z){k.box(.05,.3,.05,x,y,z-.04,BC.iron,{s:5});k.box(.15,.2,.15,x,y-.18,z+.06,'#ffd08a',{s:5,c:'glass'});}
 function bHearth(k,x,z){k.box(1.1,1.0,.5,x,0,z,BC.stone,{s:5,c:'in'});k.box(.6,.5,.12,x,.12,z+.22,BC.dark,{s:5,c:'in'});k.box(.4,.14,.1,x,.14,z+.25,'#e8742c',{s:5,c:'in',flat:1});k.box(1.2,.08,.56,x,1.0,z,BC.post,{s:5,c:'in'});}
-function bRug(k,x,z,w,d,col){k.box(w,.02,d,x,.012,z,col,{s:5,c:'in',flat:1});k.box(w-.3,.022,d-.3,x,.014,z,BC.cream,{s:5,c:'in',flat:1});}
+function bRug(k,x,z,w,d,col){k.geo(bldBoard(w,d,.1,.012),col,x,.02,z,{s:5,c:'in',flat:1});k.box(w-.3,.022,d-.3,x,.014,z,BC.cream,{s:5,c:'in',flat:1});}
 function bFence(k,x1,z1,x2,z2,o){o=o||{};const L=Math.hypot(x2-x1,z2-z1),n=Math.max(1,Math.round(L/1.15)),ry=Math.atan2(-(z2-z1),x2-x1),hh=o.h||.7,col=o.col||BC.plank;for(let i=0;i<=n;i++)k.box(.09,hh,.09,x1+(x2-x1)*i/n,0,z1+(z2-z1)*i/n,col,{s:o.s||2});for(const y of [hh*.45,hh*.85])k.box(L,.06,.05,(x1+x2)/2,y,(z1+z2)/2,col,{s:o.s2||3,ry});}
 
 /* ---------- the first twelve ---------- */
@@ -3793,13 +3803,13 @@ BK.smith={n:'Smithy',i:'⚒️',w:5,d:4.5,h:2.5,need:24,col:'#5a554e',nofront:1,
 BK.bake={n:'Bakery',i:'🥖',w:5,d:4.5,h:2.5,need:24,col:'#c98f4e',doorX:1.1,about:'Fresh bread every morning. Nobody goes hungry while the oven is warm.',
  make(k,B){const wall='#f0dfc0';bShell(k,B,wall,{door:'#8a5a3c'});bRoof(k,B,'#8a4630',1.5,{wall});bChimney(k,1.2,-1.3,2.5+.4,1.7);
   bWin(k,B,'f',-1.1,1.05,1.5,1.0);bWin(k,B,'l',.2,1.15,.9,.8);bWin(k,B,'r',.6,1.15,.8,.8);bAwning(k,B,-1.1,2.2,['#c98f4e','#f2efe8'],{dep:.75});bSign(k,B,'#c98f4e',{w:1.3});k.box(.5,.16,.1,1.1,2.3,B.hd+.13,'#b5763a',{s:5});
-  k.box(1.5,.7,1.4,1.2,0,-B.hd+.95,BC.stone,{s:5,c:'in'});k.sph(.75,1.2,.7,-B.hd+.95,'#b0a698',{s:5,c:'in',seg:9});k.box(.5,.36,.1,1.2,.72,-B.hd+1.68,BC.dark,{s:5,c:'in'});k.box(.36,.1,.08,1.2,.74,-B.hd+1.7,'#e8742c',{s:5,c:'in',flat:1});
+  k.box(1.5,.7,1.4,1.2,0,-B.hd+.95,BC.stone,{s:5,c:'in'});k.sph(.72,1.2,.7,-B.hd+.95,'#b0a698',{s:5,c:'in',seg:9});k.box(.5,.36,.1,1.2,.72,-B.hd+1.68,BC.dark,{s:5,c:'in'});k.box(.36,.1,.08,1.2,.74,-B.hd+1.7,'#e8742c',{s:5,c:'in',flat:1});
   k.box(2.2,.95,.55,-1.1,0,1.0,BC.wood,{s:5,c:'in'});k.box(2.3,.06,.66,-1.1,.95,1.0,BC.plank,{s:5,c:'in'});for(let i=0;i<5;i++)k.box(.3,.12,.16,-1.9+i*.4,1.01,1.0,'#c98f4e',{s:5,c:'in'});
   bShelf(k,-B.hw+.34,-.9,2.0,1.7,Math.PI/2,['#c98f4e','#b5763a','#e0b070','#d8a060']);for(let i=0;i<3;i++)k.cyl(.22,.26,.5,-.6+i*.48,0,-1.6,BC.cloth,{s:5,c:'in',seg:7});k.box(1.0,.8,.6,-.4,0,-.4,BC.plank,{s:5,c:'in'});},
  spots:{work:[[1.2,-.2,1.2,-2],[-.4,.15,-.4,-.4],[-1.1,.45,-1.1,1.5]],browse:[[-1.1,1.65,-1.1,1.0],[.2,1.6,-1.1,1.0]]}};
 BK.barn={n:'Barn',i:'🐄',w:7,d:5.5,h:3.0,need:30,col:'#9c3b2e',doorW:2.3,doorH:2.4,floor:'#a59468',about:'Hay, tools and a dry place for the animals. The harvest keeps better.',
  make(k,B){const wall='#9c3b2e';bShell(k,B,wall,{trim:BC.cream,noleaf:1});bRoof(k,B,'#4c4640',2.1,{wall,alongZ:1,over:.3});
-  for(const s of [-1,1]){k.box(.08,2.3,1.15,s*1.15,0,B.hd+.58,'#8a3226',{s:5,ry:s*.5});k.box(.1,.1,1.5,s*1.15,1.1,B.hd+.6,BC.cream,{s:5,ry:s*.5,rx:.9});}
+  for(const s of [-1,1]){k.box(.08,2.3,1.15,s*1.15,0,B.hd+.58,'#8a3226',{s:5,ry:s*.5});k.box(.12,.1,1.5,s*1.15,1.1,B.hd+.6,BC.cream,{s:5,ry:s*.5,rx:.9});}
   k.box(.9,.9,.06,0,3.5,B.hd+.02,BC.cream,{s:4});k.box(.7,.7,.07,0,3.6,B.hd+.03,BC.dark,{s:4});bWin(k,B,'l',0,1.5,.8,.7);bWin(k,B,'r',0,1.5,.8,.7);
   for(const [x,z,y] of [[-2.6,-1.9,0],[-1.8,-1.9,0],[-2.6,-1.1,0],[-2.2,-1.9,.5],[-2.6,-.3,0]])k.box(.78,.5,.72,x,y,z,BC.hay,{s:5,c:'in'});k.cone(.9,.9,-2.3,0,1.2,BC.hay,{s:5,c:'in',seg:8});
   bFence(k,.6,-B.hd+.3,.6,.6,{h:1.0,s:5,s2:5});bFence(k,.6,.6,B.hw-.2,.6,{h:1.0,s:5,s2:5});k.box(1.6,.3,.5,2.0,0,-2.1,BC.wood,{s:5,c:'in'});k.box(1.5,.1,.4,2.0,.26,-2.1,BC.hay,{s:5,c:'in',flat:1});
@@ -3809,7 +3819,7 @@ BK.stage={n:'Stage',i:'🎭',w:7,d:4.6,need:20,open:1,noslab:1,ground:'#8f8a6a',
  make(k,B){const hd=B.hd;k.box(5.9,.42,2.72,0,0,-.74,BC.plank,{s:3,c:'in'});k.box(5.96,.36,.06,0,0,.63,BC.post,{s:3,c:'in'});for(let i=0;i<6;i++)k.box(.1,.4,2.6,-2.5+i,0,-.74,BC.post,{s:2,u:3});
   for(const s of [-1,1]){k.box(.18,3.5,.18,s*2.9,0,-2.0,BC.post,{s:2});k.box(.16,3.1,.16,s*2.9,0,.5,BC.post,{s:2});k.box(.14,.14,2.6,s*2.9,3.05,-.75,BC.post,{s:3});}
   k.box(6.1,.2,.2,0,3.4,-2.0,BC.post,{s:3});k.box(6.1,.18,.18,0,3.0,.5,BC.post,{s:3});k.box(5.7,3.0,.07,0,.42,-2.06,'#5a1f2a',{s:4,c:'in'});for(let i=0;i<9;i++)k.box(.12,3.0,.03,-2.6+i*.65,.42,-2.0,'#6a2a36',{s:4,c:'in'});
-  for(const s of [-1,1]){k.box(.5,2.5,.12,s*2.6,.5,.45,'#8a2f3a',{s:5});k.box(.34,.1,.14,s*2.6,1.5,.47,BC.gold,{s:5});}k.box(6.0,.5,.1,0,2.72,.52,'#8a2f3a',{s:5});for(let i=0;i<8;i++)k.box(.3,.16,.11,-2.6+i*.74,2.58,.54,BC.gold,{s:5,flat:1});
+  for(const s of [-1,1]){k.box(.5,2.5,.12,s*2.6,.5,.45,'#8a2f3a',{s:5});k.box(.34,.1,.14,s*2.6,1.5,.47,BC.gold,{s:5});}k.box(6.0,.3,.1,0,2.72,.52,'#8a2f3a',{s:5});for(let i=0;i<8;i++)k.box(.3,.16,.11,-2.6+i*.74,2.58,.54,BC.gold,{s:5,flat:1});
   k.box(1.3,.21,.42,0,0,.86,BC.plank,{s:3,c:'in'});for(const [x,z] of [[-1.9,1.55],[1.9,1.55],[-1.9,2.1],[1.9,2.1]]){k.box(2.4,.08,.3,x,.36,z,BC.plank,{s:5});for(const e of [-1,1])k.box(.1,.36,.26,x+e,0,z,BC.post,{s:5});}
   for(const s of [-1,1])bLantern(k,s*2.9,2.3,.62);},
  spots:{perf:[[-1.4,-.7],[0,-.5],[1.4,-.7]],sit:[[-2.5,1.55,0,-1],[-1.3,1.55,0,-1],[1.3,1.55,0,-1],[2.5,1.55,0,-1],[-1.9,2.1,0,-1],[1.9,2.1,0,-1]]}};
@@ -4128,9 +4138,9 @@ function ppMat(metal,rough,glow,op,col,skin){const k=[metal,rough,glow,op,glow?c
 // the body: ONE piece for each kind of surface, jointed where it moves (head, arms, legs, tail, wings), the way a stock villager's body is.
 // It used to be one piece for every moving part AND kind of surface: about eleven things to draw for each such villager, every frame, the largest share of what a phone drew of the people.
 // The moving parts are still there as they were (the pose is set on them, the head is found by them): they now bend the one piece instead of each carrying its own.
-function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=[],bones=[root],bi={};const parts=(spec.parts||[]).filter(p=>p&&typeof p==='object').slice(0,90);
+function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=[],bones=[root],bi={};const all=spec.parts||[],parts=all.length<=90&&all.every(p=>p&&typeof p==='object')?all:all.filter(p=>p&&typeof p==='object').slice(0,90),pf=prtFlush(parts);let pi=-1;
  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=new THREE.Vector3(),Sc=new THREE.Vector3(),N=new THREE.Matrix3(),v=new THREE.Vector3();
- for(const p of parts){const s=(Array.isArray(p.size)?p.size:[.3,.3,.3]).map(x=>clamp(+x||.1,.005,20));const pos=(Array.isArray(p.pos)?p.pos:[0,0,0]).map(x=>clamp(+x||0,-30,30));const rot=(Array.isArray(p.rot)?p.rot:[0,0,0]).map(x=>(+x||0)*Math.PI/180);
+ for(const p of parts){pi++;const s=(Array.isArray(p.size)?p.size:[.3,.3,.3]).map((x,k)=>clamp(+x||.1,.005,20)+(pf&&k<3?pf[pi*3+k]:0));const pos=(Array.isArray(p.pos)?p.pos:[0,0,0]).map(x=>clamp(+x||0,-30,30));const rot=(Array.isArray(p.rot)?p.rot:[0,0,0]).map(x=>(+x||0)*Math.PI/180);
   const gname=p.group&&p.group!=='body'?String(p.group):null;let bone=0;
   if(gname){if(!groups[gname]){const gp=new THREE.Group();const pv=(spec.pivots&&Array.isArray(spec.pivots[gname])&&spec.pivots[gname])||pos;gp.position.set(+pv[0]||0,+pv[1]||0,+pv[2]||0);gp.userData.pivot=gp.position.clone();root.add(gp);groups[gname]=gp;bi[gname]=bones.length;bones.push(gp);}bone=bi[gname];}
   const metal=Math.round(clamp(+p.metal||0,0,1)*5)/5,rough=Math.round(clamp(p.rough==null?.6:+p.rough,0,1)*5)/5,glow=p.glow?Math.round(clamp(+p.glow,0,3)*2)/2:0,op=p.opacity!=null&&+p.opacity<1?Math.round(clamp(+p.opacity,.1,1)*4)/4:1;
