@@ -167,7 +167,7 @@ function lilWorkLab(l){const i=l.wi|0;return pick(LIL_WORK[i<3?0:i===3?1:2]);}
 Object.assign(BGO,{little:{k:'sim',sp:'watch',go:'going to look at the little world',lab:'watching the little world',anim:'idle',dur:[18,34]}});
 try{Object.assign(PLC_BWHY,{little:'wants to see what the little ones are up to'});}catch(e){}
 {const _ud=bldUseDo;bldUseDo=function(o,l,B){const r=_ud.apply(this,arguments);try{if(l&&l.why==='little')l.label=pick(LIL_WATCH);}catch(e){}return r;};}
-{const _vc=vChoose;vChoose=function(o){try{const B=LIL.B;if(B&&B.stage>=5&&lilOn()){const s=o.spec;if(!s.visitor&&!s.incarnate&&!isBaby(o)&&o!==KS.obj){const ph=routine().ph;if(ph!=='night'){
+{const _vc=vChoose;vChoose=function(o){try{const B=LIL.B;if(B&&B.stage>=5&&lilOn()&&!calShut('sim')){const s=o.spec;if(!s.visitor&&!s.incarnate&&!isBaby(o)&&o!==KS.obj){const ph=routine().ph;if(ph!=='night'){
     let p=isKid(o)?.07:s.age_stage==='teen'?.07:/^(programmer|scientist|engineer|professor|teacher|author|priest)$/.test(s.role||'')?.06:.03;if(ph==='evening')p*=.6;
     if(Math.random()<p&&Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)<110&&B.K.spots.watch.some((q,i)=>bldSpotFree(B,'watch'+i,o))){o._why=null;o.__bp={a:'bgo',b:B.id,why:'little'};return 'bgo';}}}}}catch(e){softErr('little choose',e);}return _vc(o);};}
 /* the ones who work at a screen spend part of their day at it */

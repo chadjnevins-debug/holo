@@ -69,7 +69,7 @@ try{Object.assign(BGO,{phbuy:{k:'shop',sp:'browse',go:'going to the shop for a t
 const MD_LEIS=/^(wander|explore|stroll|social|visit|rest|alone|lean|gossip|stretch|listen|home|watch|fetch|errand)$/;
 function mdLoose(q){const l=q&&q.life;if(!l||!q.alive||!mdGrown(q)||!rtnFree(q)||q.held||q.air||q.carried||q.talking||q.seated||q.forcePlan||q.__wet||q.__sea||q.__box||(q.downT>0)||(q.dying>0)||l.stage==='go')return false;return l.stage==='idle'||MD_LEIS.test(l.act||'wander');}
 function mdSpare(q){const rb=q.__rb||rtnBlock(q);if(!/^(free|family|sunday|out|play|lunch)$/.test(rb)&&!(rb==='work'&&(!rtnTrade(q)||isElder(q))))return false;const n=npcNeeds(q);return n.food>=30&&n.rest>=22;}
-function mdOpenNow(){const r=routine();return r.ph!=='night'&&r.hr>=8&&r.hr<20;}
+function mdOpenNow(){const r=routine();return r.ph!=='night'&&r.hr>=8&&r.hr<20&&!calShut('elec');}
 /* now and then somebody with the coins for it and an hour to spare sets off for the shop */
 function mdShopTick(){if(!mdOpenNow()||!(MD.sh||MD.el))return;const P=people(),n=P.length;let tries=Math.min(n,300);
  while(tries-->0){const q=P[(MD.i++)%n];if(!mdLoose(q)||!mdSpare(q))continue;const k=mdNext(q);if(!k)continue;const B=mdStore(k);if(!B||Math.hypot(B.x-q.g.position.x,B.z-q.g.position.z)>(LBIG?420:85))continue;
@@ -189,7 +189,7 @@ function mdSeatOf(r,i){const s=MD_TVS[i%MD_TVS.length],k=r.lvl>=3?1:.74,a=Math.a
 /* in the evening, a household that has one sits down in front of it */
 const MD_TVS=[[-.6,.42],[0,.56],[.6,.42],[-.32,-.04],[.32,-.04]];
 function mdTvSeat(S,o){S.at=S.at.filter(q=>q[0].alive&&q[0]!==o&&q[0].life&&q[0].life.fs===S);const used=new Set(S.at.map(q=>q[1]));let i=0;for(const j of isKid(o)?[3,4,1,0,2]:[1,0,2,3,4])if(!used.has(j)){i=j;break;}S.at.push([o,i]);return i;}
-{const _rs=rtnScene;rtnScene=function(o,key,H){const S=_rs.apply(this,arguments);try{if(S&&S.t===T&&!S.md){S.md=1;if(MD.pw&&MD.tvK.has(key)&&/^(sit|quiet|chores|story|play)$/.test(S.k)){const h=routine().hr,d=new Date(NOW()).getDay(),eve=h>=17.3||h<1.5,we=(d===0||d===6)&&h>=13;
+{const _rs=rtnScene;rtnScene=function(o,key,H){const S=_rs.apply(this,arguments);try{if(S&&S.t===T&&!S.md){S.md=1;if(MD.pw&&MD.tvK.has(key)&&/^(sit|quiet|chores|story|play)$/.test(S.k)){const h=routine().hr,eve=h>=17.3||h<1.5,we=calNow().we&&h>=13;
     if((eve||we)&&Math.random()<(eve?(/story|play/.test(S.k)?.3:.55):.22)){const kids=H.concat(o).some(isKid);S.k='tv';S.until=T+Rn(90,150);mdScr(1);S.lab=Math.random()<.4?'watching television':'watching '+MD_PROG[MD.prog||0]+(/^a (film|quiz)/.test(MD_PROG[MD.prog||0])?' on television':'');}}}}catch(e){softErr('tv scene',e);}return S;};}
 {const _rw=rtnWhat;rtnWhat=function(S,o){if(S&&S.k==='tv')return S.lab||'watching television';return _rw.apply(this,arguments);};}
 function mdTvGo(o,key,S,H){const l=o.life,R=MD.tv.get(key);if(!R)return false;const w=rtnWith(o,H.filter(q=>!lwIn(q)));

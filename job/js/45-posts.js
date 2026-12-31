@@ -169,15 +169,17 @@ const PS_SERVE=/^(waiter|grocer|usher|vendor|childminder|doorman|salesclerk|trai
 const PS_KEEP=/^(sleep|nap|eat|wash|shelter|jail|fam|school|birth|birthwait)$/;
 /* counters stay open a little longer than the fields, so that people who work all day can still come in; and somebody has to serve the midday meal */
 const PS_LATE=/^(waiter|grocer|salesclerk|trainer|shopkeeper|teller|banker|librarian|baker|technician|operator|innkeeper)$/,PS_NOON=/^(waiter|grocer)$/,PS_SHUT=18.4;
+/* on Christmas Eve and on the last day of the year only the ones who serve food and drink are still there in the evening */
+const PS_EVE=/^(waiter|innkeeper)$/;
 /* work that is done sitting down, or behind a stall: [how often, the errand that stands for it] */
 const PS_DESK={accountant:[.65,'deskn'],secretary:[.25,'deskw'],grocer:[1,'sell']};
 {const _np=npcPlan;npcPlan=function(o){const f=o&&o.forcePlan,a=_np.apply(this,arguments);if(f||!o||!o.person||!o.spec||!o.spec.wb||(window.__NOAUTO&&!PS.test))return a;
-  try{const B=psOwn(o),s=o.spec,r=s.role;if(!B||!psHas(B,r)||!rtnFree(o)||(W.rain||0)>.55||(W.snow||0)>.6)return a;const R=routine();if(R.ph==='night')return a;
+  try{const B=psOwn(o),s=o.spec,r=s.role;if(!B||!psHas(B,r)||!rtnFree(o)||(W.rain||0)>.55||(W.snow||0)>.6)return a;const R=routine();if(R.ph==='night'||calShut(B.k))return a;
    const why=a==='bgo'&&o.__bp?String(o.__bp.why||''):'';if(a==='bgo'&&(/^(heal|wait)$/.test(why)||RTN_TOIL.test(why)))return a;
-   let b=rtnBlock(o),duty=false;const wd=new Date(NOW()).getDay(),we=wd===0||wd===6;                      // duty: a shift while the rest of the village is free, so home has to wait for it
+   let b=rtnBlock(o),duty=false;const C=calNow(),we=C.we;                   // duty: a shift while the rest of the village is free, so home has to wait for it
    if(r==='usher'&&psShow(B)){duty=b!=='work';b='work';}
    else if(we&&PS_SERVE.test(r)&&/^(free|sunday|family)$/.test(b)&&R.hr<16&&hashStr((s.name||'')+R.key+'post')%3===0){b='work';duty=true;}
-   else if(!we&&/^(free|out|home)$/.test(b)&&PS_LATE.test(r)&&R.hr>15&&R.hr<PS_SHUT){b='work';duty=true;}
+   else if(!we&&/^(free|out|home)$/.test(b)&&PS_LATE.test(r)&&!(C.half&&!PS_EVE.test(r))&&R.hr>15&&R.hr<PS_SHUT){b='work';duty=true;}
    else if(b==='lunch'&&PS_NOON.test(r)){b='work';duty=true;}
    if(PS_KEEP.test(a)&&!(duty&&a==='fam'))return a;
    if(b!=='work'||npcNeeds(o).food<28)return a;
@@ -195,7 +197,7 @@ const PS_DESK={accountant:[.65,'deskn'],secretary:[.25,'deskw'],grocer:[1,'sell'
 const PS_CUST={bank:[3,'save','save','queue'],elec:[3,'elook'],shop:[3,'shop'],smith:[1,'tools'],lib:[3,'read','books'],market:[5,'buy'],gym:[3,'train'],college:[3,'study'],eat:[2,'dine'],sim:[3,'little'],bake:[2,'bread']};
 const PS_WHY=new Set();for(const k in PS_CUST)for(const w of PS_CUST[k].slice(1))PS_WHY.add(w);
 function psAtPost(q,B){const l=q.life;return !!(l&&l.stage==='do'&&!q.held&&!q.air&&((l.act==='work'&&l.ns!=='home')||(l.act==='bgo'&&l.b===B.id))&&bldInside(B,q.g.position.x,q.g.position.z,2.5));}
-function psOpen(B){const L=PS.L;if(!L)return false;for(const e of L)if(e.B===B)for(const q of e.h)if(psAtPost(q,B))return true;return false;}
+function psOpen(B){const L=PS.L;if(!L||calShut(B.k))return false;for(const e of L)if(e.B===B)for(const q of e.h)if(psAtPost(q,B))return true;return false;}
 /* who has the time: after work, at lunch, on a free morning; in working hours the ones without a trade and the old, and now and then somebody who slips out */
 function psTime(o,lax){const b=rtnBlock(o);return b==='free'||b==='lunch'||b==='out'||(b==='work'&&(!rtnTrade(o)||(!o.spec.wb&&(isElder(o)||!!lax))));}
 function psMayCome(o,B,lax){const s=o.spec,l=o.life;if(!l||!twFree(o)||!rtnFree(o)||isKid(o)||s.wb===B.id||(o.__psc||0)>T||o.forcePlan||o===KS.obj)return false;

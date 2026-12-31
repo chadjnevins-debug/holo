@@ -1,5 +1,5 @@
 /* ================= a day with a shape: breakfast at home, a trade with a reason, supper with the family =================
-   Weekdays: home, work, a break at midday, work, an hour to oneself, home. Weekends: the family first. Children go to school on weekday mornings.
+   Weekdays: home, work, a break at midday, work, an hour to oneself, home. Weekends and the great holidays: the family first. Children go to school on weekday mornings.
    A trade is a chain of steps with somebody at the end of it: wood goes to a stove, fish to a cook, a mended tool to whoever needs it.
    On a person: spec.nw = when they came (nothing decided yet), spec.ap = who is teaching them a trade. ================= */
 const RTN={hh:new Map(),hT:0,fs:new Map(),desk:0,gT:0,kT:0,pT:40,jT:0,jD:'',jA:'',jobAt:null,log:[]};
@@ -10,15 +10,24 @@ function rtnKey(o){const s=o&&o.spec;if(!s||!s.home)return null;const hs=s.homeS
 function rtnHouse(){if(RT<RTN.hT)return RTN.hh;RTN.hT=RT+8;const M=new Map();for(const o of people()){if(o.spec.visitor||o.spec.incarnate)continue;const k=rtnKey(o);if(!k)continue;const L=M.get(k);if(L)L.push(o);else M.set(k,[o]);}return RTN.hh=M;}
 function rtnOf(o){const k=rtnKey(o);return k?(rtnHouse().get(k)||[o]).filter(q=>q.alive):[o];}
 function rtnFam(o){return rtnOf(o).filter(q=>q!==o&&!lwIn(q));}
+/* ---------- the calendar ----------
+   Saturday, Sunday and the great holidays are free: nobody works, no school is kept (on New Year's Day the children used to sit at their desks and the bank was open).
+   On the last day of the year and on Christmas Eve there is no school either, and the work is put down at two in the afternoon */
+const CAL={t:0,we:false,sun:false,hol:false,half:false};
+function calOf(d){const w=d.getDay(),m=d.getMonth(),n=d.getDate(),hol=(m===0&&n===1)||(m===11&&n===25)||(m===10&&w===4&&n>=22&&n<=28),we=w===0||w===6||hol;return {we,sun:w===0,hol,half:!we&&m===11&&(n===24||n===31)};}
+function calNow(){if(RT>=CAL.t||CAL.t>RT+2){Object.assign(CAL,calOf(new Date(NOW())));CAL.t=RT+1;}return CAL;}
+/* doors that stay shut on a great holiday, and from two in the afternoon on the two short days: nobody goes to the bank on New Year's Day. Who serves food and drink stays open, and so do the hospital, the guard and the market */
+const CAL_SHUT=/^(bank|office|factory|court|capitol|college|lib|elec|sim|smith)$/;
+function calShut(k){const c=calNow();return (c.hol||(c.half&&routine().hr>=14.2))&&CAL_SHUT.test(k||'');}
 /* ---------- what part of the day it is for this one ---------- */
 const RTN_DUTY=/^(guard|doctor|healer|cook|baker|innkeeper|pastor|jailer|musician|nurse|firefighter)$/;
 function rtnLate(o){return isKid(o)?0:rtnH(o,'bed')*(isElder(o)?.5:1.7);}
-function rtnBlock(o){const r=routine(),h=r.hr,s=o.spec,d=new Date(NOW()).getDay(),we=d===0||d===6,of=(rtnH(o,'hour')-.5)*.9;
+function rtnBlock(o){const r=routine(),h=r.hr,s=o.spec,c=calNow(),we=c.we,half=c.half,of=(rtnH(o,'hour')-.5)*.9;
  if(r.ph==='night')return h>12&&h<r.bed+rtnLate(o)?'late':'night';
- if(isKid(o)){if(h<r.wake+.9)return 'home';if(!we&&h>=8.7&&h<13.2)return 'school';if(we&&h<16.4+of)return h<12?'play':h<13.6?'lunch':rtnFam(o).length?'family':'play';if(h<14.2+of)return 'lunch';return h<16.8+of?'play':'home';}
+ if(isKid(o)){if(h<r.wake+.9)return 'home';if(half&&h<16.6+of)return h<12?'play':h<13.6?'lunch':h<14.9||!rtnFam(o).length?'play':'family';if(!we&&h>=8.7&&h<13.2)return 'school';if(we&&h<16.4+of)return h<12?'play':h<13.6?'lunch':rtnFam(o).length?'family':'play';if(h<14.2+of)return 'lunch';return h<16.8+of?'play':'home';}
  const duty=RTN_DUTY.test(s.role||'')&&hashStr((s.name||'')+r.key)%3===0,F=rtnFam(o),out=(hashStr((F.length?rtnKey(o):s.name||'')+r.key+'out')%100)<(F.some(q=>isKid(q)||isBaby(q))?6:F.length?18:40);   /* a couple goes out together */
- if(we){if(h<r.wake+1.7+of)return 'home';if(duty&&h<16)return 'work';if(h<12)return d===0?'sunday':'free';if(h<13.6)return 'lunch';if(h<16.4+of)return 'family';return out&&h<21?'out':'home';}
- if(h<r.wake+.8+of)return 'home';if(h<11.9+of*.4)return 'work';if(h<13+of*.4)return 'lunch';const end=(isElder(o)?14.8:16.7)+of;if(h<end)return 'work';if(h<end+.9)return 'free';return out&&h<21?'out':'home';}
+ if(we){if(h<r.wake+1.7+of)return 'home';if(duty&&h<16)return 'work';if(h<12)return c.sun?'sunday':'free';if(h<13.6)return 'lunch';if(h<16.4+of)return 'family';return out&&h<21?'out':'home';}
+ if(h<r.wake+.8+of)return 'home';if(half&&s.role==='teacher'&&h<14.9)return h<12||h>=13?'free':'lunch';if(h<11.9+of*.4)return 'work';if(h<13+of*.4)return 'lunch';const end=(half?14:isElder(o)?14.8:16.7)+of;if(h<end)return 'work';if(h<end+.9)return 'free';if(half&&h<16.6+of)return 'family';return out&&h<21?'out':'home';}
 /* ---------- plans ---------- */
 const RTN_OPT=/^(wander|explore|errand|home|visit|social|stroll|rest|alone|lean|dance|firedance|gossip|music|fishing|chores|eathome|eat|work|play|kidplay|lantern|watch|garden|woodchop|worship|stretch|listen|fetch)$/;
 const RTN_TOIL=/^(cook|bakes|barn|flour2?|feed|eggs|milk|shear|sell|preach|teachc|drop|project|codet?|writet?|exper|desk[wpn]?|(sow|tend|reap)\d)$/;
@@ -36,7 +45,7 @@ function rtnPlan(o,a){const b=rtnBlock(o);o.__rb=b;if(b==='night')return a;
   case 'school':return rtnClassroom()?'school':a==='work'?'play':a;
   case 'play':return a==='home'||a==='eathome'?'play':a;
   case 'sunday':if(villagerFaith(o)>25&&(SHRINE.g||TOWNG.chapel)&&Math.random()<.45)return 'worship';return a==='work'||toil?(Math.random()<.5?'fam':'visit'):a;
-  case 'free':if(a==='work'||toil)return Math.random()<.35?a:pick(['social','stroll','visit','fam']);return a;
+  case 'free':if(a==='work'||toil)return !calNow().hol&&!CAL.half&&Math.random()<.35?a:pick(['social','stroll','visit','fam']);return a;
   case 'out':if(a==='work'||toil||/^(home|eathome|chores|garden)$/.test(a)){const B=bldOne('tavern');if(B&&Math.random()<.6){rtnClear(o);o.__bp={a:'bgo',b:B.id,why:'drink'};return 'bgo';}return pick(['social','visit','firedance','stroll']);}return a;
   case 'home':if(RTN_DUTY.test(o.spec.role||'')&&a==='work'&&Math.random()<.35)return a;if(!isKid(o)&&!rtnFam(o).length&&routine().ph==='evening'&&Math.random()<.42)return a==='social'||a==='visit'||a==='stroll'?a:'visit';return Math.random()<.9?'fam':a;
   case 'family':return Math.random()<.86?'fam':a;}
@@ -229,7 +238,7 @@ function rtnJobFam(why){const H=rtnJobHome();if(!H||Math.hypot(H.x-KS.pos.x,H.z-
  const near=()=>people().filter(o=>o!==null&&(o===H.w||/^(son|daughter|child)$/i.test(o.spec.relationship||''))&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<6&&o.life&&o.life.act!=='sleep');
  KS.nextAuto=T+30;const q0=KS.queue.length;Q(...toStand(),A.walk(x,z,.25),A.fn(()=>{const L=near(),q=L[0];if(q){facePoint(q.g.position);try{KS.lookAt=q.g.position.clone().add(new THREE.Vector3(0,1.4,0));}catch(e){}}else facePoint(new THREE.Vector3(f.x,0,f.z));}),A.wait(1),A.fn(()=>jsdOnto(ch)),Object.assign(A.base('sit'),{fam:1}),...(why==='meal'?[A.wait(3),A.g('eat'),A.wait(5),A.g('eat')]:[]),A.wait(Rn(26,44)),A.fn(()=>{const L=near(),n=S.needs;n.comfort=Math.min(100,n.comfort+8);if(why==='meal'){n.hunger=Math.min(100,n.hunger+22);}if(L.length){n.social=Math.min(100,n.social+14);for(const o of L)try{jfeelAdd&&jfeelAdd(o,.6);}catch(e){}const day=new Date(NOW()).toDateString();if(RTN.jD!==day+why){RTN.jD=day+why;addEvent(heirName()+(why==='meal'?' ate at home with ':' spent the '+(why==='family'?'afternoon':'evening')+' at home with ')+L.slice(0,3).map(o=>o.spec.name).join(' and ')+'.');}}KS.lookAt=null;if(why==='home')RTN.jF=T+Rn(80,200);}),...(ch?[]:[A.base('stand')]));rtnMine(q0);rtnLog('job home',why);return true;}
 const jfeelAdd=(o,v)=>{const s=o.spec;if(s.jlove!=null)s.jlove=Math.min(100,s.jlove+v);};
-function rtnJobBlock(){const r=routine(),h=r.hr,d=new Date(NOW()).getDay(),we=d===0||d===6;if(r.ph==='night')return h>12&&h<r.bed+.7?'home':'night';if(h<r.wake+.7)return 'home';if(we)return h<11.8?'free':h<13.4?'meal':h<16.6?'family':'home';if(h<11.8)return 'work';if(h<12.9)return 'meal';if(h<16.7)return 'work';return h<17.5?'free':'home';}
+function rtnJobBlock(){const r=routine(),h=r.hr,c=calNow(),we=c.we;if(r.ph==='night')return h>12&&h<r.bed+.7?'home':'night';if(h<r.wake+.7)return 'home';if(we)return h<11.8?'free':h<13.4?'meal':h<16.6?'family':'home';if(h<11.8)return 'work';if(h<12.9)return 'meal';if(h<(c.half?14:16.7))return 'work';if(c.half&&h<16.6)return 'family';return h<17.5?'free':'home';}
 {const _d=decide;decide=function(){try{
    if(RTN.jin&&!KS.sleeping&&KS.base!=='lie'){const j=RTN.jin;RTN.jin=null;if(Math.hypot(KS.pos.x-j.bx,KS.pos.z-j.bz)<1){KS.pos.x=j.x;KS.pos.z=j.z;}}
    if(T>=KS.nextAuto&&KS.mode==='normal'&&!KS.cur&&!KS.queue.length&&!KS.sleeping&&!KS.riding&&!KS.fight&&!KS.carry&&!(window.__NOAUTO&&!RTN.test)&&rtnUp()&&rtnJobBlock()==='night'){   // up with you at night: he stays where he is until you have been quiet for two minutes, then goes to bed once
@@ -248,7 +257,7 @@ function rtnJobKin(){if(RT<RTN.kT||!running)return;RTN.kT=RT+31;const w=rtnSpous
   {const r=HOMES.has(o.id)&&homeRec(o);if(r&&homeFolk(r).length>1||typeof o.spec.homeShared==='string'&&/^o/.test(o.spec.homeShared))continue;}   // somebody else lives in their tent: they keep it
   if(k[0]==='h'){const r=homeRec(w);if(!r||!r.owner)continue;homeJoin(o,r.owner);}else{o.spec.home={x:s.home.x+.4,z:s.home.z+.3};o.spec.homeShared=k;o.spec.homeV=2;o.__hrT=0;if(HOMES.has(o.id))dropHome(o.id);}RTN.hT=0;rtnLog('kin home');}}
 /* he knows what his own day looks like */
-function rtnBrief(){const H=rtnJobHome(),b=rtnJobBlock(),d=new Date(NOW()).getDay(),we=d===0||d===6;let s='HOW THE DAYS GO HERE: on working days people work until late afternoon, eat at midday and then go home to their families; Saturday and Sunday belong to the family. It is '+(we?'a day of rest':'a working day')+'.';
+function rtnBrief(){const H=rtnJobHome(),b=rtnJobBlock(),c=calNow();let s='HOW THE DAYS GO HERE: on working days people work until late afternoon, eat at midday and then go home to their families; Saturday, Sunday and the great holidays belong to the family. It is '+(c.hol?'a holiday: nobody has to work, there is no school, and the bank, the offices and the college are shut':c.we?'a day of rest':c.half?'a working day, but there is no school, and everybody puts the work down at two in the afternoon to get ready for the evening':'a working day')+'.';
  if(H&&H.w)s+=' You live with '+H.w.spec.name+'; you go home in the evening and sleep there.'+(b==='home'?' This is the hour you are at home.':'');return s;}
 {const _ob=ownBrief;ownBrief=function(){let s=_ob.apply(this,arguments);try{s=(s?s+'\n':'')+rtnBrief();}catch(e){}return s;};}
 {const _uw=updWorld;updWorld=function(dt){_uw(dt);try{rtnGrow();rtnPairs();rtnJobKin();}catch(e){softErr('days',e);}};}

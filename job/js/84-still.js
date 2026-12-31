@@ -2,7 +2,7 @@
    WHAT STANDS STILL IS LEFT ALONE, AND WHAT IS OUT OF SIGHT IS NOT LOOKED THROUGH.
    Before every picture everything in the world used to work out anew where it is: each wall, each plank, each tent peg, fourteen thousand pieces, thirty times a second, only to arrive at the very same place.
    Now a house, a tent, a tree or a made thing is asked one question (do you still stand where you stood?), and only every eighth picture whether something inside it has moved. Whatever moves is worked out in every
-   picture from then on, until it rests again. Somebody far away who is drawn with the crowd (33-crowd.js) has nothing of their own to work out; the box a finger can touch follows them, and is put right when a finger comes.
+   picture from then on, until it rests again. Somebody far away who is drawn with the crowd (33-crowd.js), or of whom nothing is in the picture, has nothing of their own to work out; the box a finger can touch follows them, and is put right when a finger comes.
    Then, before the drawing: each house, tent, tree or thing has one ball around all of it. If the whole ball is outside the picture (and outside the piece of land the shadows are drawn for), its pieces are not
    gone through one by one. What is drawn is exactly the same. (People and animals close by have their own way of resting, 04-world.js)
    ============================================================ */
@@ -26,14 +26,14 @@ const STL={on:!window.__noStill,f:0,n:0,rest:0,fresh:0,hot:0,live:0,far:0,out:0,
    if(!(r>=0&&r<1e4)){if(r===-1&&n.geometry.attributes.position.count===0)continue;ok=false;break;}
    const X=e[0]*x+e[4]*y+e[8]*z+e[12],Y=e[1]*x+e[5]*y+e[9]*z+e[13],Z=e[2]*x+e[6]*y+e[10]*z+e[14];r*=sc;Q.push(X,Y,Z,r);if(X-r<x0)x0=X-r;if(Y-r<y0)y0=Y-r;if(Z-r<z0)z0=Z-r;if(X+r>x1)x1=X+r;if(Y+r>y1)y1=Y+r;if(Z+r>z1)z1=Z+r;}
   if(!ok||!Q.length)return;const X=(x0+x1)/2,Y=(y0+y1)/2,Z=(z0+z1)/2;let r=0;for(let i=0;i<Q.length;i+=4){const d=Math.hypot(Q[i]-X,Q[i+1]-Y,Q[i+2]-Z)+Q[i+3];if(d>r)r=d;}R.b=[X,Y,Z,r*1.02+.1];};
- const make=g=>{const L=[],ok=flat(g,L);g.updateMatrixWorld(true);const R=g.__stl={L:ok?L:null,P:null,C:null,W:null,b:null,none:false,any:true,far:0,hot:0,run:0,yng:30,mv:0,tn:0,ph:(STL.n=(STL.n+1)&4095)&63};
-  for(let i=0;i<g.children.length;i++)if(g.children[i].userData.crw){R.far=1;break;}if(ok){R.P=new Float64Array(L.length*10);R.C=new Uint16Array(L.length);R.W=new Float64Array(16);write(R);}return R;};
+ const make=g=>{const L=[],ok=flat(g,L);g.updateMatrixWorld(true);const R=g.__stl={o:null,L:ok?L:null,P:null,C:null,W:null,b:null,none:false,any:true,far:0,hot:0,run:0,yng:30,mv:0,tn:0,ph:(STL.n=(STL.n+1)&4095)&63};
+  for(let i=0;i<g.children.length;i++){const u=g.children[i].userData;if(u.obj&&u.obj.g===g&&u.obj.person)R.o=u.obj;if(u.crw){R.far=1;break;}}if(ok){R.P=new Float64Array(L.length*10);R.C=new Uint16Array(L.length);R.W=new Float64Array(16);write(R);}return R;};
  const back=()=>{const H=STL.H;for(let i=0;i<H.length;i++)H[i].visible=true;H.length=0;};
  scene.updateMatrixWorld=function(force){if(STL.H.length)back();if(!STL.on||force||window.__noStill)return UM.call(this,force);if(this.matrixAutoUpdate)this.updateMatrix();this.matrixWorld.copy(this.matrix);this.matrixWorldNeedsUpdate=false;
   const f=++STL.f,A=this.children;let a=0,b=0,c=0,d=0,w=0;
   for(let i=0;i<A.length;i++){const g=A[i],R=g.__stl;if(!R){make(g);b++;continue;}const t=f+R.ph,turn=(t&7)===0;
    if(R.far){R.any=any(g);if(!R.any&&!turn){w++;continue;}g.updateMatrixWorld(true);d++;continue;}                      // drawn with the crowd: nothing to see hangs on them
-   if(!R.L){g.updateMatrixWorld(true);d++;if((t&63)===0)g.__stl=null;continue;}                                          // somebody alive, or a thing with a way of its own (looked at again now and then: it may have become something plain)
+   if(!R.L){if(R.o&&R.o._on===false&&!turn){w++;continue;}g.updateMatrixWorld(true);d++;if((t&63)===0)g.__stl=null;continue;}                                          // somebody alive, or a thing with a way of its own (looked at again now and then: it may have become something plain)
    if(R.hot>0){R.hot--;UM.call(g,true);c++;if(!R.hot)g.__stl=null;continue;}                                             // it has been moving for a while: no use asking
    if(R.yng>0)R.yng--;const all=(t&31)===0;if(!all&&((turn||R.yng>0)?same(R):stood(R))){a++;if(R.run)R.run--;continue;}
    const L=R.L,C=R.C;let n=L.length;for(let j=0;j<L.length;j++)n+=L[j].children.length-C[j];if(n!==L.length){make(g);b++;continue;}
@@ -50,5 +50,5 @@ const STL={on:!window.__noStill,f:0,n:0,rest:0,fresh:0,hot:0,live:0,far:0,out:0,
    STL.out=o;if(tg&&n!==TGT.A.size)TGT.sweep();}catch(e){back();STL.on=false;try{TGT.off(e);}catch(_){}softErr('still',e);}};
  scene.onAfterRender=function(){if(STL.H.length)back();if(TGT.on&&TGT.mg&&TGT.mg.visible)try{TGT.work();}catch(e){TGT.off(e);}};
  // a finger comes: the boxes it can touch are put where their people are
- const fresh=()=>{const A=scene.children;for(let i=0;i<A.length;i++){const R=A[i].__stl;if(R&&R.far)A[i].updateMatrixWorld(true);}};
+ const fresh=()=>{const A=scene.children;for(let i=0;i<A.length;i++){const R=A[i].__stl;if(R&&(R.far||R.o))A[i].updateMatrixWorld(true);}};
  {const f=hitObj;hitObj=function(){if(STL.on)try{fresh();}catch(e){}return f.apply(this,arguments);};}}

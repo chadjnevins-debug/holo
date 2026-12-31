@@ -29,7 +29,7 @@ function outSpot(B,why,o){if(o.spec.age_stage==='teen'&&/^(drink|cocktail|bartab
 function outTick(){if(RT<OUT.t)return;OUT.t=RT+1.6;if(!running||S.dead||window.__NOAUTO||!BLD.ready)return;const r=routine(),h=r.hr,H=nlH();outJump(h);if((W.rain||0)>.5||(W.snow||0)>.55)return;
  const P=people(),N=P.length,cur={};let g=0,nl=0;for(const o of P){if(nlGrown(o))g++;const l=o.life;if(!l||l.act!=='bgo'||l.b==null)continue;const w=l.why;if(NL_GUEST.test(w))nl++;if(outGuest(w))cur[l.b]=(cur[l.b]||0)+1;}
  OUT.on=cur;if(g<14)return;const sc=clamp(g/150,.25,1.25),eve=h>=17&&h<23.5;let sent=0;
- for(const k in OUT_W){if(sent>1)break;const q=OUT_W[k];if(h<q[0][0]||h>=q[0][1]-.25)continue;for(const B of bldDone(k)){if((cur[B.id]||0)>=Math.max(1,Math.round(q[2](h)*sc)))continue;
+ for(const k in OUT_W){if(sent>1)break;if(calShut(k))continue;const q=OUT_W[k];if(h<q[0][0]||h>=q[0][1]-.25)continue;for(const B of bldDone(k)){if((cur[B.id]||0)>=Math.max(1,Math.round(q[2](h)*sc)))continue;
   let b=null,bs=1e9;for(let i=0;i<70;i++){const o=P[(Math.random()*N)|0];if(!outFree(o,eve))continue;const p=o.g.position,s=Math.hypot(p.x-B.x,p.z-B.z)+Math.random()*60;if(s<bs){bs=s;b=o;}}
   if(!b)continue;const why=outPick(q[1],b);if(!outSpot(B,why,b))continue;OUT.last.set(b.id,T);twSend(b,B,why,Rn(.3,1.6));sent++;OUT.n++;}}
  if(OUT.last.size>900)for(const [i,t] of OUT.last)if(T-t>700)OUT.last.delete(i);

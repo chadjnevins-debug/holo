@@ -3935,7 +3935,7 @@ const BGO={dine:{k:'eat',sp:'sit',go:'going to eat at the restaurant',lab:'eatin
  books:{k:'lib',sp:'browse',go:'going to the library',lab:'looking along the shelves',anim:'interact',dur:[10,18]},barn:{k:'barn',sp:'work',go:'going to the barn',lab:'working in the barn',anim:'work',dur:[20,32]},tools:{k:'smith',sp:'browse',go:'going to the smithy',lab:'waiting on a tool at the smithy',anim:'idle',dur:[8,14]},
  home:{k:'home',sp:'sit',go:'going home',lab:'sitting at the table at home',anim:'sit',seat:.34,dur:[18,36]},call:{k:'home',sp:'door',go:'going to call on a neighbour',lab:'calling on a neighbour',anim:'talk',dur:[9,14]}};
 function bldSpotFree(B,key,o){B.occ=B.occ||{};const q=B.occ[key];return !q||q===o||!(q.alive&&q.life&&q.life.act==='bgo'&&q.life.b===B.id&&q.life.sk===key);}
-function bldGoUse(o,B,why){const D=BGO[why];if(!D||!B||B.stage<5)return false;const l=o.life;let sp=null,key=null;
+function bldGoUse(o,B,why){const D=BGO[why];if(!D||!B||B.stage<5||calShut(B.k))return false;const l=o.life;let sp=null,key=null;
  if(D.sp==='door'){const w=bldDoor(B,1.0);sp=[0,0];l.spot={x:w.x+Rn(-.3,.3),z:w.z+Rn(-.1,.3),fx:B.x,fz:B.z};key='door';}
  else{const L=B.K.spots&&B.K.spots[D.sp];if(!L||!L.length)return false;const order=L.map((s,i)=>i).sort(()=>Math.random()-.5);for(const i of order){const k=D.sp+i;if(bldSpotFree(B,k,o)){sp=L[i];key=k;break;}}if(!sp)return false;
   const w=bldWorld(B,sp[0],sp[1]);const f=(typeof sp[2]==='number')?bldWorld(B,sp[2],sp[3]):bldWorld(B,sp[0],sp[1]+1);l.spot={x:w.x,z:w.z,fx:f.x,fz:f.z,tag:typeof sp[2]==='string'?sp[2]:null};}
@@ -3976,13 +3976,13 @@ function bldUseTick(o,l,B,dt){if(l.why!=='play')return;const p=o.g.position;
 function bldChoose(o){const s=o.spec;if(s.visitor||s.incarnate||isBaby(o))return null;const ph=routine().ph,kid=isKid(o),day=ph==='morning'||ph==='work'||ph==='midday'||ph==='afternoon';const r=Math.random();const done=k=>bldOne(k);
  if(!kid&&day&&!isElder(o)){const B=bldSiteFor(o);if(B&&(B.crew||0)<3){const mine=B.founder===s.name||B.founder===s.partner;if(r<(mine?.5:s.role==='builder'?.65:.24)+(B.crew?0:.14)){o.__bp={a:'build',b:B.id};return 'build';}}}
  if(nrSick(o)&&done('hosp')&&r<.75){o.__bp={a:'bgo',b:done('hosp').id,why:'heal'};return 'bgo';}
- if(kid){if(done('play')&&(day||ph==='evening')&&r<.38){o.__bp={a:'bgo',b:done('play').id,why:'play'};return 'bgo';}if(done('lib')&&day&&r>.94){o.__bp={a:'bgo',b:done('lib').id,why:'read'};return 'bgo';}return null;}
+ if(kid){if(done('play')&&(day||ph==='evening')&&r<.38){o.__bp={a:'bgo',b:done('play').id,why:'play'};return 'bgo';}if(done('lib')&&day&&r>.94&&!calShut('lib')){o.__bp={a:'bgo',b:done('lib').id,why:'read'};return 'bgo';}return null;}
  const n=npcNeeds(o);let q=Math.random();
  if(done('eat')&&(ph==='midday'||ph==='evening'||n.food<50)&&q<.3){o.__bp={a:'bgo',b:done('eat').id,why:'dine'};return 'bgo';}q=Math.random();
  if(done('bake')&&ph==='morning'&&q<.14){o.__bp={a:'bgo',b:done('bake').id,why:'bread'};return 'bgo';}
  if(done('shop')&&(ph==='work'||ph==='afternoon')&&q>.9){o.__bp={a:'bgo',b:done('shop').id,why:'shop'};return 'bgo';}
- if(done('lib')&&q>.84&&q<=(isElder(o)?.96:.89)){o.__bp={a:'bgo',b:done('lib').id,why:Math.random()<.6?'read':'books'};return 'bgo';}
- if(done('smith')&&day&&q>.8&&q<=.83){o.__bp={a:'bgo',b:done('smith').id,why:'tools'};return 'bgo';}
+ if(done('lib')&&q>.84&&q<=(isElder(o)?.96:.89)&&!calShut('lib')){o.__bp={a:'bgo',b:done('lib').id,why:Math.random()<.6?'read':'books'};return 'bgo';}
+ if(done('smith')&&day&&q>.8&&q<=.83&&!calShut('smith')){o.__bp={a:'bgo',b:done('smith').id,why:'tools'};return 'bgo';}
  if(bldHoused(o)&&(ph==='evening'||ph==='midday')&&q>.7&&q<=.8){o.__bp={a:'bgo',b:+s.homeShared.slice(1),why:'home'};return 'bgo';}
  if((ph==='afternoon'||ph==='evening')&&q>.62&&q<=.68){const all=bldDone('home'),own=bldHoused(o)?+s.homeShared.slice(1):-1;let hb=null,hc=null;for(let i=0;i<4&&!hb&&all.length;i++){const B=pick(all);if(B.id===own)continue;const R=bldResidents(B).filter(x=>x!==o&&bondOf(o,x)>-20);if(!R.length)continue;hc=B;if(R.some(x=>x.life&&x.life.act!=='sleep'&&bldAt(x.g.position.x,x.g.position.z,0)===B))hb=B;}hb=hb||hc;if(hb){o.__bp={a:'bgo',b:hb.id,why:'call'};return 'bgo';}}
  return null;}
@@ -5735,7 +5735,7 @@ function lwTick(dt){if(!running||S.dead)return;LAW.live=true;try{lwLive();}catch
  for(const o of lwPrisoners()){const I=lwIn(o);if(I.k==='held')continue;if(I.k==='death'&&!SET_MATURE){I.k='cell';I.lab=1;I.u=NOW()+336*36e5;lwKick(o);continue;}if(I.k==='death'){if(NOW()>=I.u&&day&&here()&&!VLF.ev&&!o.held&&!o.air&&T>LAW.trialT){const c=lwCase(I.c);if(c&&evStart('hanging',{o,c}))LAW.trialT=T+90;}continue;}if(NOW()>=I.u&&!o.__ev)lwRelease(o,'served');}
  // trials
  if(LAW.card&&RT-LAW.card.t>50)LAW.card=null;if(LAW.plat&&!(VLF.ev&&VLF.ev.k==='hanging'))LAW.plat=null;
- if(day&&here()&&!VLF.ev&&T>LAW.trialT&&!LAW.card){const c=m.cases.find(c=>c.st==='held'&&NOW()-c.pt>(LAW.wait||60000)&&lwWho(c.sus)&&lwIn(lwWho(c.sus)));if(c){const E=evStart('trial',{c});LAW.trialT=T+(E?120:40);}}
+ if(day&&here()&&!VLF.ev&&T>LAW.trialT&&!LAW.card&&!calShut('court')){const c=m.cases.find(c=>c.st==='held'&&NOW()-c.pt>(LAW.wait||60000)&&lwWho(c.sus)&&lwIn(lwWho(c.sus)));if(c){const E=evStart('trial',{c});LAW.trialT=T+(E?120:40);}}
  // someone held whose case has gone: let them go
  for(const o of lwPrisoners()){const I=lwIn(o);if(I.k==='held'&&!m.cases.some(c=>c.id===I.c&&c.st==='held')){lwL(o).in=null;lwKick(o);}}
  if(RT<LAW.t2)return;LAW.t2=RT+40;if(!here())return;lwEnsure();
@@ -5914,7 +5914,7 @@ EVK.rally={label:'a rally',big:1,min:1,icon:'📣',announce:E=>E.cand.n+' is spe
 function plCard(order,tally,won){let el=document.getElementById('polCard');if(!el){el=document.createElement('div');el.id='polCard';document.body.appendChild(el);const st=document.createElement('style');
    st.textContent='#polCard{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 118px);transform:translateX(-50%) translateY(-12px);width:min(86vw,330px);background:rgba(20,24,34,.86);color:#fff;border-radius:18px;padding:12px 14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;font:600 14px Nunito,system-ui;backdrop-filter:blur(10px)}#polCard.show{opacity:1;transform:translateX(-50%)}#polCard .pcK{font-size:12px;opacity:.75;margin-bottom:6px}#polCard .pcR{display:flex;align-items:center;gap:8px;margin:5px 0}#polCard .pcN{width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#polCard .pcB{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}#polCard .pcB s{display:block;height:100%;background:#ffd27a;border-radius:5px;transition:width .35s}#polCard .pcV{width:22px;text-align:right}#polCard .pcW{margin-top:7px;color:#ffd27a}';document.head.appendChild(st);}
  const tot=Math.max(1,...order.map(c=>tally[c.n]||0));el.innerHTML='<div class="pcK">🗳️ The village votes for '+plT()+'</div>'+order.map(c=>`<div class="pcR"><div class="pcN">${esc(c.n)}</div><div class="pcB"><s style="width:${Math.round((tally[c.n]||0)/tot*100)}%"></s></div><div class="pcV">${tally[c.n]||0}</div></div>`).join('')+(won?`<div class="pcW">${esc(won)} is ${plT()}.</div>`:'');el.classList.add('show');clearTimeout(POL.cardT);POL.cardT=setTimeout(()=>el.classList.remove('show'),won?9000:20000);}
-EVK.vote={label:'the vote',big:1,min:1,icon:'🗳️',announce:E=>'The village is voting for its Reeve.',
+EVK.vote={label:'the vote',big:1,min:1,icon:'🗳️',announce:E=>'The village is voting for its '+plT()+'.',
  start(E,c,opts){const m=plMem(),camp=m.camp;if(!camp)return false;const F=vlField(8,6)||vlField(7,5);if(!F)return false;E.F=F;E.c=F.c;E.camp=camp;const n=camp.c.length;E.pots=[];
   camp.c.forEach((cd,i)=>{const p=fAt(F,-1.2,(i-(n-1)/2)*2.2);const g=new THREE.Group(),pot=new THREE.Mesh(new THREE.CylinderGeometry(.26,.2,.42,10),new THREE.MeshStandardMaterial({color:LC(['#b5653a','#5f7f9a','#7a9a5f'][i%3]),roughness:.8}));pot.position.y=.21;pot.castShadow=true;g.add(pot);g.position.set(p.x,gY(p.x,p.z),p.z);E.meshes.push(vlMesh(g));E.pots.push(p);
     const o=!cd.job&&plWho(cd.n);if(o&&evFree(o)){evOwn(E,o,'waiting for the count');o.__evS=fAt(F,-2.1,(i-(n-1)/2)*2.2);evGo(o,o.__evS.x,o.__evS.z);}});
@@ -6480,15 +6480,15 @@ EVK.council={label:'a council meeting',min:2,icon:'🏛️',
   if(E.phase==='end'&&T-E.t>1.6)evEnd(E);},
  finish(E){try{addNews('🏛️','The council met at the capitol.');}catch(e){}try{for(const o of E.parts)if(o!==E.h&&o.alive&&E.h.alive)bondAdd(o,E.h,1);}catch(e){}CIV.log.push(['council',E.parts.length]);}};
 /* once in a while, in working hours, the Reeve calls the council together */
-function civSecond(){if(!running||S.dead||window.__NOAUTO||!here())return;if(RT-CIV.cmT<CIV.gap||VLF.ev)return;const ph=routine().ph;if(ph!=='work'&&ph!=='afternoon')return;if(!civCap())return;let head=null;try{head=plMem().head;}catch(e){}if(!head||Math.random()>.03)return;CIV.cmT=RT;try{evStart('council');}catch(e){softErr('cv council',e);}}
+function civSecond(){if(!running||S.dead||window.__NOAUTO||!here())return;if(RT-CIV.cmT<CIV.gap||VLF.ev)return;const ph=routine().ph;if(ph!=='work'&&ph!=='afternoon')return;if(!civCap()||calShut('capitol'))return;let head=null;try{head=plMem().head;}catch(e){}if(!head||Math.random()>.03)return;CIV.cmT=RT;try{evStart('council');}catch(e){softErr('cv council',e);}}
 {const _bs63=bldSecond;bldSecond=function(){const r=_bs63.apply(this,arguments);try{civSecond();}catch(e){softErr('cv second',e);}return r;};}
 
 /* ---------- going there when they want ---------- */
 Object.assign(BGO,{reeve:{k:'capitol',sp:'desk',go:'going to the capitol',lab:'working at the big desk in the capitol',anim:'work',dur:[34,56]},notice:{k:'capitol',sp:'browse',go:'going to the capitol',lab:'reading the notices at the capitol',anim:'idle',dur:[8,14]},
  petition:{k:'capitol',sp:'sit',go:'going to the capitol',lab:'waiting to be seen at the capitol',anim:'sit',seat:.34,dur:[16,28]},hear:{k:'court',sp:'sit',go:'going to the courtroom',lab:'sitting in the courtroom',anim:'sit',seat:.34,dur:[16,28]}});
 function civChoose(o){const s=o.spec;if(s.visitor||s.incarnate||isBaby(o)||isKid(o))return null;const cap=civCap(),ct=civCourt();if(!cap&&!ct)return null;const ph=routine().ph;if(!(ph==='morning'||ph==='work'||ph==='midday'||ph==='afternoon'))return null;const r=Math.random();
- if(cap){let head=null;try{head=plMem().head;}catch(e){}if(head&&s.name===head&&r<.3){o.__bp={a:'bgo',b:cap.id,why:'reeve'};return 'bgo';}if(r>.955&&r<=.975){o.__bp={a:'bgo',b:cap.id,why:Math.random()<.6?'notice':'petition'};return 'bgo';}}
- if(ct&&r>.975&&r<=.99){o.__bp={a:'bgo',b:ct.id,why:'hear'};return 'bgo';}return null;}
+ if(cap&&!calShut('capitol')){let head=null;try{head=plMem().head;}catch(e){}if(head&&s.name===head&&r<.3){o.__bp={a:'bgo',b:cap.id,why:'reeve'};return 'bgo';}if(r>.955&&r<=.975){o.__bp={a:'bgo',b:cap.id,why:Math.random()<.6?'notice':'petition'};return 'bgo';}}
+ if(ct&&r>.975&&r<=.99&&!calShut('court')){o.__bp={a:'bgo',b:ct.id,why:'hear'};return 'bgo';}return null;}
 {const _vc63=vChoose;vChoose=function(o){try{if(BLD.list.length){const a=civChoose(o);if(a)return a;}}catch(e){softErr('cv choose',e);}return _vc63(o);};}
 {const _ud63=bldUseDone;bldUseDone=function(o,l,B){try{const w=l.why;if(w==='notice'||w==='petition'||w==='hear'){const n=npcNeeds(o);n.social=Math.min(100,n.social+5);}}catch(e){}return _ud63(o,l,B);};}
 /* ---------- a big village builds more at once (63b) ----------
@@ -6943,7 +6943,7 @@ function tick0(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,
  try{lifeTick(dt0);}catch(e){console.warn(e);}
  if(running&&!startOpen&&!S.dead&&!document.hidden)mem.playSec=(mem.playSec||0)+dt0;
  try{watchTick(dt0);}catch(e){stepErr('watch',e);}try{updCamp(dt0);updNB();soulTick();}catch(e){console.warn(e);}try{updHomes(dt0);updPaths(dt0);npcGreetings();autoTick();romTick();homeHoldTick(dt0);}catch(e){console.warn(e);}try{spaceTick(dt0);dsTick(dt0);}catch(e){console.warn('space',e);}try{pondLifeTick(dt0);underwaterTick();if(RT>(UW.t||0)){UW.t=RT+1;onSummitCheck();}}catch(e){console.warn('water',e);}try{seasonTick(dt0);lakeTick(dt0);fireTick(dt0);dreamTick(dt0);if(RT>(SEAS.t2||0)){SEAS.t2=RT+1;ruinsTick();eveTick();disasterCheck();}if(RT>(SEAS.t3||0)){SEAS.t3=RT+60;ritualCheck();chapterCheck();}}catch(e){console.warn('life2',e);}safeStep('camera',updCamera,dt0);try{updBubble();if(menuOpen)positionMenu();}catch(e){stepErr('bubble',e);}safeStep('hud',updHUD,dt0);safeStep('ambience',updAmbience,dt0);try{updMusic();}catch(e){stepErr('music',e);}try{updAuto();}catch(e){stepErr('auto',e);}
- try{render();}catch(e){stepErr('render',e);}
+ try{if(!sheetRest())render();}catch(e){stepErr('render',e);}
  }
 setInterval(()=>{if(PIP.active&&document.hidden)tick();},70);
 function updAuto(){

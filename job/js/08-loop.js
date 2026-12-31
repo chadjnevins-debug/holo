@@ -14,7 +14,7 @@ function fpsTick(dtms){if(!FPSM.on)return;if(!FPSM.el){FPSM.el=document.createEl
    and notes how long that took. With "Keep cool" on, the chip should stand idle for about half of every frame: above that the picture goes one step softer (never below a floor
    that still looks right), and it only goes sharper again when there is plainly room. The numbers are in the frame meter and in the bug report. */
 const HEAT={on:MOBILE&&!window.__noHeat,g:[],med:-1,js:0,t:0,hot:0,px:new Uint8Array(4),lvlAt:-2,n:0,w:0};
-function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document.hidden||PIP.active||!QG.lad)return;HEAT.t=ts+(HEAT.g.length<3?1500:4000);
+function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document.hidden||PIP.active||!QG.lad||SHY.on||SHY.cam)return;HEAT.t=ts+(HEAT.g.length<3?1500:4000);
  try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,HEAT.px);}catch(e){HEAT.on=false;return;}
  const w=performance.now()-ts;HEAT.w=w;if(!(w>=0)||w>400)return;                    // (a wait that long is something else: a tab coming back, a first-time compile)
  if(HEAT.lvlAt!==QG.lvl){HEAT.lvlAt=QG.lvl;HEAT.g.length=0;HEAT.hot=0;}
@@ -25,7 +25,7 @@ function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document
 function heatLoad(g){return (Math.max(0,HEAT.js)+Math.max(0,g))*(COOL.rate||30)/1000;}
 // may the picture go one step sharper? With "Keep cool" on, only if the chip would still idle for more than half of each frame afterwards. Beyond the step where fine things stand still, a finer
 // picture is a luxury that is paid for with warmth: there the whole of the work counts, and nearly half of every frame has to stay free (or all that the game saves would go into more dots)
-function heatRoom(){if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,n=L[QG.lvl-1],k=n/L[QG.lvl],g=HEAT.med*k*k;return g<1000/(COOL.rate||30)*.42&&!(n>1.25&&heatLoad(g)>.55);}
+function heatRoom(){if(SHY.on||SHY.cam)return false;if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,n=L[QG.lvl-1],k=n/L[QG.lvl],g=HEAT.med*k*k;return g<1000/(COOL.rate||30)*.42&&!(n>1.25&&heatLoad(g)>.55);}
 function heatText(){return 'work '+(HEAT.js>0?HEAT.js.toFixed(1):'?')+'+'+(HEAT.med>=0?HEAT.med.toFixed(1):'?')+' of '+(1000/(coolPaced()?COOL.rate||30:60)).toFixed(0)+' ms';}
 /* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
 const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0,kept:0};
@@ -88,6 +88,16 @@ function camRoom(){const c=camera.position,mv=Math.hypot(c.x-CNR.x,c.y-CNR.y,c.z
  CNR.t=RT;CNR.x=c.x;CNR.y=c.y;CNR.z=c.z;return CNR.v=m;}
 function camNear(){let n=.05;if(!INC.on&&!CAVE.on&&!DRM.on&&!PIP.active&&KS.mode==='normal'&&!KS.swim){const d=camera.position.distanceTo(controls.target);n=d>12?.3:d>7?.2:d>4?.1:.05;
   if(!KS.riding&&(SPACE.alt||0)<6){let q=0;try{q=Math.min((camRoom()-.25)*.6,d*.3);}catch(e){}for(const s of CNR.s)if(q>=s&&s>n)n=s;}}if(n!==camera.near&&(n<camera.near||RT>(camNear.t||0))){camera.near=n;camera.updateProjectionMatrix();camNear.t=RT+1;}}
+/* A menu that covers an upright phone leaves only a rim of the village in sight, and while the phone's camera or its list of pictures is open there is nothing of it to see at all.
+   The village lives on at its own pace, but it is drawn only every second time (behind the camera twice a second), so that the phone can cool down. */
+const SHY={t:0,on:false,n:0,cam:0};
+function sheetRest(){if(!MOBILE||PIP.active)return false;
+ if(SHY.cam){if(performance.now()-SHY.cam<18e4)return ++SHY.n%15!==0;sheetCam(false);}
+ if(RT>=SHY.t||SHY.t>RT+1){SHY.t=RT+.2;let on=false;const w=DUO.w?null:document.querySelector('.sheetWrap.open'),s=w&&w.querySelector('.sheet');if(s){const r=s.getBoundingClientRect();on=r.width*r.height>innerWidth*innerHeight*.6;}
+  if(SHY.on&&!on)HEAT.t=Math.max(HEAT.t,performance.now()+4000);SHY.on=on;}
+ return SHY.on&&(++SHY.n&1)===1;}
+function sheetCam(on){if(!on&&SHY.cam)HEAT.t=Math.max(HEAT.t,performance.now()+4000);SHY.cam=on?performance.now():0;}
+for(const k of ['pointerdown','focus','visibilitychange'])(k==='focus'?window:document).addEventListener(k,()=>{if(SHY.cam&&!document.hidden&&performance.now()-SHY.cam>400)sheetCam(false);},true);
 function render(){CNV.blank=0;if(DRM.on){renderer.render(DRM.scene,camera);return;}try{camNear();vegFar();}catch(e){}PERF.frameN++;PERF.shadowEvery=(coolPaced()?Math.max(1,Math.round(COOL.rate/15))+(GFX==='smooth'?1:0):(GFX==='smooth'?4:2))+(LT.on&&LT.ext>13?1:0)+(MOBILE&&LT.on&&LT.ext>21?1:0);if(PERF.frameN%PERF.shadowEvery===0)renderer.shadowMap.needsUpdate=true;if(composer&&PERF.tier>0)composer.render();else{renderer.render(scene,camera);heatProbe();}}
 /* ================= life systems: routine, body, memory, weather, dreams, skills, visitors ================= */
 const SKILL_NAMES={sword:'swordplay',building:'building',cooking:'cooking',charm:'charm',foraging:'foraging'};
@@ -317,7 +327,7 @@ function updCampVisuals(force){if(!CAMPV.stack)return;const C=campState();const 
  const g=clamp(C.garden.growth,0,1);for(const p of CAMPV.plants){p.scale.setScalar(.25+g*.85);p.userData.fruit.visible=g>=1;}}
 function updCamp(dt){if(!CAMPFIRE)return;const C=campState(),f=CAMPFIRE;const lit=!f.spec.doused&&C.wood>0;C.doused=f.spec.doused;
  const night=W.night||0,amt=lit?(.55+night*.45):0;for(let i=0;i<f.flames.length;i++){const m=f.flames[i];m.visible=lit;const k=amt*(1+Math.sin(T*(9+i*3)+i)*.12+Math.sin(T*23+i)*.06);m.scale.set(k,k*(1+Math.sin(T*13+i*2)*.15),k);}
- f.light.intensity=lit?(1.2+night*2.2)*(1+Math.sin(T*17)*.08+Math.sin(T*7.3)*.06):0;
+ f.lf=(f.lf|0)+1;if(!lit)f.light.intensity=0;else if(f.lf&1||!(f.light.intensity>0))f.light.intensity=(1.2+night*2.2)*(1+Math.sin(T*17)*.08+Math.sin(T*7.3)*.06);   // (its flicker is told to every piece of ground, wall and coat it shines on: fifteen times a second is plenty)
  if(lit&&Math.random()<dt*(1.5+night*3))emit('spark',f.g.position.clone().add(new THREE.Vector3(Rn(-.1,.1),.5,Rn(-.1,.1))),new THREE.Vector3(Rn(-.2,.2),Rn(.8,1.6),Rn(-.2,.2)),Rn(.6,1.2),.05,'#ffb15a',0,.97);
  if(!lit&&C.wood<=0&&Math.random()<dt*.6)emit('puff',f.g.position.clone().add(new THREE.Vector3(0,.3,0)),new THREE.Vector3(Rn(-.1,.1),.5,Rn(-.1,.1)),2,.15,'#777777',.3,.98);}
 function campHours(h){const C=campState();const lit=CAMPFIRE&&!CAMPFIRE.spec.doused&&C.wood>0;

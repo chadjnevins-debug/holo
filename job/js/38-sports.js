@@ -11,7 +11,7 @@ const SP_RX=6.9,SP_ZB=-3.2,SP_ZF=4.9;                              // the walk r
 const SP_ST=2.35,SP_ZT=4.25;                                       // how deep the back stand is, wall and all; where the stands at the ends stop
 const SP_NAMES=[['Pond Herons','HER','#3f7fb5','#e9eef2'],['Campfire Comets','COM','#d8582c','#ffd24a'],['Hilltop Goats','GOA','#5f8f3a','#f1ead8'],['Thunder Lizards','LIZ','#2f8a6a','#f0e070'],['Flying Saucers','SAU','#8a6fd0','#c8f0e0'],
  ['Old Oaks','OAK','#8a5a2c','#e8d49a'],['Moon Rabbits','RAB','#e6e2ee','#5a5f8a'],['Orchard Bees','BEE','#e8b82c','#2a2418'],['Iron Kettles','KET','#59606a','#d8962c'],['Harbour Gulls','GUL','#e9eef2','#2f5fa8']];
-/* kick-off hours: working days, and Saturday and Sunday */
+/* kick-off hours: working days, and days off */
 const SP_SLOT=[[12.5,18,20],[11,14,16.5,19,21]];   // (none so late that a village asleep gets up for it)
 const SP_STAFF=/^(coach|referee|groundsman)$/;
 function spMem(){const m=mem.sp=mem.sp&&typeof mem.sp==='object'?mem.sp:{};if(!Array.isArray(m.tm))m.tm=[];if(!Array.isArray(m.fx))m.fx=[];if(!Array.isArray(m.ch))m.ch=[];if(!Array.isArray(m.res))m.res=[];if(!(m.se>0))m.se=1;if(!(m.nx>=0))m.nx=0;return m;}
@@ -217,7 +217,7 @@ function spResult(C,ga,gb,E){const m=spMem(),a=C.a,b=C.b;let pen=null;m.res.unsh
 function spSim(C){const pa=spPower(C.a)*1.08,pb=spPower(C.b),g=p=>{let n=0;for(let i=0;i<5;i++)if(Math.random()<.2+.22*p/(pa+pb)*2-.2)n++;return n;};const ga=g(pa),gb=g(pb);spResult(C,ga,gb,null);spLog('sim',C.a.s,C.b.s,ga,gb);return [ga,gb];}
 
 /* ---------- when they play ---------- */
-function spSlots(off){const d=(new Date(NOW()).getDay()+(off||0))%7;return SP_SLOT[(d===0||d===6)?1:0];}
+function spSlots(off){const d=new Date(NOW());if(off)d.setDate(d.getDate()+off);return SP_SLOT[calOf(d).we?1:0];}
 function spNext(){const h=routine().hr;for(const s of spSlots())if(s>h+.02)return [s,0];return [spSlots(1)[0],1];}
 function spFoul(){return (W.rain||0)>.85||(W.snow||0)>.85;}
 /* does this one support a side, and which */
