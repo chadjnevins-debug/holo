@@ -89,7 +89,7 @@ function electQuiet(votes,done){setTimeout(()=>{try{done();}catch(e){softErr('el
 {const iv=setInterval(()=>{if(!running)return;clearInterval(iv);try{if((mem.visits||1)>3)document.getElementById('hint').style.display='none';}catch(e){}},400);}
 
 /* when the words are a long time coming, he lets you know he is still with you: now and then, never every time */
-{const _ca=callAI;callAI=async function(kind,p){let t=0;if(kind==='chat'&&!(p&&p.again))t=setTimeout(()=>{try{if(!MND.t0||!AI.busy||AI.kind!=='chat'||KS.sleeping||RT-(WISH.hum||-1e9)<240||cvVoice())return;WISH.hum=RT;speakLine(pick(['Well…','Hold on…','Let me think.']));}catch(e){}},5000);try{return await _ca.apply(this,arguments);}finally{clearTimeout(t);}};}
+{const _ca=callAI;callAI=async function(kind,p){let t=0;if(kind==='chat'&&!(p&&p.again))t=setTimeout(()=>{try{if(!MND.t0||!AI.busy||AI.kind!=='chat'||KS.sleeping||RT-(WISH.hum||-1e9)<150||cvVoice())return;WISH.hum=RT;speakLine(WISH.humX=pick(['Well…','Hold on…','Let me think.','Okay, so…','Right, let me see.','Give me a second.'].filter(x=>x!==WISH.humX)));}catch(e){}},3800);try{return await _ca.apply(this,arguments);}finally{clearTimeout(t);}};}
 
 /* ---------- 4. the strip above the game ---------- */
 const BAR={c:new THREE.Color(),last:'',t:0};

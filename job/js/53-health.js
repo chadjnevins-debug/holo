@@ -161,7 +161,7 @@ function hlAfter(){const U=HL.up;for(let i=0;i<U.length;i+=4){const m=U[i].model
 
 /* ---------- sitting is what the body does in a chair, whatever else was asked of it ---------- */
 const HL_SIT={lie:'lie',death:'death',sit:'sit',sitTalk:'sitTalk',talk:'sitTalk',work:'sitTalk',interact:'sitTalk',nod:'sitTalk',no:'sitTalk',eat:'sitTalk'};
-{const f=playObj;playObj=function(o,kind,once){const h=o&&o.__hl;if(h&&h.chair&&o.person&&o.mixer&&!(o.__sea&&o.__sea.sw)&&!o.__wet){kind=HL_SIT[kind]||'sit';if(kind!=='lie'&&kind!=='death')once=false;}else if(h&&(h.cane||h.blind)&&o.person&&(kind==='run'||kind==='sprint'))kind='walk';return f.call(this,o,kind,once);};}
+{const f=playObj;playObj=function(o,kind,once){const h=o&&o.__hl;if(h&&h.chair&&o.person&&o.mixer&&!(o.__sea&&o.__sea.sw)&&!o.__wet){kind=HL_SIT[kind]||'sit';if(kind!=='lie'&&kind!=='death')once=false;}else if(h&&(h.cane||h.blind)&&o.person&&(kind==='run'||kind==='dash'||kind==='sprint'))kind='walk';return f.call(this,o,kind,once);};}
 /* the arms: on the wheels, on the stick, at the mouth, or talking */
 const HL_CL=/^(Idle_Loop|Walk_Loop|Jog_Fwd_Loop|Idle_Talking_Loop|Idle_FoldArms_Loop|Idle_Lantern_Loop|Idle_No_Loop|Yes|Interact)$/;
 function hlArms(o){const H=o.__hl||HL_0;if(!o.alive||!o.mixer||!o.model||o._crw||o.lpose||o.vpose||o.__pair||o.held||o.air||o.downT||o.carried||o.seated||(o.__sy||0)>.02||o.dying>0||o.lifeAnim==='lie'&&!o.moving){o.__hlS=null;return;}if(o._pf===0||o._vis===false)return;

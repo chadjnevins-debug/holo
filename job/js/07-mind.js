@@ -285,8 +285,7 @@ const AIY=new Set();function aiYield(o){const c=new AbortController();o.signal=c
 function aiYieldNow(){for(const c of AIY)try{c.abort();}catch(e){}AIY.clear();}
 const AIPRI=new WeakMap();function aiNow(o,p){AIPRI.set(o,p||2);return o;}
 // when Claude is out of breath he tries the god's last words again by himself: once after a minute and a half, once more three minutes later, then he waits to be spoken to
-function chatRetry(text,n){clearTimeout(AI.retryT);AI.retry=null;if(n>2)return;const r=AI.retry={text,n};
- AI.retryT=setTimeout(function go(){if(AI.retry!==r)return;if(document.hidden||AI.busy){AI.retryT=setTimeout(go,5000);return;}AI.retry=null;callAI('chat',{text,again:n});},n>1?180000:90000);}
+function chatRetry(text,n,was){clearTimeout(AI.retryT);AI.retry=null;if(n>2)return;askAgain(text,was,n,n>1?180000:90000);}
 function brain(k){if(k==='away')return {model:BEST_MODEL,modelTier:'complex',effort:'high'};if(k==='thought'||k==='dream'||k==='muse')return {modelTier:'quick'};return {modelTier:'default'};}
 async function callAI(kind,p){
  if(!AI.fn)return null;
@@ -310,7 +309,8 @@ async function callAI(kind,p){
   else {prompt=buildPrompt(kind,p);opts.tools=(kind==='thought'?TOOLS.filter(t=>/^(act|feel|write_diary|remember)$/.test(t.name)):TOOLS).map(t=>Object.assign({},t,{execute:i=>{
     try{clearTimeout(qT);if(oc.feed&&oc.last)oc.feed(oc.last,true);}catch(e){softErr('said once',e);}   // what he wrote before doing it is spoken first
     const r=t.execute(i);if(!oc.out.length)return r;oc.round=1;const add=x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.assign({},x,{note:OC_TOLD}):x;return r&&typeof r.then==='function'?r.then(add):add(r);}}));
-   if(oc.pre)prompt+='\n\nHe has already begun his answer out loud: "'+oc.pre+'" and then broke off. Those words are out. Go on from exactly there and finish the thought; do not start over and do not say any of them again.\nJob, going on:';}
+   if(oc.pre)prompt+='\n\nHe has already begun his answer out loud: "'+oc.pre+'" and then broke off. Those words are out. Go on from exactly there and finish the thought; do not start over and do not say any of them again.\nJob, going on:';
+   if(p&&p.again&&p.was)prompt+='\n\nWhen this was said he only answered "'+p.was+'" and left it at that. It has been going round in his head, and now, a little later, he comes back to it by himself with his real answer.';}
   const silent=kind==='event'&&!present();const live=(kind==='chat'||kind==='greet'||kind==='muse'||kind==='event')&&!silent;let sp=null,idx=0;
   // has he said it already? In this answer (after he did something in the middle of it, also in other words), or in this talk a moment ago
   const asked=()=>!!(p&&p.text)&&(OC_AGAIN.test(p.text)||ocWords(p.text).length>2&&mem.log.filter(x=>x.r==='you'&&x.text&&NOW()-x.t<18e5).slice(-9,-1).some(x=>ocIn(p.text,x.text)>=.6));   // asked for it again: then he may
@@ -324,7 +324,7 @@ async function callAI(kind,p){
    if(!sp&&pend&&(m=pend.match(/^\s*(?:\[[^\]]*\]\s*)?[^\[\]()*"“”.!?…]{24,}?[,;—]\s+(?=\S)/))&&!twice(m[0])&&!before(m[0])){idx+=m[0].length;emit(m[0],1);}
    else if(still&&/[.!?…]["”'*)\]]*\s*$/.test(pend)&&balancedSeg(pend)){idx+=pend.length;emit(pend);}};
   if(live){opts.onText=({text})=>{clearTimeout(qT);if(!text||/^\s*Thinking/.test(text))return;feed(text);if(AI.ctrl===ctrl)qT=setTimeout(()=>{if(AI.ctrl===ctrl)feed(text,true);},170);};}
-  const res=await AI.fn(prompt,opts);clearTimeout(qT);
+  const res=await askRace(prompt,opts,kind,p);clearTimeout(qT);
   if(AI.ctrl!==ctrl)return null;
   const txt=(res&&res.text)||'';
   if(kind==='converse'){const arr=parseJSON(txt);return Array.isArray(arr)?arr.filter(l=>l&&l.line).slice(0,6).map(l=>({who:String(l.who||''),line:clean(l.line)})):null;}
@@ -344,23 +344,21 @@ async function callAI(kind,p){
   // the connection went while he was speaking: a whole sentence is an answer. Otherwise he goes on from where he was, once
   if(oc.out.length){try{if(e&&typeof e.text==='string'&&e.text)oc.feed(e.text,true);}catch(e2){}begun=ocText();const ok=ocWhole(begun),deny=code==='not_granted'||code==='capability_disabled'||code==='capability_removed';
    if(ok||kind!=='chat'||deny||code==='rate_limited'||code==='session_expired'||p.re)cut();if(ok&&!deny){if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;AI.state=code==='rate_limited'?'limited':'signin';updNote();}return begun;}}
-  if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();}
-  else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';updNote();if(p.again)BUB.until=T;else say(chatSorry(CHAT_WAIT));if(code==='rate_limited')chatRetry(p.text,(p.again||0)+1);}else BUB.until=T;}
-  else if(kind==='chat'){if(p&&p.text&&!p.re&&AI.fn){const n=mem.log.filter(x=>x.r==='you').length;setTimeout(()=>{if(!AI.busy&&mem.log.filter(x=>x.r==='you').length===n)callAI('chat',{text:p.text,re:1,said:begun});},900);}else say(chatSorry(CHAT_LOST));}else BUB.until=T;return null;
+  if(code==='not_granted'||code==='capability_disabled'||code==='capability_removed'){AI.fn=null;AI.state='denied';updNote();if(kind==='chat')plnSay(p.text,code);else BUB.until=T;}
+  else if(code==='rate_limited'||code==='session_expired'){AI.pauseUntil=T+180;if(kind==='chat'){AI.state=code==='rate_limited'?'limited':'signin';if(p.again){BUB.until=T;chatRetry(p.text,p.again+1,p.was);}else{const x=plnSay(p.text,code);if(!x.hit&&code==='rate_limited')chatRetry(p.text,1,x.t);}updNote();}else if(kind==='greet')plnGreet();else BUB.until=T;}
+  else if(kind==='chat'){if(begun&&p.text&&!p.re&&AI.fn){const n=mem.log.filter(x=>x.r==='you').length;setTimeout(()=>{if(!AI.busy&&mem.log.filter(x=>x.r==='you').length===n)callAI('chat',{text:p.text,re:1,said:begun});},300);}
+   else if(begun)cut();else if(p.again){BUB.until=T;if(p.again<2)askAgain(p.text,p.was,2,90000);}else{const x=plnSay(p.text,code);if(!x.hit)askAgain(p.text,x.t,1,22000);}}else if(kind==='greet')plnGreet();else BUB.until=T;return null;
  }finally{if(AI.cut===cut)AI.cut=null;if(AI.ctrl===ctrl){AI.busy=false;AI.kind=null;AI.ctrl=null;KS.thinking=false;}}}
 function reactAI(desc,delay,force){if(!AI.fn||(AI.busy&&!force)||(!force&&T-AI.lastEvent<14)||T<AI.pauseUntil)return false;AI.lastEvent=T;setTimeout(()=>{if(!AI.busy||force)callAI('event',{desc});},(delay||0)*1000);return true;}
 function updNote(){const n=$('#note');if(AI.state==='limited'||AI.state==='signin'){n.textContent=AI.state==='signin'?"Job can't hear you: your Claude sign-in has expired. Sign in again, then reload.":"Job can't think right now: Claude is busy, or your usage limit is used up. He'll answer again once it frees up.";n.style.display='block';}else if(AI.state==='denied'){n.textContent="Job can't think without permission to use Claude. Reload and allow it.";n.style.display='block';}else if(AI.state==='none'&&aiChecked){n.textContent='Open this in the Claude app to give Job a mind. Everything else works.';n.style.display='block';}else n.style.display='none';}
 let aiChecked=false;
-const CHAT_LOST=['Sorry, lost my train of thought. Say that again?','Wait, the wind took half of that. Once more?','I was miles away. What was that?','Hold on, somebody shouted right in my ear. Say it again?','I missed that. Try me again.'],CHAT_WAIT=['Give me a second… my head\'s spinning.','Let me think. I\'ll come back to you on that.','Hold that thought. I need a breath first.','One moment. I\'m slower than I look today.'];let chatLast='';
-function chatSorry(L){const t=pick(L.filter(x=>x!==chatLast));chatLast=t;return t;}
-const CANNED_REPLY=['…Was that you? Up there?','I hear you. I always hear you.','Okay. Okay. I\'m listening.','You could just send a sign, you know.','Huh. The sky talks again.'];
 async function sendMsg0(text){text=text.trim();if(!text||S.dead)return;try{CONVX.stop=performance.now();}catch(e){}try{godLog('talk');eveAnswered(text);}catch(e){}
  if(DRM.on){addEvent('While he slept, the god whispered into his dream: "'+text.slice(0,160)+'"');think('💤','…a voice, in the dream: "'+text.slice(0,90)+'"');lifeInit().dreamWhisper=text.slice(0,160);toast('🌙 He heard you in his dream.');setTimeout(()=>{if(DRM.on)leaveDream();},6000);return;}try{TALK.chatT=RT;for(const b of NB){b.el.classList.remove('show');b.until=0;}}catch(e){}try{notePromise(text);}catch(e){}try{if(AI.busy&&AI.cut)AI.cut();}catch(e){softErr('cut short',e);}if(AI.busy&&AI.kind==='chat'){try{AI.ctrl&&AI.ctrl.abort();}catch(e){}AI.ctrl=null;AI.busy=false;try{jvStop();}catch(e){}CAP.q.length=0;try{vcReset();}catch(e){}}audioInit();
  userAct();logLine('you',text);stat('talks');godSpeaks(text);
  const n=S.needs;n.social=Math.min(100,n.social+7);n.fun=Math.min(100,n.fun+2);addFriend((mem.stats.talks||0)<60?.5:.2);
  if(KS.mode==='normal'){if(KS.sleeping){KS.sleeping=false;clearQ();Q(A.base('stand'));setEmotion('sleepy',1,25);}attend(60);}
  $('#hint').style.opacity=0;
- if(AI.fn)await callAI('chat',{text});else{await new Promise(r=>setTimeout(r,700));const t=pick(CANNED_REPLY);say(t);logLine('knight',t);}
+ if(AI.fn)await callAI('chat',{text});else{await new Promise(r=>setTimeout(r,600));plnSay(text,'none');}
  $('#send').disabled=false;saveSoon();}
 $('#form').addEventListener('submit',e=>{e.preventDefault();const v=$('#msg').value;$('#msg').value='';sendMsg(v);});
 $('#msg').addEventListener('focus',()=>{audioInit();unlockVoice();userAct();attend(30);});

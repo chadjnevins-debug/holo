@@ -2,11 +2,15 @@
 const AU={ctx:null,on:true,music:true,voice:true,started:false};
 function audioInit0(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let c;try{c=new AC();}catch(e){return;}AU.ctx=c;
  AU.master=c.createGain();AU.master.gain.value=.85;AU.master.connect(c.destination);
- AU.rev=c.createConvolver();if(MOBILE){AU.rev.channelCount=1;AU.rev.channelCountMode='explicit';AU.rev.buffer=impulse(c,1.6,2.2,1);}else AU.rev.buffer=impulse(c,3,2.4,2);   // the echo is worked out for every moment there is sound: on a phone one channel and a shorter tail, a third of the workconst rg=c.createGain();rg.gain.value=.3;AU.rev.connect(rg);rg.connect(AU.master);
+ // the echo. On a phone four short delays that feed each other: about a tenth of the work of the real one, and not one of them has to be worked out in advance
+ if(MOBILE)AU.rev=echoRing(c);else{AU.rev=c.createConvolver();AU.rev.buffer=impulse(c,3,2.4,2);AU.rev.out=AU.rev;}
+ {const rg=c.createGain();rg.gain.value=.3;AU.rev.out.connect(rg);rg.connect(AU.master);}
  AU.mus=c.createGain();AU.mus.gain.value=AU.music?.2:0;AU.mus.connect(AU.master);const mr=c.createGain();mr.gain.value=.8;AU.mus.connect(mr);mr.connect(AU.rev);
  AU.amb=c.createGain();AU.amb.gain.value=AU.on?.55:0;AU.amb.connect(AU.master);
  AU.fx=c.createGain();AU.fx.gain.value=AU.on?.8:0;AU.fx.connect(AU.master);const fr=c.createGain();fr.gain.value=.2;AU.fx.connect(fr);fr.connect(AU.rev);
  AU.noise=noiseBuf(c,2);startAmbience();startMusic();AU.started=true;}
+function echoRing(c){const inn=c.createGain(),out=c.createGain(),D=[.0613,.0737,.0893,.1019],L=D.map((d,i)=>{const q=c.createDelay(.3),f=c.createBiquadFilter(),g=c.createGain();q.channelCount=1;q.channelCountMode='explicit';q.delayTime.value=d;f.type='lowpass';f.frequency.value=3500;f.Q.value=-3;g.gain.value=Math.pow(10,-3*d/2.2)*(i%2?-1:1);inn.connect(q);q.connect(f);f.connect(g);g.connect(out);return {q,g};});
+ L.forEach((x,i)=>x.g.connect(L[(i+1)%4].q));out.gain.value=.4;inn.out=out;return inn;}
 function impulse(c,sec,decay,chs){const n=Math.floor(c.sampleRate*sec);const b=c.createBuffer(chs,n,c.sampleRate);for(let ch=0;ch<chs;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay);}return b;}
 function noiseBuf(c,sec){const n=c.sampleRate*sec;const b=c.createBuffer(1,n,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b;}
 function noiseSrc(loop=true){const s=AU.ctx.createBufferSource();s.buffer=AU.noise;s.loop=loop;return s;}
@@ -86,7 +90,7 @@ function audioInit(){audioInit0();audioKick();}
 window.__AU=()=>[AU.ctx&&AU.ctx.state,AU.started,!!silentEl&&!silentEl.paused];
 ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!AU.ctx||AU.ctx.state!=='running')audioInit();if(!unlockedWebVoice)unlockVoice();},true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AU.ctx&&AU.ctx.state!=='running'){try{AU.ctx.resume();}catch(e){}}});
-setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const bad=typeof running!=='undefined'&&running&&(AU.on||AU.music||(VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'))&&(!AU.ctx||AU.ctx.state!=='running');h.style.display=bad?'flex':'none';},1200);
+setInterval(()=>{const h=document.getElementById('sndHint');if(!h)return;const bad=typeof running!=='undefined'&&running&&(AU.on||AU.music||(VOICE.on&&!VOICE.tts&&VOICE.mode!=='device'))&&(!AU.ctx||AU.ctx.state!=='running'||AU.stuck);h.style.display=bad?'flex':'none';},1200);
 
 const APVN=['buttery','rounded','airy','glassy'];             // the voices the Claude app has
 function fillVoiceSel(){const sel=$('#voiceSel');sel.innerHTML='';let note='';
@@ -373,7 +377,7 @@ function jvChain(c){if(JV.node)return;JV.node=c.createGain();JV.node.gain.value=
  const comp=c.createDynamicsCompressor();comp.threshold.value=-22;comp.knee.value=12;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.18;
  const out=c.createGain();out.gain.value=1.25;
  JV.node.connect(hp);hp.connect(warm);warm.connect(mud);mud.connect(pres);pres.connect(air);air.connect(comp);comp.connect(out);out.connect(AU.master);
- const sendG=c.createGain();sendG.gain.value=.025;out.connect(sendG);sendG.connect(AU.rev);}
+ if(!MOBILE){const sendG=c.createGain();sendG.gain.value=.025;out.connect(sendG);sendG.connect(AU.rev);}}   // (on a phone a voice stays as dry as it is)
 async function jvSpeak(text,obj){const c=AU.ctx;if(!c)return false;const fem=!!(obj&&obj.fem);let V=fem?JVF:JV;if(obj&&!obj.narrator&&typeof voxPick==='function'){const pv=voxPick(obj,fem);if(pv===true)return true;V=pv;}else{if(fem&&(JVF.state==='idle'||(JVF.state==='ready'&&JVF.key!==FEMV)))jvLoadF();if(fem&&JVF.state!=='ready')return true;}if(!fem&&!obj&&JOBV!=='ryan'){if(JVM.state==='ready'&&JVM.key===JOBV)V=JVM;else jvLoadM();}let st=jvStyle(obj);let out=null;if(obj&&obj.narrator){st={rate:.86,len:1.12,noise:.5,gain:1.12};}if(fem){const age=obj.spec&&obj.spec.age_stage;if(age==='baby'||age==='child')st=Object.assign({},st,{rate:1.16,len:1.08});else if(age==='teen')st=Object.assign({},st,{rate:1.04,len:1.02});else{const h=(hashStr((obj.spec&&obj.spec.name)||'her')%1000)/1000;st=Object.assign({},st,{rate:1+h*.045,len:1,noise:.667,gain:(st.gain||1)});}out=jvFemChain(c);}try{if(typeof voxApply==='function'){const va=voxApply(obj,c,st,out,fem,V);st=va.st;out=va.out;}}catch(e){}const parts=jvSplit(text);
  jvChain(c);
  jvStop();JV.turn=(JV.turn||0)+1;const my=JV.turn;

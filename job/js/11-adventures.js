@@ -338,12 +338,14 @@ Your talk with the god so far:\n${hist}
 ${SET_MATURE?'Mature mode is on (adult player): you may swear and be blunt; keep any intimacy non-explicit.':'Keep it family friendly.'}
 Reply in character, spoken aloud, 1-3 short sentences, plain words like a real person (no stage directions, no asterisks). Answer what the god just said, from your own life: use names and things that really happened when they fit, and do not invent deaths, births or marriages. You can be awed, scared, angry, funny, grateful, suspicious, ask for something, or ask something back.${isKid(o)?' You are a child: talk like one, short, direct and curious.':''} Never mention being an AI.
 Return ONLY JSON: {"reply":"what you say","faith_change":-8..8}`;
-  for(let i=0;i<2&&!reply;i++){try{if(i)await new Promise(r=>setTimeout(r,1500));const r=await withTO(AI.fn(prompt,aiNow({cache:false,modelTier:'default',effort:'low'})),i?12000:20000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}
-   catch(e){why=String(e&&e.code||'');if(/rate_limited|session_expired|not_granted|capability/.test(why))break;}}
+  try{const r=await askPair(prompt,aiNow({cache:false,modelTier:'default',effort:'low'}),6500,17000);const j=parseJSON(r&&r.text);if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.faith_change))dF=clamp(+j.faith_change,-8,8);}
+  catch(e){why=String(e&&e.code||'');}
   TALKTO.busy=false;chip(false);}
  if(!o.alive)return;const real=!!reply;
+ if(!reply)try{reply=plnNpc(o,text);}catch(e){softErr('plain villager',e);}
  if(!reply){let x=null;try{x=murLine(o);}catch(e){}reply=pick(VILLAGER_CANNED[fa>30?'believer':fa>-25?'unsure':'doubter'])+(x&&(s.heard||[]).length>2?' '+x:'');   // no answer to be had: something of their own, and the reason is said once
-  if(/rate_limited|session_expired/.test(why)&&!(RT-(TALKTO.toldT||-1e9)<300)){TALKTO.toldT=RT;toast(why==='rate_limited'?'💬 Claude is busy or your usage limit is used up, so '+nm+' can only say a few words for now.':'💬 Your Claude sign-in has expired, so '+nm+' can only say a few words. Sign in again, then reload.');}}
+  }
+ if(!real){if(/rate_limited|session_expired/.test(why)&&!(RT-(TALKTO.toldT||-1e9)<300)){TALKTO.toldT=RT;toast(why==='rate_limited'?'💬 Claude is busy or your usage limit is used up, so '+nm+' can only say a few words for now.':'💬 Your Claude sign-in has expired, so '+nm+' can only say a few words. Sign in again, then reload.');}}
  reply=cutNice(clean(String(reply)),260);
  s.heard.push({w:'me',t:reply,a:NOW()});s.faith=clamp(villagerFaith(o)+dF,-100,100);try{TALK.chatT=RT;}catch(e){}npcSay(o,reply,Math.max(3.5,reply.length/12),true);mem.log.push({r:'npc',n:nm,text:reply,t:NOW(),q:t0});if(mem.log.length>300)mem.log.splice(0,mem.log.length-300);
  const told=real?awTell(o,text,reply,t0):null;
@@ -541,7 +543,7 @@ TASK: While the god was away (${Math.round(h)} hours), Job wrote a short handwri
 What happened while they were gone: ${(r&&r.summary)||''} ${(r&&r.items||[]).map(x=>x.t).join(' ')}
 Write the letter in Job's own voice: 60-140 words, plain and real, like a guy writing by firelight. Specific details from his actual life, how he really feels about the god right now (honest, can be warm, hurt, funny, wary), one real question for the god. No stage directions. Start with how he'd address the god, end with "— ${heirName()}".
 Return ONLY JSON: {"letter":"the full letter text"}`;
-  const res=await withTO(AI.fn(prompt,{}),40000);const j=parseJSON(res&&res.text);if(j&&typeof j.letter==='string'&&j.letter.length>40)text=j.letter;}catch(e){}}
+  const res=await withTO(AI.fn(prompt,askFor({},40000)),41000);const j=parseJSON(res&&res.text);if(j&&typeof j.letter==='string'&&j.letter.length>40)text=j.letter;}catch(e){}}
  if(!text)text=letterCanned(h);text=String(text).replace(/\*[^*]*\*/g,'').trim().slice(0,1400);
  letters().push({t:NOW(),text,h:+h.toFixed(1),read:false});if(letters().length>120)mem.letters=letters().slice(-120);HEART.letterBusy=false;saveSoon();
  try{if(startOpen)renderStart(awaySummary);else note('📜 Job left you a letter. It\'s in the journal.');}catch(e){}}

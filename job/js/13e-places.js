@@ -55,7 +55,7 @@ function plcMine(o){const h=o.spec.home||o.g.position,p=o.g.position;return plcA
 function plcSeat(o,far){for(const h of plcMine(o)){if(far&&Math.hypot(h.x-o.g.position.x,h.z-o.g.position.z)>far)continue;const s=h.seats.find(s=>!s.by||s.by===o||s.by.alive===false||(s.by===KS&&KS.base!=='sit'));if(s)return s;}return null;}
 {const _fs=freeSeat;freeSeat=function(who){if(!PLC.L.length||!who||who===KS||!who.g||who.spec.incarnate)return _fs(who);return plcSeat(who,46);};}
 function plcFace(o,x,z){o.life.fc={x,z};}
-function plcGo(o,x,z,lab,run){const l=o.life;vSetGo(o,x,z,lab||l.label,run);if(Math.hypot(x-o.g.position.x,z-o.g.position.z)>22)o.run=true;}
+function plcGo(o,x,z,lab,run){const l=o.life;vSetGo(o,x,z,lab||l.label,run);if(o.run!==true)o.run=tripRun(o,Math.hypot(x-o.g.position.x,z-o.g.position.z));}
 /* round a fire, behind the seats */
 function plcRing(o,h,r,n){let b=null,bs=1e9;const a0=Math.random()*TAU;for(let i=0;i<(n||11);i++){const a=a0+i/(n||11)*TAU,x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(plcSolid(x,z,.15))continue;const k=plcNear(x,z,.95,o)*10+Math.hypot(x-o.g.position.x,z-o.g.position.z)*.05;if(k<bs){bs=k;b=[x,z];}}return bs<10?b:null;}
 /* at home there is always something to do, and room for it */

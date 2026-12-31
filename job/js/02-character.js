@@ -172,11 +172,37 @@ function buildJob(){
  CH.root=root;root.position.y=.03;
  CH.mixer=new THREE.AnimationMixer(root);
  CH.clips={};(ASSETS.anims?ASSETS.anims.animations:[]).forEach(c=>CH.clips[c.name]=c);(ASSETS.anims2?ASSETS.anims2.animations:[]).forEach(c=>{if(!CH.clips[c.name])CH.clips[c.name]=c;});
+ try{jogClips();}catch(e){console.warn('jog',e);}
  // measure sitting pelvis height
  const sa=CH.mixer.clipAction(CH.clips.Sitting_Idle_Loop);sa.play();CH.mixer.update(0);root.updateMatrixWorld(true);
  CH.sitPelvis=bones.pelvis.getWorldPosition(new THREE.Vector3()).y;CH.sitPelvisZ=bones.pelvis.getWorldPosition(new THREE.Vector3()).z;sa.stop();CH.mixer.update(0);
  K.char.add(root);CH.ready=true;
 }
+
+/* ---------- an easy jog ----------
+   The running in the set of movements is a full sprint: seven metres a second, with strides to match. Nobody here runs that fast, and a hurrying villager at two and a half metres a
+   second, played as slowly as that needs, was one long leap after another in slow motion. So what is called running here is made of the walk and that sprint: short quick steps, bent
+   arms, a little hop, and whoever has a foot on the ground really stands on it. (Both begin with the left foot in front, so they can be laid on top of each other as they are.) */
+function jogMake(name,P){const W=CH.clips.Walk_Loop,R=CH.sprint||CH.clips.Jog_Fwd_Loop;if(!W||!R)return null;const N=24,D=P.D,Q=THREE.Quaternion,B={},HI=/^(root|pelvis)$|thigh|calf|foot|ball/;
+ const cp=b=>{const n=new THREE.Object3D();n.name=b.name;n.position.copy(b.position);n.quaternion.copy(b.quaternion);n.scale.copy(b.scale);B[b.name]=n;for(const c of b.children)if(c.isBone&&HI.test(c.name))n.add(cp(c));return n;};
+ let top=CH.root;while(top&&!top.isBone){const c=top.children.find(x=>x.isBone)||top.children.find(x=>x.children.some(k=>k.isBone));if(!c)return null;top=c;}const S=new THREE.Object3D();if(top.parent&&top.parent!==CH.root){S.quaternion.copy(top.parent.quaternion);S.scale.copy(top.parent.scale);S.position.copy(top.parent.position);}S.add(cp(top));if(!B.pelvis||!B.ball_l||!B.ball_r)return null;
+ const tr=c=>{const m={};for(const t of c.tracks){const i=t.name.lastIndexOf('.'),k=t.name.slice(i+1);if(k==='quaternion'||k==='position'){const n=t.name.slice(0,i);(m[n]||(m[n]={}))[k]=t.createInterpolant();}}return m;},TW=tr(W),TR=tr(R),at=(e,u,d)=>e.evaluate((u%1)*d*.99999),wy=n=>B[n].matrixWorld.elements[13];
+ // the middle of the sprint's arm swing: a jogger's arms go half as far
+ const mean={};for(const n in TR){if(!/arm|clavicle/.test(n)||!TR[n].quaternion)continue;const s=[0,0,0,0];let q0=null;for(let i=0;i<N;i++){const q=at(TR[n].quaternion,i/N,R.duration);if(!q0)q0=Array.from(q);const g=q[0]*q0[0]+q[1]*q0[1]+q[2]*q0[2]+q[3]*q0[3]<0?-1:1;for(let j=0;j<4;j++)s[j]+=q[j]*g;}mean[n]=new Q().fromArray(s).normalize();}
+ const a=new Q(),b=new Q(),m=new Q(),names=Object.keys(TW),KQ={},KP={},low=[];
+ for(let i=0;i<=N;i++){const u=i%N/N;for(const n of names){const w=TW[n],r=TR[n],bo=B[n];
+   if(w.quaternion){const K=KQ[n]||(KQ[n]=new Float32Array((N+1)*4));a.fromArray(at(w.quaternion,u,W.duration));if(r&&r.quaternion){b.fromArray(at(r.quaternion,u,R.duration));let k=.5;
+      if(/thigh|calf|foot|ball/.test(n))k=P.st+(P.sw-P.st)*(.5-.5*Math.cos(TAU*((/_r$/.test(n)?u+.5:u)-.25)));else if(mean[n]){b.copy(m.copy(mean[n]).slerp(b,P.arm));k=.72;}else if(/hand|thumb|index|middle|ring|pinky/.test(n))k=.8;a.slerp(b,k);}
+    if(i){const o=i*4-4;if(a.x*K[o]+a.y*K[o+1]+a.z*K[o+2]+a.w*K[o+3]<0)a.set(-a.x,-a.y,-a.z,-a.w);}a.toArray(K,i*4);if(bo)bo.quaternion.copy(a);}
+   if(w.position){const K=KP[n]||(KP[n]=new Float32Array((N+1)*3)),pw=Array.from(at(w.position,u,W.duration)),pr=n==='pelvis'&&r&&r.position?at(r.position,u,R.duration):pw;for(let j=0;j<3;j++)K[i*3+j]=pw[j]+(pr[j]-pw[j])*.5;if(bo)bo.position.fromArray(K,i*3);}}
+  S.updateMatrixWorld(true);low.push(Math.min(wy('ball_l'),wy('ball_r')));}
+ if(KP.pelvis){const K=KP.pelvis,up=new THREE.Vector3(0,1,0);B.pelvis.parent.getWorldQuaternion(a);up.applyQuaternion(a.invert());const d=[];for(let i=0;i<N;i++)d.push(P.y+Math.pow(Math.max(0,Math.cos(2*TAU*(i/N+P.at))),1.3)*P.fly-low[i]);
+  for(let i=0;i<=N;i++){const j=i%N,y=(d[(j+N-1)%N]+2*d[j]+d[(j+1)%N])/4;K[i*3]+=up.x*y;K[i*3+1]+=up.y*y;K[i*3+2]+=up.z*y;}}
+ const T0=new Float32Array(N+1),L=[];for(let i=0;i<=N;i++)T0[i]=i/N*D;for(const n of names){if(KQ[n])L.push(new THREE.QuaternionKeyframeTrack(n+'.quaternion',T0,KQ[n]));if(KP[n])L.push(new THREE.VectorKeyframeTrack(n+'.position',T0,KP[n]));}
+ return new THREE.AnimationClip(name,D,L);}
+function jogClips(){const C=CH.clips;if(CH.sprint||!C.Jog_Fwd_Loop)return;const j=jogMake('Jog_Fwd_Loop',{D:.72,st:.24,sw:.55,arm:.62,y:-.045,fly:.115,at:.02}),r=jogMake('Run_Loop',{D:.66,st:.48,sw:.82,arm:.8,y:-.045,fly:.13,at:.02});if(!j||!r)return;CH.sprint=C.Jog_Fwd_Loop;C.Jog_Fwd_Loop=j;C.Run_Loop=r;}
+// how fast the legs go for a walk, a jog (2.7 metres a second at its own pace) and a run (4.8): the slower somebody jogs the shorter the steps look, not the slower
+function legPace(n,v,s){return n==='Walk_Loop'?clamp(v/.9/s,.5,1.7):n==='Run_Loop'?clamp(.3+.7*v/4.8/s,.85,1.4):clamp(.3+.7*v/2.7/s,.82,1.5);}
 
 /* ---------- armor ---------- */
 const ARMOR={on:true,pieces:[],pile:null,busy:false};
@@ -336,8 +362,8 @@ function processQueue(dt){
  if(a.t==='walk'){const tx=typeof a.x==='function'?a.x():a.x,tz=typeof a.z==='function'?a.z():a.z;const dx=tx-KS.pos.x,dz=tz-KS.pos.z;const dist=Math.hypot(dx,dz);if(dist<a.stop||a.el>(a.lim||(a.lim=Math.max(30,dist*.9*ojLim()+8)))){finishAction();return;}
   if(a.bestD==null||dist<a.bestD-.15||(KS.pos.x-a.bx)**2+(KS.pos.z-a.bz)**2>.36){a.bestD=dist;a.bestT=a.el;a.bx=KS.pos.x;a.bz=KS.pos.z;}else if(a.el-a.bestT>2.2){finishAction();return;} // stuck against something: give up
   KS.walking=true;const far=(a.run||dist>7)&&!KS.bundle;KS.run=far&&!(OJ.f&&(OJ.f.norun||OJ.f.chair));KS.yawT=Math.atan2(dx,dz);const turn=Math.abs(wrapA(KS.yawT-KS.yaw));const spd=ojSpd(far)*((S.health<45||T<(KS.limpUntil||0))?.62:1);const want=(turn>1.2?.25:turn>.6?.6:1)*spd*Math.min(1,.35+dist/1.1);KS.spdCur=(KS.spdCur||0)+(want-(KS.spdCur||0))*Math.min(1,dt*(want>(KS.spdCur||0)?3.2:5));const sp=Math.min(dist,KS.spdCur*dt);{const dv={x:dx/dist,z:dz/dist};if(dist>.6)steerAround(KS.pos,dv,.3,{x:tx,z:tz});KS.pos.x+=dv.x*sp;KS.pos.z+=dv.z*sp;}
-  if(AN.cur&&(AN.key==='Walk_Loop'||AN.key==='Jog_Fwd_Loop'))AN.cur.timeScale=clamp(KS.spdCur/(AN.key==='Jog_Fwd_Loop'?2.7:.9),.45,1.6);
-  KS.stepT-=dt*(AN.cur?AN.cur.timeScale:1);if(KS.stepT<=0){KS.stepT=KS.run?.46:.66;if(!ojIn())sfx('step');}
+  if(AN.cur&&(AN.key==='Walk_Loop'||AN.key==='Jog_Fwd_Loop'))AN.cur.timeScale=legPace(AN.key,KS.spdCur,1);
+  KS.stepT-=dt*(AN.cur?AN.cur.timeScale:1);if(KS.stepT<=0){KS.stepT=KS.run?.36:.66;if(!ojIn())sfx('step');}
   if(Math.hypot(KS.pos.x-OAK.x,KS.pos.z-OAK.z)>3)KS.loc='meadow';return;}
  if(a.el>=(a.dur||0))finishAction();
 }

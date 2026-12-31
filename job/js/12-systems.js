@@ -1063,7 +1063,7 @@ function dramaPrompt(){const d=(mem.drama||[]).slice(-5);const rvN=new Set(peopl
 function npcWalk(o,p,d,dist,dt){return npcWalk0(o,p,d,dist,dt);}
 /* the quickest of them (nine or twelve metres a second, for the ones made that way) keep that for when it matters: on an ordinary errand they are brisk, not a blur */
 function strollV(o){const v=o.speed;return v>1.8&&o.person&&!o.hostile&&!o.__spd0?1.8+1.5*(1-Math.exp((1.8-v)/4)):v;}
-function npcWalk0(o,p,d,dist,dt){const v1=strollV(o),vmax=o.run?v1*1.8:v1;
+function npcWalk0(o,p,d,dist,dt){const v1=strollV(o),vmax=o.run===2?Math.max(v1,Math.min(v1*1.4,1.85*(o.model?o.model.scale.x:1))):o.run?v1*1.8:v1;
  // other people count as soft obstacles
  let ax=0,az=0;for(const q of nearPeople(p.x,p.z,2)){if(q===o||!q.alive||!q.person||q.held||q.air||floorsApart(o,q))continue;const rx=q.g.position.x-p.x,rz=q.g.position.z-p.z;const pr=rx*d.x+rz*d.z;if(pr<0||pr>1.8)continue;const lx=rx-d.x*pr,lz=rz-d.z*pr,ld=Math.hypot(lx,lz);if(ld>.75)continue;const k=(.75-ld)/.75*(1-pr/1.8);if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}
  {const jx=KS.pos.x-p.x,jz=KS.pos.z-p.z,pr=jx*d.x+jz*d.z;if(pr>0&&pr<1.8){const lx=jx-d.x*pr,lz=jz-d.z*pr,ld=Math.hypot(lx,lz);if(ld<.8){const k=(.8-ld)/.8;if(ld<1e-3){ax-=d.z*k;az+=d.x*k;}else{ax-=lx/ld*k;az-=lz/ld*k;}}}}
@@ -1226,9 +1226,9 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{heartOf,heartPrompt,jfeel,jfeelS
 
 /* ================= polish: one source of truth, fewer collisions between systems ================= */
 // 1) background AI work waits its turn, so talking to him is never slowed down or rate-limited by village chatter
-// It also lives on an allowance: about one call a minute with a little saved up, none while the page is hidden, while you are typing or while he is answering you;
+// It also lives on an allowance: a call every minute and a half with a little saved up, none while the page is hidden, while you are typing or while he is answering you;
 // and once Claude says the limit is reached, none at all for ten minutes. Your own words to him are never held back, and the allowance is remembered across reloads.
-const AIQ={bg:0,max:1,pauseUntil:0,waiters:[],tok:2,cap:2,per:60000,at:Date.now(),typed:0,ev:2,evAt:Date.now()};
+const AIQ={bg:0,max:1,pauseUntil:0,waiters:[],tok:2,cap:2,per:100000,at:Date.now(),typed:0,ev:2,evAt:Date.now()};
 try{const b=JSON.parse(localStorage.getItem(LS+'.aiq')||'null');if(b&&b.at<=Date.now()){AIQ.tok=Math.min(AIQ.cap,+b.tok||0);AIQ.at=+b.at||Date.now();AIQ.pauseUntil=Math.min(+b.pause||0,Date.now()+6e5);}}catch(e){}
 function aiqSave(){try{localStorage.setItem(LS+'.aiq',JSON.stringify({tok:AIQ.tok,at:AIQ.at,pause:AIQ.pauseUntil}));}catch(e){}}
 function aiQuiet(){const m=$('#msg');return (document.hidden&&!PIP.active)||(AI.busy&&AI.kind==='chat')||RT-TALK.chatT<20||Date.now()-AIQ.typed<12000||(document.activeElement===m&&!!m.value.trim());}
@@ -1242,7 +1242,7 @@ function aiqWrap(){try{if(AI.fn&&!AI.fn.__q){const f=AI.fn;const q=async(prompt,
   if(pri<2){if(Date.now()<AIQ.pauseUntil)throw Object.assign(new Error('rate'),{code:'rate_limited'});
    const idle=opts&&opts.modelTier==='quick';if(!pri&&!idle)for(let i=0;i<40&&Date.now()>=AIQ.pauseUntil&&!aiRoom(0);i++)await new Promise(r=>setTimeout(r,1500)); // a real story beat waits up to a minute for its turn; idle chatter is simply skipped
    if(!(pri?aiOwed():aiRoom(idle?1:0)))throw Object.assign(new Error('busy'),{code:'busy'});if(!pri){AIQ.tok-=1;aiqSave();}AIQ.bg++;}
-  try{const r=await f(prompt,opts);if(AI.state==='limited'){AI.state='ok';updNote();}return r;}
+  try{const r=await askRun(f,prompt,opts,pri);if(AI.state==='limited'){AI.state='ok';updNote();}return r;}
   catch(e){const c=e&&e.code;if(c==='rate_limited'||c==='session_expired'||/rate.?limit/i.test(String(e&&e.message||''))){AIQ.pauseUntil=Date.now()+600000;aiqSave();if(c!=='session_expired'&&AI.state==='ok'){AI.state='limited';updNote();}}throw e;}
   finally{if(pri<2)AIQ.bg--;}};q.__q=1;q.__rec=f.__rec;AI.fn=q;}}catch(e){}}
 setInterval(aiqWrap,1700);
@@ -2798,7 +2798,7 @@ async function incToJob(text){if(DRM.on){toast(heirName()+' is asleep and dreami
  const n=S.needs;n.social=Math.min(100,n.social+6);n.fun=Math.min(100,n.fun+2);incFamJob(4);
  if(KS.mode==='normal'){if(KS.sleeping){KS.sleeping=false;clearQ();Q(A.base('stand'));setEmotion('sleepy',1,25);}try{facePoint(INC.o.g.position);}catch(e){}}
  try{$('#hint').style.opacity=0;}catch(e){}
- if(AI.fn)await callAI('chat',{text});else{await new Promise(r=>setTimeout(r,700));const t=pick(INC_JOB_CANNED);say(t);logLine('knight',t);}
+ if(AI.fn)await callAI('chat',{text});else{await new Promise(r=>setTimeout(r,600));const x=plnJob(text,'limit'),t=x&&x.hit&&x.t||pick(INC_JOB_CANNED);say(t);logLine('knight',t);}
  try{$('#send').disabled=false;}catch(e){}saveSoon();}
 function incGodLine(q){const fa=villagerFaith(q);return pick(fa>45?['The god looks after us. I\'ve seen it with my own eyes.','It watches over this place. I pray every day, and I mean it.','Don\'t laugh, but I think it loves us.']
   :fa>10?['It\'s real. It\'s been good to us, mostly.','I say my prayers. Can\'t hurt, can it?','Some days I feel it watching. I don\'t mind.']
@@ -2847,7 +2847,7 @@ async function incToVillager(o,text){const s=o.spec,nm=s.name||'someone',me=INC.
  incLog('(to '+nm+') '+text.slice(0,500));const h=incHist(o);h.push({w:'s',t:text.slice(0,240)});if(h.length>14)h.splice(0,h.length-14);INC.greeted.add(o.id);
  const l=o.life;if(l&&l.act==='sleep'&&l.stage==='do'){npcSayYou(o,pick(['Mm… what? Who\'s that?','It\'s the middle of the night, friend.','Go to sleep, '+incC().word+'.']),3,true);return;}
  incHold(o,36);let reply=null,dW=1,dS=0;
- if(AI.fn&&!INC.busyV){INC.busyV=true;try{const r=await withTO(AI.fn(incVPrompt(o,text),aiNow({})),25000);const j=parseJSON(r&&r.text);
+ if(AI.fn&&!INC.busyV){INC.busyV=true;try{const r=await askPair(incVPrompt(o,text),aiNow({modelTier:'default',effort:'low',cache:false}),6500,17000);const j=parseJSON(r&&r.text);
    if(j&&typeof j.reply==='string')reply=j.reply;else if(r&&r.text&&!/^\s*[\[{]/.test(r.text))reply=String(r.text);if(j&&isFinite(+j.warmth))dW=clamp(+j.warmth,-5,8);if(j&&isFinite(+j.suspicion))dS=clamp(+j.suspicion,-5,15);}catch(e){}INC.busyV=false;}
  if(!INC.on||INC.o!==me||!o.alive)return;
  if(!reply)reply=incCanned(o,text);reply=cutNice(clean(String(reply)),260);if(!reply)reply=incCanned(o,text);

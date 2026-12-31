@@ -16,7 +16,7 @@ const CRW={on:true,ph:0,now:[],rest:[],none:[],nowF:-1,nowP:[],npF:-1,npV:-1,lv:
  vars:new Map(),accs:new Map(),txc:new Map(),pose:{},mat:null,keep:null,uPal:{value:null},uPalH:{value:1},n:{wake:0,drop:0,lazy:0,inst:0,fail:0},fr:new THREE.Frustum(),pm:new THREE.Matrix4(),sp:new THREE.Sphere(new THREE.Vector3(),1.3)};
 try{const c=+localStorage.getItem('job.crowdCap');if(c>=8&&c<=5000)CRW.cap=c;if(localStorage.getItem('job.crowd')==='0')CRW.on=false;}catch(e){}
 CRW.budHi=MOBILE?120:160;CRW.budLo=40;CRW.bud=CRW.budHi;CRW.rs=0;CRW.over=0;   // how many far-off walkers may take a step in one frame (see crwSteps)
-const CRW_AMAP={idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',attack:'Punch_Jab',death:'Death01',hit:'Hit_Chest',talk:'Idle_Talking_Loop',dance:'Dance_Loop',sit:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',work:'Fixing_Kneeling',chop:'Sword_Attack',crouch:'Crouch_Idle_Loop',pick:'PickUp_Table',interact:'Interact',lie:'Death01',flail:'Jump_Loop',chop2:'TreeChopping_Loop',water:'Farm_Watering',harvest:'Farm_Harvest',plant:'Farm_PlantSeed',fold:'Idle_FoldArms_Loop',eat:'Consume',nod:'Yes',no:'Idle_No_Loop',getup:'LayToIdle',lantern:'Idle_Lantern_Loop'};
+const CRW_AMAP={idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',dash:'Run_Loop',attack:'Punch_Jab',death:'Death01',hit:'Hit_Chest',talk:'Idle_Talking_Loop',dance:'Dance_Loop',sit:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',work:'Fixing_Kneeling',chop:'Sword_Attack',crouch:'Crouch_Idle_Loop',pick:'PickUp_Table',interact:'Interact',lie:'Death01',flail:'Jump_Loop',chop2:'TreeChopping_Loop',water:'Farm_Watering',harvest:'Farm_Harvest',plant:'Farm_PlantSeed',fold:'Idle_FoldArms_Loop',eat:'Consume',nod:'Yes',no:'Idle_No_Loop',getup:'LayToIdle',lantern:'Idle_Lantern_Loop'};
 function crwReady(){if(CRW.ok)return true;if(!CRW.on||CRW.bad)return false;try{if(!LOOK.on||!LOOK.F||!CH.clips||!CH.clips.Idle_Loop)return false;}catch(e){return false;}return CRW.ok=true;}
 // someone the game builds itself (not Job in another body, not a ready-made model)
 function crwIs(o){return !!(o&&o.person&&o.human&&o.g&&o.spec&&!o.spec.model&&!o.spec.incarnate);}
@@ -63,7 +63,7 @@ function crwWake(o){if(!o._crw)return false;const st=o.model;let ok=false;
  CRW.full++;CRW.n.wake++;crwPose(o);return true;}
 /* the body that comes back is at once in the middle of what the stand-in was doing. (It used to start out standing: whoever looked into a tent or a house at night saw every sleeper stand upright in bed
    and sink down, and a family sitting on the grass got up and sat down again) */
-function crwPose(o){if(!o.alive||!o.mixer||o.held||o.air||o.downT>0||o.dying>0||o.flash>0)return;CRW.wk=o;try{const k=o.moving?(o.run&&o.amap&&o.amap.run?'run':'walk'):o.lifeOnce&&o.lifeAnim!=='lie'?'idle':o.lifeAnim||'idle';
+function crwPose(o){if(!o.alive||!o.mixer||o.held||o.air||o.downT>0||o.dying>0||o.flash>0)return;CRW.wk=o;try{const k=o.moving?moveKind(o):o.lifeOnce&&o.lifeAnim!=='lie'?'idle':o.lifeAnim||'idle';
  o.mixer.stopAllAction();o.act=null;o.curA=null;playObj(o,k,!!o.lifeOnce&&k==='lie');if(!o.act)playObj(o,'idle');const a=o.act;if(a&&a.loop===THREE.LoopOnce)a.time=a.getClip().duration*.98;o.mixer.update(0);}catch(e){crwErr('pose',e);}finally{CRW.wk=null;}}
 // one of them has changed from body to stand-in (1) or back (0): the two lists of crwSplit() follow, without being made afresh
 function crwMoved(o,c,toStandIn){if(!c||CRW.oC!==CRW.lv||CRW.oL!==OBJ.list||CRW.oN!==OBJ.list.length){CRW.lv++;return;}

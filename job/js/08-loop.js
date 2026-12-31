@@ -348,7 +348,9 @@ function npcInit(o){const s=o.spec;if(s.role&&!s.nw&&!s.bonds&&s.age_stage!=='ba
  if(!s.home||s.homeV!==2||Math.hypot(s.home.x,s.home.z)>WR-1.5){if(!o.life)o.life=lifeBlank();assignHome(o);}
  if(!o.life)o.life=lifeBlank();if(!o.handR&&o.model)o.model.traverse(b=>{if(b.isBone&&b.name==='hand_r')o.handR=b;});}
 function npcLeave(o){const l=o.life;if(!l)return;if(l.seat&&l.seat.by===o)l.seat.by=null;l.seat=null;propOff(o);o.lifeAnim=null;o.lifeOnce=false;if(o.sitY){o.g.position.y-=0;o.sitY=0;}}
-function npcGo(o,x,z,run){o.target=new THREE.Vector3(x,0,z);o.run=!!run;}
+function npcGo(o,x,z,run){o.target=new THREE.Vector3(x,0,z);o.run=run===2?2:!!run;}
+// a longer way on an ordinary errand: children run, everybody else walks briskly (2), unless it really is far
+function tripRun(o,d){return d<=22?false:isKid(o)||d>60&&!isElder(o)?true:2;}
 function npcPlan0(o){const r=routine(),s=o.spec,ph=r.ph,others=people().filter(q=>q!==o);const w=[];const add=(a,x)=>w.push([a,x]);
  if(ph==='night'&&!s.visitor)return 'sleep';
  if((W.rain>.55||W.snow>.6)&&!s.visitor&&s.home&&Math.random()<.85)return 'shelter';
@@ -387,7 +389,7 @@ function npcStart0(o){const l=o.life,s=o.spec,C=campState();npcLeave(o);l.act=np
   case 'dance':l.label='dancing by the fire';npcGo(o,CAMP.pos.x+Rn(-2.2,2.2),CAMP.pos.z+Rn(-2.2,2.2));break;
   case 'play':{l.label='playing';let q=null;try{q=plcPlay(o);}catch(e){}q=q||[CAMP.pos.x+Rn(-6,6),CAMP.pos.z+Rn(-6,6)];npcGo(o,q[0],q[1],true);l.hops=3+(Math.random()*3|0);break;}
   default:{l.label='wandering';const [a,b]=Math.random()<.65?nearHome(o,1.5,8):diskPointR(2,13);npcGo(o,a,b);}}
- if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;if(dd>22&&l.act!=='sleep')o.run=true;}}
+ if(o.target){const dd=Math.hypot(o.target.x-p.x,o.target.z-p.z);l.until=T+12+dd/Math.max(.5,strollV(o))*1.7;if(dd>22&&l.act!=='sleep'&&o.run!==true)o.run=tripRun(o,dd);}}
 function npcArrive0(o){const l=o.life,s=o.spec,C=campState(),p=o.g.position;l.stage='do';
  const face=(x,z)=>{o._yawT=Math.atan2(x-p.x,z-p.z);};
  switch(l.act){

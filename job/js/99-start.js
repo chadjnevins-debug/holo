@@ -12,7 +12,10 @@ async function awayStory(){
  const prompt=buildPrompt('none',{})+`${SET_MATURE?'\nMature mode is on (adult player): swearing, blood, dark themes and romance are allowed; any intimacy stays non-explicit (fade to black).':''}
 The player was away for ${dur(h*36e5)}. Simulate Job's life during that time, consistent with his personality, his needs, the people and things in his world, and any secret story threads. Scale it to the time: minutes = one tiny thing; hours = two or three small things; a day or more = several real happenings that change his life a little (a mood shift, something he made, progress in a relationship or story thread). Things that happened to the villagers meanwhile: ${(VNEWS||[]).slice(0,30).map(x=>x[1]).join(' ')||'nothing notable'}. Facts already simulated: he ${R.ate?'ate '+R.ate+' servings of '+(R.camp?(R.camp>=R.ate?'food from his camp\'s stores':'the food in the meadow and from his camp\'s stores'):'the food in the meadow'):'found only a few berries to eat'}, drank from the pond, ${R.slept?'slept':'stayed up'}; his hunger is now ${needWord(S.needs.hunger)} and health ${Math.round(S.health)}/100.
 Return ONLY JSON: {"summary":"2-4 sentences, third person, past tense, for the player's menu","greeting":"what Job says out loud when the player shows up (1-2 natural sentences)","diary":["0-3 short first-person diary entries"],"mood":"one of ${Object.keys(EMO).join(', ')}","god_view":"one first-person sentence: how he feels about the god (the visitor) right now, given what happened while they were gone","god_trust_change":integer from -15 to 15,"village_news":["0-4 short past-tense news items about the OTHER villagers (gossip, small dramas, work, love), only if away 2+ hours"],"built":null or "short description of ONE thing he built or made (only if away 12+ hours and it fits)","life_event":null or {"type":"falling_in_love|marriage|pregnancy|breakup|betrayal|sickness|recovery|new_friend|loss","detail":"...","with_name":"..."}}`;
- const r=await callAI('away',{prompt});return r;}
+ const r=await askPair(prompt,aiNow({modelTier:'default',effort:'low',cache:false},1),24000,42000);return parseJSON(r&&r.text);}
+/* the greeting that belongs to it, with what came of the time away: said when he sees you, or as soon as it is there */
+function awayTell(){const w=awayPlan;awayPlan=null;if(!w)return;if(w.greeting&&!playerChatting()&&!ASKQ.met){say(w.greeting);logLine('knight',w.greeting);}ASKQ.met=1;
+ if(w.life_event&&w.life_event.type){const o=OBJ.list.find(o=>o.spec.name&&w.life_event.with_name&&o.spec.name.toLowerCase()===String(w.life_event.with_name).toLowerCase());lifeEvent({type:w.life_event.type,detail:w.life_event.detail,with_id:o?o.id:null});}if(w.built)setTimeout(()=>createThing(w.built,'job',new THREE.Vector3(KS.pos.x+1.6,0,KS.pos.z+.4)),3000);}
 let awayPlan=null,VNEWS=[];
 async function boot(){
  const loaderBar=$('#pbar');
@@ -35,7 +38,7 @@ async function boot(){
  try{initialState();}catch(e){console.warn(e);}
  try{await restoreWorld();}catch(e){console.warn('restore',e);}
  jvWorldBack();try{initVoice(cl);}catch(e){console.warn(e);}
- if(cl){try{AI.fn=await withTO(cl.use('sample'),10000);}catch(e){AI.fn=null;}}aiqWrap();
+ if(cl){try{AI.fn=await withTO(cl.use('sample'),10000);}catch(e){AI.fn=null;}if(!AI.fn)askLater(cl);}aiqWrap();
  AI.state=AI.fn?'ok':'none';aiChecked=true;updNote();
  loaderBar.style.width='100%';
  frameStarted||frame();frameStarted=true;
@@ -51,9 +54,9 @@ async function boot(){
  try{fearDecay((+mem.awayHours||0)*3600*.5);}catch(e){}
  openStart();
  if(AI.fn&&(mem.awayHours||0)>=.33&&!S.dead){const lbl=$('#smGo').textContent;$('#smGo').textContent=lbl+'  ·  catching up…';
-  try{awayPlan=await withTO(awayStory(),45000);}catch(e){awayPlan=null;}$('#smGo').textContent=lbl;
+  ASKQ.away=1;try{awayPlan=await withTO(awayStory(),45000);}catch(e){awayPlan=null;}ASKQ.away=0;$('#smGo').textContent=lbl;
   if(awayPlan&&Array.isArray(awayPlan.village_news))awayPlan.village_news.slice(0,4).forEach(t=>{if(t)addNews('🗞️',t);});
-  if(running&&awayPlan&&awayPlan.greeting){setTimeout(()=>{say(awayPlan.greeting);logLine('knight',awayPlan.greeting);},1500);}
+  if(running)setTimeout(()=>{if(S.dead)return;if(awayPlan&&awayPlan.greeting)awayTell();else if(!ASKQ.met&&!playerChatting()&&AI.fn&&onceIn('greetAt',20)){ASKQ.met=1;aiOwed()?callAI('greet'):plnGreet();}},1200);
   if(awayPlan){awaySummary=String(awayPlan.summary||'').replace(/^\s*while (the god|you) (was|were) (away|gone),?\s*/i,'').replace(/^./,c=>c.toUpperCase());if(awayPlan.god_view)godInit().view=String(awayPlan.god_view).slice(0,200);if(awayPlan.god_trust_change)godShift(+awayPlan.god_trust_change||0,0);(Array.isArray(awayPlan.diary)?awayPlan.diary:awayPlan.diary?[awayPlan.diary]:[]).slice(0,3).forEach(d=>addDiary(String(d)));if(awayPlan.mood&&EMO[awayPlan.mood])setEmotion(awayPlan.mood,2,900);addEvent('While you were away: '+String(awayPlan.summary||'').replace(/^\s*while (the god|you) (was|were) (away|gone),?\s*/i,''));}
   $('#smGo').disabled=false;renderStart(awaySummary);}
  else if(mem.awayHours>=.33&&!S.dead){const h=mem.awayHours;awaySummary=h<3?'He napped, practiced a little and watched the clouds.':h<24?'He kept himself busy around the meadow: foraging, practicing, a long nap under the oak.':'Days passed. He kept the meadow going on his own and wondered when you\'d be back.';renderStart(awaySummary);}
@@ -76,8 +79,9 @@ function enterGame(){running=true;if(!window.__townIv)window.__townIv=setInterva
  setTimeout(()=>{const c=colonyInit();if(c.pending.length>1){const n=c.pending.length;colonyFlushAll();}else colonyFlush(true);},9000);
  setTimeout(()=>{
   try{bnJobMig();}catch(e){}if(mem.life&&mem.life.pendingBirth){bnHeroBirth();return;}
-  if(awayPlan&&awayPlan.greeting){say(awayPlan.greeting);logLine('knight',awayPlan.greeting);if(awayPlan.life_event&&awayPlan.life_event.type){const w=OBJ.list.find(o=>o.spec.name&&awayPlan.life_event.with_name&&o.spec.name.toLowerCase()===String(awayPlan.life_event.with_name).toLowerCase());lifeEvent({type:awayPlan.life_event.type,detail:awayPlan.life_event.detail,with_id:w?w.id:null});}if(awayPlan.built)setTimeout(()=>createThing(awayPlan.built,'job',new THREE.Vector3(KS.pos.x+1.6,0,KS.pos.z+.4)),3000);awayPlan=null;}
-  else if(AI.fn&&onceIn('greetAt',20))callAI('greet');
+  if(awayPlan&&awayPlan.greeting)awayTell();
+  else if(ASKQ.away){}                                                                     // his words for you are on their way
+  else if(AI.fn&&onceIn('greetAt',20)){ASKQ.met=1;aiOwed()?callAI('greet'):plnGreet();}
   else{const v=mem.visits||1;lookUp(5);say(v<=1?"…Hello? Is someone up there?":pick(["You're back. I can always tell.","There you are. The sky goes quiet when you're watching.","Oh. It's you again."]));}
  },900);
  AI.nextThought=T+Rn(70,110);
