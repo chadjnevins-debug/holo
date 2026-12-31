@@ -2,6 +2,8 @@
 (function(){
 'use strict';
 if(!window.THREE){document.getElementById('err').style.display='grid';return;}
+/* ways of drawing this device's chip has turned down (90-guard.js): left out from the start, for as long as this version of the game is the newest */
+try{const q=JSON.parse(localStorage.getItem('job.plain')||'null');if(q&&q.v===window.__JOBV&&Array.isArray(q.k))for(const f of q.k)if(/^__no(Bodies|Who|Made|Carried|Together|Pos)$/.test(f))window[f]=1;}catch(e){}
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -48,6 +50,18 @@ if(MOBILE){try{const c0=THREE.ShaderChunk.shadowmap_pars_fragment,c1=c0.replace(
    float s0=texture2DCompare(shadowMap,sU,sZ),s1=texture2DCompare(shadowMap,sU-sT,sZ),s2=texture2DCompare(shadowMap,sU+vec2(sT.x,-sT.y),sZ),s3=texture2DCompare(shadowMap,sU+vec2(-sT.x,sT.y),sZ),s4=texture2DCompare(shadowMap,sU+sT,sZ),sS=s0+s1+s2+s3+s4;
    if(sS<.5)shadow=0.;else if(sS>4.5)shadow=1.;else{vec2 wA=.5*(.5-sF)*(.5-sF),wB=.75-sF*sF,wC=.5*(.5+sF)*(.5+sF);
     shadow=wB.y*(wB.x*s0+wA.x*texture2DCompare(shadowMap,sU-vec2(sT.x,0.),sZ)+wC.x*texture2DCompare(shadowMap,sU+vec2(sT.x,0.),sZ))+wA.y*(wA.x*s1+wC.x*s2+wB.x*texture2DCompare(shadowMap,sU-vec2(0.,sT.y),sZ))+wC.y*(wA.x*s3+wC.x*s4+wB.x*texture2DCompare(shadowMap,sU+vec2(0.,sT.y),sZ));}`);if(c1!==c0)THREE.ShaderChunk.shadowmap_pars_fragment=c1;}catch(e){}}
+/* every piece was sent to the chip with three tables of numbers: where it stands, where that is as the camera sees it, and which way its sides look from there. The last two follow from the first
+   and from where the camera is, which the chip is told once for each kind of surface: so it works them out for itself. Those two tables were a fifth of all the orders it was given.
+   (Not for lines, points and what the sun sees: none of these is ever told where the camera is.) */
+try{(()=>{const C=THREE.ShaderChunk,IF='#if defined( STANDARD ) || defined( LAMBERT )\n',p0=C.project_vertex,n0=C.defaultnormal_vertex,
+  p1=p0.replace('mvPosition = modelViewMatrix * mvPosition;',IF+' mvPosition = viewMatrix * ( modelMatrix * mvPosition );\n#else\n mvPosition = modelViewMatrix * mvPosition;\n#endif'),
+  n1=n0.replace('transformedNormal = normalMatrix * transformedNormal;',IF+` { mat3 nM = mat3( modelMatrix ); vec3 nX = cross( nM[ 1 ], nM[ 2 ] );
+ transformedNormal = nX * transformedNormal.x + cross( nM[ 2 ], nM[ 0 ] ) * transformedNormal.y + cross( nM[ 0 ], nM[ 1 ] ) * transformedNormal.z;
+ transformedNormal = mat3( viewMatrix ) * ( dot( nM[ 0 ], nX ) < 0.0 ? - transformedNormal : transformedNormal ); }
+#else
+ transformedNormal = normalMatrix * transformedNormal;
+#endif`);
+  if(p1!==p0&&n1!==n0&&!window.__noPos){C.project_vertex=p1;C.defaultnormal_vertex=n1;}})();}catch(e){}
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(45,1,.05,900);
 scene.fog=new THREE.FogExp2(0x888888,.0065);

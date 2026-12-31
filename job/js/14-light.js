@@ -56,10 +56,14 @@ function ltShadow(){const cam=sun.shadow.camera,t=controls.target,jp=KS.pos,dist
  // moved only in whole steps of the shadow picture, so edges do not crawl when you pan
  LT.r.set(D.z,0,-D.x).normalize();LT.u.crossVectors(D,LT.r);LT.c.set(x,y,z);const a=LT.c.dot(LT.r),b=LT.c.dot(LT.u),st=texel*4;LT.c.addScaledVector(LT.r,Math.round(a/st)*st-a).addScaledVector(LT.u,Math.round(b/st)*st-b);
  sun.target.position.copy(LT.c);sun.position.copy(LT.c).addScaledVector(D,25+e*1.1);sun.target.updateMatrixWorld();}
+// these four numbers are told to every kind of surface there is: only when the change could be seen (the shadows of the clouds move on eight times a second, five centimetres at a time)
+LT.w=[0,0,0,0];
+function ltTell(a,b){if(!(Math.abs(a[0]-b[0])<.12))b[0]=a[0];for(let i=1;i<4;i++)if(!(Math.abs(a[i]-b[i])<.002)||a[i]===0)b[i]=a[i];}
 {const _uw=updWorld;updWorld=function(dt){const r=_uw.apply(this,arguments);if(!LT.on)return r;try{const day=W.day,dk=W.dusk,ng=W.night,gray=Math.max(W.rain,W.fog*.7,W.snow);
-   LT.v[0]=(T*(W.storm?2.2:1))%5000;LT.v[1]=(.42*day+.3*dk+.14*ng)*(1-gray*.85)*(W.weather==='clear'?1:.7);LT.v[2]=1.15*day+1.3*dk+.9*ng;LT.v[3]=.5*day+.35*dk+.05*ng;if(SNW.k>0)LT.v[3]*=1-SNW.k*.4;
+   const v=LT.w;v[0]=(T*(W.storm?2.2:1))%5000;v[1]=(.42*day+.3*dk+.14*ng)*(1-gray*.85)*(W.weather==='clear'?1:.7);v[2]=1.15*day+1.3*dk+.9*ng;v[3]=.5*day+.35*dk+.05*ng;if(SNW.k>0)v[3]*=1-SNW.k*.4;
    const c=SU.uSunColor.value;LT.s[0]=.55+.45*Math.min(1,c.r);LT.s[1]=.42+.52*Math.min(1,c.g);LT.s[2]=.3+.55*Math.min(1,c.b);LT.s[3]=(.5*day+.75*dk)*(1-gray);
-   if(SNW.k>0){renderer.toneMappingExposure*=1-SNW.k*.04*day;LT.v[1]*=1-SNW.k*.2;hemi.intensity*=1-SNW.k*.12;}   // bright ground: keep the shape of the drifts
+   if(SNW.k>0){renderer.toneMappingExposure*=1-SNW.k*.04*day;v[1]*=1-SNW.k*.2;hemi.intensity*=1-SNW.k*.12;}   // bright ground: keep the shape of the drifts
+   ltTell(v,LT.v);
    if(!CAVE.on&&!DRM.on)ltShadow();ltBlobs();}catch(e){if(!LT.bad){LT.bad=1;softErr('light',e);}}return r;};}
 /* ---- a soft dark patch under everyone the sun's shadow does not reach (far off, or in a crowd): one drawing for all of them ---- */
 function ltBlobs(){if(++LT.n%3)return;let m=LT.blob;if(!m){const g=new THREE.CircleGeometry(1,18);g.rotateX(-Math.PI/2);const mt=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,uniforms:{k:{value:.4}},
@@ -76,13 +80,15 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{LT});}catch(e){}},0);
    that way receives, b how much of the horizon, the rest is the ground; s the glow around the sun). Only what really mirrors (water, ice, glass, metal) still reads the picture.
    Two spare lights (lightning, the campfire) were also worked out in full for every pixel while they were dark: now only where they shine.
    window.__noSkyQ=1 before the start brings the old way back. */
-const SKQ={on:!window.__noSkyQ,u:new Float32Array(15),amp:[0.0,0.0017,0.0125,0.0389,0.0846,0.1504,0.2343,0.3325,0.4401,0.5509,0.659,0.7587,0.8457,0.9165,0.97,0.9972,1.0095,1.0113,1.0078,1.0039,1.0138],axy:[1.0,-0.0343,-0.017,0.0026,0.0236,0.0462,0.0708,0.0978,0.1278,0.1615,0.1996,0.2496,0.3059,0.3694,0.4412,0.5217,0.6113,0.7023,0.7995,0.8997,1.0]};
-function skqSet(){if(window.__noenvupd||window.__inSpace)return;const u=SKQ.u,t=SU.uTop.value,h=SU.uHorizon.value,g=envGroundMat.color,sc=SU.uSunColor.value,sd=SU.uSunDir.value;
+const SKQ={on:!window.__noSkyQ,u:new Float32Array(15),w:new Float32Array(15),amp:[0.0,0.0017,0.0125,0.0389,0.0846,0.1504,0.2343,0.3325,0.4401,0.5509,0.659,0.7587,0.8457,0.9165,0.97,0.9972,1.0095,1.0113,1.0078,1.0039,1.0138],axy:[1.0,-0.0343,-0.017,0.0026,0.0236,0.0462,0.0708,0.0978,0.1278,0.1615,0.1996,0.2496,0.3059,0.3694,0.4412,0.5217,0.6113,0.7023,0.7995,0.8997,1.0]};
+function skqSet(){if(window.__noenvupd||window.__inSpace)return;const u=SKQ.w,t=SU.uTop.value,h=SU.uHorizon.value,g=envGroundMat.color,sc=SU.uSunColor.value,sd=SU.uSunDir.value;
  const len=Math.hypot(sd.x,sd.y,sd.z)||1,sy=clamp(sd.y/len,-1,1),hn=Math.hypot(sd.x,sd.z)/len;if(!(t.r+h.r+g.r+sc.r+sy>=-9))return;   // (never a broken number into the light)
  u[0]=t.r;u[1]=t.g;u[2]=t.b;u[3]=h.r;u[4]=h.g;u[5]=h.b;u[6]=g.r;u[7]=g.g;u[8]=g.b;
  // a low sun's glow is cut by the horizon: weaker, and its middle stands higher than the sun itself
  const q=(sy+1)*10,i=Math.min(19,Math.floor(q)),f=q-i,a=SKQ.amp[i]+(SKQ.amp[i+1]-SKQ.amp[i])*f,ay=clamp(SKQ.axy[i]+(SKQ.axy[i+1]-SKQ.axy[i])*f,-1,1),w=Math.sqrt(Math.max(0,1-ay*ay));
- u[9]=sc.r*a;u[10]=sc.g*a;u[11]=sc.b*a;if(hn>1e-4){u[12]=sd.x/len/hn*w;u[13]=ay;u[14]=sd.z/len/hn*w;}else{u[12]=0;u[13]=1;u[14]=0;}}
+ u[9]=sc.r*a;u[10]=sc.g*a;u[11]=sc.b*a;if(hn>1e-4){u[12]=sd.x/len/hn*w;u[13]=ay;u[14]=sd.z/len/hn*w;}else{u[12]=0;u[13]=1;u[14]=0;}
+ // told to every kind of surface: not for a change too small to be seen
+ const v=SKQ.u;for(let j=0;j<15;j++)if(!(Math.abs(u[j]-v[j])<(j<12?.003*Math.abs(v[j])+2e-5:.002))){v.set(u);break;}}
 if(SKQ.on){(()=>{const C=THREE.ShaderChunk,L=THREE.ShaderLib,k='envmap_physical_pars_fragment',a1='vec4 envMapColor = textureCubeUV( envMap, worldNormal, 1.0 );',a2='vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );',h0='#if defined( USE_ENVMAP )';
  if(!C[k]||!C[k].includes(a1)||!C[k].includes(a2)||!C[k].startsWith(h0)){softErr('light',new Error('piece '+k));SKQ.on=false;return;}
  for(const n of ['physical','standard'])if(L[n])L[n].uniforms.uSq={value:SKQ.u};

@@ -282,15 +282,15 @@ function throngRank(){THRONG.t=RT+.25;const L=THRONG.list,B=THRONG.tier;L.length
   const far=!(o._cd<400&&i<THRONG.cast+(o._far===false?3:0));if(o._far!==far){o._far=far;o.g.traverse(m=>{if(m.isMesh)m.castShadow=!far&&!m.userData.nosh;});}
   let tr=0;while(tr<3&&seen>=B[tr]+(o._tr<=tr?4:0))tr++;o._tr=tr;if(o._vis!==false)seen++;}}
 // the bones only need walking through when the pose changed. A body that did nothing since is left alone; a built body's hidden bones are only walked when its pose is read
-function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4();o._fl=null;o._bk=0;
+function throngHook(o){const m=o.model;o._cm=m;o._bw=0;o._mw=new THREE.Matrix4();o._fl=null;o._bk=0;m.__cv=1;
  m.updateMatrixWorld=function(force){if(this.matrixAutoUpdate)this.updateMatrix();if(this.parent===null)this.matrixWorld.copy(this.matrix);else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);this.matrixWorldNeedsUpdate=false;
-  const c=this.children;let F=o._fl,n=c.length;if(o._cm!==this){for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._bv=(o._bv|0)+1;return;}
-  if(F)for(let i=0;i<F.length;i++)n+=F[i].children.length;
-  if(!F||n!==F.length){F=o._fl=[];let bk=0;this.traverse(x=>{if(x===m)return;F.push(x);if(!x.isBone&&x.parent.isBone)bk++;if(x.isSkinnedMesh&&x.skeleton)x.skeleton.__bnO=o;});o._bk=bk;o._bw=0;}   // something was put in a hand or taken off: look again
+  const c=this.children,quick=LMB.on&&!window.__noLimbs;let F=o._fl,n=c.length;if(o._cm!==this){for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._bv=(o._bv|0)+1;return;}
+  if(quick){if(!F||this.__cv!==0||((THRONG.f+(o._ph|0))&255)===0&&!o._bw)n=-1;else n=F.length;}else if(F)for(let i=0;i<F.length;i++)n+=F[i].children.length;   // (87-limbs.js is told when something is put on or taken off; and looks for itself now and then)
+  if(!F||n!==F.length){F=o._fl=[];this.__cv=0;let bk=0;this.traverse(x=>{if(x===m)return;F.push(x);if(!x.isBone&&x.parent.isBone)bk++;if(x.isSkinnedMesh&&x.skeleton)x.skeleton.__bnO=o;});o._bk=bk;o._bw=0;if(quick)limbsMake(this);else this.__lm=null;}   // something was put in a hand or taken off: look again
   const quiet=(o.pp?!o._bk:!this.visible||!o.g.visible)&&!THRONG.read;   // nothing to see hangs on these bones; or nothing of this body is drawn at all just now (out of the picture, indoors): its bones wait until it is, or until someone asks for its pose
   if(o._bw){const a=this.matrixWorld.elements,b=o._mw.elements;let same=true;for(let i=0;i<16;i++)if(a[i]!==b[i]){same=false;break;}if(same)return;}
   if(quiet)return;
-  for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;o._bv=(o._bv|0)+1;};}   // (_bv counts how often the bones moved: 82-bones.js)
+  if(quick&&this.__lm)limbsRun(this.__lm);else for(let i=0;i<c.length;i++)c[i].updateMatrixWorld(true);o._mw.copy(this.matrixWorld);o._bw=1;o._bv=(o._bv|0)+1;};}   // (_bv counts how often the bones moved: 82-bones.js)
 // who stands where, in 1 m squares, written down once a frame: making room for each other is then a look at the squares around you, not at the whole village
 const NEARBY={head:null,next:new Int16Array(8192),who:[],used:[],out:[],kx:0,kz:0,kn:0,ok:0};
 function nearFill(){const G=NEARBY,H=G.head||(G.head=new Int16Array(512*512).fill(-1)),U=G.used,W=G.who,L=OBJ.list;for(let i=0;i<U.length;i++)H[U[i]]=-1;U.length=0;W.length=0;G.ok=0;
@@ -316,7 +316,7 @@ function updObjects(dt0){
    // one look decides it for the whole body: out of sight (with room to spare) and throwing no shadow, nothing of them is handed to the renderer. A built body's hidden bones are never handed over
    if(o.person&&o.model){const h=(o.size&&o.size.y)||1.8;_osph.center.y+=h*.5-.9;_osph.radius=Math.max(1.6,h*.75)+.6+dc*.18;const on=(ev===1||!o._far||_ofr.intersectsSphere(_osph))&&!hid;_osph.radius=1.4;o._on=on;
     const mv=on&&!(o.pp&&o._fl&&!o._bk&&o._cm===o.model);if(o.model.visible!==mv)o.model.visible=mv;if(o.pp&&o.pp.H&&o.pp.H.visible!==on)o.pp.H.visible=on;}
-   if((THRONG.f+(o._ph||0))%ev===0){o.mixer.update(Math.min(o._mt,.25));o._mt=0;o._pf=1;o._bw=0;}else o._pf=0;}
+   if((THRONG.f+(o._ph||0))%ev===0){mxStep(o.mixer,Math.min(o._mt,.25));o._mt=0;o._pf=1;o._bw=0;}else o._pf=0;}
   if(o.flash>0){o.flash-=dt;o.g.position.x+=Math.sin(T*90)*.004;}
   if(o.dying>0){o.dying-=dt;if(!o.mixer)o.g.scale.multiplyScalar(.97);continue;}
   if(!o.alive)continue;

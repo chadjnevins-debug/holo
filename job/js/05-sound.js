@@ -189,7 +189,7 @@ async function one(d){
    let sound=true;if(!ok){try{await run(CH[''],await phonemize('Hi.'),1,.5,.6);}catch(e){sound=false;}}   // if the second voice would not fit, make sure the first one still works
    postMessage({type:'added',ch:d.ch,ok,msg,how,sound});return;}
  if(d.type==='drop'){const c=CH[d.ch];if(c&&d.ch){delete CH[d.ch];try{await c.sess.release();}catch(e){}}return;}
- if(d.type==='speak'){const ch=d.ch||'',c=CH[ch];try{if(!c)throw new Error('that voice is gone');const m=c.meta,ids=await phonemize(d.text,m.espeak);const pcm=await run(c,ids,d.len||1,d.noise??m.inference.noise_scale,d.noiseW??m.inference.noise_w,d.sid);postMessage({type:'pcm',ch,id:d.id,pcm},[pcm.buffer]);}catch(e){postMessage({type:'pcm',ch,id:d.id,pcm:null,msg:String(e&&e.message||e)});}}}
+ if(d.type==='speak'){const ch=d.ch||'',c=CH[ch],t0=performance.now();try{if(!c)throw new Error('that voice is gone');const m=c.meta,ids=await phonemize(d.text,m.espeak);const pcm=await run(c,ids,d.len||1,d.noise??m.inference.noise_scale,d.noiseW??m.inference.noise_w,d.sid);postMessage({type:'pcm',ch,id:d.id,pcm,ms:performance.now()-t0},[pcm.buffer]);}catch(e){postMessage({type:'pcm',ch,id:d.id,pcm:null,msg:String(e&&e.message||e)});}}}
 async function run(c,ids,len,noise,noiseW,sid){const meta=c.meta,sess=c.sess,T=ort.Tensor;const feeds={input:new T('int64',BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new T('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),scales:new T('float32',Float32Array.from([noise,len,noiseW]),[3])};
  if(meta&&meta.num_speakers>1)feeds.sid=new T('int64',BigInt64Array.from([BigInt(sid||0)]),[1]);const r=await sess.run(feeds);const k=Object.keys(r)[0];return new Float32Array(r[k].data);}
 `;
@@ -246,7 +246,8 @@ async function jvLibsMake(){if(JV.libs)return JV.libs;let o=await jvIdb('get',nu
    A voice of its own used to mean a whole engine of its own: the engine's code, the part that reads words, and the voice, all over again. A phone has little
    room for that. When Job's engine is running, another voice now moves in with him and only brings its own sound. What the rest of the game holds looks
    like an engine (postMessage, onmessage, terminate) but is a door into his. If it will not fit there, an engine of its own is tried once, as before. */
-function jvPcm(V){return ev=>{const d=ev.data;if(d.type==='pcm'){const p=V.pending.get(d.id);if(p){V.pending.delete(d.id);p(d.pcm);}}};}
+const JVW={n:0,s:0,ms:0};   // how much work speaking is for the phone: sentences, seconds of speech, seconds of work
+function jvPcm(V){return ev=>{const d=ev.data;if(d.type==='pcm'){if(d.pcm&&d.ms>0){JVW.n++;JVW.s+=d.pcm.length/((V.meta&&V.meta.sample_rate)||22050);JVW.ms+=d.ms;}const p=V.pending.get(d.id);if(p){V.pending.delete(d.id);p(d.pcm);}}};}
 function jvDoor(host,ch){const w={host,ch,onmessage:null,gone:false,postMessage(m,tl){if(!w.gone)host.postMessage(Object.assign({},m,{ch}),tl||[]);},terminate(){if(w.gone)return;w.gone=true;if(host.__doors)host.__doors.delete(ch);try{host.postMessage({type:'drop',ch});}catch(e){}}};
  (host.__doors||(host.__doors=new Map())).set(ch,w);return w;}
 function jvHear(w,own){return ev=>{const d=ev.data,c=d&&d.ch;if(c){const q=w.__doors&&w.__doors.get(c);if(q&&q.onmessage)q.onmessage(ev);return;}own(ev);};}

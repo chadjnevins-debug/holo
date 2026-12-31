@@ -96,8 +96,8 @@ float lkBeard(vec3 p){float ax=abs(p.x),r=p.y-uLip.x,b=max(0.,.07-p.z);float jaw
  k*=1.-(1.-smoothstep(.02,.027,ax))*smoothstep(-.0125,-.009,r)*(1.-smoothstep(.006,.0085,r))*step(.06,p.z);return k*smoothstep(-.014,.004,p.z)*mix(1.,max(.14,1.-smoothstep(.03,.046,ax)),uGoat);}   // uGoat: only round the mouth and on the chin, a shadow elsewhere
 `;
 const LK_FACE_V=`
-  if(uBeard.w>.02)transformed+=objectNormal*lkBeard(position)*(.0012+uBeard.w*.0085);
-  if(uBuzz.w>.5)transformed+=objectNormal*lkBuzz(position)*.006;
+  if(uBeard.w>.02)transformed+=normal*lkBeard(position)*(.0012+uBeard.w*.0085);
+  if(uBuzz.w>.5)transformed+=normal*lkBuzz(position)*.006;
  vAO=aL.y/255.;vBP=position;
  { vec3 fp=vec3(abs(position.x),position.yz);
    vec3 d=fp-uEye.xyz;float r=length(d);float k=1.-smoothstep(uEye.w*1.08,uEye.w*1.75,r);
@@ -128,7 +128,7 @@ function lookEyeMat(color,U){const m=new THREE.MeshStandardMaterial({skinning:tr
     float ir=1.-smoothstep(.52,.57,a);vec3 ii=uIris*(1.1+1.1*smoothstep(.35,-.45,q.y))+.02;ii*=1.-.72*smoothstep(.38,.54,a);ii*=1.-.97*(1.-smoothstep(.2,.25,a));c=mix(c,ii,ir);c*=1.-.62*smoothstep(.12,.62,d.y);
     diffuseColor.rgb*=c;float gl=1.-smoothstep(.07,.12,length(q-vec2(-.17,.2)));totalEmissiveRadiance+=vec3(.55)*gl; }`);};
  m.customProgramCacheKey=()=>'lkeye1';return m;}
-function lookHairMat(src,color,brow,U){const m=lkClone(src);m.name='MI_Hair_Look';m.skinning=true;m.color=LC(color);m.roughness=.58;m.metalness=0;const ub={value:brow};
+function lookHairMat(src,color,brow,U){const m=lkClone(src);m.name='MI_Hair_Look';m.skinning=true;m.color=LC(color);m.roughness=.58;m.metalness=0;const ub=U.uBrowK={value:brow};
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.uniforms.uBrowK=ub;sh.vertexShader='attribute vec4 aL;\nvarying float vAO;varying float vBr;uniform vec2 uBrow;uniform float uBrowK;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vAO=aL.y/255.;vBr=1.;if(aL.x>.5){vAO=1.;vBr=uBrowK;float ix=1.-smoothstep(.008,.05,abs(position.x));transformed.y+=uBrow.x*.0055+uBrow.y*(ix-.35)*.0075;}`);
   sh.fragmentShader='varying float vAO;varying float vBr;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=vBr*mix(.42,1.08,smoothstep(0.,.9,vAO));');};
@@ -184,7 +184,7 @@ function lookBody(scn,bones,spec,fem,o){if(!LOOK.on||!LOOK.F)return false;o=o||{
  eyes.material=lookEyeMat(spec.eye_color,U);eyes.geometry=gE[0];eyes.userData.lod=gE;eyes.userData.nosh=1;
  for(const m of [body,eyes]){m.frustumCulled=false;m.castShadow=m===body;m.receiveShadow=true;}
  const hair=mk(gH,lookHairMat(srcHair,o.hairColor||spec.hair_color||'#5a3a22',o.browK||(fem?1:.8),U),'Hair'),cloth=mk(gC,lookClothMat(P.body.m.material,D.pal,D.trim,fem),'Clothes');if(!o.job){hair.userData.nosh=1;hair.castShadow=false;}cloth.userData.pal0=D.pal.map(c=>c.clone());cloth.userData.trim0=D.trim.clone();if(spec.acc==='apron'&&!o.job){const c=LC('#ece4d2').multiplyScalar(.82),a=cloth.material.userData.apr||(cloth.material.userData.apr={value:new THREE.Vector4()});a.value.set(c.r,c.g,c.b,1);}lookPaint(cloth);
- scn.userData.look={s,U,ms:[body,eyes,hair,cloth],l:0,cut:D.cut,bk:Math.random()*4,b:0,jaw:0,sm:0,bx:0,by:0};LOOK.n++;return {body,eyes,hair,cloth};}
+ scn.userData.look={s,U,ms:[body,eyes,hair,cloth],l:0,bd:0,cut:D.cut,bk:Math.random()*4,b:0,jaw:0,sm:0,bx:0,by:0};LOOK.n++;return {body,eyes,hair,cloth};}
 /* ---- every so often: which version of each person to draw; every frame for the few who are close: their faces ---- */
 function lookLod(L,d2,busy){const n=LOOK.near*(L.l===0?1.12:1),m=LOOK.mid*(L.l<=1?1.1:1),l=d2<n*n?0:d2<m*m?1:2;if(l===L.l)return;L.l=l;for(const x of L.ms){const g=x.userData.lod[l];if(x.geometry!==g)x.geometry=g;}L.ms[1].visible=l<2;}
 const LK_MOOD={happy:[.8,.35,0],joyful:[1,.6,0],excited:[.9,.8,0],proud:[.5,.3,0],loving:[.7,.25,.15],tender:[.55,.2,.2],grateful:[.6,.3,.1],amused:[.7,.5,0],content:[.4,.4,0],calm:[.14,.45,.12],hopeful:[.4,.4,.2],curious:[.15,.7,0],surprised:[.1,1.2,.2],sad:[-.6,.1,.9],lonely:[-.5,.1,.8],grieving:[-.9,.2,1.1],hurt:[-.6,0,.9],guilty:[-.45,.1,.8],ashamed:[-.5,0,.8],scared:[-.45,1,.9],anxious:[-.3,.6,.8],worried:[-.35,.4,.8],angry:[-.55,-.7,-1],furious:[-.8,-.9,-1.2],annoyed:[-.35,-.4,-.7],frustrated:[-.4,-.4,-.7],jealous:[-.3,-.3,-.6],hateful:[-.7,-.8,-1],disgusted:[-.6,-.5,-.6],bored:[-.15,.1,0],sleepy:[0,-.3,.2],smug:[.45,.2,-.3],defiant:[-.2,-.3,-.7]};

@@ -20,9 +20,12 @@ function heatProbe(){const ts=performance.now();if(!HEAT.on||ts<HEAT.t||document
  if(HEAT.lvlAt!==QG.lvl){HEAT.lvlAt=QG.lvl;HEAT.g.length=0;HEAT.hot=0;}
  const a=HEAT.g;a.push(w);if(a.length>5)a.shift();const s=a.slice().sort((x,y)=>x-y);HEAT.med=s[s.length>>1];HEAT.n++;
  if(!COOL.on||!coolPaced()||a.length<3||QG.probe)return;const per=1000/(COOL.rate||30);
- if(HEAT.med>per*.52&&QG.lvl<qgNear(1.2)){if(++HEAT.hot>=2){HEAT.hot=0;qgLevel(QG.lvl+1);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}else HEAT.hot=0;}
-// may the picture go one step sharper? With "Keep cool" on, only if the chip would still idle for more than half of each frame afterwards
-function heatRoom(){if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,k=L[QG.lvl-1]/L[QG.lvl];return HEAT.med*k*k<1000/(COOL.rate||30)*.42;}
+ if(HEAT.med>per*.52&&QG.lvl<qgNear(1.2)||QG.lad[QG.lvl]>1.25&&heatLoad(HEAT.med)>.72){if(++HEAT.hot>=2){HEAT.hot=0;qgLevel(QG.lvl+1);QG.upBack=Math.min(QG.upBack*2,9e5);QG.upAt=ts+QG.upBack;}}else HEAT.hot=0;}
+// how much of each frame's time everything together takes, the game's own work and the chip's: 0 idle, 1 flat out
+function heatLoad(g){return (Math.max(0,HEAT.js)+Math.max(0,g))*(COOL.rate||30)/1000;}
+// may the picture go one step sharper? With "Keep cool" on, only if the chip would still idle for more than half of each frame afterwards. Beyond the step where fine things stand still, a finer
+// picture is a luxury that is paid for with warmth: there the whole of the work counts, and nearly half of every frame has to stay free (or all that the game saves would go into more dots)
+function heatRoom(){if(!HEAT.on||!COOL.on||QG.lvl<1)return true;if(HEAT.g.length<3||HEAT.lvlAt!==QG.lvl)return false;const L=QG.lad,n=L[QG.lvl-1],k=n/L[QG.lvl],g=HEAT.med*k*k;return g<1000/(COOL.rate||30)*.42&&!(n>1.25&&heatLoad(g)>.55);}
 function heatText(){return 'work '+(HEAT.js>0?HEAT.js.toFixed(1):'?')+'+'+(HEAT.med>=0?HEAT.med.toFixed(1):'?')+' of '+(1000/(coolPaced()?COOL.rate||30:60)).toFixed(0)+' ms';}
 /* quality governor: counts late frames against the pace we asked for; drops fast, climbs rarely, remembers what failed */
 const QG={lad:null,lvl:-1,map0:2048,winT:0,iv:[],clean:0,bad:0,hold:3000,probe:null,upAt:0,upBack:60000,rAt:0,rBack:60000,r60Fail:0,changes:0,kept:0};

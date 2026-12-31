@@ -107,16 +107,30 @@ function crwTx(t,u,v,out){u-=Math.floor(u);v-=Math.floor(v);if(t.flip)v=1-v;cons
 function crwTexAvg(part){const out=new THREE.Color(1,1,1);try{const t=crwTex(part&&part.m&&part.m.material&&part.m.material.map);if(!t)return out;const I=part.L[2]||part.L[0],seen=new Set();let r=0,g=0,b=0,n=0;
   for(let k=0;k<I.length;k++){const i=I[k];if(seen.has(i))continue;seen.add(i);crwTx(t,part.uv[i*2],part.uv[i*2+1],_crw3);r+=_crw3[0];g+=_crw3[1];b+=_crw3[2];n++;}
   if(n&&isFinite(r+g+b)&&r+g+b>.02*n)out.setRGB(r/n,g/n,b/n);}catch(e){}return out;}
-function crwMat(){if(CRW.mat)return CRW.mat;const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,metalness:0,side:THREE.DoubleSide});m.name='StandIn';
- m.onBeforeCompile=sh=>{sh.uniforms.uPal=CRW.uPal;sh.uniforms.uPalH=CRW.uPalH;
-  sh.vertexShader='attribute vec3 pW1,pW2,pSit,pGnd,pLie,nLie,aZ,aM;attribute vec4 iA;uniform sampler2D uPal;uniform float uPalH;varying vec3 vCw,vTr;varying float vHt;\n'+sh.vertexShader
+/* Some thirty shapes are drawn in a picture of the village, each for a handful of people, and each had two lists of its own (where they stand, how they move) that were sent one after the other in the
+   middle of the drawing. Now everybody stands on one sheet, which is sent once: its first line says for each shape where its people begin, the lines after it have three dots for each of them. */
+const CWS={on:!window.__noWho&&renderer.capabilities.isWebGL2&&renderer.capabilities.floatVertexTextures,W:252,N:84,D:1,H:0,a:null,t:null,ids:0,n:0,u:{value:null},uD:{value:1}};
+const cwsOn=()=>CWS.on&&!!BNS.lines;
+// room for n people and all the shapes there are
+function cwsRoom(n){const D=Math.max(1,Math.ceil(CWS.ids/(CWS.W*4))),h=D+Math.ceil(n/CWS.N);if(CWS.t&&D===CWS.D&&h<=CWS.H)return;CWS.D=CWS.uD.value=D;CWS.H=Math.max(h+2,CWS.H,8);if(h>CWS.H-2)CWS.H=h*2;CWS.a=new Float32Array(CWS.W*CWS.H*4);
+ if(CWS.t)CWS.t.dispose();CWS.t=new THREE.DataTexture(CWS.a,CWS.W,CWS.H,THREE.RGBAFormat,THREE.FloatType);CWS.t.needsUpdate=true;CWS.u.value=CWS.t;}
+// before the drawing begins (82-bones.js asks)
+function cwsSend(){if(!CWS.n)return;const n=CWS.n;CWS.n=0;BNS.lines(CWS.t,CWS.a,CWS.W,0,CWS.D+Math.ceil(n/CWS.N));}
+function crwMat(){if(CRW.mat)return CRW.mat;const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,metalness:0,side:THREE.DoubleSide}),one=cwsOn();m.name='StandIn';
+ m.onBeforeCompile=sh=>{sh.uniforms.uPal=CRW.uPal;sh.uniforms.uPalH=CRW.uPalH;if(one){sh.uniforms.uWho=CWS.u;sh.uniforms.uWhoD=CWS.uD;}
+  sh.vertexShader='attribute vec3 pW1,pW2,pSit,pGnd,pLie,nLie,aZ,aM;uniform sampler2D uPal;uniform float uPalH;varying vec3 vCw,vTr;varying float vHt;\n'+(one?`uniform highp sampler2D uWho;uniform float uWhoD;vec4 iA;mat4 iM;float iC;
+void whoIs(){int n=int(aZ.x+.5),v=n/16,k=v/4,l=int(uWhoD+.5);vec4 d=texelFetch(uWho,ivec2(k%252,k/252),0);int w=v-k*4,i=gl_InstanceID+int((w==0?d.x:w==1?d.y:w==2?d.z:d.w)+.5);ivec2 q=ivec2((i%84)*3,l+i/84);
+ vec4 a=texelFetch(uWho,q,0),b=texelFetch(uWho,q+ivec2(1,0),0),c=texelFetch(uWho,q+ivec2(2,0),0);iM=mat4(a.x,0.,-a.y,0.,0.,a.z,0.,0.,a.y,0.,a.x,0.,b.x,b.y,b.z,1.);iA=vec4(a.w,b.w,c.x,c.y);iC=float(n-v*16);}
+#define USE_INSTANCING
+#define instanceMatrix iM
+`:'attribute vec4 iA;\n#define iC aZ.x\n')+(one?sh.vertexShader.replace('void main() {','void main() {\n whoIs();'):sh.vertexShader)
    .replace('#include <beginnormal_vertex>','vec3 objectNormal=iA.y>1.5?nLie:vec3(normal);')
    .replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
  if(iA.y>1.5)transformed=pLie;else if(iA.y>1.1)transformed=pGnd;else if(iA.y>.5)transformed=pSit;else if(iA.w>.01){float w=sin(iA.z);transformed+=iA.w*(w>0.?(pW1-position)*w:(pW2-position)*(-w));}
- {float rw=(iA.x+.5)/uPalH;vec3 c=texture2D(uPal,vec2((aZ.x+.5)/16.,rw)).rgb;c*=c;if(aZ.y>.004){vec3 s=texture2D(uPal,vec2(7.5/16.,rw)).rgb;c=mix(c,s*s,aZ.y);}
+ {float rw=(iA.x+.5)/uPalH;vec3 c=texture2D(uPal,vec2((iC+.5)/16.,rw)).rgb;c*=c;if(aZ.y>.004){vec3 s=texture2D(uPal,vec2(7.5/16.,rw)).rgb;c=mix(c,s*s,aZ.y);}
   vCw=c*aM;vHt=aZ.z;vTr=vCw;if(aZ.z>.5){vec3 t=texture2D(uPal,vec2(13.5/16.,rw)).rgb;vTr=t*t*aM;}}`);
   sh.fragmentShader='varying vec3 vCw,vTr;varying float vHt;\n'+sh.fragmentShader.replace('#include <map_fragment>','{vec3 cw=vCw;if(vHt>.85)cw=mix(cw,vTr,smoothstep(.9,.905,vHt)*(1.-smoothstep(.965,.97,vHt)));diffuseColor.rgb*=cw;}');};
- m.customProgramCacheKey=()=>'standin4';return CRW.mat=m;}
+ m.customProgramCacheKey=()=>one?'standin5':'standin4';return CRW.mat=m;}
 /* a shape is gathered point by point: where the point is in each pose, how it is lit standing and lying, which colour it takes and how dark.
    Points of one kind that lie closer together than "cell" become one point, and triangles that shrink to nothing are left out.
    d: 0 standing 3 its normal 6,9 the two ends of a stride 12 sitting 15 lying 18 its normal 21 shade (r g b) 24 how much shirt shows 25 height on a skirt 26 colour place 27 sitting on the ground */
@@ -124,12 +138,12 @@ function crwGather(){return {C:new Map(),cl:[],tri:[],seen:new Set()};}
 function crwPoint(G,d,cell,tag){const key=tag+'|'+d[26]+'|'+Math.round(d[0]/cell)+'|'+Math.round(d[1]/cell)+'|'+Math.round(d[2]/cell);let q=G.C.get(key);if(q==null){q=G.cl.length;G.C.set(key,q);const k=new Float64Array(31);k[26]=d[26];G.cl.push(k);}
  const k=G.cl[q];for(let j=0;j<26;j++)k[j]+=d[j];k[27]+=d[27];k[28]+=d[28];k[29]+=d[29];k[30]++;return q;}
 function crwTri(G,a,b,c){if(a===b||b===c||a===c)return;const lo=Math.min(a,b,c),hi=Math.max(a,b,c),mid=a+b+c-lo-hi,key=lo+'|'+mid+'|'+hi;if(G.seen.has(key))return;G.seen.add(key);G.tri.push(a,b,c);}
-function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const F=n=>new Float32Array(N*n),ps=F(3),nr=F(3),w1=F(3),w2=F(3),st=F(3),gd=F(3),li=F(3),ln=F(3),az=F(3),am=F(3);
+function crwShape(G){const N=G.cl.length;if(!N||!G.tri.length)return null;const one=cwsOn(),ix=one?CWS.ids++:0;const F=n=>new Float32Array(N*n),ps=F(3),nr=F(3),w1=F(3),w2=F(3),st=F(3),gd=F(3),li=F(3),ln=F(3),az=F(3),am=F(3);
  for(let q=0;q<N;q++){const k=G.cl[q],d=1/k[30],o=q*3;for(let j=0;j<3;j++){ps[o+j]=k[j]*d;w1[o+j]=k[6+j]*d;w2[o+j]=k[9+j]*d;st[o+j]=k[12+j]*d;gd[o+j]=k[27+j]*d;li[o+j]=k[15+j]*d;am[o+j]=k[21+j]*d;}
-  let l=Math.hypot(k[3],k[4],k[5]);if(l<1e-6)nr[o+1]=1;else for(let j=0;j<3;j++)nr[o+j]=k[3+j]/l;l=Math.hypot(k[18],k[19],k[20]);if(l<1e-6)ln[o+1]=1;else for(let j=0;j<3;j++)ln[o+j]=k[18+j]/l;az[o]=k[26];az[o+1]=k[24]*d;az[o+2]=k[25]*d;}
- const geo=new THREE.BufferGeometry(),BA=(a,n)=>new THREE.BufferAttribute(a,n);geo.setAttribute('position',BA(ps,3));geo.setAttribute('normal',BA(nr,3));geo.setAttribute('pW1',BA(w1,3));geo.setAttribute('pW2',BA(w2,3));geo.setAttribute('pSit',BA(st,3));geo.setAttribute('pGnd',BA(gd,3));geo.setAttribute('pLie',BA(li,3));geo.setAttribute('nLie',BA(ln,3));geo.setAttribute('aZ',BA(az,3));geo.setAttribute('aM',BA(am,3));
+  let l=Math.hypot(k[3],k[4],k[5]);if(l<1e-6)nr[o+1]=1;else for(let j=0;j<3;j++)nr[o+j]=k[3+j]/l;l=Math.hypot(k[18],k[19],k[20]);if(l<1e-6)ln[o+1]=1;else for(let j=0;j<3;j++)ln[o+j]=k[18+j]/l;az[o]=k[26]+16*ix;az[o+1]=k[24]*d;az[o+2]=k[25]*d;}
+ const geo=one?new THREE.InstancedBufferGeometry():new THREE.BufferGeometry(),BA=(a,n)=>new THREE.BufferAttribute(a,n);if(one){geo.instanceCount=0;geo._maxInstanceCount=1e9;}geo.setAttribute('position',BA(ps,3));geo.setAttribute('normal',BA(nr,3));geo.setAttribute('pW1',BA(w1,3));geo.setAttribute('pW2',BA(w2,3));geo.setAttribute('pSit',BA(st,3));geo.setAttribute('pGnd',BA(gd,3));geo.setAttribute('pLie',BA(li,3));geo.setAttribute('nLie',BA(ln,3));geo.setAttribute('aZ',BA(az,3));geo.setAttribute('aM',BA(am,3));
  geo.setIndex(new THREE.BufferAttribute(N>65535?new Uint32Array(G.tri):new Uint16Array(G.tri),1));geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),4);
- const V={geo,im:null,iA:null,cap:0,n:0,tris:G.tri.length/3,pts:N};crwRoom(V,48);return V;}
+ const V={geo,im:null,iA:null,ix,a:null,cap:0,n:0,tris:G.tri.length/3,pts:N};crwRoom(V,48);return V;}
 const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // kind: 0 clothes, 1 skin, 2 hair - the simplest version of the real shape. Bodies bring lists of their own for this (lods.far), in which nothing that is covered can come through;
 // where there are none, points that lie close together become one
@@ -171,7 +185,10 @@ function crwAccVar(s,acc,lv){const key=s+'|'+acc+'|'+lv;let V=CRW.accs.get(key);
  for(const root of list){try{if(root.parent)root.parent.remove(root);root.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.dispose)m.material.dispose();});}catch(e){}}
  V=crwShape(G);CRW.accs.set(key,V);if(V)CRW.vars.set(V,V);return V;}
 // room for more of them (twice as many each time it runs out)
-function crwRoom(V,cap){const old=V.im,iA=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);iA.setUsage(THREE.DynamicDrawUsage);V.geo.setAttribute('iA',iA);
+function crwRoom(V,cap){
+ if(V.geo.isInstancedBufferGeometry){const a=new Float32Array(cap*12);if(V.a)a.set(V.a.subarray(0,V.n*12));V.a=a;V.cap=cap;
+  if(!V.im){const im=V.im=new THREE.Mesh(V.geo,crwMat());im.visible=false;im.frustumCulled=false;im.castShadow=false;im.receiveShadow=true;im.matrixAutoUpdate=false;im.raycast=function(){};im.name='standIns';im.userData.keep=1;im.userData.soft=1;scene.add(im);}return;}
+ const old=V.im,iA=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);iA.setUsage(THREE.DynamicDrawUsage);V.geo.setAttribute('iA',iA);
  const im=new THREE.InstancedMesh(V.geo,crwMat(),cap);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.count=0;im.frustumCulled=false;im.castShadow=false;im.receiveShadow=true;im.matrixAutoUpdate=false;im.raycast=function(){};im.name='standIns';im.userData.keep=1;im.userData.soft=1;
  if(old){im.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0,V.n*16));iA.array.set(V.iA.array.subarray(0,V.n*4));if(old.parent)old.parent.remove(old);try{old.dispose();}catch(e){}}
  scene.add(im);V.im=im;V.iA=iA;V.cap=cap;}
@@ -277,10 +294,12 @@ function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW
   let CVS=o._cv;if(!CVS){if(o._cvBad||CRW.vb<=0)continue;try{if(!crwDress(o))continue;}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);continue;}CVS=o._cv;}
   const yw=c.sr,cs=Math.cos(yw)*k,sn=Math.sin(yw)*k,y=sy+st.position.y+up,row=o._crow,ph=c.wp,wa=hc?0:c.wa;
   const cd=(sx-cp.x)*(sx-cp.x)+(y-cp.y)*(y-cp.y)+(sz-cp.z)*(sz-cp.z);let lv=c.lv;if(lv?cd<F2*.8:cd>F2*1.2)c.lv=lv=1-lv;const CV=CVS[lv];
-  for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx+ux;e[q+13]=y;e[q+14]=sz+uz;e[q+15]=1;
+  for(let j=0;j<CV.length;j++){const V=CV[j];if(V.none)continue;if(V.n>=V.cap)crwRoom(V,V.cap*2);if(V.a){const e=V.a,q=V.n++*12;e[q]=cs;e[q+1]=sn;e[q+2]=k;e[q+3]=row;e[q+4]=sx+ux;e[q+5]=y;e[q+6]=sz+uz;e[q+7]=mode;e[q+8]=ph;e[q+9]=wa;continue;}
+   const e=V.im.instanceMatrix.array,q=V.n*16;e[q]=cs;e[q+1]=0;e[q+2]=-sn;e[q+3]=0;e[q+4]=0;e[q+5]=k;e[q+6]=0;e[q+7]=0;e[q+8]=sn;e[q+9]=0;e[q+10]=cs;e[q+11]=0;e[q+12]=sx+ux;e[q+13]=y;e[q+14]=sz+uz;e[q+15]=1;
    const a=V.iA.array,r=V.n*4;a[r]=row;a[r+1]=mode;a[r+2]=ph;a[r+3]=wa;V.n++;}
   inst++;}
  CRW.gf=(CRW.gf||0)+1;CRW.n.inst=inst;if(CRW.dirty&&CRW.tex){CRW.tex.needsUpdate=true;CRW.dirty=0;}
+ if(cwsOn()){let n=0,b=0;for(const V of CRW.vars.values())n+=V.n;cwsRoom(n);const A=CWS.a,o=CWS.D*CWS.W*4;for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.visible=V.n>0;V.geo.instanceCount=V.n;if(V.n){A[V.ix]=b;A.set(V.a.subarray(0,V.n*12),o+b*12);b+=V.n;}}CWS.n=b;return;}
  for(const V of CRW.vars.values()){const im=V.im;if(!im)continue;im.count=V.n;im.visible=V.n>0;if(V.n){const m=im.instanceMatrix;m.updateRange.offset=0;m.updateRange.count=V.n*16;m.needsUpdate=true;V.iA.updateRange.offset=0;V.iA.updateRange.count=V.n*4;V.iA.needsUpdate=true;}}}
 {const _uo=updObjects;updObjects=function(dt){try{crwBefore(dt);}catch(e){crwErr('before',e);}const r=_uo.apply(this,arguments);try{crwAfter(dt);}catch(e){crwErr('after',e);}return r;};}
 

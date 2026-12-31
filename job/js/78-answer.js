@@ -321,7 +321,7 @@ const EAR={n:{},g:0,ms:0,i:0,t:0,c:0,on:false};
 {const f=sfx;sfx=function(k){EAR.n[k]=(EAR.n[k]||0)+1;return f.apply(this,arguments);};}
 {const f=sfEmit;sfEmit=function(k){const r=f.apply(this,arguments);if(r)EAR.n['~'+k]=(EAR.n['~'+k]||0)+1;return r;};}
 setInterval(()=>{const c=AU.ctx,on=!!c&&c.state==='running'&&!document.hidden,n=performance.now();if(EAR.on&&!on&&c&&!document.hidden)EAR.i++;if(on&&EAR.t){const w=n-EAR.t,d=w-(c.currentTime-EAR.c)*1000;if(d>50&&w<4000){EAR.g++;EAR.ms+=d;}}EAR.on=on;EAR.t=on?n:0;EAR.c=on?c.currentTime:0;},2000);
-function earBox(){const L=Object.entries(EAR.n).sort((a,b)=>b[1]-a[1]).slice(0,6),o={};if(L.length)o.s=Object.fromEntries(L);if(EAR.g)o.g=[EAR.g,Math.round(EAR.ms)];if(EAR.i)o.i=EAR.i;if(ANS.held)o.l=ANS.held;if(AU.ctx)o.r=Math.round(AU.ctx.sampleRate/100)/10;return o;}
+function earBox(){const L=Object.entries(EAR.n).sort((a,b)=>b[1]-a[1]).slice(0,6),o={};if(L.length)o.s=Object.fromEntries(L);if(EAR.g)o.g=[EAR.g,Math.round(EAR.ms)];if(EAR.i)o.i=EAR.i;if(ANS.held)o.l=ANS.held;if(AU.ctx)o.r=Math.round(AU.ctx.sampleRate/100)/10;if(JVW.n)o.z=[JVW.n,Math.round(JVW.s),+(JVW.ms/1000).toFixed(1)];return o;}
 
 /* ---- numbers for the black box: requests by kind, seconds to his first words, what went wrong, how often somebody stepped in ---- */
 function askBox(){const b=ASKQ.bx,o={};if(b.n[0]+b.n[1]+b.n[2])o.n=b.n;if(b.w.length)o.w=b.w;if(Object.keys(b.x).length)o.x=b.x;for(const k of ['h','p','v','e','u','q','f'])if(b[k])o[k]=b[k];return Object.assign(o,earBox());}

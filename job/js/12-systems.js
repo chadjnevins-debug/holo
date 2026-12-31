@@ -34,7 +34,7 @@ async function slotWipe(n){const keys=[slotLS(n)];for(const k of ['job.paths','j
 function styleCfg(){return STYLES[STYLE]||STYLES.classic;}
 function styleExp(){return styleCfg().exp;}function styleHemi(){return styleCfg().hemi;}
 const _hsl={h:0,s:0,l:0};
-function styleMat(m,force){if(!m||!m.color||m.isShaderMaterial||m.isPointsMaterial||m.isSpriteMaterial||m.isLineBasicMaterial)return;if(!force&&m.userData.stStyle===STYLE)return;
+function styleMat(m,force){if(!m||!m.color||m.isShaderMaterial||m.isPointsMaterial||m.isSpriteMaterial||m.isLineBasicMaterial||m.userData.noStyle)return;if(!force&&m.userData.stStyle===STYLE)return;   // (noStyle: a shared finish whose colours were taken from things that have been through this already)
  const u=m.userData;if(!u.stBase)u.stBase={c:m.color.clone(),r:m.roughness};const B=u.stBase,c=styleCfg();
  m.color.copy(B.c);if(STYLE==='classic'){if(typeof B.r==='number')m.roughness=B.r;delete u.stBase;u.stStyle='classic';return;}if(c.sat!==1||c.lit){m.color.getHSL(_hsl);m.color.setHSL(_hsl.h,Math.min(1,_hsl.s*c.sat),Math.min(.95,_hsl.l*(1+c.lit*2)+c.lit*.4));}
  if(typeof B.r==='number')m.roughness=c.rough?Math.max(c.rough,B.r):B.r;u.stStyle=STYLE;}
@@ -4114,7 +4114,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{bldDecide,bldStart,bldAsk,bldBle
    that body is what you see. Underneath it an ordinary villager skeleton (never drawn) still plays every
    villager animation, and the built body copies its pose each frame: hips, head, arms and legs. So they sit,
    sleep, hammer, dance and get thrown exactly like everyone else, without any of the stock villager look. */
-const PP={n:0,mats:new Map(),lo:{},list:new Set(),log:[]};
+const PP={n:0,mats:new Map(),lo:{},list:new Set(),log:[],one:!window.__noMade};
 function ppHas(spec){return !!(spec&&spec.category==='person'&&!spec.model&&!spec.incarnate&&Array.isArray(spec.parts)&&spec.parts.length>=4);}
 // smaller save: drop what the engine assumes anyway (no turn, no metal, standard roughness) and round the numbers
 function ppTidy(spec){if(!spec||!Array.isArray(spec.parts)||spec.__tidy)return;const r3=v=>Math.round((+v||0)*1000)/1000;
@@ -4135,7 +4135,13 @@ function ppMat(metal,rough,glow,op,col,skin){const k=[metal,rough,glow,op,glow?c
  m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:metal,roughness:rough,envMapIntensity:1.2});
  if(skin){m.skinning=true;try{RIM.seen.add(m);}catch(e){}}   // the jointed piece of a built body: lit exactly as its separate pieces were (the edge light of the stock villagers is not for it)
  if(glow){const c=LC(ppCol(col));m.emissive=c.clone();m.emissiveIntensity=glow;}if(op<1){m.transparent=true;m.opacity=op;}PP.mats.set(k,m);return m;}
-// the body: ONE piece for each kind of surface, jointed where it moves (head, arms, legs, tail, wings), the way a stock villager's body is.
+// everything solid on a made body is one piece, whatever it is made of: how rough, how metallic and how bright a part is stands at each of its points. (A glowing part shines in its own colour, as ever.
+// The art styles work as they do for all: they make this finish paler, and say how rough things are at least)
+function ppOne(){let m=PP.mats.get('one');if(m)return m;m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:0,roughness:0,envMapIntensity:1.2});m.skinning=true;m.name='MadeBody';try{RIM.seen.add(m);}catch(e){}
+ m.onBeforeCompile=sh=>{sh.vertexShader='attribute vec4 aFin;\nvarying vec3 vFin;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFin=aFin.xyz;');
+  sh.fragmentShader='varying vec3 vFin;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=max(vFin.x,roughness);').replace('uniform float metalness;','#define metalness vFin.y').replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vColor*(vFin.z*127.5);');};
+ m.customProgramCacheKey=()=>'made1';PP.mats.set('one',m);return m;}
+// the body: ONE piece for all that is solid and one for each kind of see-through part, jointed where it moves (head, arms, legs, tail, wings), the way a stock villager's body is.
 // It used to be one piece for every moving part AND kind of surface: about eleven things to draw for each such villager, every frame, the largest share of what a phone drew of the people.
 // The moving parts are still there as they were (the pose is set on them, the head is found by them): they now bend the one piece instead of each carrying its own.
 function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=[],bones=[root],bi={};const all=spec.parts||[],parts=all.length<=90&&all.every(p=>p&&typeof p==='object')?all:all.filter(p=>p&&typeof p==='object').slice(0,90),pf=prtFlush(parts);let pi=-1;
@@ -4144,16 +4150,16 @@ function ppBuild(spec){const root=new THREE.Group(),groups={},bk=new Map(),geos=
   const gname=p.group&&p.group!=='body'?String(p.group):null;let bone=0;
   if(gname){if(!groups[gname]){const gp=new THREE.Group();const pv=(spec.pivots&&Array.isArray(spec.pivots[gname])&&spec.pivots[gname])||pos;gp.position.set(+pv[0]||0,+pv[1]||0,+pv[2]||0);gp.userData.pivot=gp.position.clone();root.add(gp);groups[gname]=gp;bi[gname]=bones.length;bones.push(gp);}bone=bi[gname];}
   const metal=Math.round(clamp(+p.metal||0,0,1)*5)/5,rough=Math.round(clamp(p.rough==null?.6:+p.rough,0,1)*5)/5,glow=p.glow?Math.round(clamp(+p.glow,0,3)*2)/2:0,op=p.opacity!=null&&+p.opacity<1?Math.round(clamp(+p.opacity,.1,1)*4)/4:1;
-  const pc=ppCol(p.color),col=LC(pc);const key=metal+'|'+rough+'|'+glow+'|'+op+'|'+(glow?pc:'');
-  let b=bk.get(key);if(!b){b={pos:[],nor:[],col:[],idx:[],si:[],mat:ppMat(metal,rough,glow,op,pc,true),sh:op>=1};bk.set(key,b);}
+  const pc=ppCol(p.color),col=LC(pc),all1=PP.one&&op>=1;const key=all1?'one':metal+'|'+rough+'|'+glow+'|'+op+'|'+(glow?pc:'');
+  let b=bk.get(key);if(!b){b={pos:[],nor:[],col:[],idx:[],si:[],fin:all1?[]:null,mat:all1?ppOne():ppMat(metal,rough,glow,op,pc,true),sh:op>=1};bk.set(key,b);}
   const g=ppGeo(p.shape,Math.max(s[0],s[1],s[2])<.13);const ga=g.attributes.position,gn=g.attributes.normal,gi=g.index;
   E.set(rot[0],rot[1],rot[2]);Q.setFromEuler(E);P.set(pos[0],pos[1],pos[2]);Sc.set(s[0],s[1],s[2]);M.compose(P,Q,Sc);N.getNormalMatrix(M);
-  const base=b.pos.length/3;for(let i=0;i<ga.count;i++){v.fromBufferAttribute(ga,i).applyMatrix4(M);b.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(gn,i).applyMatrix3(N).normalize();b.nor.push(v.x,v.y,v.z);b.col.push(col.r,col.g,col.b);b.si.push(bone);}
+  const base=b.pos.length/3;for(let i=0;i<ga.count;i++){v.fromBufferAttribute(ga,i).applyMatrix4(M);b.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(gn,i).applyMatrix3(N).normalize();b.nor.push(v.x,v.y,v.z);b.col.push(col.r,col.g,col.b);b.si.push(bone);if(b.fin)b.fin.push(rough*255+.5|0,metal*255+.5|0,glow*2+.5|0,0);}
   if(gi)for(let i=0;i<gi.count;i++)b.idx.push(base+gi.getX(i));else for(let i=0;i<ga.count;i++)b.idx.push(base+i);}
  // the joints: every moving part turns about its own pivot; what belongs to no moving part goes with the body itself
  const inv=bones.map((q,i)=>i?new THREE.Matrix4().makeTranslation(-q.position.x,-q.position.y,-q.position.z):new THREE.Matrix4()),sk=new THREE.Skeleton(bones,inv),I4=new THREE.Matrix4();
  for(const b of bk.values()){if(!b.pos.length)continue;const n=b.pos.length/3,geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));
-  const si=new Uint16Array(n*4),sw=new Float32Array(n*4);for(let i=0;i<n;i++){si[i*4]=b.si[i];sw[i*4]=1;}geo.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
+  const si=new Uint16Array(n*4),sw=new Float32Array(n*4);for(let i=0;i<n;i++){si[i*4]=b.si[i];sw[i*4]=1;}geo.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));if(b.fin)geo.setAttribute('aFin',new THREE.BufferAttribute(new Uint8Array(b.fin),4,true));
   geo.setIndex(n>65535?new THREE.Uint32BufferAttribute(b.idx,1):new THREE.Uint16BufferAttribute(b.idx,1));geo.computeBoundingBox();geo.computeBoundingSphere();geo.boundingSphere.radius*=1.8;geo.userData.bigBS=1;   // (room for a raised arm: what is looked for when deciding whether it is in view)
   const m=new THREE.SkinnedMesh(geo,b.mat);m.bind(sk,I4);m.castShadow=b.sh;m.receiveShadow=true;m.userData.pp=1;root.add(m);geos.push(geo);}
  return {root,groups,geos,n:parts.length,sk};}
@@ -4810,8 +4816,8 @@ function campJoin(){const st=CAMPV.stack;if(!st||!MGH.on)return;
  const mk=a=>{if(a.length<2)return false;const ps=[];for(const c of a){const q=mghPiece(c,gg);if(!q)return false;ps.push([c,q]);}const J=mghJoin(ps);J.ge.deleteAttribute('color');const M=new THREE.Mesh(J.ge,a[0].material);M.userData.mg=a.length;gg.add(M);CAMPV.gJ.push(M);return true;};
  let ok=false;try{ok=mk(L)&&(g<1||mk(F));}catch(e){ok=false;softErr('join garden',e);}if(!ok)drop();for(const p of pl)p.visible=!ok;}
 {const _uc71=updCampVisuals;updCampVisuals=function(){const r=_uc71.apply(this,arguments);try{campJoin();}catch(e){softErr('join camp',e);}return r;};}
-{const _bc71=buildCamp;buildCamp=function(){const had=!!CAMPFIRE,n0=scene.children.length,r=_bc71.apply(this,arguments);
-  if(!had&&CAMPFIRE&&MGH.on)try{const gg=CAMPV.plants&&CAMPV.plants[0]&&CAMPV.plants[0].parent;for(const G of scene.children.slice(n0)){if(G.type!=='Group'||G===gg)continue;if(G===CAMPFIRE.g)mgStill(G,false);else mgMerge(G);}}catch(e){softErr('join camp',e);}return r;};}
+{const _bc71=buildCamp;buildCamp=function(){const had=!!CAMPFIRE,was=had?null:new Set(scene.children),r=_bc71.apply(this,arguments);
+  if(!had&&CAMPFIRE&&MGH.on)try{const gg=CAMPV.plants&&CAMPV.plants[0]&&CAMPV.plants[0].parent;for(const G of [...scene.children]){if(was.has(G)||G.type!=='Group'||G===gg)continue;if(G===CAMPFIRE.g)mgStill(G,false);else mgMerge(G);}}catch(e){softErr('join camp',e);}return r;};}
 // a made thing that is gone gives back its joined pieces (the parts' own shapes are shared by all made things and stay)
 function mgFree(o){try{if(!o||o.alive||o.person)return;const r=o.model||o.g;if(r)r.traverse(m=>{if(m.isMesh&&m.userData.mg&&m.geometry)m.geometry.dispose();});}catch(e){}}
 {const _ro71=removeObj;removeObj=function(o){const r=_ro71.apply(this,arguments);mgFree(o);return r;};}

@@ -9,7 +9,7 @@
    ============================================================ */
 const TGT={on:!window.__noTogether&&STL.on&&!!renderer.capabilities.isWebGL2,S:24,cap:1200,max:260000,C:new Map(),D:new Map(),A:new Set(),f:0,pts:0,put:0,out:0,back:0,made:0,ms:0,last:0,mg:null,sg:null,SM:null,see:null,gone:null,why:{}};
 if(TGT.on)try{(function(){
- const M=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),MS=new THREE.MeshBasicMaterial();M.name='Together';MS.shadowSide=THREE.FrontSide;
+ const M=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),MS=new THREE.MeshBasicMaterial();M.name='Together';M.userData.noStyle=MS.userData.noStyle=1;MS.shadowSide=THREE.FrontSide;
  M.onBeforeCompile=sh=>{const C=THREE.ShaderChunk;sh.vertexShader='attribute vec4 aFin;\nvarying vec4 vFin;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFin=aFin;');
   // (a flat-sided piece takes its light from the way each face looks, as it did by itself)
   sh.fragmentShader='varying vec4 vFin;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=vFin.x;').replace('uniform float metalness;','#define metalness vFin.y')

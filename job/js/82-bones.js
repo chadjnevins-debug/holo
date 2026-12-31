@@ -35,11 +35,13 @@ return mat4(bA.x,bB.x,bC.x,0.,bA.y,bB.y,bC.y,0.,bA.z,bB.z,bC.z,0.,bA.w,bB.w,bC.w
    A[p+8]=m2*v0+m6*v1+mA*v2;A[p+9]=m2*v4+m6*v5+mA*v6;A[p+10]=m2*v8+m6*v9+mA*vA;A[p+11]=m2*vC+m6*vD+mA*vE+m[14];}
   this.__bnV=o?o._bv:0;BNS.made++;if(r<BNS.lo)BNS.lo=r;if(r+k-1>BNS.hi)BNS.hi=r+k-1;};
  P.dispose=function(){const r=this.__bnR;if(r>=0)for(let i=r;i<r+this.__bnK;i++)if(BNS.who[i]===this){BNS.who[i]=null;BNS.use[i]=-1;}this.__bnR=-1;this.boneTexture=null;this.boneTextureSize=0;};
- const send=()=>{BNS.f++;if(BNS.hi<BNS.lo)return;const t=BNS.t,q=renderer.properties.get(t),lo=BNS.lo,h=BNS.hi-lo+1;BNS.lo=1e9;BNS.hi=-1;BNS.sent++;
+ // lines lo to lo+h-1 of a sheet t, w dots wide, whose numbers are in a
+ BNS.lines=(t,a,w,lo,h)=>{const q=renderer.properties.get(t);
   if(!q.__webglTexture||q.__version!==t.version){renderer.initTexture(t);return;}   // the first time, a longer sheet, or after the phone had taken the chip away: all of it
   const gl=renderer.getContext(),st=renderer.state;st.activeTexture(gl.TEXTURE0);st.bindTexture(gl.TEXTURE_2D,q.__webglTexture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,lo,W,h,gl.RGBA,gl.FLOAT,BNS.a,lo*W*4);st.unbindTexture();};
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,lo,w,h,gl.RGBA,gl.FLOAT,a,lo*w*4);st.unbindTexture();};
+ const send=()=>{BNS.f++;cwsSend();if(BNS.hi<BNS.lo)return;const lo=BNS.lo,h=BNS.hi-lo+1;BNS.lo=1e9;BNS.hi=-1;BNS.sent++;BNS.lines(BNS.t,BNS.a,W,lo,h);};
  // three.js asks for the shadows when every body in view has been looked at, and before anything is drawn (it makes itself a new shadow keeper after the phone had taken the chip away)
  const hook=()=>{SM=renderer.shadowMap;const f=SM.render;SM.render=function(){send();return f.apply(this,arguments);};};hook();
  BNS.on=true;
