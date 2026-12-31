@@ -4,6 +4,12 @@
 if(!window.THREE){document.getElementById('err').style.display='grid';return;}
 /* ways of drawing this device's chip has turned down (90-guard.js): left out from the start, for as long as this version of the game is the newest */
 try{const q=JSON.parse(localStorage.getItem('job.plain')||'null');if(q&&q.v===window.__JOBV&&Array.isArray(q.k))for(const f of q.k)if(/^__no(Bodies|Who|Made|Carried|Together|Pos)$/.test(f))window[f]=1;}catch(e){}
+/* What the game does between two pictures runs on timers, and one that takes long makes the picture stand still for a moment. Which one it was is kept here for the record of a visit (75-box.js) */
+const TMR={L:[],min:30};
+function tmrName(f){const m=String(f).slice(0,400).replace(/\b(?:if|try|for|while|switch|catch|function|return|typeof|async|NOW|Date|Math|Object|Array)\b/g,'').match(/([A-Za-z_$][\w$]*)\s*\((?!\s*\))|([A-Za-z_$][\w$]*)\(\)/);return m?(m[1]||m[2]).slice(0,16):'?';}
+function tmrRun(f,self,a){const t=performance.now();try{return f.apply(self,a);}finally{const e=performance.now(),d=e-t;if(d>=TMR.min){TMR.L.push([tmrName(f),d,e]);if(TMR.L.length>8)TMR.L.shift();}}}
+function setTimeout(f,ms,...a){return window.setTimeout(typeof f==='function'?function(){return tmrRun(f,this,a);}:f,ms);}
+function setInterval(f,ms,...a){return window.setInterval(typeof f==='function'?function(){return tmrRun(f,this,a);}:f,ms);}
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -225,7 +231,7 @@ const EDGE=LBIG?{half:545,r0:340,r1:530,u:{value:new THREE.Vector4(340,530,0,255
 const groundGeo=(()=>{const st=440/(MOBILE?190:240),n0=Math.ceil((WC+18)/st),n1=LBIG?n0+Math.ceil((WR-WC)/(2*st)):n0,L=[0];let v=0,w=st;for(let i=1;v<EDGE.half;i++){if(i>n1)w*=1.13;else if(i>n0)w=2*st;v+=w;L.push(Math.min(v,EDGE.half));}
  const ax=L.slice(1).reverse().map(q=>-q).concat(L),n=ax.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1);g.rotateX(-Math.PI/2);
  const p=g.attributes.position,uv=g.attributes.uv;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i;p.setXYZ(k,ax[i],0,ax[j]);uv.setXY(k,ax[i]/440+.5,.5-ax[j]/440);}
- const ix=g.index.array,keep=[];for(let i=0;i<ix.length;i+=3){let far=true;for(let c=0;c<3;c++)if(Math.hypot(p.getX(ix[i+c]),p.getZ(ix[i+c]))<EDGE.r1+6)far=false;if(!far)keep.push(ix[i],ix[i+1],ix[i+2]);}g.setIndex(keep);return g;})();   // the same grid lines as ever inside, so every floor and foot stays where it was
+ const ix=g.index.array,keep=[];for(let i=0;i<ix.length;i+=3){let far=true;for(let c=0;c<3;c++)if(Math.hypot(p.getX(ix[i+c]),p.getZ(ix[i+c]))<EDGE.r1+6)far=false;if(!far)keep.push(ix[i],ix[i+1],ix[i+2]);}g.setIndex(keep);g.userData={n,c:(n-1)/2,st,n0,n1,w0:n0*st,w1:n0*st+(n1-n0)*2*st};return g;})();   // the same grid lines as ever inside, so every floor and foot stays where it was
 function woodsK(x,z){return smooth(.5,.64,vn(x*.026+11,z*.026+4)*.68+vn(x*.083,z*.083+8)*.32);}      // where the far woods stand
 {const p=groundGeo.attributes.position;const col=[];const a=LC('#3d7524'),b=LC('#5a9a30'),far=LC('#2e5a22'),dry=LC('#8a9c3c');const tmp=new THREE.Color();
 const rock=LC('#75706a'),sand=LC('#8f8366'),mud=LC('#4a4436'),beach=LC('#c9b483'),gold=LC('#a9a544'),lush=LC('#4c8a2e'),wood=LC('#24491f'),heath=LC('#7d6a8e');
@@ -241,6 +247,15 @@ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const hy=heightAt(x,z);
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));groundGeo.computeVertexNormals();}
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const im=x.createImageData(128,128);for(let i=0;i<128*128;i++){const v=222+Math.random()*33;im.data[i*4]=v;im.data[i*4+1]=v;im.data[i*4+2]=v;im.data[i*4+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(140,140);t.anisotropy=Math.min(MOBILE?4:8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():1);return t;})()}));
 ground.receiveShadow=true;scene.add(ground);
+/* the piece of ground that is drawn at this place: h its height there, x and z how much it rises for every metre. What lies on the ground (the soft shade under a foot, a print in the snow)
+   is laid along it: laid level, it stuck into every slope and ended there in a hard straight line */
+const GSL={h:0,x:0,z:0};
+function gSlope(x,z){const D=groundGeo.userData,Y=groundGeo.attributes.position.array,n=D.n,q=v=>{const a=Math.abs(v);return a<D.w0?Math.floor(a/D.st):D.n0+Math.floor((a-D.w0)/(2*D.st));},ax=Math.abs(x),az=Math.abs(z);
+ if(ax>=D.w1||az>=D.w1){GSL.x=GSL.z=0;GSL.h=gY(x,z);return GSL;}
+ const kx=q(x),kz=q(z),wx=kx<D.n0?D.st:2*D.st,wz=kz<D.n0?D.st:2*D.st,i=x<0?D.c-1-kx:D.c+kx,j=z<0?D.c-1-kz:D.c+kz,o=(j*n+i)*3+1,a=Y[o],d=Y[o+3],b=Y[o+n*3],c=Y[o+n*3+3],u=(x-Y[o-1])/wx,v=(z-Y[o+1])/wz;
+ if(u+v<=1){GSL.x=(d-a)/wx;GSL.z=(b-a)/wz;GSL.h=a+(d-a)*u+(b-a)*v;}else{GSL.x=(c-b)/wx;GSL.z=(c-d)/wz;GSL.h=c-(c-b)*(1-u)-(c-d)*(1-v);}return GSL;}
+const GSN=new THREE.Vector3(),GSZ=new THREE.Vector3(0,0,1);
+function gLay(m,x,z){const s=gSlope(x,z);m.quaternion.setFromUnitVectors(GSZ,GSN.set(-s.x,1,-s.z).normalize());return m;}      // for a flat round piece that was made standing up
 
 ground.material.onBeforeCompile=sh=>{sh.uniforms.uEdge=EDGE.u;sh.vertexShader='uniform vec4 uEdge;varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vEdge=length(position.xz);if(uEdge.z>0.){float q=min(vEdge,uEdge.w*.98);transformed.y-=uEdge.z*(uEdge.w-sqrt(uEdge.w*uEdge.w-q*q));}`);

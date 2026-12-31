@@ -599,7 +599,7 @@ async function loadScenery(){
  const place=(g,x,z,h,yaw,shadow,autumn)=>{if(!g)return null;const s=g.scene.clone(true);const box=new THREE.Box3().setFromObject(s);const sz=box.getSize(new THREE.Vector3());const k=h/Math.max(sz.y,.01);s.scale.setScalar(k);s.position.set(x,gY(x,z)-box.min.y*k-.05,z);s.rotation.y=yaw;tint(s,autumn);if(shadow)s.traverse(m=>{if(m.isMesh)m.castShadow=true;});scene.add(s);SCN.push(s);return s;};
  // the old oak becomes a real twisted tree
  const tw=await get('nature_TwistedTree_1');
- if(tw){const t=place(tw,OAK.x-.4,OAK.z-.6,7,.6,true,AUTUMN);if(t){oakG.visible=false;}}
+ if(tw){const t=place(tw,OAK.x-.4,OAK.z-.6,7,.6,true,AUTUMN);if(t){oakG.visible=false;SEAS.oak=[];t.traverse(m=>{if(m.isMesh&&!Array.isArray(m.material)&&/leaf|leaves|foliage/i.test(m.material.name||''))SEAS.oak.push(m.material);});}}
  // forest ring
  const kinds=['nature_CommonTree_1','nature_CommonTree_2','nature_CommonTree_3','nature_CommonTree_4','nature_CommonTree_5','nature_Pine_1','nature_Pine_2','nature_Pine_3','nature_Pine_4','nature_Pine_5'];
  const models=await Promise.all(kinds.map(get));
@@ -690,14 +690,16 @@ const snowP=new THREE.Points(snowGeo,snowMat);snowP.frustumCulled=false;snowP.re
    threshold, so open lit ground whitens first (from a cover of about .1) and shaded hollows fill in last (by about .9). The same cover frosts trees and rocks
    (FROST) and turns the bounce light and the reflections in the armour from meadow green to snow. The meadow follows a little behind (SNW.v): a dusting leaves the
    grass green and most flowers out; only as the blanket closes does the grass shorten to pale straw and the flowers go under (vegSnow). */
-const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)},uP:{value:new THREE.Color(.7,.77,.9)},uG:{value:new THREE.Color(.21,.24,.185)},uK:{value:new THREE.Vector4(.26,.49,.72,.78)},uTr:{value:null},uN:{value:null},uTs:{value:new THREE.Vector4(1/192,0,0,0)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
+const SNW={c:0,k:0,v:0,first:true,mesh:null,geo:null,uC:{value:0},uA:{value:new THREE.Color(.82,.86,.93)},uB:{value:new THREE.Color(.5,.6,.8)},uP:{value:new THREE.Color(.7,.77,.9)},uG:{value:new THREE.Color(.21,.24,.185)},uK:{value:new THREE.Vector4(.26,.49,.72,.78)},uTr:{value:null},uN:{value:null},uTs:{value:new THREE.Vector4(1/192,0,0,0)},uW:{value:null},uWs:{value:new THREE.Vector2(1/192,0)}};   // k: the eased cover everything draws with; uA lit snow, uB its blue shade
+const PATH_RGB='.395,.305,.2025';                                     // the earth of a worn path (the root of it: it is mixed the way the screen mixes)
 function snwGround(m){if(!m||m._snw)return;m._snw=1;const ob=m.hasOwnProperty('onBeforeCompile')?m.onBeforeCompile:null,pk=m.hasOwnProperty('customProgramCacheKey')?m.customProgramCacheKey():(ob?ob.toString():'');
- m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;sh.uniforms.uSnowP=SNW.uP;sh.uniforms.uSnowG=SNW.uG;sh.uniforms.uSnowK=SNW.uK;sh.uniforms.uTrail=SNW.uTr;sh.uniforms.uSnowN=SNW.uN;sh.uniforms.uTrailS=SNW.uTs;
+ m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);sh.uniforms.uSnowC=SNW.uC;sh.uniforms.uSnowA=SNW.uA;sh.uniforms.uSnowB=SNW.uB;sh.uniforms.uSnowP=SNW.uP;sh.uniforms.uSnowG=SNW.uG;sh.uniforms.uSnowK=SNW.uK;sh.uniforms.uTrail=SNW.uTr;sh.uniforms.uSnowN=SNW.uN;sh.uniforms.uTrailS=SNW.uTs;sh.uniforms.uWay=SNW.uW;sh.uniforms.uWayS=SNW.uWs;
   sh.vertexShader='attribute vec2 aSnow;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSnow=aSnow;vSnW=(modelMatrix*vec4(transformed,1.)).xz;');
   /* the snow is not one white sheet: here and there it lies thin, as a dusting over pale frosted grass (wide soft edges and one calm colour: the meadow's own dark flecks showing through
      in sharp-edged patches looked like mould); it is a shade darker where people walk and worn down to the earth where they walk all day (uTrail: a small map of the land that every
      walker leaves a mark in), and its own colour runs from a warm lit white to a blue shade */
-  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP,uSnowG;uniform vec4 uSnowK;uniform sampler2D uTrail,uSnowN;uniform vec4 uTrailS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  sh.fragmentShader='uniform float uSnowC;uniform vec3 uSnowA,uSnowB,uSnowP,uSnowG;uniform vec4 uSnowK;uniform sampler2D uTrail,uSnowN,uWay;uniform vec4 uTrailS;uniform vec2 uWayS;varying vec2 vSnow;varying vec2 vSnW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+if(uWayS.y>.003){float wy=texture2D(uWay,vSnW*uWayS.x+.5).r*uWayS.y;vec3 wq=mix(sqrt(diffuseColor.rgb),vec3(${PATH_RGB}),wy);diffuseColor.rgb=wq*wq;}
 if(uSnowC>.003){float sg=.5;
 #ifdef USE_MAP
  sg=texelColor.g;
@@ -711,7 +713,7 @@ if(uSnowC>.003){float sg=.5;
  float sk2=sk*(1.-bare)*(1.-mud*.7);
  vec3 gr=diffuseColor.rgb;gr=mix(gr,uSnowG*(.9+.2*sg),sk*uSnowK.w);gr=mix(gr,gr*vec3(.95,.8,.62),sk*max(mud,pack*.4));
  diffuseColor.rgb=mix(gr,sn,sk2);}`);};
- m.customProgramCacheKey=()=>pk+'|gsnow8';m.needsUpdate=true;}
+ m.customProgramCacheKey=()=>pk+'|gsnow9';m.needsUpdate=true;}
 snwGround(ground.material);
 function snwPaint(){const P=groundGeo.attributes.position,N=groundGeo.attributes.normal,n=P.count,a2=new Float32Array(n*2),cp=CAMP.pos;
  for(let i=0;i<n;i++){const x=P.getX(i),z=P.getZ(i),nx=N.getX(i),ny=N.getY(i),nz=N.getZ(i);

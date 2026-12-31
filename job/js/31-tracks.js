@@ -22,30 +22,33 @@ function trkInit(){const n=TRK.n;TRK.d=new Uint8Array(n*n);const t=TRK.tex=new T
  SNW.uTr.value=t;SNW.uTs.value.set(1/(2*TRK.R),1,1/TRK.ts,0);
  // the footprints: one drawing; every print is a place, a heading, a size and the moment it was made
  const N=TRK.N,g=TRK.g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.5,0,-.5,.5,0,-.5,-.5,0,.5,.5,0,.5]),3));g.setIndex([0,2,1,1,2,3]);
- TRK.aP=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);TRK.aB=new THREE.InstancedBufferAttribute(new Float32Array(N*2).fill(-1e6),2);TRK.aP.setUsage(THREE.DynamicDrawUsage);TRK.aB.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aP',TRK.aP);g.setAttribute('aB',TRK.aB);g.instanceCount=N;
+ TRK.aP=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);TRK.aB=new THREE.InstancedBufferAttribute(new Float32Array(N*4).fill(-1e6),4);TRK.aP.setUsage(THREE.DynamicDrawUsage);TRK.aB.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aP',TRK.aP);g.setAttribute('aB',TRK.aB);g.instanceCount=N;
  const m=TRK.m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.DstColorFactor,blendDst:THREE.ZeroFactor,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,uniforms:{uT:{value:0},uLife:{value:70},uOp:{value:0},uCol:{value:new THREE.Color(.58,.68,.87)}},
-  vertexShader:`attribute vec4 aP;attribute vec2 aB;uniform float uT,uLife;varying vec2 vU;varying float vA;
-void main(){float c=cos(aP.w),s=sin(aP.w);vec2 q=position.xz*vec2(aB.y*.52,aB.y);vec3 p=vec3(aP.x+q.x*c+q.y*s,aP.y,aP.z-q.x*s+q.y*c);vU=position.xz*2.;float age=uT-aB.x;
+  vertexShader:`attribute vec4 aP;attribute vec4 aB;uniform float uT,uLife;varying vec2 vU;varying float vA;
+void main(){float c=cos(aP.w),s=sin(aP.w);vec2 q=position.xz*vec2(aB.y*.52,aB.y);vec2 o=vec2(q.x*c+q.y*s,q.y*c-q.x*s);vec3 p=vec3(aP.x+o.x,aP.y+dot(o,aB.zw),aP.z+o.y);vU=position.xz*2.;float age=uT-aB.x;
  vA=(1.-smoothstep(uLife*.55,uLife,age))*smoothstep(0.,.2,age);vec4 mv=viewMatrix*vec4(p,1.);vA*=1.-smoothstep(17.,29.,-mv.z);gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
   fragmentShader:`uniform vec3 uCol;uniform float uOp;varying vec2 vU;varying float vA;
 void main(){float r=length(vU);float a=(1.-smoothstep(.45,1.,r))*vA*uOp;if(a<.01)discard;gl_FragColor=vec4(mix(vec3(1.),uCol,a),1.);}`}));
  m.frustumCulled=false;m.renderOrder=1;m.visible=false;m.onAfterRender=()=>{if(!TRK.add){TRK.lo=-1;TRK.pend=0;}};scene.add(m);}
 function trkStamp(x,z,a,to){const n=TRK.n,k=n/(2*TRK.R),fx=(x+TRK.R)*k-.5,fz=(z+TRK.R)*k-.5,ix=Math.floor(fx),iz=Math.floor(fz);if(ix<0||iz<0||ix>=n-1||iz>=n-1)return;
- const ux=fx-ix,uz=fz-iz,d=to||TRK.d,i=iz*n+ix;d[i]=Math.min(255,d[i]+a*(1-ux)*(1-uz));d[i+1]=Math.min(255,d[i+1]+a*ux*(1-uz));d[i+n]=Math.min(255,d[i+n]+a*(1-ux)*uz);d[i+n+1]=Math.min(255,d[i+n+1]+a*ux*uz);TRK.dirty=1;}
+ const ux=fx-ix,uz=fz-iz,d=to||TRK.d,i=iz*n+ix;d[i]=Math.min(255,d[i]+a*(1-ux)*(1-uz));d[i+1]=Math.min(255,d[i+1]+a*ux*(1-uz));d[i+n]=Math.min(255,d[i+n]+a*(1-ux)*uz);d[i+n+1]=Math.min(255,d[i+n+1]+a*ux*uz);if(!to)TRK.dirty=1;}
 function trkAt(x,z){const n=TRK.n,k=n/(2*TRK.R),ix=Math.round((x+TRK.R)*k-.5),iz=Math.round((z+TRK.R)*k-.5);return ix<0||iz<0||ix>=n||iz>=n?0:TRK.d[iz*n+ix];}
 function trkThin(x,z){const n=TRK.nn,k=n/TRK.ts,ix=((Math.floor(x*k)%n)+n)%n,iz=((Math.floor(z*k)%n)+n)%n;return TRK.noise[iz*n+ix];}   // (under TRK.thin the frosted grass shows more than the snow, and grass takes no print; on a trodden way the snow is packed, and single prints would only be a rash of dots)
 function trkLine(x0,z0,x1,z1,a,bend,to){const L=Math.hypot(x1-x0,z1-z0),k=Math.max(1,Math.ceil(L/.3)),nx=-(z1-z0)/(L||1),nz=(x1-x0)/(L||1);for(let i=0;i<=k;i++){const t=i/k,b=Math.sin(t*Math.PI)*bend;trkStamp(x0+(x1-x0)*t+nx*b,z0+(z1-z0)*t+nz*b,a,to);}}
 /* the ways people use every day are always there, snowfall or not: from each house to the fire and to the nearest places of work. They are kept apart (TRK.base) as the least
    the map falls back to, and worked out again every few minutes, since houses are built and move */
-function trkSeed(){TRK.seed=T+240;const n=TRK.n,b=TRK.base||(TRK.base=new Uint8Array(n*n)),c=CAMP.pos,D=[];b.fill(0);
+function trkSeed(){TRK.seed=T+240;const n=TRK.n,b=new Uint8Array(n*n),c=CAMP.pos,D=[];
  try{for(const B of BLD.list){if(B.stage<2)continue;const w=bldWorld(B,B.K.doorX||0,B.hd+1.2);D.push(w);trkLine(w.x,w.z,c.x,c.z,58+h2(B.x,B.z)*48,(h2(B.z,B.x)-.5)*5,b);}}catch(e){}
  let i=0;for(const [id,rec] of HOMES){if(!rec||!rec.pos)continue;const x=rec.pos.x,z=rec.pos.z;i++;let best=null,bd=1e9;for(const w of D){const d=(w.x-x)**2+(w.z-z)**2;if(d<bd){bd=d;best=w;}}
   if(best&&i%2)trkLine(x,z,best.x,best.z,46,(h2(x,z)-.5)*4,b);else trkLine(x,z,c.x,c.z,38,(h2(z,x)-.5)*6,b);for(let a=0;a<6;a++)trkStamp(x+Math.sin(a)*1.7,z+Math.cos(a)*1.7,42,b);}
  for(let a=0;a<40;a++){const r=2+h2(a,3)*2.6,t=a/40*TAU;trkStamp(c.x+Math.sin(t)*r,c.z+Math.cos(t)*r,128,b);}
  // and the ways the village has worn into the grass over the weeks (PATHS remembers them) stay trodden under the snow: packed where they are used a little, down to the frozen earth where everybody goes
- try{const pc=PATHS.c;for(const [k,e] of PATHS.m){if(e.v<PATHS.TH)continue;const q=k.split(','),x=q[0]*pc,z=q[1]*pc,a=30+Math.min(1,(e.v-PATHS.TH)/260)*110,t0=h2(x,z)*TAU;trkStamp(x,z,a,b);for(let i=0;i<5;i++){const t=t0+i*1.2566,r=.5+h2(z+i,x)*.4;trkStamp(x+Math.sin(t)*r,z+Math.cos(t)*r,a*.62,b);}}}catch(e){}
- const d=TRK.d;for(let j=0;j<b.length;j++)if(d[j]<b[j])d[j]=b[j];TRK.dirty=1;}
-function trkPrint(x,y,z,yaw,size){const i=TRK.i;TRK.i=(i+1)%TRK.N;if(TRK.lo<0)TRK.lo=i;TRK.hi=i;TRK.pend++;const P=TRK.aP.array,B=TRK.aB.array;P[i*4]=x;P[i*4+1]=y;P[i*4+2]=z;P[i*4+3]=yaw;B[i*2]=T;B[i*2+1]=size;TRK.add=1;}
+ const L=[];try{for(const [k,e] of PATHS.m)if(e.s&&e.v>=PATHS.TH)L.push(k,e.v);}catch(e){}
+ const first=!TRK.base;TRK.sj={b,L,i:0,j:0};if(first)while(TRK.sj)trkSeedOn();}
+/* the rest of it a little with every picture: all at once it held the game up for a moment, every few minutes */
+function trkSeedOn(){const J=TRK.sj,b=J.b,L=J.L,pc=PATHS.c;if(J.i<L.length){for(let q=0;q<250&&J.i<L.length;q++,J.i+=2){const k=L[J.i],c=k.indexOf(','),x=+k.slice(0,c)*pc,z=+k.slice(c+1)*pc,a=30+Math.min(1,(L[J.i+1]-PATHS.TH)/260)*110,t0=h2(x,z)*TAU;trkStamp(x,z,a,b);for(let i=0;i<5;i++){const t=t0+i*1.2566,r=.5+h2(z+i,x)*.4;trkStamp(x+Math.sin(t)*r,z+Math.cos(t)*r,a*.62,b);}}return;}
+ if(!J.j)TRK.base=b;const d=TRK.d,to=Math.min(b.length,J.j+(b.length>>4));for(let j=J.j;j<to;j++)if(d[j]<b[j])d[j]=b[j];J.j=to;if(to>=b.length){TRK.sj=null;TRK.dirty=1;}}
+function trkPrint(x,y,z,yaw,size){const i=TRK.i;TRK.i=(i+1)%TRK.N;if(TRK.lo<0)TRK.lo=i;TRK.hi=i;TRK.pend++;const P=TRK.aP.array,B=TRK.aB.array;const g=gSlope(x,z);P[i*4]=x;P[i*4+1]=Math.max(y,g.h+.02);P[i*4+2]=z;P[i*4+3]=yaw;B[i*4]=T;B[i*4+1]=size;B[i*4+2]=g.x;B[i*4+3]=g.z;TRK.add=1;}
 function trkWalk(o,person,cx,cz){const p=o.g.position;let q=o.__tk;if(!q)q=o.__tk={x:p.x,z:p.z,s:1,fx:p.x,fz:p.z};
  const dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz;if(d2>16){q.x=q.fx=p.x;q.z=q.fz=p.z;return;}                       // carried, thrown or set down somewhere else: no trail between
  if(d2>.2){q.x=p.x;q.z=p.z;trkStamp(p.x,p.z,person?12:7);}
@@ -53,17 +56,17 @@ function trkWalk(o,person,cx,cz){const p=o.g.position;let q=o.__tk;if(!q)q=o.__t
  if((p.x-cx)**2+(p.z-cz)**2>780)return;const gy=gY(p.x,p.z);if(Math.abs(p.y-gy)>.16||trkAt(p.x,p.z)>64||trkThin(p.x,p.z)<TRK.thin||plcWet(p.x,p.z,.1)||bldAt(p.x,p.z,-.1))return;
  const yaw=Math.atan2(fx,fz),w=person?.1:.12,sz=person?.26*Math.min(1.6,o.g.scale.y||1):Math.min(.4,.16+bdySize(o).r*.3);trkPrint(p.x+Math.cos(yaw)*w*q.s,gy+.02,p.z-Math.sin(yaw)*w*q.s,yaw,sz);}
 function trkTick(dt){const k=SNW.k;
- if(PATHS.mesh){const op=Math.round(62*(1-smooth(.2,.6,k)))/100;if(op!==TRK.pop){TRK.pop=op;PATHS.mesh.material.opacity=op;PATHS.mesh.visible=op>.01;}}   // the brown worn spots of the grass paths are not drawn on snow (a spot every step and a half: on white they were rows of dots); the snow shows where people walk by itself
+ if(PATHS.on)SNW.uWs.value.y=1-smooth(.2,.6,k);   // the brown worn spots of the grass paths are not drawn on snow (a spot every step and a half: on white they were rows of dots); the snow shows where people walk by itself
  if(!TRK.d){if(k<.05)return;trkInit();}
- if(k<.03){if(TRK.on){TRK.on=0;TRK.d.fill(0);if(TRK.base)TRK.base.fill(0);TRK.dirty=1;TRK.seed=0;TRK.aB.array.fill(-1e6);TRK.aB.updateRange.count=-1;TRK.aB.needsUpdate=true;TRK.m.visible=false;}}
- else{TRK.on=1;if(T>=TRK.seed&&k>.3&&HOMES.size+BLD.list.length>0)trkSeed();
+ if(k<.03){if(TRK.on){TRK.on=0;TRK.sj=null;TRK.d.fill(0);TRK.base=null;TRK.dirty=1;TRK.seed=0;TRK.aB.array.fill(-1e6);TRK.aB.updateRange.count=-1;TRK.aB.needsUpdate=true;TRK.m.visible=false;}}
+ else{TRK.on=1;if(TRK.sj)trkSeedOn();else if(T>=TRK.seed&&k>.3&&HOMES.size+BLD.list.length>0)trkSeed();
   const cx=camera.position.x,cz=camera.position.z,L=OBJ.list,n=L.length,per=Math.max(1,Math.ceil(n/3));                // everybody, a third at a time
   for(let j=0;j<per;j++){const o=L[TRK.pi=(TRK.pi+1)%n];if(!o||!o.alive||!o.moving||o.held||o.air||o.oheld||o.oair||o.seated||o.__sea||o.g.visible===false)continue;if(o.person)trkWalk(o,true,cx,cz);else if(o.move&&o.move!=='fly'&&o.move!=='swim'&&o.move!=='none'&&o.creature!==false)trkWalk(o,false,cx,cz);}
   if(KS.mode==='normal'&&!KS.riding&&KS.walking){const o=TRK.job||(TRK.job={g:{position:KS.pos,scale:{y:1}},run:false});o.run=!!KS.run;trkWalk(o,true,cx,cz);}
   // it fills in again: a few rows of the map at a time, the whole of it every twenty seconds (three times as fast while snow falls)
   const d=TRK.d,bs=TRK.base,N=TRK.n,rows=Math.floor(TRK.acc+=N*Math.min(dt,.1)/20*(1+W.snow*2));TRK.acc-=rows;for(let r=0;r<rows;r++){const y=TRK.row=(TRK.row+1)%N;for(let i=y*N,e=i+N;i<e;i++){const v=d[i],f=bs?bs[i]:0;if(v>f)d[i]=Math.max(f,v-Math.max(1,v>>4));}}if(rows)TRK.dirty=1;
   TRK.m.visible=k>.3;const U=TRK.m.material.uniforms;U.uT.value=T;U.uOp.value=.9*smooth(.3,.7,k);}
- if(TRK.add){TRK.add=0;const lo=TRK.lo,hi=TRK.hi,w=hi<lo||TRK.pend>=TRK.N;for(const [A,n] of [[TRK.aP,4],[TRK.aB,2]]){A.updateRange.offset=w?0:lo*n;A.updateRange.count=w?-1:(hi-lo+1)*n;A.needsUpdate=true;}}   // only the new prints are sent to the graphics chip (they wait in line until a frame has really been drawn)
+ if(TRK.add){TRK.add=0;const lo=TRK.lo,hi=TRK.hi,w=hi<lo||TRK.pend>=TRK.N;for(const [A,n] of [[TRK.aP,4],[TRK.aB,4]]){A.updateRange.offset=w?0:lo*n;A.updateRange.count=w?-1:(hi-lo+1)*n;A.needsUpdate=true;}}   // only the new prints are sent to the graphics chip (they wait in line until a frame has really been drawn)
  if(TRK.dirty&&RT>=TRK.upT){TRK.dirty=0;TRK.upT=RT+(MOBILE?1.6:.8);TRK.tex.needsUpdate=true;}
  // the colours of the snow for this hour
  const a=W.day,b=W.dusk,c=W.night,s=W.snow,P=TRK,up=1+P.fall*s*a,N=(f,i)=>P.nightC[f][i]+(P.night[f][i]-P.nightC[f][i])*s,mix=(C,f)=>C.setRGB((P.day[f][0]*a+P.dusk[f][0]*b+N(f,0)*c)*up,(P.day[f][1]*a+P.dusk[f][1]*b+N(f,1)*c)*up,(P.day[f][2]*a+P.dusk[f][2]*b+N(f,2)*c)*up);

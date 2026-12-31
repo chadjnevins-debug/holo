@@ -192,7 +192,7 @@ function strike(x,z,ambient){
  for(let b=0;b<3;b++){let p=pts[3+Math.floor(Math.random()*9)].clone();for(let k=0;k<4;k++){const q=p.clone().add(new THREE.Vector3(Rn(-2,2),-Rn(1.5,3),Rn(-2,2)));seg(g,p,q,.035);p=q;}}
  scene.add(g);bolts.push({g,life:.38});W.flash=1.2;boltLight.position.set(x,gy+3,z);boltLight.intensity=60;sfx('thunder',ambient?.5:1);
  if(ambient)return;
- const sc=new THREE.Mesh(new THREE.CircleGeometry(.9,20),new THREE.MeshBasicMaterial({color:0x0a0806,transparent:true,opacity:.7,depthWrite:false}));sc.rotation.x=-Math.PI/2;sc.position.set(x,gy+.03,z);scene.add(sc);scorches.push({m:sc,life:40});
+ const sc=new THREE.Mesh(new THREE.CircleGeometry(.9,20),new THREE.MeshBasicMaterial({color:0x0a0806,transparent:true,opacity:.7,depthWrite:false}));gLay(sc,x,z);sc.position.set(x,gy+.03,z);scene.add(sc);scorches.push({m:sc,life:40});
  for(let i=0;i<10;i++)emit('puff',new THREE.Vector3(x+Rn(-.3,.3),gy+.1,z+Rn(-.3,.3)),new THREE.Vector3(Rn(-.4,.4),Rn(.6,1.4),Rn(-.4,.4)),Rn(1.5,2.6),Rn(.3,.5),'#555555',.5,.97);
  for(let i=0;i<14;i++)emit('spark',new THREE.Vector3(x,gy+.2,z),new THREE.Vector3(Rn(-3,3),Rn(1,4),Rn(-3,3)),Rn(.3,.7),.1,'#fff2c0',0,.9);
  userAct();stat('zaps');

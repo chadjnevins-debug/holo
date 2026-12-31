@@ -25,7 +25,7 @@ async function kpDay(){if(!KP.days){const q=await withTO(kpRef('days').get(),120
 async function kpTick(){if(KP.busy||!kpCan())return;if(!KP.t0){KP.t0=RT;KP.next=RT+(KP.full&&NOW()-KP.full.t<45*60e3?1500:150);KP.dayNext=RT+260;return;}
  if(document.hidden||SV.busy||SV.hold||SV.needT&&NOW()-SV.needT>20e3)return;const day=RT>KP.dayNext,vil=RT>KP.next;if(!day&&!vil)return;KP.busy=true;
  try{if(vil){KP.next=RT+2700;await kpVillage();}else{KP.dayNext=RT+3600;await kpDay();}KP.err=0;}catch(e){KP.err++;svNote('copy err',String(e&&(e.code||e.message)||e));if(e&&e.code==='kp_big')KP.err=0;else{const w=RT+Math.min(1800,120*Math.pow(2,KP.err));if(vil)KP.next=w;else KP.dayNext=w;}}finally{KP.busy=false;}}
-setInterval(()=>{try{kpTick();}catch(e){}},7000);
+setInterval(()=>{try{if(!svWait('kp'))kpTick();}catch(e){}},7000);
 /* ---------- something put back by hand: a small file beside the save, read once ----------
    {id, born, notes:[{text,t}]}: things he once knew about the visitor and lost. They go back in where they belong in time, for this life only. */
 const KM={t:0,done:0};
@@ -43,9 +43,11 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{KP,kpTick,kpGet,kpSlim,KM,kpMend
 {const _ha=heirsAll;heirsAll=function(){const L=_ha();if(L.length||!S.dead)return L;return people().filter(o=>o.alive&&!o.spec.visitor&&o.move!=='none'&&!isElder(o)&&/teen|adult/.test(o.spec.age_stage||'adult')&&!/wife|husband|partner|lover/i.test(o.spec.relationship||'')).sort((a,b)=>jrep(b)-jrep(a)).slice(0,4);};}
 {const _hr=heirRel;heirRel=function(o){const r=_hr(o);return / friend$/.test(r)&&jrep(o)<40?'from the village':r;};}
 function lifeAfter(){if(!WORLDOK.ready||WORLDOK.loading)return;const hs=heirsAll();if(hs.length===1){continueAs(hs[0]);return;}if(!hs.length&&!people().length&&!BLD.list.length){lifeNew();return;}openHeirs();}
-{const _oh=openHeirs;openHeirs=function(){_oh();const b=document.querySelector('#heirPick #hpNew');if(!b)return;let t=0;b.onclick=()=>{const n=people().length,k=BLD.list.length;
- if(!t){t=performance.now();b.style.cssText+=';background:#b3261e;color:#fff;white-space:normal;line-height:1.35;padding:12px 16px';b.textContent='This erases the whole village for good: '+n+(n===1?' person':' people')+' and '+k+(k===1?' building':' buildings')+'. Tap again to do it.';try{b.scrollIntoView({block:'nearest'});}catch(e){}return;}
- if(performance.now()-t>900)lifeNew();};};}
+/* The second tap counts only when the finger came down at least .9 s after the question had really been on the screen. (It used to be measured when the phone got round to the tap:
+   on a busy phone two quick taps lay a second apart by then, and the village was gone.) */
+{const _oh=openHeirs;openHeirs=function(){_oh();const b=document.querySelector('#heirPick #hpNew');if(!b)return;let t=0,seen=0,down=0;b.addEventListener('pointerdown',e=>{down=e.timeStamp;},{passive:true});b.onclick=e=>{const n=people().length,k=BLD.list.length;
+ if(!t){t=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{seen=performance.now();}));b.style.cssText+=';background:#b3261e;color:#fff;white-space:normal;line-height:1.35;padding:12px 16px';b.textContent='This erases the whole village for good: '+n+(n===1?' person':' people')+' and '+k+(k===1?' building':' buildings')+'. Tap again to do it.';try{b.scrollIntoView({block:'nearest'});}catch(e){}return;}
+ const now=performance.now(),at=Math.min(...[down,e&&e.timeStamp,now].filter(v=>v>0&&v<=now));if(seen&&at-seen>900)lifeNew();};};}
 function lifeNew(){const b=$('#smGo'),el=document.getElementById('heirPick'),wasF=heroFem(),w0=SV.wrote,t0=performance.now();if(el)el.classList.remove('open');b.disabled=true;b.textContent='A new life begins…';
  for(const B of BLD.list.slice()){try{bldDrop(B);}catch(e){}}newLife();
  // the land is laid out afresh by a reload, but only once the new save is safely stored

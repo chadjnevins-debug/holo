@@ -463,10 +463,10 @@ function pathDaily(){const p=P4(),nm=heirName();familyDays(1,true);
 .lfStat{display:flex;gap:14px;font-weight:800;font-size:14px;flex-wrap:wrap}
 #electCard,#dilCard{position:fixed;left:50%;top:16%;transform:translate(-50%,-14px) scale(.97);z-index:85;width:min(90vw,380px);padding:16px;border-radius:20px;background:linear-gradient(180deg,rgba(32,26,18,.95),rgba(20,16,12,.95));color:#f3e8d2;--glass:rgba(255,255,255,.14);--line:rgba(240,200,130,.35);border:1px solid rgba(240,200,130,.45);box-shadow:0 20px 60px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:all .45s cubic-bezier(.2,.9,.3,1.2);font-family:Nunito,system-ui}
 #electCard.show,#dilCard.show{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
-.ecK,.dcK{font:900 12px Nunito;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin-bottom:8px}.ecRow{display:flex;align-items:center;justify-content:space-around;margin:6px 0}
-.ecN{font:800 15px Nunito;text-align:center}.ecV{font:900 34px Nunito;text-align:center;color:#ffd27a}.ecVs{opacity:.5;font-weight:800}.ecList{max-height:120px;overflow:auto;font-size:12.5px;opacity:.85;margin:6px 0}
+.ecK,.dcK{font:900 12px Nunito,system-ui;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin-bottom:8px}.ecRow{display:flex;align-items:center;justify-content:space-around;margin:6px 0}
+.ecN{font:800 15px Nunito,system-ui;text-align:center}.ecV{font:900 34px Nunito,system-ui;text-align:center;color:#ffd27a}.ecVs{opacity:.5;font-weight:800}.ecList{max-height:120px;overflow:auto;font-size:12.5px;opacity:.85;margin:6px 0}
 .ecRes{font-size:16px;text-align:center;margin:8px 0}.ecRes.win{color:#9fe08a}.ecRes.lose{color:#ff9a8a}
-.dcQ{font:800 16px Nunito;line-height:1.35;margin-bottom:8px}.dcO{display:flex;flex-direction:column;gap:2px;font-size:13px;opacity:.8;margin-bottom:8px}.dcW{font-size:12px;opacity:.6;margin-bottom:6px}.dcT{margin-top:10px;font-size:14px;min-height:18px}
+.dcQ{font:800 16px Nunito,system-ui;line-height:1.35;margin-bottom:8px}.dcO{display:flex;flex-direction:column;gap:2px;font-size:13px;opacity:.8;margin-bottom:8px}.dcW{font-size:12px;opacity:.6;margin-bottom:6px}.dcT{margin-top:10px;font-size:14px;min-height:18px}
 @media (max-height:660px){#electCard,#dilCard{top:6%}}`;document.head.appendChild(st);})();
 function lifeBar(l,v,c){return `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${Math.round(clamp(v,0,100))}%;background:${c}"></div></div></div>`;}
 function fameWord(f){return f<5?'nobody outside the village':f<20?'known in the village':f<45?'known across the valley':f<70?'known beyond the hills':'famous everywhere'};
@@ -618,7 +618,7 @@ body.pwOpen #pwPanel{opacity:1;pointer-events:auto;transform:translateY(-50%) sc
 #pwPanel .pw span:not([id]){display:none}#pwPanel .pw.on{background:rgba(226,166,60,.35)!important}
 #pwPanel .pwX{order:2;flex:1;display:flex;flex-direction:column}#pwPanel .pwD{font:600 11px Nunito,system-ui;opacity:.6;order:4;width:100%;margin-top:-4px;padding-left:31px;display:none}
 #armBan{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(18,24,36,.88);color:#fff;font:800 13.5px Nunito,system-ui;box-shadow:0 8px 24px rgba(0,0,0,.3)}
-#armBan.show{display:flex}#armBan button{border:0;border-radius:999px;padding:6px 12px;font:800 12.5px Nunito;background:#fff;color:#1b2430}
+#armBan.show{display:flex}#armBan button{border:0;border-radius:999px;padding:6px 12px;font:800 12.5px Nunito,system-ui;background:#fff;color:#1b2430}
 .jsec{display:flex;gap:6px;margin:0 0 8px;overflow-x:auto}.jsec button{flex:1;white-space:nowrap;padding:9px 10px;border-radius:12px;border:0;font:900 13px Nunito,system-ui;background:rgba(22,50,74,.07);color:var(--dim)}
 .jsec button.on{background:var(--accent);color:#fff}
 #journal .tabs .tab.hid{display:none}#journal .tabs{margin-bottom:10px}`;document.head.appendChild(st);})();
@@ -821,9 +821,9 @@ body.incOn #incBar{display:flex}#incBar button{flex:0 0 auto;border:0;border-rad
 #incBar button.rv{background:linear-gradient(180deg,#f3cf86,#d9a54e);color:#2b1e0c}
 #incPick{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(6,10,20,.55)}#incPick.open{display:grid}
 #incPick .ip{width:min(88vw,340px);padding:18px;border-radius:20px;background:linear-gradient(180deg,rgba(32,26,18,.96),rgba(20,16,12,.96));color:#f3e8d2;font-family:Nunito,system-ui;border:1px solid rgba(240,200,130,.4)}
-#incPick h3{margin:0 0 6px;font:900 19px Nunito}#incPick p{margin:0 0 12px;font-size:13.5px;opacity:.8;line-height:1.4}#incPick input{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(240,200,130,.35);background:rgba(255,255,255,.08);color:#fff;padding:10px;font:700 15px Nunito;margin-bottom:10px}
-#incPick .row{display:flex;gap:8px;margin-bottom:10px}#incPick .row button{flex:1;border:1px solid rgba(240,200,130,.3);border-radius:12px;padding:9px;background:rgba(255,255,255,.06);color:#fff;font:800 13px Nunito}#incPick .row button.on{background:rgba(226,166,60,.4)}
-#incPick .go{width:100%;border:0;border-radius:14px;padding:12px;font:900 15px Nunito;background:linear-gradient(180deg,#f3cf86,#d9a54e);color:#2b1e0c}`;document.head.appendChild(st);
+#incPick h3{margin:0 0 6px;font:900 19px Nunito,system-ui}#incPick p{margin:0 0 12px;font-size:13.5px;opacity:.8;line-height:1.4}#incPick input{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(240,200,130,.35);background:rgba(255,255,255,.08);color:#fff;padding:10px;font:700 15px Nunito,system-ui;margin-bottom:10px}
+#incPick .row{display:flex;gap:8px;margin-bottom:10px}#incPick .row button{flex:1;border:1px solid rgba(240,200,130,.3);border-radius:12px;padding:9px;background:rgba(255,255,255,.06);color:#fff;font:800 13px Nunito,system-ui}#incPick .row button.on{background:rgba(226,166,60,.4)}
+#incPick .go{width:100%;border:0;border-radius:14px;padding:12px;font:900 15px Nunito,system-ui;background:linear-gradient(180deg,#f3cf86,#d9a54e);color:#2b1e0c}`;document.head.appendChild(st);
  const pw=document.getElementById('powers');if(pw&&!document.getElementById('pWalk')){const b=document.createElement('button');b.className='pw glass';b.id='pWalk';b.innerHTML='<i class="pl">Walk among them</i>🚶';pw.appendChild(b);b.addEventListener('click',()=>{if(INC.on)incEnd('leave');else incPick();});}
  const bar=document.createElement('div');bar.id='incBar';bar.innerHTML='<button data-i="bread">🍞 Share bread</button><button data-i="heal">✋ Heal</button><button data-i="job">🧭 Go to him</button><button data-i="reveal" class="rv">✨ Reveal yourself</button><button data-i="ascend">☁️ Ascend</button><button data-i="leave">🚶 Leave</button>';document.body.appendChild(bar);
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();const a=b.dataset.i;if(a==='bread')incBread();else if(a==='heal')incHeal();else if(a==='job'){const k=KS.pos;incMove({x:k.x+1.2,z:k.z+1.2});}else if(a==='reveal')incReveal();else if(a==='ascend')incEnd('ascend');else if(a==='leave')incEnd('leave');});
@@ -911,7 +911,7 @@ function speakSrc(){try{const st=String(new Error().stack||'').split('\n').slice
 /* ================= inspect: tap anything to find out what it is ================= */
 const INSPECT={on:false};
 (function(){const st=document.createElement('style');st.textContent=`#insBtn.on{background:#e2a63c!important;color:#2b1e0c}#insCard{position:fixed;z-index:60;max-width:min(78vw,300px);padding:12px 14px;border-radius:16px;background:rgba(18,24,36,.92);color:#fff;font-family:Nunito,system-ui;box-shadow:0 12px 34px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);display:none;pointer-events:auto}
-#insCard.show{display:block}#insCard .t{font:900 16px Nunito}#insCard .s{font-size:12px;opacity:.65;margin:1px 0 6px;font-weight:700}#insCard .l{font-size:13.5px;line-height:1.4;margin:2px 0}#insCard .x{position:absolute;right:8px;top:6px;opacity:.6;font-size:14px;background:none;border:0;color:#fff}`;document.head.appendChild(st);
+#insCard.show{display:block}#insCard .t{font:900 16px Nunito,system-ui}#insCard .s{font-size:12px;opacity:.65;margin:1px 0 6px;font-weight:700}#insCard .l{font-size:13.5px;line-height:1.4;margin:2px 0}#insCard .x{position:absolute;right:8px;top:6px;opacity:.6;font-size:14px;background:none;border:0;color:#fff}`;document.head.appendChild(st);
  const fb=document.getElementById('fullBtn');const b=document.createElement('button');b.className='chip glass';b.id='insBtn';b.setAttribute('aria-label','Inspect');b.textContent='🔍';if(fb)fb.replaceWith(b);else{const tr=document.querySelector('#top .tr');tr&&tr.appendChild(b);}
  b.addEventListener('click',e=>{e.stopPropagation();inspectToggle();});const c=document.createElement('div');c.id='insCard';document.body.appendChild(c);c.addEventListener('click',e=>{if(e.target.closest('.x'))c.classList.remove('show');});})();
 function inspectToggle(v){INSPECT.on=v==null?!INSPECT.on:!!v;document.getElementById('insBtn').classList.toggle('on',INSPECT.on);if(INSPECT.on){toast('🔍 Tap anything to see what it is. Tap 🔍 again to stop.');try{setArmed(null);}catch(e){}}else document.getElementById('insCard').classList.remove('show');}
@@ -1449,13 +1449,17 @@ const GC19={pend:new Set(),t:0,freed:{g:0,m:0,t:0}};
 {const P=THREE.Object3D.prototype;const _rm=P.remove;P.remove=function(...objs){const r=_rm.apply(this,objs);try{for(const o of objs)if(o&&o.isObject3D&&o!==K.anchor)GC19.pend.add(o);}catch(e){}return r;};}
 function gcLiveRoots(){const r=[scene];try{if(CAVE.scene)r.push(CAVE.scene);}catch(e){}try{if(DRM.scene)r.push(DRM.scene);}catch(e){}return r;}
 function gcAttached(o,roots){let p=o;while(p){if(roots.includes(p))return true;p=p.parent;}return false;}
-function gcSweep(){if(!GC19.pend.size)return;const roots=gcLiveRoots();const G=new Set(),M=new Set(),T=new Set();
- const texOf=m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)T.add(v);}};
- for(const rt of roots)rt.traverse(x=>{if(x.geometry)G.add(x.geometry);const ms=x.material?(Array.isArray(x.material)?x.material:[x.material]):[];for(const m of ms){M.add(m);texOf(m);}});
- try{if(scene.background&&scene.background.isTexture)T.add(scene.background);if(scene.environment)T.add(scene.environment);}catch(e){}
- const dg=new Set(),dm=new Set(),dt=new Set();
- for(const o of GC19.pend){if(gcAttached(o,roots))continue;o.traverse(x=>{if(x.geometry&&!G.has(x.geometry))dg.add(x.geometry);const ms=x.material?(Array.isArray(x.material)?x.material:[x.material]):[];for(const m of ms){if(!M.has(m)){dm.add(m);for(const k in m){const v=m[k];if(v&&v.isTexture&&!T.has(v))dt.add(v);}}}});}
- GC19.pend.clear();
+/* what has gone is gathered first (a handful of shapes and materials), and whatever of it is still in use somewhere is struck off again. It used to be the other way round: every six seconds a list was made of
+   everything there is, down to the last field of the last material, and the picture stood still for it. With little to clear away it now waits half a minute, and until nobody is turning the picture */
+function gcSweep(){if(!GC19.pend.size)return;if(GC19.pend.size<80){if(performance.now()-GC19.t<30000||svWait('gc'))return;}GC19.t=performance.now();
+ const roots=gcLiveRoots(),dg=new Set(),dm=new Set(),dt=new Set();
+ for(const o of GC19.pend){if(gcAttached(o,roots))continue;o.traverse(x=>{if(x.geometry)dg.add(x.geometry);const m=x.material;if(m){if(Array.isArray(m))for(const q of m)dm.add(q);else dm.add(m);}});}
+ GC19.pend.clear();if(!dg.size&&!dm.size)return;
+ for(const m of dm)for(const k in m){const v=m[k];if(v&&v.isTexture)dt.add(v);}
+ const M=dt.size?new Set():null,use=m=>{dm.delete(m);if(M)M.add(m);};
+ for(const rt of roots)rt.traverse(x=>{if(x.geometry)dg.delete(x.geometry);const m=x.material;if(m){if(Array.isArray(m))m.forEach(use);else use(m);}});
+ if(M)for(const m of M)for(const k in m){const v=m[k];if(v&&v.isTexture)dt.delete(v);}
+ try{dt.delete(scene.background);dt.delete(scene.environment);}catch(e){}
  for(const g of dg){try{g.dispose();GC19.freed.g++;}catch(e){}}for(const m of dm){try{m.dispose();GC19.freed.m++;}catch(e){}}for(const t of dt){try{t.dispose();GC19.freed.t++;}catch(e){}}}
 setInterval(()=>{try{gcSweep();}catch(e){softErr('gc',e);}},6000);
 setTimeout(()=>{try{Object.assign(window.__JOB,{GC19,gcSweep});}catch(e){}},0);
@@ -2118,7 +2122,8 @@ setTimeout(()=>Object.assign(window.__JOB,{ageOf,ageLabel,ageWord,ageSweep,ageFr
    after everything else, people first, and old history is thinned if the save is still too big. ---- */
 let SAVE_LIM=214000;const SAVEFIT={last:null,fails:0,warned:0};
 // the size in bytes as the cloud counts it (UTF-8), counted directly: making a Blob for every villager on every save was a large part of a save's time
-function bytesOf(s){s=String(s);const L=s.length;let n=L;for(let i=0;i<L;i++){const c=s.charCodeAt(i);if(c>127){if(c<2048)n++;else if(c>=0xD800&&c<=0xDBFF&&i+1<L&&(s.charCodeAt(i+1)&0xFC00)===0xDC00){n+=2;i++;}else n+=2;}}return n;}
+const NOT7=/[^\x00-\x7f]+/g;   // (only the unusual letters are looked at one by one: nearly all of a save is plain ones)
+function bytesOf(s){s=String(s);let n=s.length,m;NOT7.lastIndex=0;while((m=NOT7.exec(s))!==null){const q=m[0],L=q.length;for(let i=0;i<L;i++){const c=q.charCodeAt(i);if(c<2048)n++;else if(c>=0xD800&&c<=0xDBFF&&i+1<L&&(q.charCodeAt(i+1)&0xFC00)===0xDC00){n+=2;i++;}else n+=2;}}return n;}
 // one villager or built thing is measured once per save, however many steps of the save ask for its size
 let OBJB=new WeakMap();function objB(w){if(!w||typeof w!=='object'){try{return bytesOf(JSON.stringify(w))+2;}catch(e){return -1;}}let b=OBJB.get(w);if(b===undefined){try{b=bytesOf(JSON.stringify(w))+2;}catch(e){b=-1;}OBJB.set(w,b);}return b;}
 function saveSizes(m){m=m||mem;const o={};let tot=0;for(const k in m){let n=0;try{n=bytesOf(JSON.stringify(m[k])||'');}catch(e){}o[k]=n;tot+=n;}return {tot,top:Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,9)};}
@@ -2199,7 +2204,7 @@ async function wxWrite(){if(WX.writing||WX.fail||!WORLDOK.ready||!DBH||!sharedRe
  WX.writing=true;try{const chunks=[];let c=[],b=0;for(let w of cur.list){let q=JSON.stringify(w);if(q.length>60000){q=kpSlim(w,q);w=JSON.parse(q);}const n=bytesOf(q)+2;if(c.length&&b+n>WX_CHUNK){chunks.push(c);c=[];b=0;}c.push(w);b+=n;}if(c.length)chunks.push(c);
   const set=WX.set==='A'?'B':'A';for(let i=0;i<chunks.length;i++)await svSet(wxRef(set,i),{born:mem.born,hash:cur.h,i,n:chunks.length,t:NOW(),world:chunks[i]});
   WX.set=set;WX.parts=chunks.length;WX.chash=cur.h;WX.errs=0;saveNow();}catch(e){WX.errs++;if(e&&(e.code==='revoked'||e.code==='not_granted'))WX.errs=99;}finally{WX.writing=false;}}
-setInterval(()=>{try{if(WX.errs<6)wxWrite();}catch(e){}},9000);
+setInterval(()=>{try{if(WX.errs<6&&!svWait('wx'))wxWrite();}catch(e){}},9000);
 // loading the rest of the world. If it should be there and cannot be read, nothing about it is overwritten this session.
 async function wxLoad(){const want=mem.worldX;if(!want)return;WX.set=want.set||null;WX.parts=want.parts||0;WX.chash=want.chash||null;WX.mode=!!want.n;if(want.maxId)OBJ.seq=Math.max(OBJ.seq,want.maxId+1);
  if(!want.n)return;let list=null,stale=null;
@@ -2230,7 +2235,7 @@ function worldBakSave(force){try{if(!WORLDOK.ready||S.dead||WX.fail)return;const
   if(w.length<1)return;WORLDOK.bakT=NOW();const body={born:mem.born,t:NOW(),world:worldKeep(JSON.parse(JSON.stringify(w)),205000)};WORLDOK.bak={t:body.t,n:body.world.length,ppl:pplIn(body.world)};
   try{localStorage.setItem(LS+'.bak',JSON.stringify(body));}catch(e){}
   const r=bakRef();if(r)r.set(body).catch(()=>{});}catch(e){softErr('baksave',e);}}
-setInterval(()=>{try{if(running&&!startOpen&&memLoaded)worldBakSave(false);}catch(e){}},60000);
+setInterval(()=>{try{if(running&&!startOpen&&memLoaded&&!svWait('bak'))worldBakSave(false);}catch(e){}},60000);
 
 /* ---- one-time rescue for the save that lost its village on 25 Nov: bring the 13 villagers back from the
    records the save still holds (names, who they are to Job, what they are like). Their looks are new. ---- */
@@ -4513,7 +4518,7 @@ async function mxWrite(now){if(MX.writing||MX.fail||!WORLDOK.ready||!DBH||!share
  }catch(e){MX.errs++;svNote('mx err',String(e&&(e.code||e.message)||e));if(e&&(e.code==='revoked'||e.code==='not_granted'))MX.errs=99;}
  finally{MX.writing=false;SV.hold=Math.max(0,SV.hold-1);}
  SV.again=false;saveNow();}
-setInterval(()=>{try{if(MX.errs<8||RT%60<5)mxWrite();}catch(e){}},5000);
+setInterval(()=>{try{if((MX.errs<8||RT%60<5)&&!svWait('mx'))mxWrite();}catch(e){}},5000);
 // the built-things files: the same two rules (never over the copy in use, the main save waits while a copy is being replaced)
 {const _ww47=wxWrite;wxWrite=async function(){if(WX.writing||WX.fail||SV.stop||!WORLDOK.ready||!DBH||!sharedRef)return;if(SV.peek!=='ok'&&SV.peek!=='none')return;
   const cur=WX.cur;if(!cur||!cur.n||cur.h===WX.chash){WX.dT=0;return;}if(!WX.dT)WX.dT=NOW();
@@ -4546,14 +4551,19 @@ function svRetry(ms){clearTimeout(SV.timer);SV.timer=setTimeout(()=>{try{saveNow
    main file again: several times a minute, for as long as the game is open. What matters (a line of talk, a diary
    page, a note, a grave, someone or something new) is still saved three seconds later. The everyday ticking is
    gathered and saved about twice a minute, and at once when the game is left. ---- */
-const SVT={gap:36000,soon:10000,last:0,full:0,leave:0,sig:'',at:0,timer:null};
+const SVT={gap:36000,soon:10000,last:0,full:0,leave:0,sig:'',at:0,timer:null,due:0,w:{}};
+/* Taking the village apart for a save holds the picture up for a moment, and that is only seen while the picture is being turned or somebody is being carried. So the everyday save waits until
+   the finger is off (eight seconds at most; leaving the game never waits), and so do the copies that are made now and then */
+function svCalm(){try{return document.hidden||(ptrs.size===0&&!CAMGO&&Math.abs(controls.azV)+Math.abs(controls.elV)<.002);}catch(e){return true;}}
+function svWait(k){if(svCalm()){SVT.w[k]=0;return false;}return (SVT.w[k]=(SVT.w[k]|0)+1)<8;}   // (true: not now; asked for the eighth time it is done all the same)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)SVT.leave=NOW();});addEventListener('pagehide',()=>{SVT.leave=NOW();});   // leaving: that save is always a whole one
 function svSig(){try{const e=a=>{a=a||[];const x=a[a.length-1];return a.length+':'+((x&&x.t)||0);};let n=0;for(const o of OBJ.list)if(o.alive&&!(o.spec&&o.spec.flk))n++;   // (herd and zoo animals are not in the save)
   return [e(mem.log),e(mem.diary),e(mem.notes),(mem.graves||[]).length,(mem.people||[]).length,(mem.big||[]).length,mem.dead?1:0,n,SVT.keep|0].join('|');}catch(e){return '';}}
 function svKeep(){SVT.keep=(SVT.keep|0)+1;}   // something the game wants kept (a job given, a household moved, a wish granted): the next saveSoon() counts as what matters
 saveSoon=function(){const now=NOW(),at=svSig()!==SVT.sig?Math.max(now+3000,SVT.last+SVT.soon):Math.max(now+3000,SVT.last+SVT.gap);   // (what matters: three seconds later, and ten after the save before it; when a lot happens at once, one save takes it all)
  if(SVT.at>now&&SVT.at<=at)return;clearTimeout(SVT.timer);SVT.at=at;
- SVT.timer=setTimeout(()=>{SVT.at=0;if(NOW()-SVT.last<SVT.gap-500&&svSig()===SVT.sig){saveSoon();return;}saveNow();},Math.max(0,at-now));};   // (a save that ran in between, when the game was left for instance, counts)
+ SVT.timer=setTimeout(function due(){if(NOW()-SVT.last<SVT.gap-500&&svSig()===SVT.sig){SVT.at=SVT.due=0;saveSoon();return;}
+  if(!svCalm()&&NOW()-(SVT.due=SVT.due||NOW())<8000){SVT.at=NOW()+300;SVT.timer=setTimeout(due,300);return;}SVT.at=SVT.due=0;saveNow();},Math.max(0,at-now));};   // (a save that ran in between, when the game was left for instance, counts)
 saveNow=function(){if(!memLoaded||window.__noSave)return;
  if(sharedRef&&!SV.stop&&(SV.hold||SV.busy)&&NOW()-SVT.leave>1500&&NOW()-SVT.full<20000){SV.again=true;if(!SV.needT)SV.needT=NOW();return;}   // a save is on its way and another follows it: the village is not taken apart for this one too
  SVT.last=SVT.full=NOW();SVT.sig=svSig();const leaving=document.hidden||NOW()-SVT.leave<=4000;   // leaving: everything goes up
@@ -5300,7 +5310,7 @@ function ambWant(o){const a=o.spec.amb,K=a&&AMBK[a.k];if(!K)return '';try{return
 function ambProg(o){const a=o.spec.amb,K=a&&AMBK[a.k];if(!K)return 0;try{return K.prog(o,a);}catch(e){return 0;}}
 function ambPick(o){const s=o.spec,last=s.ambD&&s.ambD.length?s.ambD[s.ambD.length-1][0]:null;const w=[];for(const k in AMBK){if(k===last)continue;let x=0;try{x=AMBK[k].ok(o)||0;}catch(e){}if(x>0)w.push([k,x]);}if(!w.length)return null;
  let tot=w.reduce((a,b)=>a+b[1],0),r=Math.random()*tot,k=w[0][0];for(const [kk,x] of w){r-=x;if(r<=0){k=kk;break;}}let d=null;try{d=AMBK[k].init(o);}catch(e){}if(!d)return null;return Object.assign({k,t:NOW()},d);}
-function ambEnd(o,how){const s=o.spec,a=s.amb;if(!a)return;s.ambD=[[a.k,how==='won'?1:0,Math.round(NOW()/6e4),(a.k==='master'?ambRoleName(o):a.w)||0]];s.amb=null;s.ambR=NOW()+AMBS.rest*(how==='won'?1:.6)*(.7+Math.random()*.6);saveSoon();}
+function ambEnd(o,how){const s=o.spec,a=s.amb;if(!a)return;s.ambD=[[a.k,how==='won'?1:0,Math.round(NOW()/6e4),(a.k==='master'?ambRoleName(o):a.k==='dream'?a.r:a.k==='gadget'?a.x:a.w)||0]];s.amb=null;s.ambR=NOW()+AMBS.rest*(how==='won'?1:.6)*(.7+Math.random()*.6);saveSoon();}
 function ambCrowd(o,cheer){try{const p=o.g.position;for(const q of people()){if(q===o||!q.life||q.held||q.air||q.life.act==='sleep'||q.seated)continue;if(Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)<8&&(bondOf(q,o)>5||Math.random()<.3)){q._yawT=Math.atan2(p.x-q.g.position.x,p.z-q.g.position.z);lpSet(q,cheer?(Math.random()<.5?'cheer':'clap'):'bow');q.__lpEnd=T+3.2+Rn(0,.8);}}if(cheer)sfxAt('clap',.5,p.clone());}catch(e){}}
 function ambWin(o){const a=o.spec.amb,K=AMBK[a.k];let txt='';try{txt=K.win(o,a);}catch(e){}const want=ambWant(o);
  if(a.k==='child')try{const q=f57Partner(o);if(q&&q.spec.amb&&q.spec.amb.k==='child'){AMBS.log.push(['won',q.spec.name,'child']);ambEnd(q,'won');}}catch(e){}     // one child, one line: the other parent's wish ends with it, quietly
@@ -5356,7 +5366,7 @@ function ambTick(dt){if(!running||S.dead)return;const ps=people();for(const o of
 (function(){const st=document.createElement('style');st.textContent=`.ambL{font-size:12.5px;font-weight:700;color:#5a4a2a;margin:3px 0 1px;line-height:1.3}.ambL .ambB{display:block;height:5px;border-radius:4px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:3px;max-width:190px}.ambL .ambB s{display:block;height:100%;background:linear-gradient(90deg,#e2a63c,#f0c264);border-radius:4px}.ambD{font-size:11.5px;color:#7a7f88;font-weight:700}
 #ambChip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 152px);transform:translateX(-50%) translateY(-8px);z-index:21;max-width:min(88vw,360px);padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.95);box-shadow:0 6px 22px rgba(20,40,70,.22);font:700 12.5px/1.35 Nunito,system-ui;color:#33414f;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}#ambChip.show{opacity:1;transform:translateX(-50%)}#ambChip.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 86px)}body.tkOn #ambChip.low{left:auto;right:10px;transform:none;max-width:min(360px,calc(100vw - 350px))}#ambChip b{display:block;font-size:13.5px;color:#1c2b3a}#ambChip .ambB{display:block;height:5px;border-radius:4px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:5px}#ambChip .ambB s{display:block;height:100%;background:linear-gradient(90deg,#e2a63c,#f0c264)}`;document.head.appendChild(st);})();
 function ambLine(o){const s=o.spec,a=s.amb,K=a&&AMBK[a.k];let h='';if(K){const p=Math.round(ambProg(o)*100);h+=`<div class="ambL">${K.i} Wants ${esc(ambWant(o))}<span class="ambB"><s style="width:${p}%"></s></span></div>`;}
- const d=s.ambD&&s.ambD.length?s.ambD[s.ambD.length-1]:null;if(d&&AMBK[d[0]]){let w='';try{w=AMBK[d[0]].want(o,{k:d[0],w:d[3]||''});}catch(e){}if(w)h+=`<div class="ambD">${d[1]?'✨ Got '+ambHis(o)+' wish: ':'🥀 Wanted, and lost: '}${esc(w)}</div>`;}return h;}
+ const d=s.ambD&&s.ambD.length?s.ambD[s.ambD.length-1]:null;if(d&&AMBK[d[0]]){let w='';try{const x=d[3]||(d[0]==='dream'?AMBK.dream.init(o).r:'');if(x||!/^(dream|gadget|love|remember)$/.test(d[0]))w=AMBK[d[0]].want(o,{k:d[0],w:x,r:x,x});}catch(e){}if(w)h+=`<div class="ambD">${d[1]?'✨ Got '+ambHis(o)+' wish: ':'🥀 Wanted, and lost: '}${esc(w)}</div>`;}return h;}
 function ambNow(o){const lab=(o.life&&o.life.label)||'around',w=ambWhy(o);return w?lab+' · '+w:lab;}
 {const _ti55=tiesOf;tiesOf=function(o){const r=_ti55.apply(this,arguments);try{const h=ambLine(o);if(h)r.unshift(h);}catch(e){}return r;};}
 {const _rv55=renderVillage;renderVillage=function(){const r=_rv55.apply(this,arguments);try{for(const b of document.querySelectorAll('#vbook .vbCard [data-vact="talk"]')){const o=OBJ.list.find(q=>String(q.id)===b.dataset.id);const c=b.closest('.vbCard'),n=c&&c.querySelector('.vbNow');if(o&&n&&!n.dataset.amb){n.dataset.amb=1;const w=ambWhy(o);if(w)n.textContent+=' · '+w;if(o.spec.title){const nm=c.querySelector('.vbName');if(nm&&!nm.querySelector('.ambT'))nm.insertAdjacentHTML('beforeend',' <span class="dim ambT">· '+esc(o.spec.title)+'</span>');}}}}catch(e){}return r;};}
@@ -6792,7 +6802,7 @@ function carryRing(){if(!CARRY.ring){const m=new THREE.Mesh(new THREE.RingGeomet
   const dot=new THREE.Mesh(new THREE.CircleGeometry(.08,16),m.material);m.add(dot);CARRY.ring=m;}
  const m=CARRY.ring;let p=null;
  if(KS.mode==='held'&&SPACE.h<=8&&(SPACE.alt||0)<9)p=KS.grab;else if(NH.o)p=NH.grab;else if(OH.o||OH.home)p=OH.pos;
- if(!p){m.visible=false;return;}m.visible=true;const y=inLake&&inLake(p.x,p.z,0)&&LAKE.m?LAKE.m.position.y+.03:gY(p.x,p.z)+.05;m.position.set(p.x,y,p.z);const s=1+Math.sin(RT*6)*.08;m.scale.set(s,s,s);}
+ if(!p){m.visible=false;return;}m.visible=true;const y=inLake&&inLake(p.x,p.z,0)&&LAKE.m?LAKE.m.position.y+.03:gY(p.x,p.z)+.05;m.position.set(p.x,y,p.z);gLay(m,p.x,p.z);if(y>GSL.h+.12)m.rotation.set(-Math.PI/2,0,0);const s=1+Math.sin(RT*6)*.08;m.scale.set(s,s,s);}
 function carryTick(dt){try{crueltyTick();}catch(e){}try{styleTick(dt);const f=CAMFOV;if(f&&Math.abs(camera.fov-f)>.01){camera.fov+=(f-camera.fov)*Math.min(1,dt*6);if(Math.abs(camera.fov-f)<.05)camera.fov=f;camera.updateProjectionMatrix();}}catch(e){}try{mystMarkerTick(dt);}catch(e){}try{const n=performance.now();if(window.__fpsT){const d=n-window.__fpsT;if(d>0&&d<1000)window.__fpsE=(window.__fpsE||60)*.97+(1000/d)*.03;}window.__fpsT=n;}catch(e){}try{vIconSweep();}catch(e){}try{carryNpcTick(dt);carryPan(dt);carryRing();}catch(e){console.warn('carry',e);}}
 
 /* ================= the hand of god: lift, carry, throw and flick anyone ================= */
@@ -6934,7 +6944,7 @@ function frame(ts){requestAnimationFrame(frame);if(!(ts>0))ts=performance.now();
  if(!coolPaced()){COOL.step=0;COOL.k=1;COOL.n++;tick(ts);return;}
  const step=Math.max(1,Math.round(1000/COOL.rate/COOL.per))*COOL.per;if(ts<COOL.next-COOL.per*.5)return;{const e=ts-COOL.next;COOL.next=(e>step)?ts+step:COOL.next+step+(Math.abs(e)<COOL.per*.5?e*.15:0);}
  COOL.step=step;COOL.k=step/16.667;COOL.lastF=ts;COOL.n++;tick(ts);}
-function tick(ts){const t0=performance.now();try{tick0(ts);}finally{const d=performance.now()-t0-(HEAT.w||0);HEAT.w=0;if(d>=0&&d<250)HEAT.js+=(d-HEAT.js)*(HEAT.js?.04:1);}}
+function tick(ts){const t0=performance.now();try{tick0(ts);}finally{const D=performance.now()-t0,d=D-(HEAT.w||0);HEAT.ld=D;HEAT.w=0;if(d>=0&&d<250)HEAT.js+=(d-HEAT.js)*(HEAT.js?.04:1);}}
 function tick0(ts){const now=(ts>0?ts:performance.now())/1000;let el=Math.max(0,now-last);if(!document.hidden&&last)adaptRes(el*1000);{const p=COOL.per/1000;if(COOL.step&&el>p*.5&&el<p*6.5)el=Math.round(el/p)*p;}const dt0=Math.min((COOL.k>1?.1:.05)*(window.__dtScale||1),el);last=now;RT+=dt0;
  const sp=WATCH.speed||1,ag=Math.min(sp,4),steps=Math.max(ag>1?Math.round(ag):1,Math.ceil(dt0*ag/(.0501*(window.__dtScale||1))-1e-6)),dt=dt0*ag/steps;if(sp>1)SKEW+=dt0*(sp-1)*1000;
  for(let i=0;i<steps;i++){T+=dt;

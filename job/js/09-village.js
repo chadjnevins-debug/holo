@@ -239,24 +239,39 @@ function updHomes(dt){if(RT>homesT){homesT=RT+2;const ps=people();const ids=new 
  for(const r of HOMES.values()){if(part>1&&(hi++&3)!==turn)continue;const o=r.owner;const asleep=o.life&&o.life.act==='sleep'&&o.life.stage==='do';const want=dark>.25&&!(asleep&&Math.sin(o.id*1.7)>0)?1:0;r.lit+=(want-r.lit)*Math.min(1,dt*.8);
   const f=r.lit*(1+Math.sin(T*9+r.ph)*.06+Math.sin(T*23+r.ph)*.04);r.lampM.emissiveIntensity=f*2.2;if(r.g.userData.win)r.g.userData.win.material.emissiveIntensity=r.lit*(1+Math.sin(T*.9+r.ph)*.04)*1.6;r.halo.material.opacity=f*.85;r.halo.visible=r.lit>.02;}}
 /* ---------- worn paths: where people walk often, the grass wears down to dirt ---------- */
-const PATHS={c:1.3,m:new Map(),mesh:null,n:0,max:900,pend:[],t:0,saveT:0,TH:30,dirty:false};
-function pathsInit(){if(PATHS.mesh)return;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.55,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
- const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);const mat=new THREE.MeshLambertMaterial({color:LC('#6e5639'),map:new THREE.CanvasTexture(c),transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
- const m=new THREE.InstancedMesh(geo,mat,PATHS.max);m.count=0;m.receiveShadow=true;m.renderOrder=1;m.frustumCulled=false;m.userData.noGrass=1;scene.add(m);PATHS.mesh=m;
- try{const sv=JSON.parse(localStorage.getItem(SK('job.paths'))||'null');if(sv&&(sv.wr===WR||(LBIG&&sv.wr===WC))&&Array.isArray(sv.c))for(const [k,v] of sv.c){PATHS.m.set(k,{v,i:-1});}}catch(e){}
- for(const [k,e] of PATHS.m)if(e.v>=PATHS.TH)pathShow(k,e);}
-function pathShow(k,e){if(PATHS.n>=PATHS.max)return;const [i,j]=k.split(',').map(Number);const h=hashStr(k);const x=i*PATHS.c+((h%100)/100-.5)*.5,z=j*PATHS.c+(((h>>>7)%100)/100-.5)*.5;
- e.i=PATHS.n++;e.x=x;e.z=z;pathSet(e);PATHS.mesh.count=PATHS.n;PATHS.pend.push([new THREE.Vector3(x,0,z),.75]);}
-const _pm=new THREE.Matrix4(),_pq=new THREE.Quaternion(),_ps=new THREE.Vector3(),_pp=new THREE.Vector3(),_pe=new THREE.Euler();
-function pathSet(e){const s=Math.min(2.5,1.45+(e.v-PATHS.TH)/160);_pe.set(0,(hashStr(e.x+':'+e.z)%628)/100,0);_pq.setFromEuler(_pe);_ps.set(s,1,s*.85);_pp.set(e.x,gY(e.x,e.z)+.012,e.z);_pm.compose(_pp,_pq,_ps);PATHS.mesh.setMatrixAt(e.i,_pm);PATHS.mesh.instanceMatrix.needsUpdate=true;}
-function pathStep(x,z,w){if(!PATHS.mesh)pathsInit();if(Math.hypot(x-POND.pos.x,z-POND.pos.z)<(POND.rEff||POND.r)+.3)return;const k=Math.round(x/PATHS.c)+','+Math.round(z/PATHS.c);let e=PATHS.m.get(k);if(!e){e={v:0,i:-1};PATHS.m.set(k,e);}
- const was=e.v;e.v=Math.min(600,e.v+w);PATHS.dirty=true;if(e.i<0&&e.v>=PATHS.TH)pathShow(k,e);else if(e.i>=0&&Math.floor(e.v/25)!==Math.floor(was/25))pathSet(e);}
+/* The worn spots used to be up to nine hundred flat, half see-through squares laid level over the grass. On any slope one half of each stuck into the hill and ended there in a hard
+   straight line, and where many lay over each other the phone lit the same bit of ground three and four times. Now they are painted into a small map of the land (one number for every
+   .4 m, PATHS.d) and the ground itself, which is being coloured anyway, reads it: the same soft spots, on any slope, for one look into a small picture. */
+const PATHS={c:1.3,m:new Map(),on:0,max:LBIG?4200:1300,t:0,saveT:60,TH:30,dirty:false,N:LBIG?1024:512,R:LBIG?WR+11:96,d:null,tex:null,md:0,mt:0,job:null};
+function pathsInit(){if(PATHS.on)return;PATHS.on=1;const n=PATHS.N;PATHS.d=new Uint8Array(n*n);const t=PATHS.tex=new THREE.DataTexture(PATHS.d,n,n,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.unpackAlignment=1;SNW.uW.value=t;SNW.uWs.value.set(1/(2*PATHS.R),1);
+ // (where nobody walks any more the grass comes back: a fifth of the wear is gone after a day)
+ try{const sv=JSON.parse(localStorage.getItem(SK('job.paths'))||'null');if(sv&&(sv.wr===WR||(LBIG&&sv.wr===WC))&&Array.isArray(sv.c)){const f=sv.t>0?Math.pow(.8,clamp((Date.now()-sv.t)/864e5,0,60)):1;for(const [k,v] of sv.c)if(v*f>=4)PATHS.m.set(k,{v:v*f,s:0});}}catch(e){}
+ pathMap();while(PATHS.job)pathPaint(1e9);}
+/* one soft spot: dense in the middle, half as dense at .55 of the way out, gone at the rim; spots that lie over each other add up like layers of glaze */
+function pathSpot(d,px,pz,s,q,g0){const n=PATHS.N,k=n/(2*PATHS.R),c=Math.cos(q),w=Math.sin(q),hx=s/2,hz=s*.425,fx=(px+PATHS.R)*k-.5,fz=(pz+PATHS.R)*k-.5,m=hx*k;
+ const i0=Math.max(0,Math.ceil(fx-m)),i1=Math.min(n-1,Math.floor(fx+m)),j0=Math.max(0,Math.ceil(fz-m)),j1=Math.min(n-1,Math.floor(fz+m));
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=(i-fx)/k,z=(j-fz)/k,u=(x*c-z*w)/hx,v=(x*w+z*c)/hz,r=Math.sqrt(u*u+v*v);if(r>=1)continue;const g=g0*(r<.55?.9-.4*r/.55:.5*(1-r)/.45),o=j*n+i;d[o]=Math.round(255-(255-d[o])*(1-g));}}
+/* the ways that are used most are drawn, faint where few people go; two spots that only touch at their corners get one more between them. A few hundred at a time, on a sheet of its own that is laid over when it is done */
+function pathMap(){PATHS.md=0;PATHS.mt=RT+(RT<20?4:60);const L=[],at=new Map(),K=(a,b)=>a*8192+b;let nw=0;
+ for(const [k,e] of PATHS.m)if(e.v>=PATHS.TH){if(e.x===undefined){const c=k.indexOf(','),h=hashStr(k);e.a=+k.slice(0,c);e.b=+k.slice(c+1);e.x=e.a*PATHS.c+((h%100)/100-.5)*.5;e.z=e.b*PATHS.c+(((h>>>7)%100)/100-.5)*.5;e.q=(h>>>3)%628/100;}L.push(e);}
+ let lo=PATHS.TH;const w=e=>e.s?e.v*1.15:e.v;if(L.length>PATHS.max){L.sort((a,b)=>w(b)-w(a));for(let i=PATHS.max;i<L.length;i++)L[i].s=0;L.length=PATHS.max;lo=Math.max(lo,Math.min(w(L[L.length-1]),300));}
+ for(const e of L){if(!e.s){e.s=1;nw=1;}at.set(K(e.a,e.b),e);}
+ const Q=[];const put=(x,z,v,q)=>Q.push(x,z,Math.min(2.5,1.45+(v-PATHS.TH)/160),q,.62*Math.min(1,.42+.58*Math.max(0,v-lo)/180));
+ const by=e=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&at.has(K(e.a+a,e.b+b)))return true;return false;};   // (a spot with no other beside it is no way, only a brown patch in the grass)
+ for(const e of L){if(!e.k&&!by(e))continue;put(e.x,e.z,e.v,e.q);for(const b of [1,-1]){const f=at.get(K(e.a+1,e.b+b));if(f&&!at.has(K(e.a+1,e.b))&&!at.has(K(e.a,e.b+b)))put((e.x+f.x)/2,(e.z+f.z)/2,Math.min(e.v,f.v),e.q);}}
+ PATHS.job={Q,i:0,nw,d:new Uint8Array(PATHS.N*PATHS.N)};}
+function pathPaint(n){const J=PATHS.job,Q=J.Q;for(;n>0&&J.i<Q.length;n--,J.i+=5)pathSpot(J.d,Q[J.i],Q[J.i+1],Q[J.i+2],Q[J.i+3],Q[J.i+4]);if(J.i<Q.length)return;PATHS.job=null;PATHS.d.set(J.d);PATHS.tex.needsUpdate=true;if(J.nw)pathGrass();}
+/* no tufts stand on a trodden way: one look at the map for every blade */
+function pathGrass(){const n=PATHS.N,d=PATHS.d,k=n/(2*PATHS.R);for(const o of grassList()){const a=o.instanceMatrix.array,m=o.userData.n0||o.count;let ch=false;
+  for(let i=0;i<m;i++){const b=i*16;if(a[b]===0&&a[b+1]===0&&a[b+2]===0)continue;const x=Math.round((a[b+12]+PATHS.R)*k-.5),z=Math.round((a[b+14]+PATHS.R)*k-.5);if(x<0||z<0||x>=n||z>=n||d[z*n+x]<56)continue;for(let q=0;q<11;q++)a[b+q]=0;ch=true;}
+  if(ch)o.instanceMatrix.needsUpdate=true;}}
+function pathStep(x,z,w){if(!PATHS.on)pathsInit();if(Math.hypot(x-POND.pos.x,z-POND.pos.z)<(POND.rEff||POND.r)+.3)return;const k=Math.round(x/PATHS.c)+','+Math.round(z/PATHS.c);let e=PATHS.m.get(k);if(!e){e={v:0,s:0};PATHS.m.set(k,e);}
+ const was=e.v;e.v=Math.min(600,e.v+w);PATHS.dirty=true;if(e.v>=PATHS.TH&&(was<PATHS.TH||Math.floor(e.v/25)!==Math.floor(was/25)))PATHS.md=1;if(w>=60&&RT>20){e.k=1;PATHS.mt=Math.min(PATHS.mt,RT+1);}   /* (burnt by lightning) */}
 const PATHLAST=new Map();
-function updPaths(dt){if(!PATHS.mesh)pathsInit();PATHS.t-=dt;if(PATHS.t>0)return;const step=.5;PATHS.t=step;
+function updPaths(dt){if(!PATHS.on)pathsInit();PATHS.t-=dt;if(PATHS.t>0)return;const step=.5;PATHS.t=step;if(PATHS.job)pathPaint(400);else if(PATHS.md&&RT>=PATHS.mt)pathMap();
  for(const o of OBJ.list){if(!o.alive||!o.person||o.held||o.air)continue;const p=o.g.position,l=PATHLAST.get(o.id);if(l&&Math.hypot(p.x-l.x,p.z-l.z)>.25)pathStep(p.x,p.z,step);PATHLAST.set(o.id,{x:p.x,z:p.z});}
  if(KS.mode==='normal'&&!KS.riding){const l=PATHLAST.get('job');if(l&&Math.hypot(KS.pos.x-l.x,KS.pos.z-l.z)>.25)pathStep(KS.pos.x,KS.pos.z,step*1.4);PATHLAST.set('job',{x:KS.pos.x,z:KS.pos.z});}
- if(PATHS.pend.length&&RT>(PATHS.gT||0)){PATHS.gT=RT+2.5;const z=PATHS.pend.splice(0,40);try{clearGrass(z);}catch(e){}}
- if(PATHS.dirty&&RT>PATHS.saveT){PATHS.saveT=RT+30;PATHS.dirty=false;try{const arr=[...PATHS.m.entries()].filter(([k,e])=>e.v>4).sort((a,b)=>b[1].v-a[1].v).slice(0,1800).map(([k,e])=>[k,Math.round(e.v)]);localStorage.setItem(SK('job.paths'),JSON.stringify({wr:WR,c:arr}));}catch(e){}}}
+ if(PATHS.dirty&&RT>PATHS.saveT){PATHS.saveT=RT+120;PATHS.dirty=false;try{const L=[];for(const [k,e] of PATHS.m)if(e.v>4)L.push([k,Math.round(e.v)]);if(L.length>PATHS.max){L.sort((a,b)=>b[1]-a[1]);L.length=PATHS.max;}localStorage.setItem(SK('job.paths'),JSON.stringify({wr:WR,t:Date.now(),c:L}));}catch(e){}}}
 /* ---------- friendships and feuds between villagers ---------- */
 function bondOf(a,b){const s=a.spec;if(!s.bonds)s.bonds={};const k=b.spec.name||('#'+b.id);if(s.bonds[k]==null&&(s.nw||b.spec.nw))s.bonds[k]=0;   /* somebody new: nobody's friend and nobody's enemy yet */
  if(s.bonds[k]==null){const h=hashStr([a.spec.name,b.spec.name].sort().join('|'));s.bonds[k]=Math.round(((h%1000)/1000)*75-28);}return s.bonds[k];}
@@ -315,7 +330,7 @@ async function villageAway(h){if(h<.5||S.dead)return [];const out=[];const push=
   for(const o of ps){if(!o.spec.home||o.spec.homeShared)continue;const was=o.spec.homeLvl||0;const gain=Math.floor((o.spec.homeXp=(o.spec.homeXp||0)+h)/30);if(gain>0&&was<3){o.spec.homeXp-=gain*30;o.spec.homeLvl=Math.min(3,was+gain);hn.push((o.spec.name||'Someone')+(o.spec.homeLvl>=3?' built a real wooden hut where the tent used to be.':o.spec.homeLvl===2?' fenced in their home and planted flowers out front.':' stacked firewood and put up a drying rack by their tent.'));}}
   const few=hn.length>3?2:hn.length;for(let i=0;i<few;i++)push('🏠',hn[i]);if(hn.length>few)push('🏠',(hn.length-few)+' other households improved their homes too: firewood stacked, fences and flowers, new wooden huts.');}
  // worn paths: everyday routes between homes and the camp
- try{const routes=ps.filter(o=>o.spec.home);for(const o of routes){const d=npcDoor(o);const n=Math.ceil(Math.hypot(d.x-CAMP.pos.x,d.z-CAMP.pos.z)/1.1);for(let i=0;i<=n;i++){const k=i/n;const x=lerp(d.x,CAMP.pos.x,k)+Math.sin(k*9+o.id)*.5,z=lerp(d.z,CAMP.pos.z,k)+Math.cos(k*7+o.id)*.5;pathStep(x,z,Math.min(40,h*.9));}}}catch(e){}
+ try{const routes=ps.filter(o=>o.spec.home);for(const o of routes){const d=npcDoor(o);const n=Math.ceil(Math.hypot(d.x-CAMP.pos.x,d.z-CAMP.pos.z)/1.1);for(let i=0;i<=n;i++){const k=i/n;const x=lerp(d.x,CAMP.pos.x,k)+Math.sin(k*9+o.id)*.5,z=lerp(d.z,CAMP.pos.z,k)+Math.cos(k*7+o.id)*.5;if(!bldAt(x,z,0))pathStep(x,z,Math.min(40,h*.9));}}}catch(e){}
  // the children who were due, and the couples who have decided on one
  try{await bnAway(push);}catch(e){softErr('births away',e);}
  // newcomers drift in from the edge of the world

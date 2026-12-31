@@ -259,14 +259,15 @@ function choiceSheet(title,sub,opts,cb,cls){let el=$('#romSheet');if(!el){el=doc
 /* ---------- seasons ---------- */
 const SEASON_TINT={spring:[1,1.04,1],summer:[1.06,1.02,.88],autumn:[1.13,.97,.7],winter:[.86,.9,1]};
 const SEASON_ICON={spring:'🌸',summer:'☀️',autumn:'🍂',winter:'❄️'};
-const SEAS={cur:null,snow:null,ice:null,t:0,petals:null};
+const SEAS={cur:null,snow:null,ice:null,t:0,petals:null,oak:null};   // oak: what the leaves of the old oak are painted with
 function seasonApply(first){const si=seasonInfo();const nm=si.name;if(SEAS.cur===nm)return;const was=SEAS.cur;SEAS.cur=nm;
  const tn=SEASON_TINT[nm];ground.material.color.setRGB(tn[0],tn[1],tn[2]);
  try{vegTint();}catch(e){}      // grass, flowers and lavender take the season's tint (and the snow's, if any is lying)
  if(nm==='winter'){            // the snow itself is not made here: it gathers in the ground's own shader (snwTick)
   if(!SEAS.ice){const ice=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r+.05,56),lakeSkin(new THREE.MeshStandardMaterial({roughness:.28,metalness:.05,envMapIntensity:1.2}),true));ice.rotation.x=-Math.PI/2;ice.position.copy(LAKE.m.position);ice.position.y+=.03;ice.receiveShadow=true;scene.add(ice);SEAS.ice=ice;}SEAS.ice.visible=true;LAKE.frozen=true;}
  else{if(SEAS.ice)SEAS.ice.visible=false;LAKE.frozen=false;}
- if(!first&&was){note(SEASON_ICON[nm]+' '+nm[0].toUpperCase()+nm.slice(1)+' has come to the meadow.');addNews(SEASON_ICON[nm],nm[0].toUpperCase()+nm.slice(1)+' came to the meadow.');addEvent('The season turned. It is '+nm+' now.');}}
+ if(!first&&was){if(SEAS.oak)for(const m of SEAS.oak)m.color.copy(LC(pick(nm==='autumn'?['#c98a2e','#d6a03a','#b8742a']:['#5f8a36','#6b9a3c'])));   // the old oak turns with it
+  note(SEASON_ICON[nm]+' '+nm[0].toUpperCase()+nm.slice(1)+' has come to the meadow.');addNews(SEASON_ICON[nm],nm[0].toUpperCase()+nm.slice(1)+' came to the meadow.');addEvent('The season turned. It is '+nm+' now.');}}
 function seasonTick(dt){if(RT>SEAS.t){SEAS.t=RT+20;seasonApply(false);const nm=SEAS.cur;
   if(nm==='winter'&&W.weather==='clear'&&Math.random()<.06)setWeather('snow');wxPass();
   festivalCheck();}

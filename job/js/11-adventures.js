@@ -600,7 +600,7 @@ function mystTick(){if(!running||S.dead||!here()||DRM.on||CAVE.on||HEART.mystMar
  if(it.where==='here'){if(KS.mode!=='normal'||KS.sleeping||KS.cur)return;mystQuestion();return;}
  const p=mystSpot(it);if(!p)return;mystMarker(it,p);}
 function mystMarker(it,p){const g=new THREE.Group();g.position.set(p.x,gY(p.x,p.z),p.z);const glow=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:0xffe3a0,toneMapped:false}));glow.position.y=.4;g.add(glow);
- const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,32),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.5,toneMapped:false,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);scene.add(g);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,32),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.5,toneMapped:false,side:THREE.DoubleSide,depthWrite:false}));gLay(ring,p.x,p.z);ring.position.y=.05;g.add(ring);scene.add(g);
  HEART.mystMarker={it,g,glow,ring,p,t:RT,noticed:false};}
 function mystMarkerTick(dt){const mk=HEART.mystMarker;if(!mk)return;mk.glow.position.y=.4+Math.sin(RT*2.4)*.08;mk.ring.scale.setScalar(1+Math.sin(RT*3)*.12);if(Math.random()<.2)emit('spark',mk.g.position.clone().add(new THREE.Vector3(Rn(-.2,.2),.4,Rn(-.2,.2))),new THREE.Vector3(Rn(-.2,.2),Rn(.4,.9),Rn(-.2,.2)),1,.05,'#ffe3a0',0,.97);
  const d=Math.hypot(KS.pos.x-mk.p.x,KS.pos.z-mk.p.z);
