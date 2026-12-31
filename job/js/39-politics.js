@@ -229,5 +229,7 @@ function pxTick(){if(RT<PX.t)return;PX.t=RT+1;
  if(!running||S.dead||window.__NOAUTO)return;if(!PX.t0)PX.t0=RT;if(RT-PX.t0<16)return;let ok=true;try{ok=WORLDOK.ready&&!WORLDOK.loading;}catch(e){}if(!ok)return;
  if(RT>PX.rT){PX.rT=RT+5;try{pxHouseTick();}catch(e){softErr('politics house',e);}}
  if(!PX.hT)PX.hT=T+20;else if(T>PX.hT){PX.hT=T+Rn(14,24);try{pxHire();pxFirst();}catch(e){softErr('politics hire',e);}}}
+/* an election that was decided while the game was closed: the old household is out and the new one in before anybody is seen, not a minute later in front of the player */
+function pxOpens(){if(S.dead||window.__NOAUTO||SELFTEST.on||(typeof INC==='object'&&INC.on))return 0;const rs=mem.pol&&mem.pol.rs,D=pxWho();if(!rs||!D||rs.n===D||!pxHouse())return 0;pxHouseTick();pxHouseTick();return 1;}
 {const _vt=vlLifeTick;vlLifeTick=function(dt){_vt.apply(this,arguments);try{pxTick();}catch(e){softErr('politics',e);}};}
 setTimeout(()=>{try{Object.assign(window.__JOB,{PX,pxSenators,pxHire,pxHouse,pxHouseTick,pxMoveIn,pxMoveOut,pxKin,pxKept,pxWho,pxMotion,pxTick,plT:()=>plT()});}catch(e){}},0);

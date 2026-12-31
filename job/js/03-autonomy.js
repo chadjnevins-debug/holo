@@ -74,7 +74,7 @@ function decide(){
   case 'pond':doAct('walk_to_pond');break;
   case 'run':doAct('run_around');break;
   case 'dance':doAct('dance');break;
-  case 'forage':{const [x,z]=diskPointR(2,9);Q(...toStand(),A.walk(x,z),A.base('kneel'),A.wait(4),A.fn(()=>{S.needs.hunger=Math.min(100,S.needs.hunger+10+lifeInit().skills.foraging*.12);skillUp('foraging',.9);bodyAdd('dirt',.05);think('🫐',lifeInit().skills.foraging>50?pick(['Found the good berry bush. Knew it.','Mushrooms, berries, wild onion. Not bad.']):'Berries. Not a feast, but it helps.');}),A.base('stand'));break;}
+  case 'forage':{const [x,z]=diskPointR(2,9);Q(...toStand(),A.walk(x,z),A.base('kneel'),A.wait(4),A.fn(()=>{S.needs.hunger=Math.min(100,S.needs.hunger+10+lifeInit().skills.foraging*.12);skillUp('foraging',.9);bodyAdd('dirt',.05);if((SNW.k||0)>.4)think('🌰',pick(['Rose hips under the snow. Sour, but they fill a corner.','A few nuts the squirrels forgot.']));else think('🫐',lifeInit().skills.foraging>50?pick(['Found the good berry bush. Knew it.','Mushrooms, berries, wild onion. Not bad.']):'Berries. Not a feast, but it helps.');}),A.base('stand'));break;}
   case 'pet':useObject(pick(pets),'pet');break;
   case 'ride':useObject(pick(mounts),'ride');break;
   case 'seat':useObject(pick(seats),'sit');break;

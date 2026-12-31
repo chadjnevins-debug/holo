@@ -93,7 +93,7 @@ function continueAs(o){const s=soul(),old=heirName();try{const [vt,vl]=godArchet
 let soulChk=0,soulWasSleeping=false;
 function soulTick(){if(!running||startOpen||!memLoaded||RT<soulChk)return;soulChk=RT+5;const s=soul();
  expirePrayers();checkTest();faithPath();oldAge();
- if(!S.dead&&!KS.sleeping&&KS.mode==='normal'&&!openPrayer()&&NOW()>s.nextPrayer){s.nextPrayer=NOW()+Rn(9,18)*36e5;makePrayer();}
+ if(!S.dead&&!KS.sleeping&&KS.mode==='normal'&&!openPrayer()&&NOW()>s.nextPrayer&&RT>420&&(!KS.queue.length&&!KS.cur||RT>1500)){s.nextPrayer=NOW()+Rn(9,18)*36e5;makePrayer();}
  if(KS.sleeping&&!soulWasSleeping)setTimeout(reflect,8000);soulWasSleeping=KS.sleeping;
  if(!S.dead&&present()&&RT>12)weeklyLetter();
  if(!s.shrine){const ppl=people();const believers=ppl.filter(o=>villagerFaith(o)>40).length;const p=faithPath();if((p==='devoted'&&ppl.length>=1)||believers>=2){s.shrine=true;buildShrine();addMajor('A shrine was raised to the god at the edge of the camp.');verse('And they raised a stone to the god at the edge of the camp.','');}}

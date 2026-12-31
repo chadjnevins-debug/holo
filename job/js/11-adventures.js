@@ -97,7 +97,7 @@ function npcStart(o){npcStart0(o);const l=o.life,s=o.spec,p=o.g.position;l.haul=
    l.until=T+90;break;}
   case 'work':{
    if(s.role==='woodcutter'&&Math.random()<.5){l.sub='fell';l.label='felling a tree in the woods';const [a,b]=diskPointR(Math.min(14,vilR()*.4),vilR()*.7,LBIG);npcGo(o,a,b);}
-   else if(s.role==='gardener'&&Math.random()<.5){l.act='fetch';const [wx,wz,wp]=waterSpot(o);l.wp=wp;l.label=TOWNG.well?'drawing water at the well':'fetching water from the pond';npcGo(o,wx,wz);propOn(o.handR,'bucket',o);}
+   else if(s.role==='gardener'&&!((SNW.k||0)>.4)&&Math.random()<.5){l.act='fetch';const [wx,wz,wp]=waterSpot(o);l.wp=wp;l.label=TOWNG.well?'drawing water at the well':'fetching water from the pond';npcGo(o,wx,wz);propOn(o.handR,'bucket',o);}
    else if(s.role==='forager'){l.label=pick(['gathering berries','foraging for mushrooms','picking wild greens']);propOn(o.handR,'basket',o);}
    else if(s.role==='builder'){propOn(o.handR,'plank',o);l.label='carrying planks to the building site';}
    break;}}
