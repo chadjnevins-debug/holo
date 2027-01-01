@@ -19,7 +19,7 @@ function Being(){this.id=this.spec=this.alive=this.hp=this.maxhp=this.g=this.sta
  this.__tvs=this.__doorT=this.__spd0=this.__nk=this.__nlP=this._lookUntil=this.__story=this.__sp=this.__lvl=this.__grT=this.__tod=this.__cry=this.__doze=this._crwNo=this.__tries=
  this.__tryT=this.__spT=this.__hcl=this.__nlG=this.__vs=this.__svT=this.__sv0=this.__spW=this.__gpc=this.__sit60=this.__wetT=this.__hlP=this.__hlX=this.__hlZ=this.wmesh=this.__wyG=
  this.__spD=this.__lpEnd=this.__lost=this.__alb=this.__bad=this.__bb=this.__bhd=this.__bi=this.__bib=this.__bnA=this.__bnC=this.__bnF=this.__bnK=this.__bnO=this.__bnR=this.__bnT=
- this.__bnV=this.__box=this.__bt=this.__bx=this.__bxA=this.__c17=this.__call=this.__cr=this.__ev=this.__evA=this.__evD=this.__evHold=this.__evI=this.__evL=this.__evS=this.__evSeat=
+ this.__bnV=this.__box=this.__bt=this.__bx=this.__bxA=this.__c17=this.__call=this.__cr=this.__elG=this.__elT=this.__elv=this.__ev=this.__evA=this.__evD=this.__evF=this.__evGo=this.__evHold=this.__evI=this.__evL=this.__evS=this.__evSeat=
  this.__evT=this.__ez=this.__f57in=this.__f57p=this.__fire=this.__flT=this.__fnA=this.__fnR=this.__fst=this.__gr=this.__gsA=this.__gsL=this.__gsT=this.__gsV=this.__h=this.__hb=
  this.__heir=this.__hlA=this.__hold=this.__home=this.__hyB=this.__in=this.__jn=this.__joining=this.__jq=this.__jwT=this.__leg=this.__lf=this.__lmb=this.__lot=this.__lwFear=this.__lwScare=
  this.__lyT=this.__mdk=this.__mk=this.__mo=this.__nlTip=this.__noH=this.__on=this.__ownMiss=this.__ownTry=this.__ox=this.__oz=this.__pace=this.__pair=this.__pet=this.__poseT=

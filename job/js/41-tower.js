@@ -10,7 +10,7 @@
    Upstairs the place over the hall is a bay full of plants, and on either side of it, by the front windows, is a living room.
 
    A flat is half a row of four beds; rows are shared out over the floors so that two rows of one floor never lie close. */
-const HR={pop:1000,NF:10,FH:3,L0:3.9,ZL:2.6,LW:2.2,SW:.95,sd:1.5,peek:30,list:[],up:new Set(),none:[],bedF:null,segs:null,t5:0,mvT:0,look:null,ys:[],tall:2.6,lfN:[]};
+const HR={pop:1000,NF:10,FH:3,L0:3.9,ZL:2.6,LW:2.2,SW:.95,sd:1.5,list:[],up:new Set(),none:[],bedF:null,segs:null,t5:0,mvT:0,look:null,eye:null,pin:null,spot:null,sink:0,ys:[],tall:2.6,lfN:[]};
 const HR_FZ=HR.ZL+.6,HR_LZ=HR.ZL-HR.sd-.6;                       // where the lift is boarded in the lobby, and where it lets out upstairs
 function hrSegs(){if(HR.segs)return HR.segs;const S=[],add=(cx,z)=>{const i=S.length;S.push({i,f:1+(i*3)%HR.NF,cx,z,c:[-1.17,-.39,.39,1.17].map(d=>[cx+d,z])});};
  for(let r=0;r<7;r++)for(const cx of [-3.9,0,3.9])add(cx,-4.1+r*.62);for(const z of [1.15,1.78])for(const cx of [-3.9,3.9])add(cx,z);return HR.segs=S;}
@@ -29,9 +29,10 @@ function hrOpen(){return !!bldMem().hrOn||hrPop()>=HR.pop;}
    a rug before it, and in the corner a kitchen or a shelf of books. All of it low, so that whoever is there can be seen from every side */
 const HR_T={x:4.15,z:3.35,w:1.9,d:.78};
 function hrRooms(k,f,y,I,IF){const c=['#a8503f','#3f6a8a','#5a7f4a','#c08a3a','#7a5a8a','#3f8080'],wood=['#8a6a44','#7a5636','#a08055'][f%3],ST='#6f7378';
- k.box(4.3,.34,2.95,0,y,4.24,'#7a5a3a',I);k.box(4.1,.04,2.75,0,y+.34,4.24,'#4e3a28',IF);
- for(let i=0;i<7;i++){const x=-1.65+i*.55,z=3.35+((i*7+f*3)%5)*.45,h=.38+((i*5+f)%4)*.17,g=['#4f8a4a','#5f9a50','#3f7a48','#74a552'][(i+f)%4];if(i%3===1)k.cone(.34,h*1.9,x,y+.36,z,g,{...I,seg:6});else k.sph(.24+h*.22,x,y+.38+h*.55,z,g,{...I,seg:6});}
- k.cyl(.05,.07,.95,.55,y+.36,4.6,'#6b4a2e',{...I,seg:5});k.sph(.55,.55,y+1.55,4.6,'#4a8447',{...I,seg:7});for(let i=0;i<5;i++)k.box(.12,.12,.12,-1.5+i*.72,y+.62,5.35-(i%2)*.3,c[(i+f)%6],{...I,ry:i});
+ k.box(4.3,.24,2.95,0,y,4.24,'#a08055',I);k.box(4.1,.05,2.75,0,y+.23,4.24,'#5d8a45',IF);k.box(.9,.02,2.75,-.1+((f*3)%4)*.25,y+.275,4.24,'#d8c9a4',IF);
+ for(let i=0;i<8;i++){const x=-1.75+i*.5,z=3.5+((i*7+f*3)%5)*.42,h=.16+((i*5+f)%4)*.07,g=['#4f8a4a','#5f9a50','#3f7a48','#74a552'][(i+f)%4];if(i%3===1)k.cone(.26,h*2,x,y+.26,z,g,{...I,seg:6});else k.sph(.2+h*.3,x,y+.27+h*.5,z,g,{...I,seg:6});}
+ {const x=f%2?.5:-.5;k.cyl(.17,.13,.3,x,y+.27,3.05,'#b5763a',{...I,seg:7});k.cyl(.035,.05,1,x,y+.55,3.05,'#6b4a2e',{...I,seg:5});k.sph(.4,x,y+1.75,3.05,'#4a8447',{...I,seg:7});}      // (the one tall plant stands before the lift, where it hides nobody)
+ for(let i=0;i<5;i++)k.box(.1,.1,.1,-1.5+i*.72,y+.3,5.35-(i%2)*.3,c[(i+f)%6],{...I,ry:i});
  for(const s of [-1,1]){const T=HR_T,a=c[(f+(s>0?0:3))%6],b=c[(f*2+(s>0?1:4))%6],tx=s*T.x;
   k.box(T.w,.06,T.d,tx,y+.68,T.z,wood,I);for(const e of [-1,1]){k.box(.09,.68,T.d-.2,tx+e*(T.w/2-.18),y,T.z,wood,I);k.box(T.w-.1,.07,.3,tx,y+.35,T.z+e*.62,wood,I);for(const g of [-1,1])k.box(.08,.35,.24,tx+g*(T.w/2-.25),y,T.z+e*.62,wood,I);}
   k.box(.62,.012,.42,tx,y+.74,T.z,'#f2efe8',IF);k.cyl(.17,.1,.1,tx,y+.75,T.z,b,{...I,seg:8});for(const g of [-1,1])k.cyl(.045,.04,.09,tx+g*.62,y+.74,T.z+g*.18,'#f2efe8',{...I,seg:6});
@@ -50,9 +51,10 @@ function hrMake(k,B){const NF=HR.NF,FH=HR.FH,L0=HR.L0,ZL=HR.ZL,hw=B.hw,hd=B.hd,W
  // ---- the frame: columns, the lift shaft and a slab, a storey at a time. A floor belongs to the storey that stands on it
  const cols=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,0],[1,0],[0,-1],[-.39,1],[.39,1]].map(c=>[c[0]*(hw-.42),c[1]*(hd-.42)]),colC=fin?'#a9a498':'#a5553f';
  for(let j=0;j<=NF;j++){const y=j?L0+(j-1)*FH:0,h=j?FH:L0,I=IN(j,1);
-  for(const c of cols)k.box(.34,h-.24,.34,c[0],y,c[1],colC,I);
+  for(const c of cols)k.box(.34,h-.24,.34,c[0],y,c[1],colC,fin?{s:5}:I);                                   // (finished, they go with the walls: whoever looks in from near by is not to have a post before the nose)
   if(j===NF)k.box(W-.5,.24,D-.5,0,y+h-.24,0,'#8f8a80',{s:SF(j)});else k.box(W-.5,.24,D-.5,0,y+h-.24,0,CON,fin?IN(j+1,1):I);
-  if(j||!fin)k.box(HR.SW*2,h-.24,HR.sd,0,y,ZL-HR.sd/2,'#8a857b',I);}
+  if(j||!fin)k.box(HR.SW*2,h-.24,HR.sd,0,y,ZL-HR.sd/2,fin?'#d9cfb8':'#8a857b',I);
+  if(j&&fin){const J=IN(j,1),c=['#a8503f','#3f6a8a','#5a7f4a','#c08a3a','#7a5a8a','#3f8080'][j%6],z=ZL-HR.sd/2;for(const sx of [-1,1]){k.box(.03,.5,.7,sx*(HR.SW+.012),y+1.35,z,'#6b4a2e',J);k.box(.03,.4,.6,sx*(HR.SW+.02),y+1.4,z,c,J);}k.box(1.3,.62,.03,0,y+1.3,ZL+.012,'#6b4a2e',J);k.box(1.2,.52,.03,0,y+1.35,ZL+.02,c,J);k.box(HR.SW*2+.06,.16,HR.sd+.06,0,y,z,dark,J);}}      // (upstairs it is the wall of the room: light, with a picture on each side)
  // ---- the lobby's walls
  {const s=SC(0),S={s},h=L0,dw=B.K.doorW/2,dh=B.K.doorH;
   k.box(W,h,T,0,0,-(hd-T/2),wall,S);for(const sx of [-1,1])k.box(T,h,D-T*2,sx*(hw-T/2),0,0,wall,S);
@@ -237,7 +239,7 @@ function hrOne(o){const p=o.g.position,L=HR.list;let B=null,lx=0,lz=0;
  else if(!f&&st.f&&RT>st.hT){st.hT=RT+1;const hf=hrHomeF(o,B);if(hf&&hf!==st.f){const h=o.spec.home,w=hrWith(o);if((p.x-h.x)**2+(p.z-h.z)**2<1.3&&!(w&&w.__rise&&w.__rise.id===B.id&&w.__rise.f===st.f))f=hf;}}   // by their own bed after all: on their own floor
  if(f)st.f=f;else if(!st.f)st.f=hrHomeF(o,B)||hrBabyF(o,B)||hrSegAt(lx,lz).f;
  hrSet(o,st,hrFy(st.f));}
-function hrCribs(){try{if(SNS.cribs.size)for(const C of SNS.cribs.values()){const t=C.pl&&C.pl.rise;if(!t)continue;const B=BLD.byId.get(t.id);if(B&&C.m){C.m.position.y=B.y+hrFy(t.f);C.m.visible=!B.__shut;}}}catch(e){}}
+function hrCribs(){try{if(SNS.cribs.size)for(const C of SNS.cribs.values()){const t=C.pl&&C.pl.rise;if(!t)continue;const B=BLD.byId.get(t.id);if(B&&C.m){C.m.position.y=B.y+hrFy(t.f);C.m.visible=!hrAbove(null,t);}}}catch(e){}}
 function hrFrame(dt){if(!HR.list.length){if(HR.up.size)for(const o of [...HR.up])hrDown(o);return;}
  HR.lfN.length=0;const N=crwNow();for(let i=0;i<N.length;i++){const o=N[i];if(o.person&&o.model&&(o.alive||o.dying>0))hrOne(o);}hrDoors();
  hrCribs();}                                                         // (a baby's crib stands where its family lives)
@@ -260,7 +262,7 @@ function hrSeenAll(fn,self,args){if(!HR.up.size)return fn.apply(self,args);const
 {const f=updNB;updNB=function(){return NB.length?hrSeenAll(f,this,arguments):f.apply(this,arguments);};}
 {const f=hitPerson;hitPerson=function(x,y){if(!HR.up.size||canLift(hitObj(x,y)))return f.apply(this,arguments);return hrSeenAll(f,this,arguments);};}
 /* shown somebody who is upstairs: the view goes up to their floor, and stays there until it is slid off the tower */
-{const f=showPerson;showPerson=function(o){const r=f.apply(this,arguments);try{const st=o&&o.__rise;HR.look=st&&st.w?{o,id:st.id}:null;if(HR.look){controls.target.y+=st.w;const B=BLD.byId.get(st.id),t=controls.target;if(B)for(const d of [0,.45,-.45,.9,-.9,1.35,-1.35,1.8,-1.8,2.4,-2.4,Math.PI])if(hrSees(B,t.x,t.z,controls.az+d)){controls.az+=d;controls.azV=0;break;}}}catch(e){HR.look=null;}return r;};}
+{const f=showPerson;showPerson=function(o){const r=f.apply(this,arguments);HR.eye=HR.pin=null;HR.sink=0;HR.spot={x:controls.target.x,z:controls.target.z};try{const st=o&&o.__rise;HR.look=st&&st.w?{o,id:st.id}:null;if(HR.look){controls.target.y+=st.w;const B=BLD.byId.get(st.id),t=controls.target;if(B)for(const d of [0,.45,-.45,.9,-.9,1.35,-1.35,1.8,-1.8,2.4,-2.4,Math.PI])if(hrSees(B,t.x,t.z,controls.az+d)){controls.az+=d;controls.azV=0;break;}}}catch(e){HR.look=null;}return r;};}
 /* is the way free from the camera to a spot upstairs? (the lift's shaft stood in front of every third person that was looked for) */
 function hrSees(B,x,z,az){const c=Math.cos(controls.el)*controls.r,a=bldLocal(B,x,z),b=bldLocal(B,x+Math.sin(az)*c,z+Math.cos(az)*c),x0=HR.SW+.35,z0=HR.ZL-HR.sd-.35,z1=HR.ZL+.35;for(let i=1;i<=16;i++){const k=i/16,lx=a[0]+(b[0]-a[0])*k,lz=a[1]+(b[1]-a[1])*k;if(Math.abs(lx)<x0&&lz>z0&&lz<z1)return false;}return true;}
 {const f=freeTick;freeTick=function(dt){const lk=HR.look,y0=controls.target.y,r=f.apply(this,arguments);if(lk)try{const st=lk.o.__rise,B=st&&BLD.byId.get(st.id),t=controls.target;
@@ -392,22 +394,42 @@ function hrSecond(){const L=hrList(),ph=routine().ph;
   for(const B of L){if(hrRoom(B)<2)continue;const n=hrMoveIn(B,3);if(n.fam){if(here())try{drama(n.who.slice(0,3).join(', ')+(n.fam>1?' and their households':'')+' moved into the tower.',true,'🏙️');}catch(e){}break;}}}}
 {const _bs=bldSecond;bldSecond=function(){const r=_bs.apply(this,arguments);try{if(BLD.ready)hrSecond();}catch(e){softErr('tower tick',e);}return r;};}
 
-/* ---------- the camera: looked at from outside, into from close by, through when it stands in the way, and into one floor when somebody there is being shown ---------- */
+/* ---------- the camera: looked at from outside, into from near by, and from close up into one storey, with those above it lifted off ---------- */
 function hrAlpha(m,v,cast){const x=m.material;if(v<.99){if(!x.transparent){x.transparent=true;x.needsUpdate=true;}x.opacity=v;x.depthWrite=v>.6;m.castShadow=cast&&v>.6;}else if(x.transparent){x.transparent=false;x.opacity=1;x.depthWrite=true;x.needsUpdate=true;m.castShadow=cast;}}
-/* sh: how solid the shell is. lev: -1 every storey solid, -2 none, else the storeys above that one are see-through */
-function hrCutOne(B,sh,lev){let shut=sh===1&&B.stage>=5;if(!shut)hrShut(B,0);for(const m of B.parts){const U=m.userData,c=U.cls;let w,cast;if(c==='in'){const lv=U.u>9.005?Math.round((U.u-9)*100)-1:-1;w=lev===-2||(lv>=0&&lev>=0&&lv>lev)?.14:1;cast=lv<0;}else{if(U.s<2)continue;w=sh;cast=c!=='glass';}
-  const cur=U.a==null?1:U.a;if(cur===w)continue;const nx=cur+(w-cur)*.45,v=Math.abs(nx-w)<.03?w:nx;U.a=v;if(v!==w&&c!=='in')shut=false;if(!U.own&&c!=='glass'){m.material=m.material.clone();U.own=1;}hrAlpha(m,v,cast);}
- if(shut)hrShut(B,1);}
+/* sh: how solid the shell is. lev: -1 every storey, -2 none, else the storeys up to that one */
+function hrCutOne(B,sh,lev){const fin=B.stage>=5;let shut=sh===1&&fin;
+ for(const m of B.parts){const U=m.userData,c=U.cls;let w,cast;if(c==='in'){if(fin)continue;w=lev===-2?.14:1;cast=true;}else{if(U.s<2)continue;w=sh;cast=c!=='glass';}
+  const cur=U.a==null?1:U.a;if(cur===w)continue;const nx=cur+(w-cur)*.45,v=Math.abs(nx-w)<.03?w:nx;U.a=v;if(v!==w&&c!=='in')shut=false;if(!U.own&&c!=='glass'){m.material=m.material.clone();U.own=1;}hrAlpha(m,v,cast);if(fin&&m.visible!==v>.01)m.visible=v>.01;}
+ if(fin)hrShut(B,shut?1:0,lev);}
 /* once its walls are solid again nothing of the floors behind them is drawn, and nobody up there either: their furniture and every body in it were drawn for nobody. Who is at home is seen at the windows.
-   The hall on the ground, which one can look into by the door, stays */
-function hrShut(B,on){B.__shut=on;for(const m of B.parts){const U=m.userData;if(U.cls==='in'&&U.u>9.015&&B.stage>=5&&m.visible!==!on)m.visible=!on;}}
-function hrCut(){const cam=camera.position,tg=controls.target,vx=tg.x-cam.x,vz=tg.z-cam.z,L=Math.hypot(vx,vz)||1,cd=cam.distanceTo(tg),off=CAVE.on||DRM.on,lk=HR.look,ls=lk&&lk.o.__rise;let jb=null;try{if(HR.list.length&&KS.mode==='normal')jb=hrAt(KS.pos.x,KS.pos.z);}catch(e){}
- for(const B of BLD.list){if(B.k!=='tower'||!B.g||B.stage<2)continue;const bx=B.x-cam.x,bz=B.z-cam.z,r=B.hw,hy=B.__cw?1.15:1,top=B.y+hrTop(B);let sh=1,lev=-1;
-  if(!off){const along=(bx*vx+bz*vz)/L,lat=Math.abs(bx*vz-bz*vx)/L,inn=bldInside(B,cam.x,cam.z,.6),by=FREECAM.on&&!lk&&cd<HR.peek*1.5*hy&&Math.hypot(tg.x-B.x,tg.z-B.z)<r*2.7*hy;   // the free camera is about the tower: whoever looks there wants to see who is in
-   
-   if(Math.hypot(tg.x-B.x,tg.z-B.z)<(r+1.4)*hy){if(cd<HR.peek*hy){sh=.14;lev=ls&&ls.id===B.id&&ls.f?ls.f:jb===B&&Math.hypot(tg.x-KS.pos.x,tg.z-KS.pos.z)<2.5?0:-1;}}           // looking at the tower itself: solid from afar, open from near
-   else if(along>-r&&along<L+r*.3&&lat<r*1.15*hy){const t=clamp(along/L,0,1);if(cam.y+(tg.y-cam.y)*t<top+1.5){sh=.14;lev=by&&!inn?-1:-2;}}                                               // it stands between the eye and what is looked at
-   if(sh===1&&Math.hypot(bx,bz)<r*1.5+1&&cam.y<top+2){sh=.14;lev=by&&!inn?-1:-2;}}
+   The hall on the ground, which one can look into by the door, stays. Storeys above the one looked at are not there either, and where a tower is glass it is empty glass */
+function hrShut(B,on,lev){B.__shut=on;for(const m of B.parts){const U=m.userData;if(U.cls!=='in'||!(U.u>9.005)||B.stage<5)continue;const f=Math.round((U.u-9)*100)-1,v=lev!==-2&&!(on&&f>0)&&!(lev>=0&&f>lev);if(m.visible!==v)m.visible=v;}}
+/* where a line of sight enters and leaves a tower (p: how much wider than its walls it counts) */
+function hrBox(B,O,V,p){const dx=O.x-B.x,dz=O.z-B.z,o=[dx*B.cos-dz*B.sin,O.y-B.y,dx*B.sin+dz*B.cos],v=[V.x*B.cos-V.z*B.sin,V.y,V.x*B.sin+V.z*B.cos],lo=[-B.hw-p,0,-B.hd-p],hi=[B.hw+p,HR.L0+HR.NF*HR.FH+3+p,B.hd+p];let a=-1e9,b=1e9;
+ for(let i=0;i<3;i++){if(Math.abs(v[i])<1e-6){if(o[i]<lo[i]||o[i]>hi[i])return null;continue;}let s=(lo[i]-o[i])/v[i],e=(hi[i]-o[i])/v[i];if(s>e){const q=s;s=e;e=q;}if(s>a)a=s;if(e<b)b=e;}
+ return a<=b&&b>0?[a,b]:null;}
+/* how far a point is from a tower's walls and roof */
+function hrDist(B,p){const dx=p.x-B.x,dz=p.z-B.z;return Math.hypot(Math.max(Math.abs(dx*B.cos-dz*B.sin)-B.hw,0),Math.max(Math.abs(dx*B.sin+dz*B.cos)-B.hd,0),Math.max(p.y-B.y-HR.L0-HR.NF*HR.FH-3,0));}
+/* the storey whose people stand at this height */
+function hrLevAt(B,y){const h=y-B.y;return h<2.95?0:clamp(Math.round((h-HR.L0-1.03)/HR.FH)+1,1,HR.NF);}
+/* the storey one looks down into from this height (half a step up or down does not change it back and forth) */
+function hrUnder(B,y){const g=(y-B.y-2.2-hrFy(1))/HR.FH+1,v=B.__lv;return v>=1&&Math.abs(g-v-.5)<.62?v:clamp(Math.floor(g),1,HR.NF);}
+/* is the view on somebody, or at a spot it was brought to? Then whatever stands before them turns to glass */
+function hrOnWho(t){if(SNS.fol||CAM17.go||QB.k||CARRY.on)return true;const p=KS.pos;if((t.x-p.x)**2+(t.z-p.z)**2<9)return true;const s=HR.spot;if(s){if((t.x-s.x)**2+(t.z-s.z)**2<16)return true;HR.spot=null;}return !!HR.look;}
+/* From afar a tower is a house like any other, with its people behind the windows. From near its walls open, and every storey shows who is at home; closer still the storeys above the one looked at are lifted off like the lid
+   of a dolls' house. It turns to glass only when it stands before somebody, or before another tower one is looking into. (It used to do so for whoever aimed at it as well: what the view is tied to is a spot on the ground,
+   and behind a tower there is always some ground. A hundred people were at home, and whoever came closer saw a pane of glass and then the sea) */
+const HR_CUT={open:28,near:12,d:new THREE.Vector3(),e:new THREE.Vector3()};
+function hrCut(){const cam=camera.position,tg=controls.target,off=CAVE.on||DRM.on,lk=HR.look,ls=lk&&lk.o.__rise,E=HR.eye,who=hrOnWho(tg),d=HR_CUT.d.copy(tg).sub(cam),D=d.length()||1;d.divideScalar(D);
+ let hb=null,hq=null,hn=1e9;if(!off)for(const B of BLD.list){if(B.k!=='tower'||!B.g||B.stage<5||bldInside(B,cam.x,cam.z,.6)&&cam.y<B.y+hrTop(B))continue;const q=hrBox(B,cam,d,B.__cw?.8:0);if(q&&q[0]>0&&q[0]<hn){hn=q[0];hq=q;hb=B;}}            // the tower in the middle of the picture
+ for(const B of BLD.list){if(B.k!=='tower'||!B.g||B.stage<2)continue;let sh=1,lev=-1;
+  if(!off){const hy=B.__cw?1.15:1,l=bldLocal(B,tg.x,tg.z),tin=Math.abs(l[0])<B.hw&&Math.abs(l[1])<B.hd,at=E&&E.id===B.id||ls&&ls.id===B.id||Math.hypot(tg.x-B.x,tg.z-B.z)<(B.hw+1.4)*hy,inn=bldInside(B,cam.x,cam.z,.6)&&cam.y<B.y+hrTop(B);
+   let q=null;const way=!tin&&(who||E&&E.id!==B.id)&&!(E&&E.id===B.id)&&(q=hrBox(B,cam,d,B.__lv===-2?1.6:1))&&q[0]<D;
+   if(way){sh=.14;lev=-2;}
+   else if(inn&&!at){if(cam.y-B.y<HR.L0+.8||B.stage<5){sh=.14;lev=-2;}else{sh=0;lev=hrUnder(B,cam.y);}}      // (on the way through it, over the land: the storey under the eye stays, with whoever is at home there)
+   else if(B.stage<5){if(at&&D<30*hy)sh=.14;}
+   else if(at||hb===B){const w=hrDist(B,cam),el=Math.asin(clamp(-d.y,-1,1));if(w<HR_CUT.open*hy){sh=.14;
+      if(w<(HR_CUT.near+15*smooth(.55,.95,el))*(B.__lv>=0?1.25:1)){sh=0;if(ls&&ls.id===B.id&&ls.f)lev=ls.f;else if(E&&E.id===B.id)lev=E.f;else{const y=tin?tg.y:hb===B?cam.y+d.y*(hn+Math.min(2.5,(hq[1]-hq[0])/2)):B.y+1;lev=hrLevAt(B,y);if(B.__lv>=0&&Math.abs(y-B.y-1-(B.__lv?hrFy(B.__lv):0))<(B.__lv?1.75:2.3))lev=B.__lv;if(!tin&&cam.y-B.y>HR.L0+.8)lev=Math.max(lev,hrUnder(B,cam.y));}}}}}                                                     // (half a step over the edge of a storey does not change it back and forth)
   B.__cw=sh<1;B.__lv=lev;hrCutOne(B,sh,lev);}}
 /* somebody (or something) on a storey that is see-through just now is not left hanging in the air */
 function hrAbove(o,t){t=t||o.__rise;if(!t||!t.f)return false;const B=BLD.byId.get(t.id),v=B&&B.__lv!=null?B.__lv:-1;return v===-2||v>=0&&t.f>v||!!(B&&B.__shut);}
@@ -420,4 +442,4 @@ function hrAbove(o,t){t=t||o.__rise;if(!t||!t.f)return false;const B=BLD.byId.ge
     else{const n=Math.round((B.how||0)*3)-3;I.l.push(n<0?'The ground is still being dug.':n===0?'The steel of the lobby is up.':'The steel is up to floor '+Math.min(HR.NF,n)+' of '+HR.NF+'.');}}}catch(e){}return I;};}
 {const _ask=bldAsk;bldAsk=function(kind){if(kind==='tower'&&!hrOpen()){bldTell('🏙️ A tower needs a village of a thousand. '+hrPop()+' people live here now.');return false;}return _ask.apply(this,arguments);};}
 {const _sh=bldSheet;bldSheet=function(){const r=_sh.apply(this,arguments);try{const b=document.querySelector('#bldPick .g button[data-k="tower"]');if(b&&!hrOpen()){b.classList.add('off');const s=b.querySelector('small');if(s)s.textContent='at 1,000 people';}}catch(e){}return r;};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{HR,hrSegs,hrSegAt,hrAt,hrUp,hrPop,hrOpen,hrList,hrMoveIn,hrTaken,hrRoom,hrFams,hrRemesh,hrHomeF,hrFy,hrCut,hrFlats,hrFlatKey,hrFlatOf,hrFlatSpot,hrBed,hrKids,hrPairs,hrKin,hrMay,hrPut,hrAlone,hrMeetAt,hrLvl,hrBeds,hrRound,hrHit});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{HR,hrSegs,hrSegAt,hrAt,hrUp,hrPop,hrOpen,hrList,hrMoveIn,hrTaken,hrRoom,hrFams,hrRemesh,hrHomeF,hrFy,hrCut,hrFlats,hrFlatKey,hrFlatOf,hrFlatSpot,hrBed,hrKids,hrPairs,hrKin,hrMay,hrPut,hrAlone,hrMeetAt,hrLvl,hrBeds,hrRound,hrHit,HR_CUT,hrBox,hrDist,hrLevAt,hrUnder,hrOnWho});}catch(e){}},0);

@@ -83,9 +83,12 @@ function npcPlan(o){const s=o.spec;if(o.forcePlan){const f=o.forcePlan;o.forcePl
   if(n.social<22&&Math.random()<.6){o._why='lonely';return Math.random()<.5?'stroll':'social';}
   if(ph==='morning'&&o._wash!==vDay()&&Math.random()<.4){o._wash=vDay();return 'wash';}}
  let a=npcPlan0(o);if(a==='social'&&adult&&Math.random()<.35)a='stroll';return a;}
+/* how somebody feels, in words. As a number ("hunger 95/100") it was meant as full and was read as starving */
+function npcFeel(o){const n=npcNeeds(o),f=n.food,r=n.rest,k=fdState();return (f>65?'You have eaten well today and are not hungry.':f>40?'You are not hungry.':f>18?'You could do with a meal before long.':k>1?'You have been too busy to eat and are looking forward to your supper.':'You are hungry.')+' '+(r>60?'You are rested.':r>28?'You are a little tired.':'You are very tired.')+' '+fdWord();}
+const WHY_FED=['Time for a bite.','I could eat a horse.','Is that soup I smell?','I think I skipped lunch.'];   // hungry, with a full larder
 const WHY_LINES={lazy:['Work can wait.','Not today.','Five more minutes.'],hungry:['Starving.','I could eat a horse.','Is there food left?'],tired:['I need a nap.','Can barely keep my eyes open.','Just a quick lie-down.'],lonely:['Where is everybody?','I could use some company.']};
 function npcStart(o){npcStart0(o);const l=o.life,s=o.spec,p=o.g.position;l.haul=null;l.sub=null;
- if(o._why&&Math.random()<.35)setTimeout(()=>{if(o.alive)npcSay(o,pick(WHY_LINES[o._why]),2.6);},800);
+ if(WHY_LINES[o._why]&&Math.random()<.35){const t=pick(o._why==='hungry'&&fdState()>1?WHY_FED:WHY_LINES[o._why]);setTimeout(()=>{if(o.alive)npcSay(o,t,2.6);},800);}
  switch(l.act){
   case 'nap':{l.label='napping at home';const d=npcDoor(o);npcGo(o,d.x+Rn(-.3,.3),d.z+Rn(-.3,.3));break;}
   case 'wash':{l.label='washing up at the pond';const a=Math.atan2(p.x-POND.pos.x,p.z-POND.pos.z)+Rn(-.5,.5),r=(POND.rEff||POND.r)+.5;npcGo(o,POND.pos.x+Math.sin(a)*r,POND.pos.z+Math.cos(a)*r);break;}
@@ -262,7 +265,7 @@ function waterSpot(o){if(TOWNG.well){const w=town().spots.well;const a=Math.atan
  const p=o.g.position,a=Math.atan2(p.x-POND.pos.x,p.z-POND.pos.z)+Rn(-.4,.4),r=(POND.rEff||POND.r)+.5;return [POND.pos.x+Math.sin(a)*r,POND.pos.z+Math.cos(a)*r,POND.pos];}
 function marketCheck(){const t=town();if(t.lv<2||!TOWNG.market)return;const ph=routine().ph;if(ph!=='work'&&ph!=='afternoon')return;const st=townStats();if(st.days%3!==0)return;const key=new Date(NOW()).toDateString();if(t.market===key||!here())return;t.market=key;
  const m=t.spots.market;addNews('🧺','It was market day. The whole village traded and gossiped at the stalls.');addEvent('Market day: the villagers gathered at the stalls to trade and talk.');SCORE.force={mood:'festival',until:RT+150};
- people().filter(o=>o.life&&o.alive&&!o.held&&!o.air&&!o.__ev&&!o.__story&&!o.talking&&!o.spec.visitor&&!isBaby(o)&&!/^(sleep|steal|crime|arrest|jail|birth|birthwait|event|sail)$/.test(o.life.act||'')).map(o=>[Math.hypot(o.g.position.x-m.x,o.g.position.z-m.z)+Rn(0,16),o]).sort((a,b)=>a[0]-b[0]).slice(0,34).forEach(([,o],i)=>{   // a big village: ten round the old stalls, the others to the market halls, if there are any
+ people().filter(o=>o.life&&o.alive&&!o.held&&!o.air&&!o.__ev&&!o.__story&&!o.talking&&!evKept(o)&&!o.spec.visitor&&!isBaby(o)&&!/^(sleep|steal|crime|arrest|jail|birth|birthwait|event|sail)$/.test(o.life.act||'')).map(o=>[Math.hypot(o.g.position.x-m.x,o.g.position.z-m.z)+Rn(0,16),o]).sort((a,b)=>a[0]-b[0]).slice(0,34).forEach(([,o],i)=>{   // a big village: ten round the old stalls, the others to the market halls, if there are any
    if(i>9&&people().length>70){const H=bldDone('market').filter(B=>Math.hypot(B.x-o.g.position.x,B.z-o.g.position.z)<90);if(H.length&&i<28)twSend(o,H[i%H.length],!isKid(o)&&Math.random()<.3?'sell':'buy',Rn(.3,9));return;}if(i>23)return;npcLeave(o);if(o.seated)o.seated=false;const l=o.life,a=i*2.4,r=1.6+Math.sqrt(i)*1.25;l.act='social';l.with=null;l.stage='go';l.label='at the market';npcGo(o,m.x+Math.cos(a)*r,m.z+2.2+Math.sin(a)*r);l.until=T+90;});
  setTimeout(()=>{if(KS.mode==='normal'&&!KS.sleeping&&!KS.cur)say(pick(['Market day! Let\'s see what they\'ve got.','Smell that? Fresh bread.']));},4000);}
 function bellCheck(){const t=town();if(!TOWNG.chapel)return;const r=routine();const key=r.key;if(r.hr<12||r.hr>12.6||t.bell===key)return;t.bell=key;const b=TOWNG.chapel.userData.bell;
@@ -331,7 +334,7 @@ async function villagerHear(o,text){const s=o.spec,nm=s.name||'someone',t0=NOW()
   if(me!==TALKTO.seq){return;}                                                                  // and only the newest of several waiting lines is answered; they see all of them
   TALKTO.busy=true;look();
   const hist=(s.heard||[]).slice(-12).map(h=>(h.w==='god'?'GOD: ':nm.toUpperCase()+': ')+h.t).join('\n');
-  const prompt=`You are ${nm}, a ${s.gender||''} villager, ${ageWord(o)}, (${s.role||'villager'}) in a small medieval settlement beside a knight named ${heirName()}.${s.personality?' Your nature: '+s.personality+'.':''} A god lives in the sky above you; it can lift people, throw lightning, work miracles, kill. ${incVillagerFrame(o)} You are ${faithWord(fa)} (faith ${fa} on -100..100). Your relationship to ${heirName()}: ${s.relationship||'neighbor'}. It is ${routine().ph}, weather ${W.weather}. You are currently: ${(l&&l.label)||'around'}. Hunger ${Math.round(npcNeeds(o).food)}/100, tiredness ${Math.round(100-npcNeeds(o).rest)}/100.
+  const prompt=`You are ${nm}, a ${s.gender||''} villager, ${ageWord(o)}, (${s.role||'villager'}) in a small medieval settlement beside a knight named ${heirName()}.${s.personality?' Your nature: '+s.personality+'.':''} A god lives in the sky above you; it can lift people, throw lightning, work miracles, kill. ${incVillagerFrame(o)} You are ${faithWord(fa)} (faith ${fa} on -100..100). Your relationship to ${heirName()}: ${s.relationship||'neighbor'}. It is ${routine().ph}, weather ${W.weather}. You are currently: ${(l&&l.label)||'around'}. ${npcFeel(o)}
 YOUR LIFE
 ${villageKnow(o)}
 Your talk with the god so far:\n${hist}
@@ -355,10 +358,10 @@ function chatterOK0(){try{return !SPK.cur&&!SPK.pend&&!document.hidden&&!FATE.st
 /* ---------- villagers pray to you ---------- */
 const VPRAY={cur:null,next:0,el:null};
 function vprayers(){return mem.vprayers=mem.vprayers||[];}
-function vprayPick(){const ps=people().filter(o=>o.life&&o.spec.role!=='baby'&&!o.spec.visitor&&o.life.act!=='sleep'&&!o.held&&!o.air&&!(o.downT>0)&&(!WISH.near||wishNear(o)));if(!ps.length)return null;const C=campState();const dead=graves().filter(g=>NOW()-(g.t||0)<3*864e5);
+function vprayPick(){const ps=people().filter(o=>o.life&&o.spec.role!=='baby'&&!o.spec.visitor&&o.life.act!=='sleep'&&!o.held&&!o.air&&!(o.downT>0)&&(!WISH.near||wishNear(o)));if(!ps.length)return null;const hungry=fdState()<1;const dead=graves().filter(g=>NOW()-(g.t||0)<3*864e5);
  const opts=[];for(const o of ps){const n=npcNeeds(o),s=o.spec,nm=s.name;
   if(DIS&&DIS.on)opts.push([o,'save',`Please, make it stop. Save us.`,5]);
-  if((C.food||0)+(C.fish||0)<8)opts.push([o,'food',`There isn't enough food. Please. The stores are almost empty.`,4]);
+  if(hungry)opts.push([o,'food',`There isn't enough food. Please. The stores are almost empty.`,4]);
   if(s.sickUntil>NOW()||s.woundedUntil>NOW())opts.push([o,'heal',`It hurts. Please make me well.`,4]);
   const loved=dead.find(g=>s.bonds&&(s.bonds[g.name]||0)>=25);if(loved)opts.push([o,'grief',`Watch over ${loved.name}. Wherever they are now.`,3,loved.name]);
   if(n.social<30)opts.push([o,'lonely',`I'm so alone here. Send me someone. A friend. Anyone.`,2]);

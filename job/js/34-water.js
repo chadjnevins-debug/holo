@@ -58,7 +58,7 @@ function wetWant(o){const B=wetBodies(),ice=B.pond.frozen||B.lake.frozen,k=ice?'
   try{if(!WET_LEIS.test(a)||!rtnFree(o)||(window.__NOAUTO&&!WET.test))return a;const k=wetWant(o);if(k){rtnClear(o);return k;}}catch(e){wetErr(e);}return a;};}
 /* when the water or the ice stands empty in free hours, somebody near goes, and often takes the family along */
 function wetSend(q,k){const l=q.life;try{npcLeave(q);}catch(e){}if(q.seated)q.seated=false;q.forcePlan=k;l.stage='idle';l.act=null;l.wait=T+Rn(.3,2.5);q.target=null;rtnClear(q);}
-function wetLoose(q,k){const l=q&&q.life;if(!l||q.__wet||!q.alive||!rtnFree(q)||isBaby(q)||q.held||q.air||q.carried||q.talking||q.seated||q.forcePlan||l.stage==='go'||T-(q.__wetT||-1e9)<240)return false;
+function wetLoose(q,k){const l=q&&q.life;if(!l||q.__wet||evKept(q)||!q.alive||!rtnFree(q)||isBaby(q)||q.held||q.air||q.carried||q.talking||q.seated||q.forcePlan||l.stage==='go'||T-(q.__wetT||-1e9)<240)return false;
  if(!WET_LEIS.test(l.act||'wander'))return false;const rb=q.__rb||rtnBlock(q);if(!/^(free|family|sunday|out|play)$/.test(rb)&&!(rb==='work'&&(!rtnTrade(q)||isElder(q))))return false;const n=npcNeeds(q);return n.food>=35&&n.rest>=25;}
 function wetCall(){if(window.__NOAUTO&&!WET.test)return;const B=wetBodies(),ice=B.pond.frozen||B.lake.frozen,k=ice?'skate':'dip';if(!wetFine(k)||routine().ph==='night')return;const lei=/^(free|family|sunday|out|play)$/.test(rtnJobBlock());
  for(let i=0;i<2;i++){const b=i?B.lake:B.pond;if(!b.ok||(k==='skate')!==b.frozen)continue;const cap=wetCap(b,k),n=wetBusy(b.w);if(n>=Math.max(1,Math.round(cap*(lei?.7:.3)))||Math.random()<.3)continue;

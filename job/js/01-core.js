@@ -472,6 +472,9 @@ function setEmotion(name,i=2,dur=60){if(!EMO[name])return;S.emo={name,i:clamp(Ma
 const friendWord=f=>f<-40?'hurt and wary of them':f<-10?'a bit guarded with them':f<15?'still getting to know them':f<40?'friendly':f<70?'good friends':'close friends';
 function addFriend(d){S.friendship=clamp(S.friendship+d,-100,100);}
 function needWord(v){return v>75?'high':v>50?'okay':v>25?'low':'very low';}
+/* a full bar means a full stomach, so these two are never told as "high" or "low" */
+function hunWord(v){return v>75?'well fed':v>50?'not hungry':v>25?'getting hungry':'very hungry';}
+function thiWord(v){return v>50?'not thirsty':v>25?'getting thirsty':'very thirsty';}
 
 /* ================= particles ================= */
 const POOL=[];for(let i=0;i<90;i++){const m=new THREE.SpriteMaterial({transparent:true,depthWrite:false});const s=new THREE.Sprite(m);s.visible=false;scene.add(s);POOL.push({s,life:0,max:1,vel:new THREE.Vector3(),size:.2,grow:0,drag:1});}

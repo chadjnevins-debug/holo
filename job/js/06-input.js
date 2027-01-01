@@ -37,7 +37,7 @@ function updNeeds(dt){needT+=dt;if(needT<1||S.dead)return;const m=needT/60;needT
  if(n.hunger<=0||n.thirst<=0)S.health=Math.max(0,(S.health||100)-.06*m*60/60*1);else if(n.hunger>40&&n.thirst>40)S.health=Math.min(100,(S.health||100)+.08*m);
  if(S.health<=0&&!S.dead)die('He went too long without food or water.');
  if(n.thirst<35&&!KS.cur&&!KS.queue.length&&KS.mode==='normal'&&!KS.sleeping&&!KS.riding&&!KS.fight&&T>(KS.drinkCD||0)){KS.drinkCD=T+90;const a=Math.atan2(KS.pos.z-POND.pos.z,KS.pos.x-POND.pos.x);Q(...toStand(),A.walk(POND.pos.x+Math.cos(a)*(POND.r+.55),POND.pos.z+Math.sin(a)*(POND.r+.55)),A.fn(()=>facePoint(POND.pos)),A.base('kneel'),A.wait(2.5),A.fn(()=>{n.thirst=100;sfxJ('gulp');think('💧','Cold water. Perfect.');}),A.base('stand'));}
- if(n.hunger<25&&T>(KS.hungerCD||0)){KS.hungerCD=T+120;think('🍽️',pick(["I'm starving. Anything to eat around here?","My stomach's growling.","Could really use some food."]));}
+ if(n.hunger<25&&T>(KS.hungerCD||0)){KS.hungerCD=T+120;think('🍽️',pick(fdState()<2?["I'm starving. Anything to eat around here?","My stomach's growling.","Could really use some food."]:["I forgot to eat again.","My stomach's growling.","Something smells good. I should eat."]));}
 }
 function die(reason){S.dead={t:NOW(),reason};mem.dead=S.dead;clearQ();KS.mode='normal';KS.base='lie';KS.sleeping=false;setEmotion('sad',3,99999);addEvent('Job died. '+reason);saveNow();
  setTimeout(()=>{const g=new THREE.Group();const st=new THREE.Mesh(new THREE.BoxGeometry(.5,.8,.14),new THREE.MeshStandardMaterial({color:LC('#9a9ca2'),roughness:.9}));st.position.y=.4;g.add(st);g.position.set(KS.pos.x+1,gY(KS.pos.x+1,KS.pos.z),KS.pos.z);scene.add(g);},2500);
@@ -55,6 +55,9 @@ function updCamera(dt){if(CAMGO){CAMGO.t+=dt;const k=Math.min(1,dt*3.2);let d=wr
 
 /* ================= input ================= */
 const ptrs=new Map();let downInfo=null,pinch0=0,armed=null;
+/* the spot two fingers (or the wheel) take hold of, and coming closer by so much: a tower is zoomed in on where the fingers are (93-upclose.js), everything else where the picture has its middle */
+function camPin(x,y){}
+function camZoom(k){controls.r*=k;}
 function setNDC(x,y){ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);}
 function hitKnight(x,y){setNDC(x,y);if(ray.intersectObject(K.hit,false).length>0)return true;
  const a=new THREE.Vector3(KS.pos.x,(K.root?K.root.getWorldPosition(new THREE.Vector3()).y:0)+.1,KS.pos.z).project(camera),b=a.clone();const top=new THREE.Vector3(KS.pos.x,(K.root?K.root.getWorldPosition(new THREE.Vector3()).y:0)+(KS.base==='lie'?.5:1.75),KS.pos.z).project(camera);
@@ -64,7 +67,7 @@ function hitKnight(x,y){setNDC(x,y);if(ray.intersectObject(K.hit,false).length>0
 function hitObj(x,y){setNDC(x,y);const hs=ray.intersectObjects(OBJ.list.filter(o=>o.alive).map(o=>o.hit),false);return hs.length?hs[0].object.userData.obj:null;}
 function hitGround(x,y){setNDC(x,y);const h=ray.intersectObject(ground,false);return h.length?h[0].point:null;}
 canvas.addEventListener('pointerdown',e=>{try{audioInit();unlockVoice();}catch(_){}try{canvas.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});controls.lastTouch=T;
- if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);FREECAM.ang=null;FREECAM.pv.set(0,0,0);if(downInfo){clearTimeout(downInfo.lp);holdRing(0,0,false);if(downInfo.holding){if(downInfo.npc)releaseNpcHold();else if(downInfo.obj)releaseObjHold();else if(KS.mode==='held')releaseHold();}}downInfo=null;return;}
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);FREECAM.ang=null;FREECAM.pv.set(0,0,0);camPin((a.x+b.x)/2,(a.y+b.y)/2);if(downInfo){clearTimeout(downInfo.lp);holdRing(0,0,false);if(downInfo.holding){if(downInfo.npc)releaseNpcHold();else if(downInfo.obj)releaseObjHold();else if(KS.mode==='held')releaseHold();}}downInfo=null;return;}
  let onK=!armed&&!S.dead&&(KS.mode==='normal'||KS.mode==='fallen'||KS.mode==='air')&&!KS.riding&&hitKnight(e.clientX,e.clientY);
  if(onK&&KS.mode!=='air'){setNDC(e.clientX,e.clientY);if(!ray.intersectObject(K.hit,false).length&&hitObj(e.clientX,e.clientY))onK=false;}
  controls.azV=controls.elV=0;const pt0=performance.now();
@@ -77,7 +80,7 @@ canvas.addEventListener('pointerdown',e=>{try{audioInit();unlockVoice();}catch(_
  else if(onO){holdRing(e.clientX,e.clientY,true);d0.lp=setTimeout(()=>{holdRing(0,0,false);if(downInfo===d0&&!d0.holding&&!d0.moved&&d0.onO){d0.holding=true;d0.obj=d0.onO;startObjHold(d0.onO);moveObjHold(d0.cx||d0.x,d0.cy||d0.y);}},250);}
  closeMenu();});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;controls.lastTouch=T;
- if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0>0){controls.r*=pinch0/d;pinch0=d;}if(freeActive())freeTwo(a,b);return;}
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0>0){camZoom(pinch0/d);pinch0=d;}if(freeActive())freeTwo(a,b);return;}
  if(!downInfo||downInfo.id!==e.pointerId)return;
  downInfo.cx=e.clientX;downInfo.cy=e.clientY;
  const now=performance.now();downInfo.hist.push({t:now,x:e.clientX,y:e.clientY});while(downInfo.hist.length>2&&now-downInfo.hist[0].t>140)downInfo.hist.shift();
@@ -111,7 +114,7 @@ function recenterCam(){controls.lastTouch=T;CAMGO={az:KS.yaw,el:.32,r:Math.max(3
 let CAMGO=null;
 function holdRing(x,y,on){const r=$('#holdRing');if(!on){r.classList.remove('on');return;}r.style.left=x+'px';r.style.top=y+'px';r.classList.remove('on');void r.offsetWidth;r.classList.add('on');}
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
-canvas.addEventListener('wheel',e=>{e.preventDefault();controls.r*=Math.exp(e.deltaY*.001);controls.lastTouch=T;},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(T-controls.lastTouch>.5||!(camPin.w>0))camPin(e.clientX,e.clientY);camPin.w=1;camZoom(Math.exp(e.deltaY*.001));controls.lastTouch=T;},{passive:false});
 /* ---------- the god's voice: words appear in the sky, the world hushes, Job looks up ---------- */
 function lookUp(sec){KS.lookSkyUntil=T+(sec||4);attend(sec||4);}
 const FATE={narrating:null,t:0};

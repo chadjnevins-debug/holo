@@ -118,7 +118,7 @@ function addCustom(name,icon,ranks,desc){const p=P4();name=String(name||'').trim
  return k;}
 function pathRole(k){const p=P4();if(p.cur&&p.cur.k===k)return p.cur;return p.side.find(s=>s.k===k)||null;}
 function pathRoles(){const p=P4();return [p.cur,...p.side].filter(r=>r&&r.k!=='none');}
-function callTitle(k,r){const d=callDef(k);if(!d)return '';const e=P4().era;let rk=d.ranks;const er=ERA_RANKS[k];if(er){for(let i=e;i>=0;i--)if(er[i]){rk=er[i];break;}}return rk[clamp(r|0,0,rk.length-1)];}
+function callTitle(k,r){const d=callDef(k);if(!d)return '';if(k==='leader'&&plGov())return plOffice();const e=P4().era;let rk=d.ranks;const er=ERA_RANKS[k];if(er){for(let i=e;i>=0;i--)if(er[i]){rk=er[i];break;}}return rk[clamp(r|0,0,rk.length-1)];}
 function roleTitle(r){if(!r)return 'No trade';if(r.k==='none')return r.retired?'Retired':'Living free';return callTitle(r.k,r.rank);}
 function heroTitle(){const p=P4();const rs=pathRoles();const top=rs.slice().sort((a,b)=>(b.k==='leader'&&b.rank>=1?10:b===p.cur?.5:0)+b.rank-((a.k==='leader'&&a.rank>=1?10:a===p.cur?.5:0)+a.rank))[0];return top?roleTitle(top):(p.cur&&p.cur.retired?'Retired':'');}
 function rankOfXp(x){let r=0;for(let i=0;i<R_XP.length;i++)if(x>=R_XP[i])r=i;return r;}
@@ -388,7 +388,8 @@ function pickRival(){const e=P4().elect;const vs=voters().filter(o=>!/wife|husba
 function tallyVotes(rv){const p=P4(),e=p.elect||{},L=lifeInit();const out=[];for(const o of voters()){const fam=/wife|husband|partner|son|daughter|mother|father|brother|sister/i.test(o.spec.relationship||'');
   const j=jrep(o)*.6+(L.skills.charm||20)*.25+p.fame*.25+(fam?45:0)+(e.boost||0)+((hashStr(o.spec.name+'v'+(e.term||0))%40)-20);let rs=rv&&o!==rv?28+bondOf(o,rv)*.45+((hashStr(o.spec.name+'r'+(e.term||0))%40)-20):-999;if(o===rv)rs=999;
   out.push({o,job:rv?j>rs:j>8});}return out;}
-function electTick(){const p=P4(),e=p.elect,r=pathRole('leader');if(!e||!r||ELX.on)return;const now=NOW();
+function electTick(){if(plGov()){plCareer();return;}   /* (once the village elects its own leader there is one election, and it is that one) */
+ const p=P4(),e=p.elect,r=pathRole('leader');if(!e||!r||ELX.on)return;const now=NOW();
  if(r.rank>=2&&villageRep()<-38&&now>(e.revoltChk||0)){e.revoltChk=now+864e5;if(Math.random()<.4){overthrow(here()&&running);return;}}
  if(r.rank===4||now<e.next)return;if(here()&&running&&KS.mode==='normal'&&!KS.sleeping&&RT>40&&!p.showOn)runElection(true);else if(now>e.next+10*36e5)runElection(false);}
 const ELX={on:false};
@@ -423,7 +424,7 @@ const DILEMMAS=[
 const DIL={on:null,t:0};
 function dilemmaTick(force){const p=P4();if(DIL.on)return;if(!force){if(!AI.fn&&Math.random()<.5)return;if(!here()||!running||KS.mode!=='normal'||KS.sleeping||RT<150||p.showOn||ELX.on||NOW()<(p.next.dil||0))return;if(!p.next.dil){p.next.dil=NOW()+Rn(.4,1)*864e5;return;}}
  p.next.dil=NOW()+Rn(2,4)*864e5;const vs=people().filter(o=>!o.spec.visitor&&o.spec.role!=='baby'&&/adult|teen/.test(o.spec.age_stage||'adult'));const ld=pathRole('leader');
- const opts=DILEMMAS.filter(d=>(!d.needV||vs.length)&&(!d.needKid||kids().some(o=>/child|teen/.test(o.spec.age_stage||'')))&&(!d.needOffice||ld&&ld.rank>=1)&&!(p.dDone||[]).slice(-4).includes(d.k));if(!opts.length)return;
+ const opts=DILEMMAS.filter(d=>(d.k!=='hungry'||fdState()<2)&&(!d.needV||vs.length)&&(!d.needKid||kids().some(o=>/child|teen/.test(o.spec.age_stage||'')))&&(!d.needOffice||ld&&ld.rank>=1)&&!(p.dDone||[]).slice(-4).includes(d.k));if(!opts.length)return;
  const d=pick(opts);const v=vs.length?pick(vs):null;const nm=heirName();const q=d.q.replace(/\{nm\}/g,nm).replace(/\{v\}/g,v?v.spec.name:'someone');DIL.on={d,v,q,wh:null,t:NOW()};p.dDone=(p.dDone||[]).concat(d.k).slice(-8);
  dilAsk(DIL.on);
  Q(...toStand(),A.g('ponder'));if(chatterOK())think('⚖️',pick(['What do I do here…','Nobody would know. Would they?','Right thing. Easy thing. Not the same thing.']));DIL.timer=setTimeout(dilemmaDecide,45000);}
@@ -477,7 +478,7 @@ function lifeHTML(){const p=P4(),nm=heirName();const sec=(t,b)=>`<div class="min
  else h+=`<div class="lfHero"><div class="lfIc">${c&&c.retired?'🪑':'🍃'}</div><div><div class="lfT">${c&&c.retired?'Retired':c?'Living free':'Still figuring it out'}</div><div class="lfS">${c?(c.retired?esc(nm)+' has put down his work.':'No trade. '+esc(nm)+'\'s days are his own.'):esc(nm)+' hasn\'t chosen what to do with his life yet. He will, in his own time.'}</div></div></div>`;
  if(p.side.length)h+=`<div class="lfSide">${p.side.map(s=>`<span>${CD(s.k).i} also ${esc(roleTitle(s))}</span>`).join('')}</div>`;
  h+=sec('Money and name',`<div class="lfStat"><span>🪙 ${Math.round(p.purse)} coins</span><span>⭐ ${fameWord(p.fame)}</span>${p.tools?`<span>🧰 tools ${'★'.repeat(p.tools)}</span>`:''}</div>`);
- const e=p.elect,ld=pathRole('leader');if(e&&ld){const left=e.next-NOW();h+=sec('Office',`<div class="smTxt">${esc(roleTitle(ld))}${e.rival?' · rival: '+esc(e.rival):''} · won ${e.wins||0}, lost ${e.losses||0}</div><div class="dim" style="font-size:12px">${ld.rank>=4?'Kings are not elected. They can be overthrown.':left>0?'Next vote in '+dur(left):'The vote is due.'}</div>${!e.godTouched&&ld.rank<4?`<div class="tr" style="margin-top:6px"><button class="chip" data-p="campBless" style="background:#46c35a;color:#fff">Bless his campaign</button><button class="chip" data-p="campCurse" style="background:#8a5ad6;color:#fff">Turn them against him</button></div>`:''}`);}
+ const e=p.elect,ld=pathRole('leader');if(e&&ld&&plGov())h+=sec('Office',plLifeLine());else if(e&&ld){const left=e.next-NOW();h+=sec('Office',`<div class="smTxt">${esc(roleTitle(ld))}${e.rival?' · rival: '+esc(e.rival):''} · won ${e.wins||0}, lost ${e.losses||0}</div><div class="dim" style="font-size:12px">${ld.rank>=4?'Kings are not elected. They can be overthrown.':left>0?'Next vote in '+dur(left):'The vote is due.'}</div>${!e.godTouched&&ld.rank<4?`<div class="tr" style="margin-top:6px"><button class="chip" data-p="campBless" style="background:#46c35a;color:#fff">Bless his campaign</button><button class="chip" data-p="campCurse" style="background:#8a5ad6;color:#fff">Turn them against him</button></div>`:''}`);}
  const labels=charLabels();const ch=p.ch;h+=sec('Who '+HE('he','she')+' is becoming',(labels.length?`<div class="lfSide">${labels.map(l=>`<span class="lfTag ${/Tyrant|Outlaw|Pirate|Liar|Bad|Cruel|Feared|Disliked/.test(l[1])?'d':/Good|Devoted|True|Beloved/.test(l[1])?'g':''}" title="${esc(l[2])}">${l[0]} ${esc(l[1])}</span>`).join('')}</div>`:'<div class="dim" style="font-size:12.5px">Nothing has hardened into who he is yet.</div>')+lifeBar('Kindness',(ch.kind+100)/2,'#e8a33d')+lifeBar('Honesty',(ch.honest+100)/2,'#6fc3ff')+lifeBar('Loyalty',(ch.loyal+100)/2,'#9b7ad6')+(kids().length?lifeBar('Family',(ch.family+100)/2,'#ff8fb0'):'')+(ch.power>10?lifeBar('Power',(ch.power+100)/2,'#c0413b'):'')+lifeBar('Village',(villageRep()+100)/2,'#46c35a'));
  const ks=kids();if(ks.length)h+=sec(HE('His','Her')+' children',ks.map(k=>`<div class="smTxt"><b>${esc(k.spec.name)}</b> <span class="dim">${esc(ageLabel(k))}</span> · ${esc(kidFeel(k))}</div>`).join(''));
  if(p.dream)h+=sec('What '+HE('he','she')+' hopes '+HE('his','her')+' life amounts to',`<div class="smTxt">“${esc(p.dream)}”</div>`);
@@ -505,7 +506,7 @@ function pathPrompt(){const p=P4(),nm=heirName(),out=[];const c=p.cur;
  if(c&&c.k!=='none')out.push(`HIS WORK: ${aN(roleTitle(c))} (${CD(c.k).d}) for ${dur(NOW()-c.since)}; how he feels about it: ${joyWord(c.joy)}.${KS.workLbl?' Right now he is '+KS.workLbl+'.':''}${p.side.length?' On the side he is also '+p.side.map(s=>aN(roleTitle(s))+' ('+CD(s.k).d+')').join(' and ')+'.':''} He talks about his work like a real person: proud, bored, worried about money, scheming, tired, depending on the day.`);
  else out.push(c?(c.retired?'He is retired from work.':'He has no trade by choice; his days are his own.'):'He has not chosen a trade or calling here yet; he wonders about it sometimes.');
  out.push(`Money: ${Math.round(p.purse)} coins. ${fameWord(p.fame)}.${p.works.length?' His great works: '+p.works.map(w=>w.d).join('; ')+'.':''}${p.inv.length?' His inventions: '+p.inv.join('; ')+'.':''}`);
- const e=p.elect,ld=pathRole('leader');if(e&&ld)out.push(`Politics: he is ${aN(roleTitle(ld))}${e.rival?', his rival is '+e.rival:''}; elections won ${e.wins||0}, lost ${e.losses||0}.${ld.rank<4?' Next vote in '+dur(Math.max(0,e.next-NOW()))+'.':''}`);
+ const e=p.elect,ld=pathRole('leader');if(e&&ld&&plGov())out.push(`Politics: ${plOffice()==='Politician'?'he would like to hold office in the village one day':'he is '+(plMem().job?'the ':'a ')+plOffice()+' of the village'}; elections won ${e.wins||0}, lost ${e.losses||0}.`);else if(e&&ld)out.push(`Politics: he is ${aN(roleTitle(ld))}${e.rival?', his rival is '+e.rival:''}; elections won ${e.wins||0}, lost ${e.losses||0}.${ld.rank<4?' Next vote in '+dur(Math.max(0,e.next-NOW()))+'.':''}`);
  const L=charLabels();out.push(`WHO HE IS BECOMING (it changes slowly with what he does and what is done to him; play it honestly, good or dark): kindness ${Math.round(p.ch.kind)}, honesty ${Math.round(p.ch.honest)}, loyalty ${Math.round(p.ch.loyal)}${kids().length?', devotion to family '+Math.round(p.ch.family):''}${p.ch.power>10?', hunger for power '+Math.round(p.ch.power):''} (-100 to 100).${L.length?' People would call him: '+L.map(l=>l[1]+' ('+l[2]+')').join(', ')+'.':''} The village's opinion of him: ${villageRep()}/100.`);
  const ks=kids().filter(k=>k.spec.age_stage!=='baby');if(ks.length)out.push('His children: '+ks.map(k=>k.spec.name+' ('+kidFeel(k)+')').join(', ')+'.');
  if(p.appr)out.push(`His apprentice: ${p.appr.name}.`);if(p.dream)out.push(`What he hopes his life amounts to: "${p.dream}"`);
@@ -1693,7 +1694,7 @@ const STORY_LINES=['When I was your age, the river ran the other way. True story
 const KID_LISTEN=['What happened next?','Was it real?','Again! Tell it again!','I wasn\'t scared.','Then what?'];
 function storyStart24(el){const ep=el.g.position,by=Math.hypot(ep.x-CAMP.pos.x,ep.z-CAMP.pos.z)<34,sa=Math.random()*TAU;const spot=by?{x:CAMP.pos.x+Math.sin(sa)*4.2,z:CAMP.pos.z+Math.cos(sa)*4.2}:storySpot(ep,sa);if(!spot)return false;
  // the children who are about, the nearest first: nobody is called from the other end of the land
- const far=q=>Math.hypot(q.g.position.x-spot.x,q.g.position.z-spot.z),kids=people().filter(q=>isKid(q)&&q.alive&&q.life&&!/^(sleep|birth|birthwait|jail|event)$/.test(q.life.act||'')&&!q.held&&!q.air&&!q.carried&&!q.__pair&&!q.__story&&!q.__ev&&far(q)<30).sort((a,b)=>far(a)-far(b)).slice(0,4);if(!kids.length)return false;
+ const far=q=>Math.hypot(q.g.position.x-spot.x,q.g.position.z-spot.z),kids=people().filter(q=>isKid(q)&&q.alive&&q.life&&!/^(sleep|birth|birthwait|jail|event)$/.test(q.life.act||'')&&!q.held&&!q.air&&!q.carried&&!q.__pair&&!q.__story&&!q.__ev&&!evKept(q)&&far(q)<30).sort((a,b)=>far(a)-far(b)).slice(0,4);if(!kids.length)return false;
 AGE.story={el,kids,spot,t:T,phase:'go'};
  npcLeave(el);el.seated=false;el.__story=1;el.life.act='storytime';el.life.stage='go';el.life.label='telling the children a story';npcGo(el,spot.x,spot.z);
  kids.forEach((k,i)=>{npcLeave(k);k.seated=false;k.__story=1;k.life.act='storytime';k.life.stage='go';k.life.label='listening to a story';const a=(i/(kids.length))*Math.PI-Math.PI/2+Math.atan2(CAMP.pos.x-spot.x,CAMP.pos.z-spot.z);k.__sp={x:spot.x+Math.sin(a)*1.4,z:spot.z+Math.cos(a)*1.4};npcGo(k,k.__sp.x,k.__sp.z,true);});return true;}
@@ -1734,7 +1735,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{AGE,isElder,isKid,isBaby,storySt
    someone soothes a crying baby. Driven by how they actually feel about each other. ---- */
 const TOUCH={cur:null,nextT:0,seenT:0};
 const T_DIST={hug:.44,kiss:.32,toss:3.2,glare:1.6,soothe:.75};const T_DUR={hug:3.2,kiss:2.6,toss:13,glare:5,soothe:6};
-function tFree(o){return o&&o.alive&&o.person&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.spec.incarnate&&!o.spec.visitor&&o.life.act!=='sleep'&&o.life.act!=='work'&&!(o.spec.storyTag&&/stranger/.test(o.spec.storyTag));}
+function tFree(o){return o&&o.alive&&o.person&&o.life&&!o.held&&!o.air&&!o.carried&&!o.__pair&&!o.__story&&!o.spec.incarnate&&!o.spec.visitor&&o.life.act!=='sleep'&&o.life.act!=='work'&&!evKept(o)&&!(o.spec.storyTag&&/stranger/.test(o.spec.storyTag));}
 function tKin(a,b){return /mother|father|son|daughter|sister|brother|mom|dad/i.test((a.spec.relationship||'')+' '+(b.spec.relationship||''));}
 function tCouple(a,b){const s=a.spec,t=b.spec;if(s.partner===t.name||t.partner===s.name)return true;if(isKid(a)||isKid(b)||isBaby(a)||isBaby(b))return false;try{return bondOf(a,b)>=72&&bondOf(b,a)>=72;}catch(e){return false;}}
 TOUCH.start=function(k,a,b){if(TOUCH.cur||!a||!b||a===b)return false;if(k!=='soothe'&&(!tFree(a)||!tFree(b)))return false;if(k==='soothe'&&!tFree(a))return false;
@@ -1996,7 +1997,7 @@ function fateContext(){const ps=people().filter(o=>o.alive);
  const ad=ps.filter(o=>!isBaby(o)&&(!top||top.has(o)));const pr=[];for(let i=0;i<ad.length;i++)for(let j=i+1;j<ad.length;j++){let v=0;try{v=Math.round((bondOf(ad[i],ad[j])+bondOf(ad[j],ad[i]))/2);}catch(e){}if(Math.abs(v)>=30)pr.push([v,`${ad[i].spec.name} & ${ad[j].spec.name}: ${bondWord(v)}`]);}pr.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]));
  const things=OBJ.list.filter(o=>o.alive&&!o.person).slice(0,25).map(objLine).join('\n')||'(nothing special)';let job='';
  try{const p=P4();const own=OWN().items.filter(i=>!i.lost).slice(-6).map(i=>i.name).join(', ');const c=romCrush();job=`${heirName()}: ${heroTitle()||'no trade yet'}; ${Math.round(p.purse)} coins (${wealthWord()})${own?'; owns '+own:''}${c&&love(c).stage!=='none'?'; '+love(c).stage+' with '+c.spec.name:''}.`;}catch(e){}
- let camp='';try{const C=campState();camp=`Camp stores: food ${Math.round(C.food||0)}, firewood ${Math.round(C.wood||0)}. The settlement is a ${TOWN_LV[town().lv].n.toLowerCase()}.`;}catch(e){}
+ let camp='';try{const C=campState();camp=`${fdWord()} Firewood by the fire: ${Math.round(C.wood||0)} logs. The settlement is a ${TOWN_LV[town().lv].n.toLowerCase()}.`;}catch(e){}
  let st='';try{const t=STORY().threads.filter(t=>!t.end&&t.knows).map(t=>t.knows);if(t.length)st='Already going on: '+t.join(' | ');}catch(e){}
  const rec=(mem.fateLog||[]).slice(-4).map(x=>x.h).join(' / ');
  return `${stateSummary()}\n${job}\n${camp}\nPEOPLE (use these ids):\n${pl}\n${pr.length?'Notable ties: '+pr.slice(0,5).map(x=>x[1]).join('; ')+'\n':''}THINGS:\n${things}\n${st}${rec?'\nThe god\'s recent commands (don\'t repeat them; you may build on them): '+rec:''}`;}
@@ -3133,6 +3134,8 @@ function evFree(o){return tFree(o)&&o.move!=='none'&&!isBaby(o)&&!o.seated&&!o._
 {const _tf43=tFree;tFree=function(o){return _tf43(o)&&!o.__ev&&!o.__lost;};}     /* (nor is the one who is missing fetched for a match or a meeting) */
 function evOwn(E,o,label){npcLeave(o);if(o.seated)o.seated=false;const l=o.life;l.act='event';l.stage='do';l.label=label||E.label;l.with=null;l.sub=null;l.haul=null;l.until=T+900;o.target=null;o.run=false;o.__ev=E;if(!E.parts.includes(o))E.parts.push(o);}
 function evRelease(o){if(!o)return;o.__ev=null;try{vlClean(o);propOff(o);}catch(e){}o.lifeAnim=null;o.lifeOnce=false;o.target=null;o.run=false;if(o.life&&o.life.act==='event'){o.life.stage='idle';o.life.act=null;o.life.wait=T+Rn(1,3);o.life.until=T;}}
+/* somebody who has come to watch something stays until it is over: no market, no swim and no hug fetches them away */
+function evKept(o){const l=o&&o.life;return !!(l&&l.act==='watch'&&l.ev&&!l.ev.over);}
 function evWatch(E,o,x,z,label){npcLeave(o);if(o.seated)o.seated=false;const l=o.life;l.act='watch';l.stage='go';l.label=label||('watching '+E.label);l.ev=E;l.with=null;l.sub=null;l.haul=null;npcGo(o,x,z);const p=o.g.position;l.until=T+10+Math.hypot(x-p.x,z-p.z)/Math.max(.5,strollV(o))*1.7;E.spect.push(o);}
 function evCrowd(E,spots,max){const P=people().filter(o=>evFree(o)&&!E.parts.includes(o)).filter(o=>Math.hypot(o.g.position.x-E.c.x,o.g.position.z-E.c.z)<34).sort((a,b)=>Math.hypot(a.g.position.x-E.c.x,a.g.position.z-E.c.z)-Math.hypot(b.g.position.x-E.c.x,b.g.position.z-E.c.z)).slice(0,max||8);
  P.forEach((o,i)=>{const s=spots[i%spots.length];evWatch(E,o,s.x+Rn(-.25,.25),s.z+Rn(-.25,.25));});return P.length;}
@@ -5819,23 +5822,32 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{LAW,LWK,lwMem,lwBad,lwEnsure,lwP
   tiesOf58:o=>tiesOf(o),npcPlan58:o=>npcPlan(o),npcStart58:o=>npcStart(o),evStart58:(k,o)=>evStart(k,o),villageAway58:h=>villageAway(h),soulPrompt58:()=>soulPrompt(),openObjMenu58:o=>openObjMenu(o),closeMenu58:()=>closeMenu(),NR58:NR,EVK58:EVK,VLF58:VLF,setMature:v=>{SET_MATURE=!!v;},mature:()=>SET_MATURE,campState58:()=>campState(),graves58:()=>graves(),lwL,lwNm,lwWho,lwFrame,lwWhat,lwLoose,lwAwake,lwWitness,lwTell,lwLabel,lwLeft,bldCtx58:()=>bldCtx(),routine58:()=>routine(),npcNeeds58:o=>npcNeeds(o),vlJobs58:()=>vlJobs(),ROLE_NAME58:ROLE_NAME,gY58:(x,z)=>gY(x,z),openVillage58:t=>openVillage(t),closeSheets58:()=>closeSheets()});}catch(e){}},0);
 
 /* ================= 59: politics =================
-   The village elects a Reeve from its own people (Job can stand too). Candidates run on promises in four areas; whoever wins sets those policies,
-   and the policies really change how the village lives. Campaigns have speeches, dirty tricks that can come out, and a sign from you that can backfire.
-   A Reeve can break a promise. Approval moves with how people are doing; when it falls far enough they protest, and a Reeve can be forced out.
-   Saved: mem.pol only. */
-const POL={t:0,t2:0,term:5*864e5,camp:36*36e5,rallyT:0,live:true,log:[],min:5,trick:1};
+   The village elects a Reeve from its own people (a President, once there is a capitol; Job can stand too). Candidates run on promises in four areas; whoever wins sets those
+   policies, and the policies really change how the village lives. Campaigns have speeches, dirty tricks that can come out, and a sign from you that can backfire.
+   The winner can break a promise. Approval moves with how people are doing; when it falls far enough they protest, and the one in office can be forced out.
+   Who stands and who holds the office is known by the person (c.id, m.hid) and not by the name alone: a villager may be called Job as well, and his votes were once counted
+   together with Job's own. What can be seen of an election out in the village is in 94-election.js.
+   Saved: mem.pol only. ================= */
+const POL={t:0,t2:0,term:5*864e5,camp:36*36e5,open:8*36e5,count:7*36e5,rallyT:0,live:true,log:[],min:5,trick:1,gone:{}};
 const PAREA={work:{n:'Work and food',i:'🌾',s:{'-1':['Short days, full tables','shorter days and a proper meal on every table'],'0':['As it is','no change to the working day'],'1':['Long days, full stores','longer days and tighter rations, until the stores are full']}},
  law:{n:'Law and order',i:'⚖️',s:{'-1':['Mercy','lighter sentences, and nobody taken without real proof'],'0':['As it is','the law as it stands'],'1':['Iron law','harsher sentences and quicker arrests']}},
  faith:{n:'Faith',i:'🙏',s:{'-1':['The village first','less time at the shrine and more for ourselves'],'0':['As it is','each to their own faith'],'1':['Honour the god','prayers every day, and a village that looks to the sky']}},
  grow:{n:'Growth',i:'🏗️',s:{'-1':['Keep it small','no more building for a while, and room to breathe'],'0':['As it is','growth at its own pace'],'1':['Build and grow','more homes, more children, more hands']}}};
 const PKEYS=['work','law','faith','grow'];
-function plMem(){const m=mem.pol=mem.pol||{v:1,n:0,head:null,since:0,next:0,pl:{work:0,law:0,faith:0,grow:0},prom:null,ap:60,un:0,camp:null,hist:[]};if(!m.pl)m.pl={work:0,law:0,faith:0,grow:0};if(!Array.isArray(m.hist))m.hist=[];return m;}
+function plMem(){const m=mem.pol=mem.pol||{v:2,n:0,head:null,since:0,next:0,pl:{work:0,law:0,faith:0,grow:0},prom:null,ap:60,un:0,camp:null,hist:[]};if(!m.pl)m.pl={work:0,law:0,faith:0,grow:0};if(!Array.isArray(m.hist))m.hist=[];return m;}
 function plNm(o){return (o&&o.spec&&o.spec.name)||'someone';}
 /* what the one in office is called: a Reeve in a camp, a President once the village has a capitol */
 function plT(){try{return bldOne('capitol')?'President':'Reeve';}catch(e){return 'Reeve';}}
 function plVoter(o){const s=o&&o.spec;return !!(o&&o.alive&&o.person&&o.move!=='swim'&&s&&s.name&&s.age_stage==='adult'&&!s.visitor&&!s.incarnate&&!s.storyTag&&!o.hostile&&!(o.dying>0)&&!(s.law&&s.law.in));}
 function plVoters(){return people().filter(plVoter);}
 function plWho(n){return n?people().find(o=>o.spec.name===n)||null:null;}
+function plById(id){return id==null?null:people().find(o=>o.id===id&&o.alive)||null;}
+/* the villager behind a line of the ballot (Job himself is none of them) */
+function plCand(c){return !c||c.job?null:c.id!=null?plById(c.id):plWho(c.n);}
+/* the villager who holds the office: null when Job holds it himself, or nobody does */
+function plHead(){const m=plMem();return !m.head||m.job?null:m.hid!=null?plById(m.hid):plWho(m.head);}
+function plIsHead(o){const m=mem.pol;return !!(o&&o.spec&&m&&m.head&&!m.job&&(m.hid!=null?o.id===m.hid:o.spec.name===m.head));}
+function plRuns(o){const m=mem.pol;return o&&o.spec&&m&&m.camp?m.camp.c.find(c=>!c.job&&(c.id!=null?c.id===o.id:c.n===o.spec.name))||null:null;}
 function plJobName(){try{return heirName();}catch(e){return 'Job';}}
 function plNews(icon,text){try{drama(text,true,icon);}catch(e){}POL.log.push(['news',icon+' '+text]);if(POL.log.length>300)POL.log.splice(0,120);if(POL.live&&here())try{note(icon+' '+text);}catch(e){}}
 function plHash(a,b){let h=hashStr(String(a)+'|pol'+b);h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
@@ -5847,45 +5859,91 @@ function plPlatform(o){const pl={},pr=PKEYS.map(k=>[k,plPref(o,k)]);for(const [k
 function plJobPlatform(){let fr=50;try{fr=S.friendship||50;}catch(e){}return {work:-1,law:-1,faith:fr>=45?1:0,grow:1};}
 function plPromise(pl){return PKEYS.filter(k=>pl[k]).map(k=>PAREA[k].s[pl[k]][0]);}
 /* how each voter leans right now */
-function plLean(o,camp){let best=null,bs=-1e9;const sc={};for(const c of camp.c){let s=0;for(const k of PKEYS)s+=1-Math.abs(plPref(o,k)-c.pl[k]);
-   if(c.job){try{s+=clamp(jrep(o)/35,-1.2,1.6);}catch(e){}}else{const q=plWho(c.n);if(q){if(q===o)s+=9;else{try{s+=clamp(bondOf(o,q)/45,-1.3,1.3);}catch(e){}if(o.spec.partner===c.n)s+=2;}}}
-   s+=(c.b&&c.b[o.spec.name])||0;s-=c.sc||0;if(c.sign){let f=0;try{f=villagerFaith(o);}catch(e){}s+=c.sign*(f>20?1.3:f<-20?-1.3:.25);}s+=(plHash(o.spec.name+c.n,camp.t0)-.5)*.9;sc[c.n]=s;if(s>bs){bs=s;best=c.n;}}return {n:best,sc};}
-function plPoll(camp){const out={};for(const c of camp.c)out[c.n]=0;const by={};for(const o of plVoters()){const l=plLean(o,camp);if(l.n){out[l.n]++;by[o.spec.name]=l.n;}}return {tally:out,by};}
-/* who stands */
+function plBonus(c,o){const b=c.b;return b?(+b['#'+o.id]||0)+(+b[o.spec.name]||0):0;}
+function plGain(c,o,v){const b=c.b||(c.b={}),k='#'+o.id;b[k]=+clamp((+b[k]||0)+v,-2,3).toFixed(2);}
+function plLean(o,camp,W){W=W||camp.c.map(plCand);let best=null,bs=-1e9;const sc={};for(let i=0;i<camp.c.length;i++){const c=camp.c[i];let s=0;for(const k of PKEYS)s+=1-Math.abs(plPref(o,k)-c.pl[k]);
+   if(c.job){try{s+=clamp(jrep(o)/35,-1.2,1.6)+(/^(wife|husband)$/i.test(o.spec.relationship||'')?2:0);}catch(e){}}else{const q=W[i];if(q){if(q===o)s+=9;else{try{s+=clamp(bondOf(o,q)/45,-1.3,1.3);}catch(e){}if(o.spec.partner===c.n)s+=2;}}}
+   s+=plBonus(c,o);s-=c.sc||0;if(c.sign){let f=0;try{f=villagerFaith(o);}catch(e){}s+=c.sign*(f>20?1.3:f<-20?-1.3:.25);}s+=(plHash(o.spec.name+c.n,camp.t0)-.5)*.9;sc[c.n]=s;if(s>bs){bs=s;best=c.n;}}return {n:best,sc};}
+/* every grown person counts once, two people of the same name too. who = [[person, the name they chose], ...] */
+function plPoll(camp){const out={},who=[],W=camp.c.map(plCand);for(const c of camp.c)out[c.n]=0;for(const o of plVoters()){const l=plLean(o,camp,W);if(l.n){out[l.n]++;who.push([o,l.n]);}}return {tally:out,who};}
+/* The polls close at five in the afternoon, so there is a day to see it on: people queue from nine, and the count is held that evening, or quietly at midnight if nobody came to see it */
+function plClose(t){const d=new Date(t);d.setHours(17,0,0,0);if(d.getTime()<t)d.setDate(d.getDate()+1);return d.getTime();}   // the first five o'clock from t on
+function plDay(t){const d=new Date(t),n=new Date(NOW()),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5),h=d.getHours(),m=d.getMinutes();
+ return (k===0?'today':k===1?'tomorrow':k===-1?'yesterday':k>1&&k<7?d.toLocaleDateString('en-US',{weekday:'long'}):d.toLocaleDateString('en-US',{month:'long',day:'numeric'}))+' at '+(h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');}
+/* '' = no election, 'camp' = they are campaigning, 'polls' = people are voting, 'count' = the votes are waiting to be counted */
+function plPhase(){const m=mem.pol;if(!m||!m.camp||!m.next)return '';const n=NOW();return n>=m.next?'count':n>=m.next-POL.open?'polls':'camp';}
+/* who stands: whoever holds the office, if the village can still bear them; the most ambitious; and sometimes Job. Nobody who shares a name with Job or with one of the others: two lines with one name are no choice */
 function plAmbition(o){let t={};try{t=vtr(o);}catch(e){}return (t.social||0)*.8+(t.temper||0)*.3+(o.spec.elder?.2:0)+(o.spec.title?.3:0)+plHash(o.spec.name,'amb')*1.1;}
-function plOpen(first){const m=plMem(),V=plVoters();if(V.length<POL.min)return null;const inc=m.head&&plWho(m.head)&&plVoter(plWho(m.head))&&m.ap>=25?plWho(m.head):null;
- const pool=V.filter(o=>o!==inc).sort((a,b)=>plAmbition(b)-plAmbition(a));const want=V.length>=9?3:2;const C=[];if(inc)C.push(inc);for(const o of pool){if(C.length>=want)break;C.push(o);}
- const c=C.map(o=>({n:plNm(o),pl:plPlatform(o),b:{},sc:0,sign:0}));
- // two people offering the same thing is no choice: the later one changes their weakest promise
- for(let i=1;i<c.length;i++)for(let j=0;j<i;j++)if(PKEYS.every(k=>c[i].pl[k]===c[j].pl[k])){const o=plWho(c[i].n),k=PKEYS.slice().sort((a,b)=>Math.abs(plPref(o,a))-Math.abs(plPref(o,b)))[0];c[i].pl[k]=c[i].pl[k]?0:(plPref(o,k)>=0?-1:1);}
- let job=false;try{job=!S.dead&&(m.job||plHash(plJobName(),'run'+m.n)<.4||!!pathRole('leader'));}catch(e){}if(job&&!(m.head===plJobName()&&m.ap<25)){if(c.length>=3)c.pop();c.push({n:plJobName(),job:1,pl:plJobPlatform(),b:{},sc:0,sign:0});}
- if(c.length<2)return null;m.camp={t0:NOW(),c,tr:0,sg:0};if(!m.next||m.next<NOW()+36e5)m.next=NOW()+(first?20*36e5:POL.camp);
- plNews('📣','An election for '+plT()+' has been called. Standing: '+c.map(x=>x.n+' ('+plPromise(x.pl).join(', ')+')').join('; ')+'.');
+function plPick(V,taken,n){const C=[];if(n<1)return C;for(const [o] of V.map(o=>[o,plAmbition(o)]).sort((a,b)=>b[1]-a[1])){const nm=plNm(o);if(taken.has(nm))continue;taken.add(nm);C.push(o);if(C.length>=n)break;}return C;}
+function plEntry(o){return {n:plNm(o),id:o.id,pl:plPlatform(o),b:{},sc:0,sign:0};}
+/* two people offering the same thing is no choice either: the later one changes their weakest promise */
+function plDiffer(c){for(let i=1;i<c.length;i++)for(let j=0;j<i;j++)if(!c[i].job&&PKEYS.every(k=>c[i].pl[k]===c[j].pl[k])){const o=plCand(c[i]);if(!o)continue;const k=PKEYS.slice().sort((a,b)=>Math.abs(plPref(o,a))-Math.abs(plPref(o,b)))[0];c[i].pl[k]=c[i].pl[k]?0:(plPref(o,k)>=0?-1:1);}}
+function plOpen(first,soon){const m=plMem(),V=plVoters();if(V.length<POL.min)return null;const hero=plJobName(),hd=plHead();let job=false;try{job=!S.dead&&(m.job?m.ap>=25:plHash(hero,'run'+m.n)<.4||!!pathRole('leader'));}catch(e){}
+ const taken=new Set([hero]),C=[];if(hd&&plVoter(hd)&&m.ap>=25&&!taken.has(plNm(hd))){taken.add(plNm(hd));C.push(hd);}const want=job?2:V.length>=9?3:2;C.push(...plPick(V.filter(o=>o!==hd),taken,want-C.length));
+ const c=C.map(plEntry);plDiffer(c);if(job)c.push({n:hero,job:1,pl:plJobPlatform(),b:{},sc:0,sign:0});if(c.length<2)return null;
+ m.camp={t0:NOW(),c,tr:0,sg:0};m.first=0;m.next=plClose(soon?NOW()+3.5*36e5:m.next&&m.next>=NOW()+9*36e5?m.next:NOW()+(first?10:20)*36e5);
+ plNews('📣','The village votes for its '+plT()+' '+plDay(m.next)+'. Standing: '+tlAnd(c.map(x=>x.n))+'.');
  try{if(c.some(x=>x.job)&&present())reactAI(`He has put his name forward to be ${plT()} of the village, against ${c.filter(x=>!x.job).map(x=>x.n).join(' and ')}. What does he say about it?`,.5,true);}catch(e){}saveSoon();return m.camp;}
+/* names change and people die. Whoever holds the office or stands for it is looked after here, so that nobody governs from the grave, nobody runs twice, and a new name does not cost anybody their votes */
+function plGone(id,sure){if(id==null)return false;const o=OBJ.list.find(q=>q.id===id);if(o&&o.alive&&!(o.dying>0)){delete POL.gone[id];return false;}return (POL.gone[id]=sure?2:(POL.gone[id]||0)+1)>1;}      // (missing twice in a row, twenty seconds apart: gone for good. On the way into the village, with everybody loaded, once is enough)
+function plVacant(text,died){const m=plMem();m.hist.push({t:NOW(),out:m.head,d:died?1:0});if(m.hist.length>6)m.hist.shift();m.head=null;m.hid=null;m.job=0;m.sw=null;m.pl={work:0,law:0,faith:0,grow:0};m.prom=null;m.brk=null;m.bk=0;m.un=died?0:20;m.ap=55;plNews(died?'🕯️':'🔥',text);plApply();if(!m.camp){m.next=plClose(NOW()+10*36e5);plOpen(false);}saveSoon();}
+function plTidy(sure){const m=mem.pol;if(!m)return 0;let ok=false;try{ok=WORLDOK.ready&&!WORLDOK.loading&&!(WORLDOK.pending||[]).length;}catch(e){}if(!ok)return 0;const hero=plJobName(),was=JSON.stringify([m.head,m.hid,m.job,m.next,m.camp&&m.camp.c.map(c=>[c.n,c.id])]);
+ if((m.v|0)<2){m.v=2;                                                                            // a save from before: the same name twice in the last result is one of them too many, and the next vote closes at five like all the others
+  for(const h of m.hist||[])if(h&&Array.isArray(h.v)){const s=new Set();h.v=h.v.filter(v=>!s.has(v[0])&&s.add(v[0]));}
+  if(m.head===hero&&!m.job)m.job=1;if(m.next&&!m.first)m.next=plClose(m.next-3.5*36e5);
+  const R=(m.hist||[]).filter(h=>h&&h.w&&Array.isArray(h.v)),l=R[R.length-1],b=R[R.length-2],e=P4().elect,n=R.filter(h=>h.w!==hero&&h.v.some(v=>v[0]===hero)).length;if(e&&n>(e.losses||0))e.losses=n;   // (what he lost in the village's own elections was never written down)
+  if(!m.sw&&m.head&&!m.camp&&l&&l.w===m.head&&NOW()-l.t<3*864e5&&!(b&&b.w===l.w))m.sw={t:l.t,f:b&&!m.job?(b.w===hero?{n:hero,id:null,job:1}:{n:b.w,id:(plWho(b.w)||{}).id||null,job:0}):null};}
+ /* Job's son takes up his life, not his office */
+ if(m.job&&m.head&&m.head!==hero){const ln=(soul().lineage||[]).some(x=>x.name===m.head&&x.t>m.since);if(ln)plVacant(m.head+' died in office. The village will choose a new '+plT()+' '+plDay(plClose(NOW()+10*36e5))+'.',1);else m.head=hero;}
+ else if(m.head&&!m.job){if(m.hid==null){const o=plWho(m.head);if(o)m.hid=o.id;}const o=plById(m.hid);
+  if(o){if(plNm(o)!==m.head){if(m.rs&&m.rs.n===m.head)m.rs.n=plNm(o);m.head=plNm(o);}}else if(plGone(m.hid,sure))plVacant(m.head+' died in office. The village will choose a new '+plT()+' '+plDay(plClose(NOW()+10*36e5))+'.',1);}
+ const C=m.camp;if(C){const names=new Set(),keep=[],lost=[];
+  for(const c of C.c){if(c.job){if(S.dead||(soul().lineage||[]).some(x=>x.name===c.n&&x.t>C.t0)){lost.push(c);continue;}c.n=hero;names.add(hero);keep.push(c);}}
+  for(const c of C.c){if(c.job)continue;if(c.id==null){const o=c.n===hero?null:plWho(c.n);if(o)c.id=o.id;}const o=plById(c.id);if(c.id==null||(!o&&plGone(c.id,sure))){lost.push(c);continue;}if(o)c.n=plNm(o);if(c.n===hero||names.has(c.n)){lost.push(c);continue;}names.add(c.n);keep.push(c);}
+  if(lost.length){const left=m.next-NOW(),n=keep.length;let add=[];if(n<2||left>6*36e5)add=plPick(plVoters().filter(o=>!plIsHead(o)),names,Math.max(lost.length,2-n)).map(plEntry);
+   C.c=C.c.map(c=>keep.includes(c)?c:lost.includes(c)&&add.length?add.shift():null).filter(Boolean).concat(add);plDiffer(C.c);const dead=lost.filter(c=>!c.job&&c.id!=null&&POL.gone[c.id]>1);
+   if(dead.length)plNews('🕯️',dead[0].n+', who was standing for '+plT()+', has died. Standing now: '+tlAnd(C.c.map(x=>x.n))+'.');if(C.c.length<2&&left>36e5*6||!C.c.length){m.camp=null;m.next=plClose(NOW()+20*36e5);}POL.log.push(['tidy',lost.length,C.c.length]);}}
+ if(JSON.stringify([m.head,m.hid,m.job,m.next,m.camp&&m.camp.c.map(c=>[c.n,c.id])])!==was){saveSoon();return 1;}return 0;}
+/* ---------- one office only ----------
+   Job's calling as a leader follows the village's own vote: he holds the office, he is standing for it, or he is out of it. (His career had a second election, with its own day, rival and titles:
+   he could be "Lord of the valley" while somebody else was the President.) */
+function plGov(){const m=mem.pol;return !!(m&&(m.head||m.camp||m.next));}
+function plOffice(){const m=plMem();return m.job&&m.head?plT():m.camp&&m.camp.c.some(c=>c.job)?'Candidate for '+plT():((P4().elect||{}).wins||0)>0?'Former '+plT():'Politician';}
+function plRival(){const m=plMem();if(m.camp&&m.camp.c.some(c=>c.job)){const t=plPoll(m.camp).tally,r=m.camp.c.filter(c=>!c.job).sort((a,b)=>(t[b.n]||0)-(t[a.n]||0))[0];return r?r.n:null;}return m.head&&!m.job?m.head:null;}
+function plCareer(){const p=P4(),e=p.elect,r=pathRole('leader');if(!e||!r)return;const m=plMem(),k=m.job&&m.head?clamp(officeFor(r),1,3):0;if(r.rank!==k){r.rank=k;saveSoon();}e.next=m.next||0;e.boost=0;}
+/* his side of a result: won or lost, how he takes it, and what the book says of it */
+function plCareerVote(won,w,order,tally){const p=P4(),r=pathRole('leader'),e=p.elect,nm=plJobName(),rv=won?order.find(c=>!c.job):w,a=tally[nm]||0,b=rv?tally[rv.n]||0:0;if(e){e.term=(e.term||0)+1;if(won)e.wins=(e.wins||0)+1;else e.losses=(e.losses||0)+1;}
+ if(r)r.joy=clamp(r.joy+(won?15:-18),0,100);if(won)p.fame=clamp(p.fame+4,0,100);const t=nm+(won?' won':' lost')+' the election'+(rv?(won?' against ':' to ')+rv.n:'')+', '+a+' votes to '+b+'.';p.log.push({t:NOW(),text:t});if(p.log.length>40)p.log.splice(0,p.log.length-40);addMajor(t);
+ verse(won?'And the people chose '+nm+', and he became their '+plT()+'.':'And the people chose '+w.n+', and not '+nm+'.','');plCareer();
+ if(!won&&r&&Math.random()<.5)setTimeout(()=>{try{pathCrossroads('lost');}catch(x){}},25000);}
+function plLifeLine(){const m=plMem(),e=P4().elect||{},rv=plRival();return `<div class="smTxt">${esc(plOffice())}${rv?' · '+(m.camp&&m.camp.c.some(c=>c.job)?'strongest rival: ':plT()+' now: ')+esc(rv):''} · won ${e.wins||0}, lost ${e.losses||0}</div><div class="dim" style="font-size:12px">The village votes ${esc(m.next?plDay(m.next):'again soon')}.</div>`;}
 /* dirty tricks: a smear, or votes bought with food from the stores. Either can come out. */
-function plTrick(quiet){const m=plMem(),camp=m.camp;if(!camp||camp.tr||!POL.trick)return null;camp.tr=1;const C=camp.c.filter(c=>!c.job).map(c=>[c,plWho(c.n)]).filter(x=>x[1]);
+function plTrick(quiet){const m=plMem(),camp=m.camp;if(!camp||camp.tr||!POL.trick)return null;camp.tr=1;const C=camp.c.filter(c=>!c.job).map(c=>[c,plCand(c)]).filter(x=>x[1]);
  const dirty=C.filter(([c,o])=>{let t={};try{t=vtr(o);}catch(e){}let bad=false;try{bad=!!lwBad(o);}catch(e){}return bad||(t.honest||0)<-.05||plHash(c.n,'dirty'+camp.t0)<.18;});if(!dirty.length)return null;
  const poll=plPoll(camp).tally,[c,o]=dirty.sort((a,b)=>poll[a[0].n]-poll[b[0].n])[0];const rivals=camp.c.filter(x=>x!==c).sort((a,b)=>poll[b.n]-poll[a.n]);const r=rivals[0];if(!r)return null;const found=Math.random()<.42;let kind=Math.random()<.55?'smear':'buy';
  if(kind==='smear'){r.sc=(r.sc||0)+.9;POL.log.push(['smear',c.n,r.n,found]);if(found){c.sc=(c.sc||0)+1.7;r.sc=Math.max(0,r.sc-.9);plNews('🗣️',c.n+' has been spreading lies about '+r.n+' to win votes. It has come out, and people are not pleased.');
-    try{const rv=plWho(r.n),w=pick(plVoters().filter(q=>q!==o&&q!==rv));if(rv&&w)lwOpen('slander',o,rv,[o.g.position.x,o.g.position.z],[w]);}catch(e){}}
+    try{const rv=plCand(r),w=pick(plVoters().filter(q=>q!==o&&q!==rv));if(rv&&w)lwOpen('slander',o,rv,[o.g.position.x,o.g.position.z],[w]);}catch(e){}}
    else try{drama('Ugly talk is going round about '+r.n+'. Nobody knows where it started.',true,'🗣️');}catch(e){}}
- else{const Cs=campState(),n=Math.min(Cs.food||0,5);Cs.food=Math.max(0,(Cs.food||0)-n);const V=plVoters().filter(q=>q!==o&&q.spec.name!==r.n).sort(()=>Math.random()-.5).slice(0,3);for(const q of V)c.b[q.spec.name]=(c.b[q.spec.name]||0)+1.4;POL.log.push(['buy',c.n,V.map(plNm),found]);
-   if(found){c.sc=(c.sc||0)+1.9;for(const q of V)c.b[q.spec.name]=0;plNews('🧺',c.n+' has been handing out food from the village stores for votes. It has come out.');try{const w=pick(V);if(w)lwOpen('theft',o,null,[CAMP.pos.x,CAMP.pos.z],[w]);}catch(e){}}}
+ else{const Cs=campState(),n=Math.min(Cs.food||0,5);Cs.food=Math.max(0,(Cs.food||0)-n);const rv=plCand(r),V=plVoters().filter(q=>q!==o&&q!==rv).sort(()=>Math.random()-.5).slice(0,3);for(const q of V)plGain(c,q,1.4);POL.log.push(['buy',c.n,V.map(plNm),found]);
+   if(found){c.sc=(c.sc||0)+1.9;for(const q of V)c.b['#'+q.id]=0;plNews('🧺',c.n+' has been handing out food from the village stores for votes. It has come out.');try{const w=pick(V);if(w)lwOpen('theft',o,null,[CAMP.pos.x,CAMP.pos.z],[w]);}catch(e){}}}
  saveSoon();return {by:c.n,kind,found};}
 /* a sign from you */
 function plSign(name){const m=plMem(),camp=m.camp;if(!camp||camp.sg)return null;const c=camp.c.find(x=>x.n===name);if(!c)return null;camp.sg=1;const V=plVoters();let f=0;for(const o of V)try{f+=villagerFaith(o);}catch(e){}f=V.length?f/V.length:0;
- const back=f<0||Math.random()<.18;c.sign=1;if(back){c.sc=(c.sc||0)+.8;plNews('✨','A light fell on '+name+'. Half the village took it as a blessing. The other half say the god is meddling, and hold it against '+(c.job?'him':plHim(plWho(name)))+'.');}
- else plNews('✨','A light fell on '+name+' in front of everyone. The faithful have taken it as a sign.');try{const o=plWho(name);if(o&&here()){for(let i=0;i<26;i++)emit('glow',o.g.position.clone().add(new THREE.Vector3(Rn(-.4,.4),Rn(.2,2.4),Rn(-.4,.4))),new THREE.Vector3(0,Rn(.3,1),0),Rn(.8,1.6),Rn(.12,.25),'#ffe9a8',.2,.97);sfx('magic',.5);}}catch(e){}
+ const back=f<0||Math.random()<.18;c.sign=1;if(back){c.sc=(c.sc||0)+.8;plNews('✨','A light fell on '+name+'. Half the village took it as a blessing. The other half say the god is meddling, and hold it against '+(c.job?'him':plHim(plCand(c)))+'.');}
+ else plNews('✨','A light fell on '+name+' in front of everyone. The faithful have taken it as a sign.');try{const o=c.job?{g:{position:KS.pos}}:plCand(c);if(o&&here()){for(let i=0;i<26;i++)emit('glow',o.g.position.clone().add(new THREE.Vector3(Rn(-.4,.4),Rn(.2,2.4),Rn(-.4,.4))),new THREE.Vector3(0,Rn(.3,1),0),Rn(.8,1.6),Rn(.12,.25),'#ffe9a8',.2,.97);sfx('magic',.5);}}catch(e){}
  try{godShift(back?-2:1,2);}catch(e){}saveSoon();return {back};}
 function plHim(o){return o&&o.spec&&o.spec.gender==='female'?'her':'him';}function plHe(o){return o&&o.spec&&o.spec.gender==='female'?'she':'he';}function plHis(o){return o&&o.spec&&o.spec.gender==='female'?'her':'his';}
 /* the result */
 function plResult(tally,live){const m=plMem(),camp=m.camp;if(!camp)return null;const order=camp.c.slice().sort((a,b)=>(tally[b.n]||0)-(tally[a.n]||0)||plHash(a.n,camp.t0)-plHash(b.n,camp.t0));const w=order[0],r=order[1],tot=order.reduce((a,c)=>a+(tally[c.n]||0),0)||1;
- const was=m.head;m.n++;m.head=w.n;m.job=w.job?1:0;m.since=NOW();m.next=NOW()+POL.term;m.prom=Object.assign({},w.pl);m.pl=Object.assign({},w.pl);m.brk=null;m.ap=clamp(Math.round(48+((tally[w.n]||0)/tot-.5)*60),35,85);m.un=Math.max(0,(m.un||0)-40);m.camp=null;m.res=0;
- m.hist.push({t:NOW(),w:w.n,v:order.map(c=>[c.n,tally[c.n]||0])});if(m.hist.length>6)m.hist.shift();
- plNews('🗳️',w.n+(was===w.n?' has been chosen again as':' has been elected')+' '+plT()+', '+(v=>v[0]+' votes'+(v.length>1?' to '+tlAnd(v.slice(1)):''))(order.map(c=>tally[c.n]||0))+'. '+(plPromise(w.pl).length?'Promised: '+plPromise(w.pl).map(q=>q.charAt(0).toLowerCase()+q.slice(1)).join(', ')+'.':''));
+ const same=!!m.head&&(w.job?!!m.job:!m.job&&m.hid===w.id),ran=camp.c.find(c=>c.job);
+ m.sw={t:NOW(),s:same?1:0,f:m.head&&!same?{n:m.head,id:m.job?null:m.hid,job:m.job?1:0}:null};          // (the swearing-in is still to come: 94-election.js)
+ m.n++;m.head=w.n;m.hid=w.job?null:w.id;m.job=w.job?1:0;m.since=NOW();m.next=plClose(NOW()+POL.term-7.5*36e5);m.prom=Object.assign({},w.pl);m.pl=Object.assign({},w.pl);m.brk=null;m.bk=0;m.ap=clamp(Math.round(48+((tally[w.n]||0)/tot-.5)*60),35,85);m.un=Math.max(0,(m.un||0)-40);m.camp=null;m.res=0;
+ m.hist.push({t:NOW(),w:w.n,v:order.map(c=>[c.n,tally[c.n]||0,camp.c.indexOf(c)])});if(m.hist.length>6)m.hist.shift();
+ plNews('🗳️',w.n+(same?' has been chosen again as ':' has been elected ')+plT()+', '+(v=>v[0]+' votes'+(v.length>1?' to '+tlAnd(v.slice(1)):''))(order.map(c=>tally[c.n]||0))+'.');
  // will they keep their word?
- if(!w.job){const o=plWho(w.n);let t={},bad=false;try{t=vtr(o);}catch(e){}try{bad=!!lwBad(o);}catch(e){}const p=clamp(.16-(t.honest||0)*.5+(bad?.3:0),.03,.85),ks=PKEYS.filter(k=>w.pl[k]);if(ks.length&&plHash(w.n,'brk'+m.n)<p)m.brk={k:pick(ks),t:NOW()+Rn(1,2.4)*864e5};}
- try{if(present())reactAI(w.job?`The village has just elected HIM ${plT()}, ${tally[w.n]} votes to ${r?tally[r.n]||0:0}. He promised: ${plPromise(w.pl).join(', ')}. How does he take it?`:`The village has just elected ${w.n} as ${plT()}${r&&r.job?', and he lost':''}. ${w.n} promised: ${plPromise(w.pl).join(', ')}. What does he make of it?`,.5,true);}catch(e){}
+ if(!w.job){const o=plCand(w);let t={},bad=false;try{t=vtr(o);}catch(e){}try{bad=!!lwBad(o);}catch(e){}const p=clamp(.16-(t.honest||0)*.5+(bad?.3:0),.03,.85),ks=PKEYS.filter(k=>w.pl[k]);if(ks.length&&plHash(w.n,'brk'+m.n)<p)m.brk={k:pick(ks),t:NOW()+Rn(1,2.4)*864e5};}
+ if(ran)try{plCareerVote(!!w.job,w,order,tally);}catch(e){softErr('pol career',e);}
+ try{if(present())reactAI(w.job?`The village has just elected HIM ${plT()}, ${tally[w.n]} votes to ${r?tally[r.n]||0:0}. He promised: ${plPromise(w.pl).join(', ')}. How does he take it?`:`The village has just elected ${w.n} as ${plT()}${ran?', and he lost':''}. ${w.n} promised: ${plPromise(w.pl).join(', ')}. What does he make of it?`,.5,true);}catch(e){}
  plApply();saveSoon();return w.n;}
 function plResolve(){const m=plMem();if(!m.camp)return null;return plResult(plPoll(m.camp).tally,false);}
 /* ---------- what the policies do ---------- */
@@ -5915,47 +5973,19 @@ function plDrift(hours){const m=plMem();if(!m.head)return;const tg=plTarget(),k=
 function plBreak(){const m=plMem(),b=m.brk;if(!b||!m.head)return false;m.brk=null;const was=m.pl[b.k];if(!was)return false;m.pl[b.k]=Math.random()<.5?0:-was;m.bk=(m.bk||0)+1;m.ap=Math.max(4,m.ap-13);m.un=Math.min(100,(m.un||0)+18);
  plNews('💔',m.head+' promised "'+PAREA[b.k].s[was][0]+'" and has gone back on it'+(m.pl[b.k]?': it is "'+PAREA[b.k].s[m.pl[b.k]][0]+'" now.':'.'));plApply();saveSoon();return true;}
 /* pushed far enough, the Reeve gives way or goes */
-function plGive(live){const m=plMem();if(!m.head)return null;if(m.ap<15){const nm=m.head;m.hist.push({t:NOW(),out:nm});if(m.hist.length>6)m.hist.shift();m.head=null;m.job=0;m.pl={work:0,law:0,faith:0,grow:0};m.prom=null;m.brk=null;m.bk=0;m.un=20;m.ap=55;m.next=NOW()+14*36e5;m.camp=null;
-   plNews('🔥','The village has had enough. '+nm+' has stepped down as '+plT()+', and a new election is called.');plApply();plOpen(false);saveSoon();return 'out';}
+function plGive(live){const m=plMem();if(!m.head)return null;if(m.ap<15){m.camp=null;const jb=m.job;
+   plVacant('The village has had enough. '+m.head+' has stepped down as '+plT()+'. A new one is chosen '+plDay(plClose(NOW()+10*36e5))+'.',0);if(jb)try{const r=pathRole('leader');if(r)r.joy=5;P4().ch.power=Math.max(-100,(P4().ch.power||0)-20);plCareer();}catch(e){}return 'out';}
  const V=plVoters();let worst=null,ws=0;ws=1e9;for(const k of PKEYS){if(!m.pl[k])continue;let s=0;for(const o of V)s+=plPref(o,k)*m.pl[k];s/=V.length||1;if(s<ws){ws=s;worst=k;}}
  m.un=Math.max(0,m.un-45);if(worst){const was=m.pl[worst];m.pl[worst]=0;m.ap=Math.min(95,m.ap+9);plNews('🕊️','Faced with the anger of the village, '+m.head+' has dropped "'+PAREA[worst].s[was][0]+'".');plApply();}saveSoon();return worst?'gave':'held';}
-/* ---------- what you see happen ---------- */
+/* ---------- what you see happen (rallies, polls, the count and the swearing-in: 94-election.js) ---------- */
 function plStump(F){const g=new THREE.Group(),m=new THREE.Mesh(new THREE.BoxGeometry(.7,.42,.7),new THREE.MeshStandardMaterial({color:LC('#8a6a44'),roughness:.9}));m.position.y=.21;m.castShadow=true;g.add(m);const p=fAt(F,-1.7,0);g.position.set(p.x,gY(p.x,p.z),p.z);return vlMesh(g);}
 const PL_PITCH={work:{'-1':['Shorter days! A full table for every family!','You work yourselves to the bone. No more.'],'1':['Full stores before winter. That means longer days. I won\'t lie to you.','Lean now, safe later.']},law:{'-1':['Nobody taken without proof. Nobody.','Mercy is not weakness.'],'1':['Thieves in the stocks. Killers on a rope.','You want to sleep safe? Then vote for it.']},
  faith:{'-1':['The god can look after itself. We look after each other.','Less kneeling, more living.'],'1':['We owe everything to the sky. Let us act like it.','Prayers every day. The god is watching.']},grow:{'-1':['We are enough. Let us breathe.','No more hammering at dawn.'],'1':['More homes! More children! More hands!','A village that stops growing starts dying.']}};
-EVK.rally={label:'a rally',big:1,min:1,icon:'📣',announce:E=>E.cand.n+' is speaking to the village: a rally before the vote.',
- start(E,c,opts){const m=plMem(),camp=m.camp,cd=opts.c,o=cd&&plWho(cd.n);if(!camp||!o||!evFree(o))return false;const far=Math.hypot(o.g.position.x-CAMP.pos.x,o.g.position.z-CAMP.pos.z)>55;   // a speaker who is a long way off speaks where they are, to the people there
-  const F=(far&&(vlField(7,5,o.g.position)||vlField(6,5,o.g.position)))||vlField(7,5)||vlField(6,5);if(!F)return false;E.F=F;E.c=F.c;E.cand=cd;E.o=o;E.meshes.push(plStump(F));
-  evOwn(E,o,'speaking at '+plHis(o)+' rally');o.__evS=fAt(F,-1.7,0);evGo(o,o.__evS.x,o.__evS.z);evCrowd(E,evRows(F,12,.6),12);const ks=PKEYS.filter(k=>cd.pl[k]);E.q=['Friends. Neighbours. Hear me out.'].concat(ks.map(k=>pick(PL_PITCH[k][cd.pl[k]])),['Vote '+cd.n.split(' ')[0]+'. You know me.']);E.qi=0;return true;},
- tick(E,dt){const o=E.o;if(!o.alive||!plMem().camp){evEnd(E,true);return;}
-  if(E.phase==='gather'){if(evNear(o,o.__evS.x,o.__evS.z,.5)||T-E.t>(E.gT||(E.gT=clamp(Math.hypot(o.g.position.x-o.__evS.x,o.g.position.z-o.__evS.z)/Math.max(.6,strollV(o))*1.5+14,22,150)))){if(!evNear(o,o.__evS.x,o.__evS.z,6)){evEnd(E,true);return;}E.phase='speak';E.t=T;E.nx=T+1.2;o.target=null;o.g.position.x=o.__evS.x;o.g.position.z=o.__evS.z;o.__sy59=1;const f=fAt(E.F,3,0);evFace(o,f.x,f.z);}return;}
-  if(E.phase==='speak'){try{o.model.position.y=.45;}catch(e){}if(T>=E.nx){const line=E.q[E.qi++];if(!line){E.phase='end';E.t=T;return;}evSay(o,line,3.2);evGesture(o,E.qi%2?'talk':'point');E.nx=T+3.8;
-     const camp=plMem().camp;for(const q of evSpectators(E)){const l=plLean(q,camp),mine=l.n===E.cand.n,near=l.sc[E.cand.n]>=l.sc[l.n]-1.2;if(mine||near){if(Math.random()<.5){lpSet(q,Math.random()<.5?'cheer':'clap');q.__lpEnd=T+2.2;}}else if(Math.random()<.22){evSay(q,pick(['Rubbish!','Says you.','And who pays for that?','Hm.']),2);}}}return;}
-  if(E.phase==='end'&&T-E.t>1.6)evEnd(E);},
- finish(E){const camp=plMem().camp;if(!camp)return;const c=E.cand;let n=0;for(const q of E.spect)if(q.alive&&plVoter(q)){const l=plLean(q,camp),gap=l.sc[l.n]-l.sc[c.n];c.b[q.spec.name]=(c.b[q.spec.name]||0)+(gap<1.6?.7:.15);n++;}POL.log.push(['rally',c.n,n]);try{evCheer(E,2.4);}catch(e){}saveSoon();}};
 {const _er59=evRelease;evRelease=function(o){try{if(o&&o.__sy59){o.__sy59=0;if(o.model)o.model.position.y=.03*(o.model.scale.y||1);}}catch(e){}return _er59.apply(this,arguments);};}
-/* the vote: the candidates stand by their pots, the village comes, and the stones are counted in front of everyone */
-function plCard(order,tally,won){let el=document.getElementById('polCard');if(!el){el=document.createElement('div');el.id='polCard';document.body.appendChild(el);const st=document.createElement('style');
-   st.textContent='#polCard{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 118px);transform:translateX(-50%) translateY(-12px);width:min(86vw,330px);background:rgba(20,24,34,.86);color:#fff;border-radius:18px;padding:12px 14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;font:600 14px Nunito,system-ui;backdrop-filter:blur(10px)}#polCard.show{opacity:1;transform:translateX(-50%)}#polCard .pcK{font-size:12px;opacity:.75;margin-bottom:6px}#polCard .pcR{display:flex;align-items:center;gap:8px;margin:5px 0}#polCard .pcN{width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#polCard .pcB{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}#polCard .pcB s{display:block;height:100%;background:#ffd27a;border-radius:5px;transition:width .35s}#polCard .pcV{width:22px;text-align:right}#polCard .pcW{margin-top:7px;color:#ffd27a}';document.head.appendChild(st);}
- const tot=Math.max(1,...order.map(c=>tally[c.n]||0));el.innerHTML='<div class="pcK">🗳️ The village votes for '+plT()+'</div>'+order.map(c=>`<div class="pcR"><div class="pcN">${esc(c.n)}</div><div class="pcB"><s style="width:${Math.round((tally[c.n]||0)/tot*100)}%"></s></div><div class="pcV">${tally[c.n]||0}</div></div>`).join('')+(won?`<div class="pcW">${esc(won)} is ${plT()}.</div>`:'');el.classList.add('show');clearTimeout(POL.cardT);POL.cardT=setTimeout(()=>el.classList.remove('show'),won?9000:20000);}
-EVK.vote={label:'the vote',big:1,min:1,icon:'🗳️',announce:E=>'The village is voting for its '+plT()+'.',
- start(E,c,opts){const m=plMem(),camp=m.camp;if(!camp)return false;const F=vlField(8,6)||vlField(7,5);if(!F)return false;E.F=F;E.c=F.c;E.camp=camp;const n=camp.c.length;E.pots=[];
-  camp.c.forEach((cd,i)=>{const p=fAt(F,-1.2,(i-(n-1)/2)*2.2);const g=new THREE.Group(),pot=new THREE.Mesh(new THREE.CylinderGeometry(.26,.2,.42,10),new THREE.MeshStandardMaterial({color:LC(['#b5653a','#5f7f9a','#7a9a5f'][i%3]),roughness:.8}));pot.position.y=.21;pot.castShadow=true;g.add(pot);g.position.set(p.x,gY(p.x,p.z),p.z);E.meshes.push(vlMesh(g));E.pots.push(p);
-    const o=!cd.job&&plWho(cd.n);if(o&&evFree(o)){evOwn(E,o,'waiting for the count');o.__evS=fAt(F,-2.1,(i-(n-1)/2)*2.2);evGo(o,o.__evS.x,o.__evS.z);}});
-  if(!E.parts.length){const t=plVoters().find(evFree);if(!t)return false;evOwn(E,t,'counting the votes');t.__evS=fAt(F,-2.1,0);evGo(t,t.__evS.x,t.__evS.z);}
-  evCrowd(E,evRows(F,12,.9),12);const poll=plPoll(camp);E.final=poll.tally;E.seq=[];for(const nm of Object.keys(poll.by))E.seq.push(poll.by[nm]);E.seq=E.seq.map(n=>[Math.random(),n]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);E.by=poll.by;E.tally={};for(const cd of camp.c)E.tally[cd.n]=0;E.i=0;return true;},
- tick(E,dt){const m=plMem();if(m.camp!==E.camp&&E.phase!=='result'){evEnd(E,true);return;}
-  if(E.phase==='gather'){if(T-E.t>10){E.phase='count';E.t=T;E.nx=T+.8;for(const o of E.parts){o.target=null;const f=fAt(E.F,3,0);evFace(o,f.x,f.z);o.lifeAnim='idle';}plCard(E.camp.c,E.tally,null);}return;}
-  if(E.phase==='count'&&T>=E.nx){const nm=E.seq[E.i++];if(nm===undefined){E.phase='result';E.t=T;const w=plResult(E.final,true);E.won=w;plCard(E.camp.c.slice().sort((a,b)=>(E.final[b.n]||0)-(E.final[a.n]||0)),E.final,w);
-     for(const o of E.parts){if(plNm(o)===w){lpSet(o,'cheer');evSay(o,pick(['Thank you. I won\'t forget this.','We start tomorrow.','You won\'t regret it.']),3.2);}else if(E.camp.c.some(c=>c.n===plNm(o))){lpSet(o,'bow');}}
-     for(const q of evSpectators(E)){const mine=(E.by||{})[plNm(q)]===w;lpSet(q,Math.random()<.6?'cheer':'clap');q.__lpEnd=T+2.6;}try{sfxAt('clap',.6,new THREE.Vector3(E.c.x,1,E.c.z));}catch(e){}return;}
-    E.tally[nm]=(E.tally[nm]||0)+1;const k=E.camp.c.findIndex(c=>c.n===nm),p=E.pots[k];try{if(p)emit('spark',new THREE.Vector3(p.x,gY(p.x,p.z)+.5,p.z),new THREE.Vector3(0,1.4,0),.5,.14,'#ffd27a',.1,.95);sfxAt('clink',.25,new THREE.Vector3(p.x,1,p.z));}catch(e){}plCard(E.camp.c,E.tally,null);E.nx=T+.55;return;}
-  if(E.phase==='result'&&T-E.t>4.5)evEnd(E);},
- finish(E){}};
 /* a protest: they leave their work and stand outside the Reeve's door (or at the fire) until they are answered */
-EVK.protest={label:'a protest',big:1,min:3,icon:'✊',announce:E=>'The village has turned out against '+(plMem().head||'the '+plT())+'.',who:o=>plVoter(o)&&o.spec.name!==plMem().head,
- start(E,c,opts){const m=plMem();if(!m.head)return false;const h=plWho(m.head);let cx=CAMP.pos.x+3,cz=CAMP.pos.z+3;if(h&&h.spec.home){const d=npcDoor(h);cx=d.x;cz=d.z;}try{const q63=civForecourt();if(q63){cx=q63.x;cz=q63.z;}}catch(e){}E.c={x:cx,z:cz};E.h=h&&evFree(h)&&Math.hypot(h.g.position.x-cx,h.g.position.z-cz)<60?h:null;
-  const P=c.filter(o=>o.spec.name!==m.head&&Math.hypot(o.g.position.x-cx,o.g.position.z-cz)<60).sort((a,b)=>plFit(a,m.pl)-plFit(b,m.pl)).slice(0,Math.max(3,Math.min(9,Math.round(c.length*.7))));if(P.length<3)return false;
+EVK.protest={label:'a protest',big:1,min:3,icon:'✊',announce:E=>'The village has turned out against '+(plMem().head||'the '+plT())+'.',who:o=>plVoter(o)&&!plIsHead(o),
+ start(E,c,opts){const m=plMem();if(!m.head)return false;const h=plHead();let cx=CAMP.pos.x+3,cz=CAMP.pos.z+3;if(h&&h.spec.home){const d=npcDoor(h);cx=d.x;cz=d.z;}try{const q63=civForecourt();if(q63){cx=q63.x;cz=q63.z;}}catch(e){}E.c={x:cx,z:cz};E.h=h&&evFree(h)&&Math.hypot(h.g.position.x-cx,h.g.position.z-cz)<60?h:null;
+  const P=c.filter(o=>!plIsHead(o)&&Math.hypot(o.g.position.x-cx,o.g.position.z-cz)<60).sort((a,b)=>plFit(a,m.pl)-plFit(b,m.pl)).slice(0,Math.max(3,Math.min(9,Math.round(c.length*.7))));if(P.length<3)return false;
   P.forEach((o,i)=>{const a=(i-(P.length-1)/2)*.42,r=2.6+(i%2)*.8;evOwn(E,o,'protesting against the '+plT());o.__evS={x:cx+Math.sin(a)*r,z:cz+Math.cos(a)*r+1.2};evGo(o,o.__evS.x,o.__evS.z);});
   if(E.h){evOwn(E,E.h,'facing the crowd');E.h.__evS={x:cx,z:cz-.3};evGo(E.h,cx,cz-.3);}E.dur=Rn(22,30);return true;},
  tick(E,dt){const m=plMem();if(!m.head){evEnd(E,true);return;}
@@ -5968,44 +5998,59 @@ EVK.protest={label:'a protest',big:1,min:3,icon:'✊',announce:E=>'The village h
  finish(E){try{const C=campState();C.food=Math.max(0,(C.food||0)-3);}catch(e){}}};
 /* ---------- the engine ---------- */
 function plTick(dt){if(!running||S.dead||window.__NOAUTO)return;POL.live=true;if(RT<POL.t)return;const step=Math.min(120,RT-(POL.t-20));POL.t=RT+20;const m=plMem(),now=NOW();plApply();
- if(!m.camp&&!m.next){if(plVoters().length>=POL.min){m.next=now+20*36e5;m.first=now+5*6e4;saveSoon();}return;}
+ if(!m.camp&&!m.next){if(plVoters().length>=POL.min){m.next=plClose(now+20*36e5);m.first=now+5*6e4;saveSoon();}return;}
+ plTidy();
  if(here()){plEffects(step/30);plDrift(step/3600*6);}                                             // an hour of play moves opinion like six hours of waiting
  if(m.brk&&now>=m.brk.t)plBreak();
  if(!m.camp&&((m.first&&now>=m.first)||now>=m.next-POL.camp)){const first=!!m.first;m.first=0;if(!plOpen(first)){m.next=now+864e5;saveSoon();}return;}
  const day=routine().ph!=='night',free=here()&&day&&!VLF.ev&&T>POL.rallyT;
  if(m.camp){if(!m.camp.tr&&now>m.camp.t0+(m.next-m.camp.t0)*.45)plTrick();
-  if(now>=m.next){if(free){if(evStart('vote',{}))POL.rallyT=T+60;else if(now>m.next+3*36e5)plResolve();}else if(!here()||now>m.next+10*36e5)plResolve();return;}
-  if(free&&T>(POL.rallyAt||0)){POL.rallyAt=T+Rn(200,320);const c=m.camp.c.filter(x=>!x.job).sort((a,b)=>(a.rl||0)-(b.rl||0))[0];if(c&&evStart('rally',{c})){c.rl=(c.rl||0)+1;POL.rallyT=T+90;}}return;}
+  if(now>m.next+POL.count||(now>m.next+36e5&&!day))plResolve();return;}                                                    // (the count is held in front of everybody that evening: 94-election.js. Nobody came by until midnight: it is counted without you)
  if(m.head&&m.un>=60&&free){if(evStart('protest',{})){POL.rallyT=T+120;}else if(m.un>=85){plGive(false);}}}
 {const _uw59=updWorld;updWorld=function(dt){const r=_uw59.apply(this,arguments);try{plTick(dt);}catch(e){softErr('pol',e);}return r;};}
-function plAway(h){if(!(h>0))return;const live=POL.live;POL.live=false;try{const m=plMem(),now=NOW();plApply();if(!m.next){if(plVoters().length>=POL.min)m.next=now+20*36e5;POL.live=live;return;}
-  if(m.brk&&now>=m.brk.t)plBreak();if(m.camp&&now>=m.next){plTrick(true);plResolve();}else if(m.camp&&!m.camp.tr&&now>m.camp.t0+(m.next-m.camp.t0)*.45)plTrick(true);
-  if(!m.camp&&now>=m.next-POL.camp){m.first=0;if(!plOpen(false))m.next=now+864e5;else if(now>=m.next){plTrick(true);plResolve();}}
+function plAway(h){if(!(h>0))return;const live=POL.live;POL.live=false;try{const m=plMem(),now=NOW();plApply();if(!m.next){if(plVoters().length>=POL.min)m.next=plClose(now+20*36e5);POL.live=live;return;}plTidy();
+  if(m.brk&&now>=m.brk.t)plBreak();if(m.camp&&now>m.next+POL.count){plTrick(true);plResolve();}else if(m.camp&&!m.camp.tr&&now>m.camp.t0+(m.next-m.camp.t0)*.45)plTrick(true);
+  if(!m.camp&&now>=m.next-POL.camp){m.first=0;if(!plOpen(false))m.next=now+864e5;}
   plDrift(Math.min(h,72));if(m.head&&m.un>=75)plGive(false);}catch(e){softErr('pol away',e);}POL.live=live;saveSoon();}
 {const _va59=villageAway;villageAway=async function(h){const r=await _va59.apply(this,arguments);try{if(h>=.5&&!S.dead)plAway(h);}catch(e){softErr('pol away',e);}return r;};}
 /* ---------- what you see: the Politics page, their pages, what Job and the villagers know ---------- */
 function plWhen(ms){const h=ms/36e5;return h<=0?'any moment now':h<1?'within the hour':h<36?'in '+Math.round(h)+' hour'+(Math.round(h)===1?'':'s'):'in '+Math.round(h/24)+' days';}
-function plPolicyLine(k,v,prom){const A=PAREA[k];return `<div class="plP"><span>${A.i}</span><div><b>${esc(A.n)}</b><div class="dim">${esc(A.s[v||0][0])}${prom!=null&&prom!==v&&prom?' · <span class="plBk">promised "'+esc(A.s[prom][0])+'"</span>':''}</div></div></div>`;}
+const PL_COL=['#c9503f','#3b82c4','#45975a','#c2962f'];        // the colours of those who stand, in the order they were called: on the page, on the posters and on the board
+function plHow(ap){return ap<30?'#e0795a':ap<50?'#e0b85a':'#6aa6ff';}
+/* the whole of it fits on one screen of a phone: who holds the office and what is in force; the race, one line each; everything else folded away */
+function plPage(){const m=plMem(),V=plVoters(),P=plT();if(V.length<POL.min&&!m.head&&!m.camp)return '<div class="vbTip">The village is too small to need a '+P+' yet. With five adults they will hold their first election.</div>';let h='';
+ if(m.head){const ap=Math.round(m.ap),him=m.job?'him':plHim(plHead()),K=PKEYS.filter(k=>m.pl[k]||(m.prom&&m.prom[k]));
+  h+=`<div class="plTop"><b>🏛️ ${esc(m.head)}</b><em>${ap}% behind ${him}</em></div><div class="plBar"><s style="width:${ap}%;background:${plHow(ap)}"></s></div><div class="dim plS">${P} for ${esc(dur(NOW()-m.since))}${m.un>=60?' · people are close to turning out against '+him:m.un>=30?' · there is grumbling':''}</div>`;
+  h+='<div class="plK">'+(K.length?K.map(k=>{const v=m.pl[k]||0,w=m.prom?m.prom[k]:null,bad=w&&w!==v;return `<span class="${bad?'bad':''}">${PAREA[k].i} ${esc(PAREA[k].s[v][0])}${bad?' <i>promised: '+esc(PAREA[k].s[w][0])+'</i>':''}</span>`;}).join(''):'<span>Everything as it was</span>')+'</div>';}
+ else h+='<div class="plTop"><b>Nobody holds the office</b></div>';
+ if(m.camp){const poll=plPoll(m.camp).tally,tot=Math.max(1,V.length),ph=plPhase(),C=m.camp.c.map((c,i)=>[c,i,poll[c.n]||0]).sort((a,b)=>b[2]-a[2]);
+  h+=`<div class="plE"><b>${ph==='polls'?'🗳️ They are voting now':ph==='count'?'🗳️ The votes are being counted':'📣 Election '+esc(plDay(m.next))}</b><button class="chip glass" data-pol="see">📍 See it</button></div>`;
+  for(const [c,i,n] of C)h+=`<div class="plR"><i style="background:${PL_COL[i%4]}"></i><div><div class="plN"><b>${esc(c.n)}</b><em>${n}</em></div><div class="plBar"><s style="width:${Math.round(n/tot*100)}%;background:${PL_COL[i%4]}"></s></div><div class="dim">${esc(plPromise(c.pl).join(' · ')||'no promises')}${c.sc>=1.5?' · <span class="plBk">scandal</span>':''}${c.sign?' · your sign':''}</div></div>${m.camp.sg||ph==='count'?'':`<button class="plG" data-pol="sign" data-n="${esc(c.n)}" aria-label="Send a sign for ${esc(c.n)}">✨</button>`}</div>`;
+  h+='<div class="dim plS" style="margin-top:7px">'+(ph==='polls'?'The polls close '+esc(plDay(m.next))+'. ':'')+'The number is how many lean their way.'+(m.camp.sg||ph==='count'?'':' ✨ is your one sign in this election. It can backfire where faith is low.')+'</div>';}
+ else if(VLF.ev&&VLF.ev.k==='oath')h+='<div class="plE"><b>🏛️ Being sworn in right now</b><button class="chip glass" data-pol="see">📍 See it</button></div>';
+ else if(m.next)h+=`<div class="plE"><b>📣 Next election ${esc(plDay(m.next))}</b>${m.head?'<button class="chip glass" data-pol="early">Call it now</button>':''}</div>`;
+ const hs=m.hist.slice(-4).reverse();if(hs.length)h+='<details class="plD"><summary>Earlier elections</summary>'+hs.map(x=>`<div class="dim">${x.out?esc(x.out)+(x.d?' died in office':' was forced out'):esc(x.w)+' won, '+x.v.map(v=>v[1]).join(' to ')} · ${esc(dur(NOW()-x.t))} ago</div>`).join('')+'</details>';
+ return h;}
 {const _vs59=villageSheet;villageSheet=function(){const el=_vs59.apply(this,arguments);try{const t=el.querySelector('.tabs');if(t&&!t.querySelector('[data-vt="pol"]')){const b=document.createElement('button');b.className='tab';b.dataset.vt='pol';b.textContent='Politics';b.onclick=()=>{VB_TAB='pol';renderVillage();};t.insertBefore(b,t.lastElementChild);
-   el.addEventListener('click',e=>{const b2=e.target.closest('[data-pol]');if(!b2)return;if(b2.dataset.pol==='sign'){plSign(b2.dataset.n);renderVillage();}});
-   const st=document.createElement('style');st.textContent='#vbook .tabs{flex-wrap:wrap;row-gap:6px}#vbook .plP{display:flex;gap:10px;align-items:flex-start;padding:7px 0}#vbook .plP>span{font-size:20px;width:26px;text-align:center}#vbook .plBk{color:#e0795a}#vbook .plBar{height:8px;border-radius:5px;background:rgba(127,127,127,.22);overflow:hidden;margin-top:5px}#vbook .plBar s{display:block;height:100%;border-radius:5px;background:#6aa6ff}#vbook .plC{padding:9px 0;border-bottom:1px solid rgba(127,127,127,.15)}#vbook .plC .chip{margin-top:6px;font-size:12.5px;padding:5px 10px}';document.head.appendChild(st);}}catch(e){softErr('pol tab',e);}return el;};}
-{const _rv59=renderVillage;renderVillage=function(){_rv59.apply(this,arguments);try{if(VB_TAB!=='pol')return;const body=document.querySelector('#vbook #vbBody');if(!body)return;const m=plMem(),V=plVoters();let h='';
-  if(V.length<POL.min&&!m.head&&!m.camp){body.innerHTML='<div class="vbTip">The village is too small to need a '+plT()+' yet. With five adults they will hold their first election.</div>';return;}
-  h+='<div class="smSec">The '+plT()+'</div>';if(m.head){const ap=Math.round(m.ap);h+=`<div class="plC"><div class="vbName">🏛️ ${esc(m.head)}</div><div class="dim">${plT()} for ${esc(dur(NOW()-m.since))} · ${ap}% of the village is behind ${m.job?'him':plHim(plWho(m.head))}${m.un>=60?' · people are close to turning out against '+(m.job?'him':plHim(plWho(m.head))):m.un>=30?' · there is grumbling':''}</div><div class="plBar"><s style="width:${ap}%;background:${ap<30?'#e0795a':ap<50?'#e0b85a':'#6aa6ff'}"></s></div></div>`;
-    h+='<div class="smSec">What the '+plT()+' has set</div>'+PKEYS.map(k=>plPolicyLine(k,m.pl[k],m.prom?m.prom[k]:null)).join('');}
-  else h+='<div class="vbTip">Nobody holds the office.</div>';
-  if(m.camp){const poll=plPoll(m.camp).tally,tot=Math.max(1,V.length);h+=`<div class="smSec">The election · the vote is ${esc(plWhen(m.next-NOW()))}</div>`;for(const c of m.camp.c){const n=poll[c.n]||0;h+=`<div class="plC"><div class="vbName">📣 ${esc(c.n)}${m.head===c.n?' <span class="dim">· the '+plT()+'</span>':''}</div><div class="dim">Promises: ${esc(plPromise(c.pl).join(' · ')||'nothing much')}</div><div class="dim">${n} of ${V.length} lean this way${c.sc>=1.5?' · tainted by scandal':''}${c.sign?' · you sent a sign':''}</div><div class="plBar"><s style="width:${Math.round(n/tot*100)}%"></s></div>${m.camp.sg?'':`<button class="chip glass" data-pol="sign" data-n="${esc(c.n)}">✨ Send a sign for ${esc(c.n.split(' ')[0])}</button>`}</div>`;}
-    if(!m.camp.sg)h+='<div class="vbTip">You may send one sign in each election. The faithful will follow it. Doubters may turn the other way, and in a village that has lost its faith it can cost your favourite the vote.</div>';}
-  else if(m.next)h+=`<div class="vbTip">The next election is ${esc(plWhen(m.next-NOW()))}. Campaigning opens a day and a half before.</div>`;
-  const hs=m.hist.slice(-4).reverse();if(hs.length)h+='<div class="smSec">Before</div>'+hs.map(x=>`<div class="dim" style="padding:3px 0">${x.out?esc(x.out)+' was forced out':esc(x.w)+' won, '+x.v.map(v=>v[1]).join(' to ')} · ${esc(dur(NOW()-x.t))} ago</div>`).join('');
-  body.innerHTML=h;}catch(e){softErr('pol render',e);}};}
-{const _to59=tiesOf;tiesOf=function(o){const out=_to59.apply(this,arguments);try{const m=mem.pol,nm=o&&o.spec&&o.spec.name;if(m&&nm&&Array.isArray(out)){if(m.head===nm)out.unshift('🏛️ '+plT()+' of the village');else if(m.camp&&m.camp.c.some(c=>c.n===nm))out.unshift('📣 Standing for '+plT());}}catch(e){}return out;};}
-function plBrief(){const m=mem.pol;if(!m||(!m.head&&!m.camp))return '';let s='Village politics: ';if(m.head)s+=(m.head===plJobName()?'YOU are the '+plT():m.head+' is the '+plT())+' ('+Math.round(m.ap)+'% behind '+(m.job?'you':'them')+(m.un>=60?', people close to open protest':'')+'); in force: '+(PKEYS.filter(k=>m.pl[k]).map(k=>PAREA[k].s[m.pl[k]][0]).join(', ')||'nothing new')+(m.bk?'; a promise was broken':'')+'. ';
- if(m.camp)s+='An election is '+plWhen(m.next-NOW())+': '+m.camp.c.map(c=>(c.job?'you':c.n)+' ('+plPromise(c.pl).join(', ')+')').join(' against ')+'.';return s;}
+   el.addEventListener('click',e=>{const b2=e.target.closest('[data-pol]');if(!b2)return;const k=b2.dataset.pol;if(k==='sign'){plSign(b2.dataset.n);renderVillage();}else if(k==='see'){closeSheets();try{elcSee();}catch(x){softErr('pol see',x);}}
+    else if(k==='early'){if(!b2.dataset.sure){b2.dataset.sure=1;sureAsk(b2);b2.textContent='Sure? Tap again';return;}if(!sureYes(b2,e))return;if(!plMem().camp)plOpen(false,true);renderVillage();}});
+   /* (the row of tabs stays one line: it slides under the finger where the screen is too narrow for all seven) */
+   const st=document.createElement('style');st.textContent='#vbook .tabs{flex:0 0 auto;flex-wrap:nowrap;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}#vbook .tabs::-webkit-scrollbar{display:none}#vbook .tab{flex:0 0 auto;padding:7px 10px}#vbook .plP{display:flex;gap:9px;align-items:flex-start;padding:5px 0}#vbook .plP>span{font-size:17px;width:22px;text-align:center}#vbook .plBk{color:#c8553a}#vbook .plBar{height:7px;border-radius:5px;background:rgba(127,127,127,.2);overflow:hidden;margin:3px 0}#vbook .plBar s{display:block;height:100%;border-radius:5px;background:#6aa6ff}'+
+    '#vbook .plTop,#vbook .plN,#vbook .plE{display:flex;align-items:baseline;justify-content:space-between;gap:8px}#vbook .plTop b{font:900 17px Nunito,system-ui;color:#22303e}#vbook .plTop em,#vbook .plN em{font:800 13px Nunito,system-ui;font-style:normal;color:#4a5866;white-space:nowrap}#vbook .plS{margin:2px 0 0;font-size:12.5px;line-height:1.35}#vbook .plK{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 2px}#vbook .plK span{font:700 12.5px Nunito,system-ui;color:#33424f;background:rgba(40,70,100,.07);border-radius:9px;padding:4px 8px}#vbook .plK .bad{background:rgba(224,121,90,.16)}#vbook .plK i{font-style:normal;color:#b5482f}'+
+    '#vbook .plE{align-items:center;margin:12px 0 2px;padding-top:10px;border-top:1px solid rgba(127,127,127,.18)}#vbook .plE b{font:900 15px Nunito,system-ui;color:#22303e}#vbook .plE .chip{font-size:12.5px;padding:6px 11px;white-space:nowrap}#vbook .plR{display:flex;align-items:center;gap:9px;padding:5px 0}#vbook .plR>i{flex:0 0 8px;align-self:stretch;border-radius:4px;margin:3px 0}#vbook .plR>div{flex:1;min-width:0}#vbook .plN b{font:800 15px Nunito,system-ui;color:#22303e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vbook .plR .dim{font-size:12px;line-height:1.3}#vbook .plG{flex:0 0 38px;height:38px;border:0;border-radius:12px;background:rgba(59,143,232,.12);font-size:18px}'+
+    '#vbook .plD{margin-top:9px;border-top:1px solid rgba(127,127,127,.18);padding-top:8px}#vbook .plD summary{font:800 13.5px Nunito,system-ui;color:#33424f;padding:3px 0}#vbook .plD .dim{font-size:12.5px;padding:2px 0;line-height:1.4}';document.head.appendChild(st);}}catch(e){softErr('pol tab',e);}return el;};}
+/* the open tab is brought into view (once the page is up: before that nothing has a width) */
+function plTabs(){try{const on=document.querySelector('#vbook .tab.on');if(on&&on.parentNode.scrollWidth>on.parentNode.clientWidth+2){const q=on.parentNode;q.scrollLeft=on.offsetLeft-q.offsetLeft-(q.clientWidth-on.offsetWidth)/2;}}catch(e){}}
+{const _ov59=openVillage;openVillage=function(){const r=_ov59.apply(this,arguments);requestAnimationFrame(plTabs);return r;};}
+{const _rv59=renderVillage;renderVillage=function(){_rv59.apply(this,arguments);plTabs();
+  try{if(VB_TAB!=='pol')return;const body=document.querySelector('#vbook #vbBody');if(body)body.innerHTML=plPage();}catch(e){softErr('pol render',e);}};}
+{const _to59=tiesOf;tiesOf=function(o){const out=_to59.apply(this,arguments);try{const m=mem.pol,nm=o&&o.spec&&o.spec.name;if(m&&nm&&Array.isArray(out)){if(plIsHead(o))out.unshift('🏛️ '+plT()+' of the village');else if(plRuns(o))out.unshift('📣 Standing for '+plT());}}catch(e){}return out;};}
+function plBrief(){const m=mem.pol;if(!m||(!m.head&&!m.camp))return '';let s='Village politics: ';if(m.head)s+=(m.job?'YOU are the '+plT():m.head+' is the '+plT())+' ('+Math.round(m.ap)+'% behind '+(m.job?'you':'them')+(m.un>=60?', people close to open protest':'')+'); in force: '+(PKEYS.filter(k=>m.pl[k]).map(k=>PAREA[k].s[m.pl[k]][0]).join(', ')||'nothing new')+(m.bk?'; a promise was broken':'')+'. ';
+ if(m.camp)s+=(plPhase()==='polls'?'People are voting today, until five: ':'The village votes '+plDay(m.next)+': ')+m.camp.c.map(c=>(c.job?'you':c.n)+' ('+plPromise(c.pl).join(', ')+')').join(' against ')+'.';return s;}
 {const _sp59=soulPrompt;soulPrompt=function(){let s=_sp59.apply(this,arguments);try{const b=plBrief();if(b)s+='\n'+b;}catch(e){}return s;};}
-{const _iv59=incVillagerFrame;incVillagerFrame=function(o){let s=_iv59.apply(this,arguments)||'';try{const m=mem.pol;if(m&&o&&plVoter(o)){const nm=o.spec.name;if(m.head===nm)s+=` You are the ${plT()} of this village (${Math.round(m.ap)}% are behind you)${m.bk?', and you have broken a promise you made to get there':''}.`;else if(m.head){const fit=plFit(o,m.pl);s+=` The ${plT()} is ${m.head}; you ${fit>.3?'think they are doing well':fit>-.3?'have mixed feelings about them':'think they are ruining the place'}.`;}
-   if(m.camp){const mine=m.camp.c.find(c=>c.n===nm);if(mine)s+=` You are standing for ${plT()}, promising: ${plPromise(mine.pl).join(', ')}. You want this badly.`;else{const l=plLean(o,m.camp);s+=` There is an election coming and you lean towards ${l.n}.`;}}}}catch(e){}return s;};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{POL,PAREA,PKEYS,plMem,plVoters,plVoter,plPref,plPlatform,plPromise,plLean,plPoll,plOpen,plTrick,plSign,plResult,plResolve,plApply,plEffects,plTarget,plFit,plDrift,plBreak,plGive,plTick,plAway,plBrief,plJobPlatform,plWho,
+{const _iv59=incVillagerFrame;incVillagerFrame=function(o){let s=_iv59.apply(this,arguments)||'';try{const m=mem.pol;if(m&&o&&plVoter(o)){const nm=o.spec.name;if(plIsHead(o))s+=` You are the ${plT()} of this village (${Math.round(m.ap)}% are behind you)${m.bk?', and you have broken a promise you made to get there':''}.`;else if(m.head){const fit=plFit(o,m.pl);s+=` The ${plT()} is ${m.head}; you ${fit>.3?'think they are doing well':fit>-.3?'have mixed feelings about them':'think they are ruining the place'}.`;}
+   if(m.camp){const mine=plRuns(o);if(mine)s+=` You are standing for ${plT()}, promising: ${plPromise(mine.pl).join(', ')}. You want this badly.`;else{const l=plLean(o,m.camp);s+=` There is an election coming and you lean towards ${l.n}.`;}}}}catch(e){}return s;};}
+setTimeout(()=>{try{Object.assign(window.__JOB,{POL,PAREA,PKEYS,plMem,plVoters,plVoter,plPref,plPlatform,plPromise,plLean,plPoll,plOpen,plTidy,plHead,plCand,plIsHead,plPhase,plClose,plDay,plPage,plOffice,plCareer,plVacant,plTrick,plSign,plResult,plResolve,plApply,plEffects,plTarget,plFit,plDrift,plBreak,plGive,plTick,plAway,plBrief,plJobPlatform,plWho,
   npcPlan59:o=>npcPlan(o),lwSentence59:(k,p)=>lwSentence(k,p),lwOdds59:(c,o)=>lwOdds(c,o),bldAdvance59:(B,h)=>bldAdvance(B,h),tiesOf59:o=>tiesOf(o),soulPrompt59:()=>soulPrompt(),frame59:o=>incVillagerFrame(o),evStart59:(k,o)=>evStart(k,o),openVillage59:t=>openVillage(t),closeSheets59:()=>closeSheets(),villageAway59:h=>villageAway(h),SHRINE59:SHRINE});}catch(e){}},0);
 
 /* ================= 60: what you make gets used =================
@@ -6488,16 +6533,15 @@ function civInFore(x,z){const B=BLD.list.find(b=>b.k==='capitol');if(!B)return f
 /* speeches and votes are held on the steps, with the village standing in front */
 {const _ef63=bldEventField;bldEventField=function(use,len,wid){if(use!=='capitol')return _ef63(use,len,wid);const B=civCap();if(!B)return null;const ax={x:B.sin,z:B.cos},lat={x:ax.z,z:-ax.x};const c=bldWorld(B,0,B.hd+3.3);
   for(const a of [0,2.2,4.4])for(const b of [-2,0,2]){const x=c.x+ax.x*a+lat.x*b,z=c.z+ax.z*a+lat.z*b;if(!vlOpen(x,z,.6))return null;}return {c,ax,lat,len,wid,bld:B.id};};}
-for(const k63 of ['rally','vote']){const K=EVK[k63];if(K&&K.start){const st=K.start;K.start=function(Ev,c,opts){let r;if(civCap())BLD.fieldFor='capitol';try{r=st.call(K,Ev,c,opts);}finally{BLD.fieldFor=null;}try{if(r&&Ev.F&&Ev.F.bld)CIV.log.push([k63,'capitol']);}catch(e){}return r;};}}
 /* who sits on the council: the Reeve chooses the same few each term. Nothing is saved; it is worked out from who is alive. */
 function civCouncil(){let m;try{m=plMem();}catch(e){return [];}if(!m.head)return [];const seed=hashStr(m.head+':council');const sc=o=>(isElder(o)?2:0)+(['judge','teacher','doctor','merchant','smith'].includes(o.spec.role)?1.2:0)+(hashStr((o.spec.name||'')+seed)%100)/40;
- return people().filter(o=>plVoter(o)&&o.spec.name!==m.head&&!isKid(o)&&o.spec.age_stage!=='teen').sort((a,b)=>sc(b)-sc(a)||String(a.spec.name).localeCompare(String(b.spec.name))).slice(0,5);}
+ return people().filter(o=>plVoter(o)&&!plIsHead(o)&&!isKid(o)&&o.spec.age_stage!=='teen').sort((a,b)=>sc(b)-sc(a)||String(a.spec.name).localeCompare(String(b.spec.name))).slice(0,5);}
 const CIV_TALK=[['The stores first. Then the rest.','And who carries it? My back is not what it was.'],['Too many quarrels lately. I want it stopped.','Then give them less to quarrel over.'],['The young ones need more than chores.','They need to eat. Start there.'],['We are a great many now. We cannot go on as a camp.','Then let us stop living like one.'],['I will not put my name to that.','Then put it to the village.']];
 EVK.council={label:'a council meeting',min:2,icon:'🏛️',
- start(E,c,opts){const B=civCap();let m;try{m=plMem();}catch(e){return false;}if(!B||!m.head)return false;const h=plWho(m.head);if(!h||!civCan(h))return false;const C=civCouncil().filter(civCan).slice(0,4);if(!C.length)return false;
+ start(E,c,opts){const B=civCap();let m;try{m=plMem();}catch(e){return false;}if(!B||!m.head)return false;const h=plHead();if(!h||!civCan(h))return false;const C=civCouncil().filter(civCan).slice(0,4);if(!C.length)return false;
   E.B=B;E.h=h;const ctr=bldWorld(B,0,-.2);E.c={x:ctr.x,z:ctr.z};const S=B.K.spots.seat;[h,...C].forEach((o,i)=>{const w=bldWorld(B,S[i][0],S[i][1]);evOwn(E,o,i?'sitting in council':'chairing the council');o.__evS=w;evGo(o,w.x,w.z);});
   let far=0;for(const o of E.parts){const p=o.g.position;far=Math.max(far,Math.hypot(p.x-ctr.x,p.z-ctr.z)/Math.max(.6,strollV(o)));}E.gT=clamp(far*1.5+14,30,100);E.inn=new Set();const t=pick(CIV_TALK);E.q=[[h,'The council is sitting. Let us begin.',3]];C.forEach((o,i)=>{if(i<2)E.q.push([o,t[i],3.2]);else if(i===2)E.q.push([o,pick(['Agreed.','Hm. I can live with that.','I say no. But I am one voice.']),2.6]);});E.q.push([h,pick(['Then it is settled.','We will sleep on it.','So be it. I will see it done.']),3]);E.qi=0;return true;},
- tick(E,dt){const h=E.h;let head=null;try{head=plMem().head;}catch(e){}if(!h.alive||head!==h.spec.name||!civCap()){evEnd(E,true);return;}
+ tick(E,dt){const h=E.h;if(!h.alive||!plIsHead(h)||!civCap()){evEnd(E,true);return;}
   const seat=()=>{for(const o of E.parts){if(E.inn.has(o)||!o.alive||!evNear(o,o.__evS.x,o.__evS.z,.9))continue;E.inn.add(o);o.target=null;o.g.position.x=o.__evS.x;o.g.position.z=o.__evS.z;o.lifeAnim='idle';evFace(o,E.c.x,E.c.z);}};   // whoever is late keeps walking and takes their place when they arrive
   if(E.phase==='gather'){seat();if(E.inn.size===E.parts.length||(T-E.t>E.gT&&E.inn.has(h))||T-E.t>E.gT+40){E.phase='talk';E.t=T;E.nx=T+1.2;}return;}seat();
   if(E.phase==='talk'&&T>=E.nx){const q=E.q[E.qi++];if(!q){E.phase='end';E.t=T;return;}if(q[0]&&q[0].alive&&E.parts.includes(q[0])&&E.inn.has(q[0])){evSay(q[0],q[1],q[2]);evGesture(q[0],E.qi%2?'talk':'point');}E.nx=T+q[2]+.8;return;}
@@ -6511,7 +6555,7 @@ function civSecond(){if(!running||S.dead||window.__NOAUTO||!here())return;if(RT-
 Object.assign(BGO,{reeve:{k:'capitol',sp:'desk',go:'going to the capitol',lab:'working at the big desk in the capitol',anim:'work',dur:[34,56]},notice:{k:'capitol',sp:'browse',go:'going to the capitol',lab:'reading the notices at the capitol',anim:'idle',dur:[8,14]},
  petition:{k:'capitol',sp:'sit',go:'going to the capitol',lab:'waiting to be seen at the capitol',anim:'sit',seat:.34,dur:[16,28]},hear:{k:'court',sp:'sit',go:'going to the courtroom',lab:'sitting in the courtroom',anim:'sit',seat:.34,dur:[16,28]}});
 function civChoose(o){const s=o.spec;if(s.visitor||s.incarnate||isBaby(o)||isKid(o))return null;const cap=civCap(),ct=civCourt();if(!cap&&!ct)return null;const ph=routine().ph;if(!(ph==='morning'||ph==='work'||ph==='midday'||ph==='afternoon'))return null;const r=Math.random();
- if(cap&&!calShut('capitol')){let head=null;try{head=plMem().head;}catch(e){}if(head&&s.name===head&&r<.3){o.__bp={a:'bgo',b:cap.id,why:'reeve'};return 'bgo';}if(r>.955&&r<=.975){o.__bp={a:'bgo',b:cap.id,why:Math.random()<.6?'notice':'petition'};return 'bgo';}}
+ if(cap&&!calShut('capitol')){if(r<.3&&plIsHead(o)){o.__bp={a:'bgo',b:cap.id,why:'reeve'};return 'bgo';}if(r>.955&&r<=.975){o.__bp={a:'bgo',b:cap.id,why:Math.random()<.6?'notice':'petition'};return 'bgo';}}
  if(ct&&r>.975&&r<=.99&&!calShut('court')){o.__bp={a:'bgo',b:ct.id,why:'hear'};return 'bgo';}return null;}
 {const _vc63=vChoose;vChoose=function(o){try{if(BLD.list.length){const a=civChoose(o);if(a)return a;}}catch(e){softErr('cv choose',e);}return _vc63(o);};}
 {const _ud63=bldUseDone;bldUseDone=function(o,l,B){try{const w=l.why;if(w==='notice'||w==='petition'||w==='hear'){const n=npcNeeds(o);n.social=Math.min(100,n.social+5);}}catch(e){}return _ud63(o,l,B);};}
@@ -6594,7 +6638,7 @@ function murMind(o){const s=o.spec,nm=s.name||'',kid=isKid(o),l=o.life||{},L=[],
  const gone=graves().filter(g=>g.name&&NOW()-(g.t||0)<9*864e5&&s.bonds&&(s.bonds[g.name]||0)>=25);if(gone.length){const g=murFirst(pick(gone).name);add(3,'I keep turning round to tell '+g+' something.','It\'s not the same without '+g+'.',g+' would have laughed at that.','I still set a place for '+g+'. Silly.');}
  if(s.amb&&AMBK[s.amb.k])add(2.5,...AMBK[s.amb.k].say);
  // how they are
- const nd=npcNeeds(o);if(nd.food<30)add(3,'I could eat a horse. Don\'t tell the horse.','When did I last eat? Exactly.');if(nd.rest<28)add(2.5,'My feet are done. The rest of me follows.','I\'ll sleep standing up at this rate.');if(s.sickUntil&&NOW()<s.sickUntil)add(4,'It\'s only a cough. It\'s only a cough.','Keep back, I don\'t want you catching this.');
+ const nd=npcNeeds(o);if(nd.food<30)add(3,'I could eat a horse. Don\'t tell the horse.',fdState()<2?'When did I last eat? Exactly.':'Is that soup? That\'s soup. I have to go.');if(nd.rest<28)add(2.5,'My feet are done. The rest of me follows.','I\'ll sleep standing up at this rate.');if(s.sickUntil&&NOW()<s.sickUntil)add(4,'It\'s only a cough. It\'s only a cough.','Keep back, I don\'t want you catching this.');
  if(isElder(o))add(2,'In my day the pond was twice as deep.','These bones say rain.','I\'ve outlived three hats and two good dogs.','Sit a while. Nobody sits any more.');
  // the hour, the weather, the time of year
  if(ph==='morning')add(1.5,...NPC_LINES.morning,'Lovely light this morning.');if(ph==='evening')add(1.5,'That\'s enough for one day.','Look at that sky. Just look at it.','Fire\'s lit. Come and warm your hands.');if(ph==='night')add(2,'Can\'t sleep either?','Listen. You can hear the whole valley breathing.');

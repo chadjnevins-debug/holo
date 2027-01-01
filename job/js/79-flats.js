@@ -63,8 +63,14 @@ function fltSettle(o){const r=FLT.of.get(o),l=o.life;if(!r)return;const st=o.__r
  else if(k==='r'){o._yawT=r.y;if(!/^(dance|talk)$/.test(o.lifeAnim||''))o.lifeAnim='crouch';if(o.lifeAnim==='talk'&&!near())o.lifeAnim='crouch';}
  else{o._yawT=r.y;o.lifeOnce=false;if(k==='k'){o.lifeAnim='idle';if(/washing/.test(t))lpSet(o,'bzrub');else if(/peeling/.test(t))lpSet(o,'bzfine');else if(/cooking|baking/.test(t))lpSet(o,'bzstir');}
   else if(k==='c'){o.lifeAnim='idle';if(/breakfast|supper|eating/.test(t))lpSet(o,'eatb');}
-  else{o.lifeAnim='idle';if(/reading/.test(t)){vlProp(o,'book');lpSet(o,'hold');}else if(o.lpose&&!/whittling/.test(t))o.lpose=null;if(l.act==='fam'&&/^sitting/.test(t))l.label='looking out of the window';}}}
-{const f=npcArrive;npcArrive=function(o){const q=FLT.of.size?FLT.of.get(o):null,r=f.apply(this,arguments);if(q)try{fltSettle(o);}catch(e){softErr('settling upstairs',e);fltFree(o);}return r;};}
+  else{o.lifeAnim='idle';if(/reading/.test(t)){vlProp(o,'book');lpSet(o,'hold');}else if(o.lpose&&!/whittling/.test(t))o.lpose=null;if(/^(fam|home|alone)$/.test(l.act||'')&&/^(sitting|resting)/.test(t))l.label='looking out of the window';}}}
+/* whoever was sent home by a plan that knows nothing of flats (or while the towers were still being put up, just after opening) has no place yet when they get there: they look for a seat now, instead of kneeling down by the
+   lift. And nobody splits firewood up here */
+function fltLate(o){const l=o.life;if(!l||l.stage!=='do'||o.seated||isBaby(o)||o.__ev||o.__pair||o.__story||o.carried||o.held||!/^(home|alone|rest|woodchop)$/.test(l.act||''))return;let t=l.label||'';
+ if(l.act==='woodchop'||/^(chopping|splitting|stacking) /.test(t)){propOff(o);o.lpose=null;o.lifeAnim='idle';l.act='home';l.place=null;t=l.label='resting at home';}
+ if(o.lpose)return;const K=/^at home$/.test(t)?'stw':fltKinds(t),u=o.__rise,B=K&&u&&u.f&&BLD.byId.get(u.id);if(!B)return;const H=hrFlatOf(o),F=H&&H.B===B&&H.s.f===u.f?H:{B,s:{f:u.f,cx:bldLocal(B,o.g.position.x,o.g.position.z)[0]},h:0};
+ if(fltGo(o,F,K,t))l.stage='go';else if(/^(sitting|resting|at home)/.test(t))o.lifeAnim='crouch';}
+{const f=npcArrive;npcArrive=function(o){const q=FLT.of.size?FLT.of.get(o):null,r=f.apply(this,arguments);if(q)try{fltSettle(o);}catch(e){softErr('settling upstairs',e);fltFree(o);}else if(HR.up.size&&HR.up.has(o))try{fltLate(o);}catch(e){softErr('a seat upstairs',e);}return r;};}
 {const f=npcLeave;npcLeave=function(o){const r=FLT.of.size?FLT.of.get(o):null;if(r){fltFree(o);if(r.on&&o.seated){o.seated=false;o.__sy=0;}}return f.apply(this,arguments);};}
 /* whoever was taken from their chair some other way does not go on sitting on the air, and the chair is free again */
 function fltSecond(){for(const [o,r] of FLT.of){const l=o.life,p=o.g.position;if(!o.alive||!l||!o.g.parent){fltFree(o);continue;}if(r.on){if(o.held||o.air||o.carried||l.stage!=='do'||(p.x-r.x)**2+(p.z-r.z)**2>.5){fltFree(o);if(o.seated&&!o.__evSeat&&l.act!=='bgo'){o.seated=false;o.__sy=0;}}}
@@ -223,4 +229,4 @@ function flwTap(){const O=ray.ray.origin,V=ray.ray.direction;let best=null,bt=1e
    const i=((f-1)*16+s*4+w)*2,A=[F.sl[i],F.sl[i+1]].filter(q=>q.o&&q.gp),e=s<2?u-FLW.A[w]:FLW.A[w]-u;A.sort((p,q)=>Math.abs(p.x-e)-Math.abs(q.x-e));if(A.length)best=A[0].o;}}
  return best;}
 {const f=hitObj;hitObj=function(x,y){if(!HR.up.size&&!BHD.S.size)return f.apply(this,arguments);setNDC(x,y);const h=ray.intersectObjects(OBJ.list.filter(o=>o.alive&&!flwHid(o)).map(o=>o.hit),false);if(h.length)return h[0].object.userData.obj;try{return hitKnight(x,y)?null:(setNDC(x,y),flwTap());}catch(e){return null;}};}
-setTimeout(()=>{try{Object.assign(window.__JOB,{FLT,FLW,fltPl,fltPick,fltTake,fltFree,fltSettle,flwPlan,flwLamps,flwFrame,flwTap,flwLook});}catch(e){}},0);
+setTimeout(()=>{try{Object.assign(window.__JOB,{FLT,FLW,fltLate,fltPl,fltPick,fltTake,fltFree,fltSettle,flwPlan,flwLamps,flwFrame,flwTap,flwLook});}catch(e){}},0);

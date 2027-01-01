@@ -3,7 +3,7 @@
    together again each time. The three dots of a thought, the bars beside the name of who is speaking and the dot beside the line being said were only made see-through when they were done,
    and went on moving for as long as the game was open: from the first spoken word on, the phone never came to rest. */
 (function(){const st=document.createElement('style');st.id='calmCss';st.textContent=`#think:not(.show) *,#tkTag:not(.show) *,#tkBox:not(.show) *,#tkBox:not(.show) *::after,#spkBadge:not(.show)::before,#cap:not(.show)::before,#cap:not(.show) *::before,.nb:not(.show):not(.spk) *::before,#uwFx:not(.on){animation:none!important}
-html.mobile #pwPanel,html.mobile #incBar,html.mobile #sndHint,html.mobile #cap.thought,html.mobile #polCard{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}`;document.head.appendChild(st);})();
+html.mobile #pwPanel,html.mobile #incBar,html.mobile #sndHint,html.mobile #cap.thought{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}`;document.head.appendChild(st);})();
 
 /* ---------- "is there a doorway here?" ----------
    Asked several times a frame for everybody who walks, and answered each time by going through every building of the village. Now the ground is ruled in 8 m squares, and each square

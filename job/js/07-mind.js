@@ -91,13 +91,13 @@ function envIssues(){const has=re=>OBJ.list.some(o=>o.alive&&re.test((o.spec.nam
  if(W.flood>.4&&!has(/boat|raft|canoe|ship|kayak/i))out.push('the meadow is FLOODING and he has no boat');
  if((W.rain>.5||W.snow>.5)&&!has(/house|home|cabin|hut|shelter|tent|cottage|lean-to/i))out.push('it is '+(W.snow>.5?'snowing':'raining')+' and he has no proper shelter besides the oak');
  if(W.night>.6&&!has(/fire|campfire|torch|lantern|candle/i))out.push('it is night and dark, with no fire or light');
- if(S.needs.hunger<35&&!OBJ.list.some(o=>o.alive&&o.spec.edible&&!o.spec.drink))out.push('he is hungry and there is no food around');
+ if(S.needs.hunger<35&&!OBJ.list.some(o=>o.alive&&o.spec.edible&&!o.spec.drink)){const C=campState();if(fdState()<2&&!((C.food||0)+(C.fish||0)+(C.meals||0)>1))out.push('he is hungry and there is no food around');}
  if(S.needs.social<30&&!OBJ.list.some(o=>o.person&&!o.hostile))out.push('he is lonely with nobody around');
  if(S.needs.comfort<30)out.push('he is uncomfortable');return out;}
 let lastSit=0;
 function situationCheck(force){if(!AI.fn||S.dead||startOpen||KS.mode!=='normal'||KS.fight||KS.riding)return;if(!force&&T-lastSit<200)return;const iss=envIssues();if(!iss.length)return;lastSit=T;
  reactAI('He takes stock of his situation: '+iss.join('; ')+'. React like a smart, practical person would. If it makes sense, deal with it: use something nearby with use_object, or build what he needs with build (e.g. a boat in a flood, a cozy cottage when it keeps raining, a campfire at night, food when hungry) and then use it.',0,!!force);}
-function stateSummary(){const e=emotion();const n=S.needs;return `${timeWord()}, ${clockStr()}, ${season()}, weather ${W.weather}. Job is ${activity()}, feels ${EMO[e.name][0].toLowerCase()}. Hunger ${needWord(n.hunger)}, thirst ${needWord(n.thirst)}, energy ${needWord(n.energy)}, company ${needWord(n.social)}, fun ${needWord(n.fun)}, comfort ${needWord(n.comfort)}, health ${Math.round(S.health)}/100. Armor ${ARMOR.on?'on':'off'}.${W.flood>.3?' THE MEADOW IS FLOODED.':''} ${envIssues().length?'Problems right now: '+envIssues().join('; ')+'.':''}`;}
+function stateSummary(){const e=emotion();const n=S.needs;return `${timeWord()}, ${clockStr()}, ${season()}, weather ${W.weather}. Job is ${activity()}, feels ${EMO[e.name][0].toLowerCase()}. ${HE('He','She')} is ${hunWord(n.hunger)} and ${thiWord(n.thirst)}; energy ${needWord(n.energy)}, company ${needWord(n.social)}, fun ${needWord(n.fun)}, comfort ${needWord(n.comfort)}, health ${Math.round(S.health)}/100. Armor ${ARMOR.on?'on':'off'}.${W.flood>.3?' THE MEADOW IS FLOODED.':''} ${envIssues().length?'Problems right now: '+envIssues().join('; ')+'.':''}`;}
 /* ---------- what fits in his head at once: the village can grow, what he holds in mind must not ---------- */
 // 3 = the god is talking with him (everything that matters now), 2 = side work (prayers, dreams, letters, time away), 1 = a passing thought
 const PD={lv:3,hot:[],hotO:new Set()};
@@ -413,7 +413,7 @@ function renderStart(awayText){const n=S.needs;const e=emotion();const [lb,col,i
  <details class="smMore"${(mem.visits||1)<=1?'':''}><summary>How he's doing · his life · ideas</summary>
  <div class="smTop"><div class="smFace">${S.dead?'🪦':ic}</div><div><div class="smName">${esc(heirName())}</div><div class="dim">Age ${jobAge()}${(()=>{try{const t=heroTitle();return t?' · '+t:'';}catch(e){return '';}})()} · ${S.dead?'Rest in peace':'Feeling '+((S.moodWord||lb).toLowerCase())}</div></div></div>
  <div class="smGrid"><div><b>${dur(NOW()-(mem.born||NOW()))}</b><span>known each other</span></div><div><b>${played}</b><span>played</span></div><div><b>${mem.visits||1}</b><span>visits</span></div><div><b>${friendWord(S.friendship).replace(/ with them/,'')}</b><span>friendship</span></div></div>
- ${bar('Health',S.health)}${bar('Hunger',n.hunger)}${bar('Thirst',n.thirst)}${bar('Energy',n.energy)}${bar('Company',n.social)}${bar('Fun',n.fun)}
+ ${bar('Health',S.health)}${bar('Food',n.hunger)}${bar('Water',n.thirst)}${bar('Energy',n.energy)}${bar('Company',n.social)}${bar('Fun',n.fun)}
  <div class="smSec">How he sees you</div><div class="smTxt">${godLine()}.${godInit().view?' <i>"'+esc(godInit().view)+'"</i>':''}</div>
  ${lifeMenu()}
  <div class="smSec">People in his life</div><div class="smTxt">${people}</div>

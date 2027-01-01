@@ -14,7 +14,7 @@ const PRAY_CANNED={rain:['Please. Rain. The garden is dying and so am I, a littl
 function openPrayer(){return soul().prayers.find(p=>p.status==='open');}
 function prayerNeed(){const n=S.needs,L=lifeInit(),C=campState(),b=L.body;const dry=(NOW()-L.lastRain)/864e5;const ppl=people();const partner=ppl.find(o=>/wife|husband|partner|lover|girlfriend|boyfriend/i.test(o.spec.relationship||''));const path=faithPath();
  const opts=[];const add=(k,w)=>opts.push([k,w]);
- if(S.health<55||b.sick>35)add('heal',6);if(dry>2.5||C.garden.growth<.6&&NOW()-(C.garden.watered||0)>864e5)add('rain',dry>2.5?5:1.5);if(n.hunger<40&&C.food+C.fish+C.meals<2)add('food',5);
+ if(S.health<55||b.sick>35)add('heal',6);if(dry>2.5||C.garden.growth<.6&&NOW()-(C.garden.watered||0)>864e5)add('rain',dry>2.5?5:1.5);if(n.hunger<40&&C.food+C.fish+C.meals<2&&fdState()<2)add('food',5);
  if(OBJ.list.some(o=>o.alive&&o.hostile))add('safety',6);if(!partner&&n.social<55&&jobAge()>=19)add('love',2.2);if(partner&&!ppl.some(o=>/son|daughter/.test(o.spec.relationship||''))&&!bnJobDue())add('child',1.6);
  if(path==='doubting'||path==='unsure')add('sign',2.5);if(lifeInit().grudges.some(g=>g.who==='god'&&grudgeLeft(g)>2))add('forgive',.6);add('peace',1);
  let tot=opts.reduce((a,x)=>a+x[1],0),r=Math.random()*tot;for(const [k,w] of opts){r-=w;if(r<=0)return k;}return 'peace';}
@@ -194,7 +194,8 @@ const HUT_WOOD=['#6b4a2e','#75532f','#5e4229','#7a5a3a'],HUT_ROOF=['#5a3b2a','#4
 function hutFlue(rg){try{const b=new THREE.BoxGeometry(.17,.62,.17);b.rotateY(-Math.PI/4);b.translate(-.106,.25,-.576);const n=rg.attributes.position.count,I=Array.from(rg.index.array);for(const i of b.index.array)I.push(i+n);
   for(const k of ['position','normal','uv']){const a=rg.attributes[k],c=b.attributes[k],A=new Float32Array(a.array.length+c.array.length);A.set(a.array);A.set(c.array,a.array.length);rg.setAttribute(k,new THREE.BufferAttribute(A,a.itemSize));}
   rg.setIndex(I);rg.clearGroups();rg.computeBoundingSphere();b.dispose();}catch(e){}return rg;}
-function buildHome(o){const s=o.spec,h=s.home;const g=new THREE.Group();g.position.set(h.x,gY(h.x,h.z),h.z);g.rotation.y=Math.atan2(-h.x,-h.z);scene.add(g);
+/* (a big person's tent is taller than four and a half metres, and the scan that makes the trees solid took it for one: then the tent stood too close to a tree, its own, and moved a few steps away on every visit, and left a tree nobody could see behind) */
+function buildHome(o){const s=o.spec,h=s.home;const g=new THREE.Group();g.userData.__trChk=1;g.position.set(h.x,gY(h.x,h.z),h.z);g.rotation.y=Math.atan2(-h.x,-h.z);scene.add(g);
  const col=LC(TENT_COLS[hashStr((s.name||'')+o.id)%TENT_COLS.length]);
  const cloth=new THREE.MeshStandardMaterial({color:col,roughness:.95,flatShading:true});
  const lvl=s.homeLvl||0,hv=hashStr('hut'+(s.name||'')+o.id);const F=slpSize(o),woodM=new THREE.MeshStandardMaterial({color:LC(lvl>=3?HUT_WOOD[hv%HUT_WOOD.length]:'#6b4a2e'),roughness:.9});

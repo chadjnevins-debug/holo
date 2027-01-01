@@ -53,7 +53,7 @@ function beastTick(){if(RT<(SNH.bt||0))return;SNH.bt=RT+.25;for(const o of critL
 const JH={placed:0,t0:0,sT:0,lT:0,lv:null,cT:0};
 function jhKin(o){return /^(son|daughter|child|wife|husband)$/i.test(o.spec.relationship||'');}
 function jhFamily(H){const w=H&&H.w;if(w&&!jhKin(w))return w.alive?[w]:[];return people().filter(o=>o===w||jhKin(o));}
-function jhFree(o){const l=o.life;return !!(l&&o.alive&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story&&!o.talking&&!o.hostile&&!(o.downT>0)&&!(o.dying>0)&&!isBaby(o)&&!/^(sleep|event|jail|arrest|birth|birthwait|crime|steal|flee|sail|romance|cpl|storytime|argue)$/.test(l.act||'')&&!(RTN_DUTY.test(o.spec.role||'')&&l.act==='work'));}
+function jhFree(o){const l=o.life;return !!(l&&o.alive&&!evKept(o)&&!o.held&&!o.air&&!o.carried&&!o.__ev&&!o.__pair&&!o.__story&&!o.talking&&!o.hostile&&!(o.downT>0)&&!(o.dying>0)&&!isBaby(o)&&!/^(sleep|event|jail|arrest|birth|birthwait|crime|steal|flee|sail|romance|cpl|storytime|argue)$/.test(l.act||'')&&!(RTN_DUTY.test(o.spec.role||'')&&l.act==='work'));}
 /* those who are his and are free come home when he does */
 function jhCall(H){if(!H||RT<JH.cT)return 0;JH.cT=RT+20;let n=0;for(const o of jhFamily(H)){const p=o.g.position,l=o.life;if(!jhFree(o)||l.act==='fam'||(l.act==='bgo'&&l.why==='home')||Math.hypot(p.x-H.x,p.z-H.z)<6)continue;if(o!==H.w&&rtnKey(o)!==rtnKey(H.w||o))continue;
   npcLeave(o);if(o.seated)o.seated=false;o.forcePlan='fam';l.stage='idle';l.act=null;l.wait=T+Rn(.3,2.5);n++;}return n;}

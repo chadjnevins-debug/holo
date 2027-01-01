@@ -12,7 +12,7 @@ const PX_NUM=['no','one','two','three','four','five','six','seven','eight','nine
 function pxNum(n){return PX_NUM[n]||String(n);}
 function pxCap(s){return String(s).replace(/^./,c=>c.toUpperCase());}
 /* the senators, in the order of their seats (whoever holds the office does not sit as one) */
-function pxSenators(){let h=null;try{h=plMem().head;}catch(e){}return people().filter(o=>o.spec.role==='senator'&&o.spec.name!==h&&nlGrown(o)).sort((a,b)=>String(a.spec.name).localeCompare(String(b.spec.name)));}
+function pxSenators(){return people().filter(o=>o.spec.role==='senator'&&!plIsHead(o)&&nlGrown(o)).sort((a,b)=>String(a.spec.name).localeCompare(String(b.spec.name)));}
 function pxHouse(){try{return bldOne('residence');}catch(e){return null;}}
 
 /* ---------- the trades ---------- */
@@ -36,9 +36,9 @@ Object.assign(JB_MIND,{senator:['I voted for it. I am almost sure I read it.','N
  bodyguard:['I watch the door. The door has never done anything.','Nothing happened today. That is the job.','I know every face in this village. Some of them twice.']});
 /* the capitol finds its people: quietly, one at a time, and never more than it needs */
 function pxHire(){let ok=true;try{ok=WORLDOK.ready&&!WORLDOK.loading;}catch(e){}if(!ok||!civCap())return null;const A=jbWorking().length;if(A<8)return null;const cnt={};for(const o of people())if(o.spec.role)cnt[o.spec.role]=(cnt[o.spec.role]||0)+1;
- let r=null;for(const k of ['senator','aide','bodyguard','lobbyist'])if((cnt[k]||0)<jbWant(k,A,cnt)){r=k;break;}if(!r)return null;let head=null;try{head=plMem().head;}catch(e){}
- let b=null,bs=-1e9;for(const o of people()){if(!nlGrown(o)||o.spec.name===head||!jbCanGive(o,cnt,A))continue;const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}
- if(!b||bs<-2.2){b=null;bs=-1e9;for(const o of people()){if(!nlGrown(o)||o.spec.name===head||!nlSpare(o,cnt,A))continue;const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}}if(!b||bs<-2.2)return null;
+ let r=null;for(const k of ['senator','aide','bodyguard','lobbyist'])if((cnt[k]||0)<jbWant(k,A,cnt)){r=k;break;}if(!r)return null;
+ let b=null,bs=-1e9;for(const o of people()){if(!nlGrown(o)||plIsHead(o)||!jbCanGive(o,cnt,A))continue;const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}
+ if(!b||bs<-2.2){b=null;bs=-1e9;for(const o of people()){if(!nlGrown(o)||plIsHead(o)||!nlSpare(o,cnt,A))continue;const f=jbFit(r,o);if(f>bs){bs=f;b=o;}}}if(!b||bs<-2.2)return null;
  const s=b.spec,was=s.role;s.role=r;s.wk=0;b.__jb=null;try{if(b.life&&(b.life.act==='work'||b.life.act==='job')&&!b.held&&!b.air){npcLeave(b);b.life.stage='idle';b.life.act=null;b.life.wait=T+Rn(1,4);}}catch(e){}
  PX.log.push([Math.round(T),'hire',r,was]);if(PX.log.length>60)PX.log.shift();jbKeep();return [b,r,was];}
 /* the day the senate is first full enough to sit goes into the chronicle, once */
@@ -56,8 +56,8 @@ const PX_SEN_IN=['reading a bill','writing an amendment in the margin','counting
  PX_LOB=['waiting on the capitol steps for a senator','explaining something, firmly, on the capitol steps','counting the senators as they go in','holding a folder nobody asked to see'];
 function pxFree(B,sp,o){const L=B.K.spots[sp];if(!L)return 0;let n=0;for(let i=0;i<L.length;i++)if(bldSpotFree(B,sp+i,o))n++;return n;}
 /* the working day of the one in office is at the big desk; senators sit in the senate, aides stand by with the papers */
-{const _np=npcPlan;npcPlan=function(o){const forced=o&&o.forcePlan,a=_np.apply(this,arguments);try{if((a!=='work'&&a!=='job')||forced||!o||!o.spec)return a;const m=mem.pol,r=o.spec.role;
-   if(m&&m.head&&!m.job&&o.spec.name===m.head){const B=civCap();if(B&&Math.random()<.82&&bldSpotFree(B,'desk0',o)){o.__jb=null;o.__bp={a:'bgo',b:B.id,why:'reeve'};return 'bgo';}return a;}      // the office comes before the trade they had
+{const _np=npcPlan;npcPlan=function(o){const forced=o&&o.forcePlan,a=_np.apply(this,arguments);try{if((a!=='work'&&a!=='job')||forced||!o||!o.spec)return a;const r=o.spec.role;
+   if(plIsHead(o)){const B=civCap();if(B&&Math.random()<.82&&bldSpotFree(B,'desk0',o)){o.__jb=null;o.__bp={a:'bgo',b:B.id,why:'reeve'};return 'bgo';}return a;}      // the office comes before the trade they had
    if(a==='work'&&(r==='senator'||r==='aide')){const B=civCap(),sen=r==='senator';if(sen&&PX.sit&&!PX.sit.over)return a;if(B&&Math.random()<(sen?.62:.66)&&pxFree(B,sen?'bench':'aide',o)){o.__bp={a:'bgo',b:B.id,why:sen?'senate':'aide'};return 'bgo';}}}catch(e){softErr('politics plan',e);}return a;};}
 {const _ud=bldUseDo;bldUseDo=function(o,l,B){const r=_ud.apply(this,arguments);try{const w=l.why;
    if(w==='senate'){vlProp(o,'scroll');l.label=pick(PX_SEN_IN);}else if(w==='aide'){vlProp(o,'scroll');l.label=pick(PX_AIDE_IN);}else if(w==='reeve')l.label=pick(PX_DESK);}catch(e){softErr('politics desk',e);}return r;};}
@@ -102,7 +102,7 @@ function pxMotion(E){const m=plMem(),S=E.sen,job=E.job,free=PKEYS.filter(k=>!(m.
  const R=S.map(o=>[o,want(o)]).sort((a,b)=>b[1]-a[1]),mover=R[0][0],opp=R[R.length-1][0];
  const like=o=>{try{return clamp(bondOf(o,mover)/60,-.5,.5);}catch(e){return 0;}};
  const V=R.map(([o,s])=>[o,o===mover?true:o===opp&&R.length>2?false:s+like(o)>0]),y=V.filter(v=>v[1]).length,n=V.length-y,ok=y>n;
- let veto=false;if(ok){if(job){const jp=plJobPlatform();veto=!!(pol&&pol.v&&jp[pol.k]&&jp[pol.k]!==pol.v);}else{const hh=plWho(m.head);veto=pol?!!hh&&plPref(hh,pol.k)*pol.d<-.3:plHash(m.head,ti+'veto'+m.n)<.12;}}
+ let veto=false;if(ok){if(job){const jp=plJobPlatform();veto=!!(pol&&pol.v&&jp[pol.k]&&jp[pol.k]!==pol.v);}else{const hh=plHead();veto=pol?!!hh&&plPref(hh,pol.k)*pol.d<-.3:plHash(m.head,ti+'veto'+m.n)<.12;}}
  E.mo={ti,pol,y,n,ok,veto};const c=E.h,Q=[[c,pick(['The senate is sitting.','Order. The senate is sitting.','Take your seats. We have work to do.']),2.8],[mover,'I put this to the senate: '+say+'.',4.2],[mover,pro,3.6]];
  if(opp!==mover)Q.push([opp,con,3.6]);Q.push([c,pick(['We vote.','Enough. We vote.','You have heard both. We vote.']),2]);
  for(const [o,a] of V)Q.push([o,a?pick(['Aye.','Aye.','For.','Yes.']):pick(['No.','No.','Against.','Nay.']),1.3]);
@@ -113,7 +113,7 @@ function pxStand(o){if(!o||!o.__pxS)return;o.__pxS=0;o.__evSeat=0;if(o.seated)o.
 /* with two senators or more, a council meeting is a sitting of the senate */
 {const K=EVK.council,st=K.start,tk=K.tick,fn=K.finish;
  K.start=function(E,c,opts){let S=[];try{S=pxSenators().filter(civCan);}catch(e){}if(S.length<2)return st.call(K,E,c,opts);
-  const B=civCap(),m=plMem();if(!B||!m.head)return false;let h=null;if(!m.job){h=plWho(m.head);if(!h||!civCan(h))return false;}
+  const B=civCap(),m=plMem();if(!B||!m.head)return false;let h=null;if(!m.job){h=plHead();if(!h||!civCan(h))return false;}
   const ctr=bldWorld(B,0,-.2),eta=o=>{const p=o.g.position;return Math.hypot(p.x-ctr.x,p.z-ctr.z)/Math.max(.6,strollV(o));};
   /* only those who can be at the table in about a minute are called; when that is too few of them, the sitting is put off for a little while */
   S=S.filter(o=>eta(o)<62).sort((a,b)=>eta(a)-eta(b));if(S.length<2||(h&&eta(h)>=70)){try{CIV.cmT=RT-CIV.gap+150;}catch(e){}return false;}
@@ -121,7 +121,7 @@ function pxStand(o){if(!o||!o.__pxS)return;o.__pxS=0;o.__evSeat=0;if(o.seated)o.
   for(const o of pxSenators()){const l=o.life;if(P.includes(o)||!l||l.act!=='bgo'||l.why!=='senate'||o.held||o.air)continue;try{npcLeave(o);if(o.seated)o.seated=false;l.stage='idle';l.act=null;l.wait=T+1;o.target=null;}catch(e){}}      // a senator who was reading at the table and is not part of this sitting leaves the seat to it
   PX.sit=E;P.forEach((o,i)=>{const w=bldWorld(B,L[i][0],L[i][1]);evOwn(E,o,o===E.h?'chairing the senate':'sitting in the senate');o.__evS=w;evGo(o,w.x,w.z);});
   let far=0;for(const o of E.parts)far=Math.max(far,eta(o));E.gT=clamp(far*1.5+14,30,95);E.inn=new Set();return true;};
- K.tick=function(E,dt){if(!E.px)return tk.call(K,E,dt);const h=E.h,m=plMem();if(!h.alive||!civCap()||!m.head||(!E.job&&m.head!==h.spec.name)){evEnd(E,true);return;}
+ K.tick=function(E,dt){if(!E.px)return tk.call(K,E,dt);const h=E.h,m=plMem();if(!h.alive||!civCap()||!m.head||(!E.job&&!plIsHead(h))){evEnd(E,true);return;}
   for(const o of E.parts){if(E.inn.has(o)||!o.alive||!evNear(o,o.__evS.x,o.__evS.z,.9))continue;E.inn.add(o);pxSit(o,E);}                                   // whoever is late keeps walking and sits down when they arrive
   if(E.phase==='gather'){if(!(E.inn.size===E.parts.length||(T-E.t>E.gT&&E.inn.has(h))||T-E.t>E.gT+15))return;
    /* the motion is put to the ones who came; with fewer than two of them, or an empty chair, there is no sitting today */
@@ -193,10 +193,10 @@ function pxHouseTick(){const m=plMem(),R=pxHouse();let rs=m.rs||null;
  if(rs&&rs.b!==R.id)m.rs=rs=null;
  const D=pxWho();if(!D)return;                                                                     // the office is empty: whoever lives there stays until somebody holds it
  if(rs&&rs.n!==D){pxMoveOut(R);return;}                                                            // the old household out first; the new one comes at the next look
- if(rs){PX.fT=(PX.fT||0)+1;if(PX.fT%3)return;const P=D===PX_JOB?rtnSpouse():plWho(D);if(P&&P.spec.homeShared==='b'+R.id&&pxBeds(R,pxKin(P,D===PX_JOB).filter(o=>o===P||pxSettled(o)),rs.was))jbKeep();     // whoever of the household was away or busy on the day follows; so does a child, or somebody married since
+ if(rs){PX.fT=(PX.fT||0)+1;if(PX.fT%3)return;const P=D===PX_JOB?rtnSpouse():plHead();if(P&&P.spec.homeShared==='b'+R.id&&pxBeds(R,pxKin(P,D===PX_JOB).filter(o=>o===P||pxSettled(o)),rs.was))jbKeep();     // whoever of the household was away or busy on the day follows; so does a child, or somebody married since
   else if(P&&D===PX_JOB&&!Object.keys(rs.was).length&&P.spec.homeShared!=='b'+R.id&&pxSettled(P)){pxBeds(R,pxKin(P,true),rs.was);jbKeep();}return;}
  if(D===PX_JOB){const w=rtnSpouse();if(w){if(pxSettled(w))pxMoveIn(R,w,D);}else{m.rs={n:D,b:R.id,t:NOW(),was:{}};RTN.jT=0;try{drama(plJobName()+' has moved into the '+PX_HOUSE+'.',true,'🏡');}catch(e){}saveSoon();}return;}
- const P=plWho(D);if(P&&pxSettled(P))pxMoveIn(R,P,D);}
+ const P=plHead();if(P&&pxSettled(P))pxMoveIn(R,P,D);}
 {const _mi=bldMoveIn;bldMoveIn=function(B){try{if(B&&B.k==='home'&&pxKept(B.id))return [];}catch(e){}return _mi.apply(this,arguments);};}
 /* when the house itself goes (torn down, or lost), its household goes back to the home that was kept for it */
 {const _ev=bldEvict;bldEvict=function(B){try{const rs=mem.pol&&mem.pol.rs;if(B&&B.k==='residence'&&rs&&rs.b===B.id)pxMoveOut(B);}catch(e){softErr('politics house',e);}return _ev.apply(this,arguments);};}
@@ -213,12 +213,12 @@ function pxHouseTick(){const m=plMem(),R=pxHouse();let rs=m.rs||null;
    else if(B.k==='capitol'){const S=pxSenators(),w=(m.laws||[]).slice(-1)[0];if(S.length)I.l.splice(1,0,'The senate: '+pxNum(S.length)+' senators.'+(w?' Last vote: '+w.ti+', '+pxNum(w.y)+' to '+pxNum(w.n)+(w.ok?(w.veto?', passed but not signed.':', passed.'):', failed.'):''));}
    else if(B.k==='home'&&m.rs&&pxKept(B.id)){const t='Kept for '+pxRsName(m.rs)+'\'s family while they live at the '+PX_HOUSE+'.',i=I.l.indexOf('Nobody has moved in yet.');if(i>=0)I.l[i]=t;else I.l.push(t);}}catch(e){softErr('politics card',e);}return I;};}
 {const _rv=renderVillage;renderVillage=function(){_rv.apply(this,arguments);try{if(VB_TAB!=='pol'||!civCap())return;const body=document.querySelector('#vbook #vbBody');if(!body)return;const m=plMem(),S=pxSenators(),R=pxHouse();let h='';
-   const names=r=>people().filter(o=>o.spec.role===r).map(o=>o.spec.name);
-   h+='<div class="smSec">The senate</div>'+(S.length?`<div class="plC"><div class="dim">${pxCap(pxNum(S.length))} senator${S.length>1?'s sit':' sits'} at the capitol: ${esc(S.map(o=>o.spec.name).join(', '))}</div></div>`:'<div class="vbTip">No senators yet. The capitol will find its people as the village grows.</div>');
-   const L=(Array.isArray(m.laws)?m.laws:[]).slice(-5).reverse();if(L.length)h+=L.map(w=>`<div class="plP"><span>${w.ok?(w.veto?'✋':'📜'):'❌'}</span><div><b>${esc(w.ti)}</b><div class="dim">${w.y} for, ${w.n} against · ${w.ok?(w.veto?'passed, but not signed':'passed and signed'):'failed'} · ${esc(dur(NOW()-w.t))} ago</div></div></div>`).join('');
-   const st=[['aide','📎 Aides'],['bodyguard','🕶️ Bodyguards'],['lobbyist','💼 Lobbyists']].map(([r,t])=>[t,names(r)]).filter(x=>x[1].length);
-   if(st.length)h+='<div class="smSec">Around the '+esc(plT())+'</div>'+st.map(x=>`<div class="dim" style="padding:3px 0">${x[0]}: ${esc(x[1].join(', '))}</div>`).join('');
-   if(R){const r=bldResidents(R).filter(o=>!isBaby(o)).map(o=>o.spec.name),job=m.rs&&m.rs.n===PX_JOB;h+='<div class="smSec">The '+esc(PX_HOUSE)+'</div><div class="dim" style="padding:3px 0">'+(job?'Lives there: '+esc(plJobName()+(r.length?', with '+r.join(', '):'')):r.length?'Lives there: '+esc(r.join(', ')):'Nobody lives there yet.')+'</div>';}
+   const names=r=>people().filter(o=>o.spec.role===r).map(o=>o.spec.name),L=(Array.isArray(m.laws)?m.laws:[]).slice(-5).reverse();
+   h+='<details class="plD"><summary>The senate'+(S.length?' · '+pxNum(S.length)+' senator'+(S.length>1?'s':''):'')+'</summary>'+(S.length?`<div class="dim">${esc(S.map(o=>o.spec.name).join(', '))}</div>`:'<div class="dim">No senators yet. The capitol will find its people as the village grows.</div>');
+   h+=L.map(w=>`<div class="plP"><span>${w.ok?(w.veto?'✋':'📜'):'❌'}</span><div><b>${esc(w.ti)}</b><div class="dim">${w.y} for, ${w.n} against · ${w.ok?(w.veto?'passed, but not signed':'passed and signed'):'failed'} · ${esc(dur(NOW()-w.t))} ago</div></div></div>`).join('')+'</details>';
+   const st=[['aide','📎 Aides'],['bodyguard','🕶️ Bodyguards'],['lobbyist','💼 Lobbyists']].map(([r,t])=>[t,names(r)]).filter(x=>x[1].length).map(x=>`<div class="dim">${x[0]}: ${esc(x[1].join(', '))}</div>`);
+   if(R){const r=bldResidents(R).filter(o=>!isBaby(o)).map(o=>o.spec.name),job=m.rs&&m.rs.n===PX_JOB;st.push('<div class="dim">🏡 The '+esc(PX_HOUSE)+': '+(job?esc(plJobName()+(r.length?', with '+r.join(', '):'')):r.length?esc(r.join(', ')):'nobody lives there yet')+'</div>');}
+   if(st.length)h+='<details class="plD"><summary>Around the '+esc(plT())+'</summary>'+st.join('')+'</details>';
    body.insertAdjacentHTML('beforeend',h);}catch(e){softErr('politics menu',e);}};}
 /* Job hears of the last vote for a few days */
 {const _pb=plBrief;plBrief=function(){let s=_pb.apply(this,arguments);try{const m=mem.pol,w=m&&Array.isArray(m.laws)&&m.laws[m.laws.length-1];if(s&&w&&NOW()-w.t<3*864e5)s+=' The senate last voted on "'+w.ti+'": it '+(w.ok?(w.veto?'passed but was not signed':'passed and is law'):'failed')+'.';}catch(e){}return s;};}

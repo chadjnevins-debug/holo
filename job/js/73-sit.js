@@ -68,7 +68,8 @@ function gsWords(o){const l=o&&o.life;if(!l||l.stage!=='do'||typeof l.label!=='s
   else if(s==='fixing up the tent')t=lv>=0&&lv<3?s:'tidying up at home';
   else if(!(typeof CAMP!=='undefined'&&CAMP.garden&&Math.hypot(CAMP.garden.x-p.x,CAMP.garden.z-p.z)<5))t=lv>=2?(s[0]==='w'?'watering the flowers':'tending their flowers'):lv>=0?'airing the bedding':'sweeping the doorstep';}
  if((W.rain||0)>.5&&GS_WET[t]&&!bldAt(p.x,p.z))t=GS_WET[t];
- if(t!==s)l.label=t;if(t!==s&&/^(chores|garden)$/.test(l.act)||l.act==='home'&&/^(sweep|fixing)/.test(t)&&!o.lpose)poseSuit(o);else if(l.act==='home'&&/^tidying/.test(t)&&o.lifeAnim==='crouch')o.lifeAnim='work';}
+ if(t!==s)l.label=t;if(t!==s&&/^(chores|garden)$/.test(l.act)||l.act==='home'&&/^(sweep|fixing)/.test(t)&&!o.lpose)poseSuit(o);else if(l.act==='home'&&/^tidying/.test(t)&&o.lifeAnim==='crouch')o.lifeAnim='work';
+ else if(/^(sitting|resting)/.test(t)&&!o.lpose&&/^(work|interact)$/.test(o.lifeAnim||''))o.lifeAnim='crouch';}   // (whoever rests does not mend anything the while)
 {const f=npcArrive;npcArrive=function(o){const l0=o&&o.life,eh=l0&&l0.act==='bgo'&&l0.fl==='eating at home'&&!l0.fs,r=f.apply(this,arguments);try{if(eh&&l0.stage==='do'){const C=campState();if(C.meals>0)C.meals--;else if(C.food>0)C.food=Math.max(0,C.food-.5);}if(l0&&l0.stage==='do'&&l0.act==='bgo'&&l0.why==='home'&&o.seated&&/^(eating|having)/.test(l0.label||''))poseEat(o);gsWords(o);gsSnow(o);if(l0&&l0.stage==='do'&&!o.seated&&/^sweeping (the snow|a path)/.test(l0.label||''))poseSuit(o);}catch(e){softErr('words',e);}return r;};}
 /* ---------- and Job ----------
    He sat on the air: wherever there was no bench he took the pose of somebody on a chair, with nothing under him. Now he sits on the ground there; and at home he takes a chair at his own

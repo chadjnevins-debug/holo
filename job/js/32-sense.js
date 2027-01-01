@@ -138,7 +138,7 @@ function snsFlyStep(o,dt){const w=o.air.wish,p=o.g.position;w.t+=dt;const UP=3.2
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.ambG[data-wish]');if(!b)return;e.stopPropagation();const o=OBJ.list.find(q=>String(q.id)===b.dataset.wish&&q.alive);if(!o)return;
  const k=o.spec.amb&&o.spec.amb.k;if(snsGrant(o)&&k!=='voice'){closeSheets();try{showPerson(o);if(k==='sky'&&o.air&&o.air.wish){controls.r=Math.max(controls.r,13);SNS.fol={o,t:RT,T:T};}}catch(x){}}},true);
 /* a wish for the sky that you granted: the view rises with them, until you slide it away yourself */
-function snsFollow(dt){const f=SNS.fol;if(!f)return;const o=f.o;if(!o.alive||controls.lastTouch>f.T+.6||(!o.air&&(f.end=f.end||RT)&&RT-f.end>1.2)||RT-f.t>40){SNS.fol=null;return;}
+function snsFollow(dt){const f=SNS.fol;if(!f)return;const o=f.o;if(!o.alive||controls.lastTouch>f.T+.6||(!o.air&&!f.w&&(f.end=f.end||RT)&&RT-f.end>1.2)||RT-f.t>(f.w?25:40)){SNS.fol=null;return;}
  const p=o.g.position,t=controls.target;if(CAM17.go&&RT-f.t<3)CAM17.go.set(p.x,p.y+1,p.z);else{const k=Math.min(1,dt*3.2);t.x+=(p.x-t.x)*k;t.z+=(p.z-t.z)*k;}}
 {const f=freeTick;freeTick=function(dt){const fo=SNS.fol,y0=controls.target.y,r=f.apply(this,arguments);if(fo&&r){try{controls.target.y=y0+(fo.o.g.position.y+1-y0)*Math.min(1,dt*3.2);}catch(e){}}return r;};}   // (the free view otherwise keeps its eye on the ground)
 {const f=updObjects;updObjects=function(dt){const r=f.apply(this,arguments);try{if(SNS.fol)snsFollow(dt);}catch(e){SNS.fol=null;}return r;};}
