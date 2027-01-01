@@ -17,7 +17,7 @@ function hicRun(k,f,self,a){const t=performance.now();try{return f.apply(self,a)
 setTimeout(()=>{{const f=saveNow;saveNow=function(){return hicRun('(save)',f,this,arguments);};}{const f=buildPersonModel;buildPersonModel=function(){return hicRun('(body)',f,this,arguments);};}
  {const f=buildPrimitive;buildPrimitive=function(){return hicRun('(thing)',f,this,arguments);};}{const f=buildPrompt;buildPrompt=function(){return hicRun('(think)',f,this,arguments);};}
  {const f=renderJ;renderJ=function(){return hicRun('(journal)',f,this,arguments);};}{const f=bldShow;bldShow=function(){return hicRun('(house)',f,this,arguments);};}
- {const f=wgtShoot;wgtShoot=function(){return hicRun('(photo)',f,this,arguments);};}},0);
+ {const f=wgtStep;wgtStep=function(){return hicRun('(photo)',f,this,arguments);};}},0);
 const bbxStr=s=>String(s||'').replace(/https?:\S+/g,'').replace(/\b(?!Type|Range|Reference|Syntax|Error|Cannot|Can|Failed)[A-Z][a-z]{2,}\b/g,'N').replace(/["\\\s]+/g,' ').slice(0,110);
 function bbxErrs(){const L=window.__ERRS||[];for(let i=Math.max(0,L.length-80);i<L.length;i++){const x=L[i];if(!x||x.__bx)continue;try{Object.defineProperty(x,'__bx',{value:1});}catch(e){continue;}const k=bbxStr(x.m);if(k&&(BBX.e.has(k)||BBX.e.size<14))BBX.e.set(k,(BBX.e.get(k)||0)+1);}
  try{for(const k in SAFE.errs){const q=bbxStr('step '+k);if(BBX.e.has(q)||BBX.e.size<18)BBX.e.set(q,SAFE.errs[k]);}}catch(e){}}

@@ -1471,7 +1471,7 @@ setTimeout(()=>{try{Object.assign(window.__JOB,{GC19,gcSweep});}catch(e){}},0);
    away (and then lead the "while you were away" recap). Job knows what he'd know, and talks about it. */
 const ST={busy:false,rumorT:0};
 function STORY(){const s=mem.story=mem.story||{threads:[],next:0,log:[],seq:0,done:{}};s.threads=s.threads||[];s.log=s.log||[];s.done=s.done||{};return s;}
-const SP=n=>n&&people().find(o=>o.alive&&o.spec&&(o.spec.storyTag===n||o.spec.name===n));
+const SP=n=>n&&(people().find(o=>o.alive&&o.spec&&(o.spec.storyTag===n||o.spec.name===n))||OBJ.list.find(o=>o.alive&&!o.person&&o.spec&&o.spec.storyTag===n));   // (an animal is found by the mark of its story, never by a name)
 const SNM=n=>{const o=SP(n);return o?o.spec.name:n;};
 const sheHe=n=>{const o=SP(n);return o&&o.spec.gender==='female'?['she','her']:['he','him'];};
 const adults=()=>people().filter(o=>o.alive&&!o.spec.visitor&&o.spec.age_stage!=='child'&&o.spec.age_stage!=='baby'&&o.spec.role!=='baby'&&!o.spec.storyTag);
@@ -1503,14 +1503,14 @@ const THREADS={
    th=>{const a=SP(th.d.a),b=SP(th.d.b);if(a&&b)bondAdd(a,b,-20);const c=pickOther([th.d.a,th.d.b])||'Someone';return {ic:'👊',head:'It came to blows',text:`${th.d.a} and ${th.d.b} came to blows by the woodpile. ${c} had to pull them apart. Both of them want ${heirName()} to settle it.`,knows:`${th.d.a} and ${th.d.b} got into a fist fight; both want Job to settle their feud over ${th.d.cause}.`,live:a?{go:a}:null};},
    th=>{const a=SP(th.d.a),b=SP(th.d.b);const c=P4().ch||{};const J=heirName();let t,knows;
     if(a&&b&&((c.kind||0)>15||pathRole('leader')||Math.random()<.45)){bondAdd(a,b,45);t=`${J} sat ${th.d.a} and ${th.d.b} down by the fire. By the end of the night they were laughing about ${th.d.cause}.`;knows=`Job made peace between ${th.d.a} and ${th.d.b}.`;}
-    else if(b&&adults().length>=4&&Math.random()<.5){t=`${th.d.b} packed up and left the valley. ${th.d.a} won't talk about it.`;knows=`${th.d.b} left the valley for good after the feud with ${th.d.a}.`;th.removeTag=th.d.b;}
+    else if(b&&b.by!=='visitor'&&!b.spec.partner&&!b.spec.wed&&!kinRx.test(b.spec.relationship||'')&&!phOn(b.spec)&&!people().some(q=>famParents(q).includes(b.spec.name))&&adults().length>=4&&Math.random()<.3){t=`${th.d.b} packed up and left the valley. ${th.d.a} won't talk about it.`;knows=`${th.d.b} left the valley for good after the feud with ${th.d.a}.`;th.removeTag=th.d.b;}
     else{t=`${th.d.a} and ${th.d.b} aren't friends, but they've stopped fighting. Mostly.`;knows=`${th.d.a} and ${th.d.b} have an uneasy truce.`;}
     return {ic:'🕊️',head:'How the feud ended',text:t,knows,end:1};}]},
  beast:{w:1,need:()=>true,init(th){th.d.id=Math.random()<.55?'stray':'goblin';th.d.tag='story-beast-'+th.id;},
   stages:[
    th=>{try{const C=campState();C.food=Math.max(0,(C.food||0)-3);}catch(e){}return {ic:'🐾',head:'Something came in the night',text:'Something got into the food stores last night. Big tracks lead off into the trees.',knows:'Something got into the camp food stores at night and left big tracks leading into the trees.',rumor:['Those tracks were bigger than my hand.','I\'m not walking to the pond alone tonight.','What do you think it is?']};},
    th=>{const v=pickOther([])||'One of the villagers';return {ic:'👁️',head:'Eyes past the firelight',text:`${v} swears ${sheHe(v)[0]} saw two eyes shining past the firelight. Nobody walks alone after dark now.`,knows:`${v} saw eyes shining in the dark beyond the fire. People are scared to walk alone at night.`};},
-   th=>{const s=th.d.id==='stray';th.actors=[{tag:th.d.tag,spec:s?{category:'creature',model:'dog',name:'grey dog',temperament:'shy',storyTag:th.d.tag}:{category:'creature',model:'goblin',name:'goblin',temperament:'shy',storyTag:th.d.tag},at:edgePoint()}];
+   th=>{const s=th.d.id==='stray';th.actors=[{tag:th.d.tag,spec:s?{category:'creature',model:'hound',name:'grey dog',temperament:'shy',storyTag:th.d.tag}:{category:'creature',model:'goblin',name:'goblin',temperament:'shy',storyTag:th.d.tag},at:edgePoint()}];
     return s?{ic:'🐕',head:'The beast',text:'The beast came back. It was a dog: grey, huge, and so thin you could count its ribs. It ran when it saw the fire.',knows:'The night beast was a starving grey dog. It is still out there, hungry and scared.'}:{ic:'👺',head:'The beast',text:'It was a goblin. It stole a whole basket of food and laughed at them from the trees.',knows:'The thing raiding the camp is a goblin. It stole food and laughed at the villagers.'};},
    th=>{const J=heirName();if(th.d.id==='stray'){const o=SP(th.d.tag);if(o){o.spec.name='Ash';o.hostile=false;pplDirty();o.spec.temperament='friendly';}try{ownAdd('Ash, a big grey dog','🐕','pet','treasured','the woods',0);}catch(e){}return {ic:'🐕',head:'Ash',text:`${J} left scraps out every night. Now the grey dog sleeps by his fire. He named it Ash.`,knows:'Job tamed the starving grey dog. It sleeps by his fire now; he named it Ash.',end:1};}
     th.removeTag=th.d.tag;try{ownAdd('a goblin\'s little knife','🗡️','trophy','showy','the goblin',6);}catch(e){}return {ic:'🗡️',head:'The goblin is gone',text:`The village set a trap. The goblin is gone, and its little knife hangs over ${J}'s fire.`,knows:'The village drove the goblin off. Its little knife hangs over Job\'s fire now.',end:1};}]},
@@ -1524,7 +1524,7 @@ const THREADS={
  lost:{w:.8,need:()=>people().filter(o=>o.alive&&!o.spec.visitor&&o.spec.role!=='baby'&&!o.spec.storyTag).length>=1,init(th){const ps=people().filter(o=>o.alive&&!o.spec.visitor&&o.spec.role!=='baby'&&!o.spec.storyTag);const kids=ps.filter(o=>o.spec.age_stage==='child');th.d.a=(kids.length?pick(kids):pick(ps)).spec.name;th.d.spot=edgePoint();},
   stages:[
    th=>{th.d.lostOn=1;return {ic:'🔦',head:`${th.d.a} is missing`,text:`${th.d.a} didn't come home last night. People are out searching the treeline.`,knows:`${th.d.a} has gone missing. The village is searching the treeline.`,rumor:[`${th.d.a} would never just run off.`,'We should split up and check the far side of the pond.',`I heard something near the mountain last night.`]};},
-   th=>({ic:'👞',head:'A clue',text:`They found ${th.d.a}'s shoe by the stream, and small footprints heading toward the old castle.`,knows:`Searchers found ${th.d.a}'s shoe by the stream and footprints leading toward the old castle.`}),
+   th=>({ic:'👞',head:'A clue',text:`They found ${th.d.a}'s shoe by the pond, and ${isKid(SP(th.d.a))?'small ':''}footprints heading toward the old castle.`,knows:`Searchers found ${th.d.a}'s shoe by the pond and footprints leading toward the old castle.`}),
    th=>{th.d.lostOn=0;const [p,q]=sheHe(th.d.a);return {ic:'🕳️',head:`${th.d.a} came back`,text:`${th.d.a} walked back into camp at dawn, cold and quiet. ${p[0].toUpperCase()+p.slice(1)} says a light in the old castle led ${q} in, and something under the stones spoke.`,knows:`${th.d.a} came back after a night lost, and says a light in the castle ruin led ${q} in, and something under the stones spoke.`};},
    th=>({ic:'👁️',head:'The drawing',text:`${th.d.a} won't stop drawing the same shape in the dirt: a circle with an eye in it. Nobody knows what it means.`,knows:`Since coming back from the castle ruin, ${th.d.a} keeps drawing a circle with an eye in it. Nobody knows what it means.`,end:1})]}};
 function storyStart(k){const s=STORY();const def=THREADS[k];if(!def||!def.need())return null;const th={id:++s.seq,k,stage:0,at:NOW(),d:{},actors:[],knows:'',started:NOW()};try{def.init(th);}catch(e){softErr('story init',e);return null;}s.threads.push(th);s.done[k]=NOW();return th;}
@@ -1540,8 +1540,8 @@ function storyBeat(th,live){const def=THREADS[th.k];const fn=def&&def.stages[th.
  saveSoon();return b;}
 function storyGap(){return Rn(1.5,4.5)*36e5;}
 function storyActors(){const s=STORY();for(const th of s.threads){
-  if(th.removeTag){const o=SP(th.removeTag);if(o){try{removeObj(o,true);}catch(e){}}th.removeTag=null;}
-  for(const a of (th.actors||[])){let o=SP(a.tag);if(!o&&!a.spawned&&!th.end&&!ST.busy){a.spawned=1;ST.busy=true;const at=new THREE.Vector3(a.at[0],0,a.at[1]);spawnObject(Object.assign({},a.spec),at,{silent:true,landed:true,by:'world'}).then(()=>{ST.busy=false;}).catch(()=>{ST.busy=false;});continue;}
+  if(th.removeTag){const o=SP(th.removeTag);if(o){try{removeObj(o,true);}catch(e){}th.removeTag=null;}else if(!ST.busy&&tlIn())th.removeTag=null;}   // (whoever has gone is really gone: it is not forgotten while they are still on their way into the world)
+  for(const a of (th.actors||[])){let o=SP(a.tag);if(!o&&!a.spawned&&!th.end&&!ST.busy){a.spawned=1;ST.busy=true;const at=new THREE.Vector3(a.at[0],0,a.at[1]);spawnObject(Object.assign({},a.spec),at,{silent:true,landed:true,by:'world'}).then(q=>{ST.busy=false;if(q)a.id=q.id;}).catch(()=>{ST.busy=false;});continue;}
    if(o&&a.stayUntilStage!=null&&th.stage<a.stayUntilStage&&o.person&&o.life)lostHold(o,a.at,'keeping to the edge of the valley');}
   if(th.k==='lost'&&th.d.lostOn){const o=SP(th.d.a);if(o&&o.life&&!lwIn(o))lostHold(o,th.d.spot);}}
  s.threads=s.threads.filter(t=>!(t.end&&!t.removeTag&&NOW()-(t.at||0)>36e5));}
@@ -1562,7 +1562,7 @@ function storyTick(){if(!running||S.dead||startOpen)return;const s=STORY(),now=N
  for(const th of s.threads){if(th.end||now<th.at)continue;storyBeat(th,live);th.at=now+storyGap();break;}
  const active=s.threads.filter(t=>!t.end);if(now>=s.next&&(active.length===0||(active.length<2&&adults().length>=5&&now-Math.max(...active.map(t=>t.started))>6*36e5))){const k=storyPickKind();if(k){const th=storyStart(k);if(th){th.at=now;storyBeat(th,live);th.at=now+storyGap();}}s.next=now+Rn(2,5)*36e5;}
  // rumors: while you're here, villagers talk about whatever is going on
- if(live&&RT>ST.rumorT){ST.rumorT=RT+Rn(240,480);const th=pick(active.filter(t=>t.rumor&&t.rumor.length)||[]);if(th){const sp=people().filter(o=>o.alive&&!o.spec.storyTag&&!o.held&&o.life&&o.life.act!=='sleep'&&camera.position.distanceTo(o.g.position)<30);if(sp.length)npcSay(pick(sp),pick(th.rumor),3.2);}}}
+ if(live&&RT>ST.rumorT){ST.rumorT=RT+Rn(240,480);const th=pick(active.filter(t=>t.rumor&&t.rumor.length)||[]);if(th){const D=th.d||{},own=new Set([D.a,D.b,D.c,D.e,D.k,D.r]),sp=people().filter(o=>o.alive&&!o.spec.storyTag&&!own.has(o.spec.name)&&!isBaby(o)&&!o.held&&o.life&&o.life.act!=='sleep'&&camera.position.distanceTo(o.g.position)<30);if(sp.length)npcSay(pick(sp),pick(th.rumor),3.2);/* (nobody spreads a rumour about themselves) */}}}
 setInterval(()=>{try{storyTick();}catch(e){softErr('story',e);}},12000);
 // while you were away: run whatever beats were due, and make sure a few hours never pass with nothing happening
 function storyAway(h){const s=STORY(),now=NOW(),start=now-h*36e5;const out=[];if(S.dead)return out;
@@ -2134,7 +2134,7 @@ function bytesOf(s){s=String(s);let n=s.length,m;NOT7.lastIndex=0;while((m=NOT7.
 let OBJB=new WeakMap();function objB(w){if(!w||typeof w!=='object'){try{return bytesOf(JSON.stringify(w))+2;}catch(e){return -1;}}let b=OBJB.get(w);if(b===undefined){try{b=bytesOf(JSON.stringify(w))+2;}catch(e){b=-1;}OBJB.set(w,b);}return b;}
 function saveSizes(m){m=m||mem;const o={};let tot=0;for(const k in m){let n=0;try{n=bytesOf(JSON.stringify(m[k])||'');}catch(e){}o[k]=n;tot+=n;}return {tot,top:Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,9)};}
 function worldWeight(w){const sp=w.spec||{};return sp.category==='person'?4:Array.isArray(sp.parts)?Math.max(1,sp.parts.length):3;}
-function worldPrio(w){const sp=w.spec||{};if(sp.category==='person')return sp.visitor?4:6;const mine=w.by==='visitor'||w.by==='fate',food=sp.category==='food'||sp.edible;if(mine)return food?3:5;if(w.by==='job')return 3;if(sp.category==='creature'||sp.category==='mount')return 2;return food?0:1;}
+function worldPrio(w){const sp=w.spec||{};if(sp.category==='person')return sp.visitor?4:6;const mine=w.by==='visitor'||w.by==='fate',food=sp.category==='food'||sp.edible;if(mine)return food?3:5;if(w.by==='job')return 3;if(sp.category==='creature'||sp.category==='mount')return sp.pet&&sp.own?4:2;return food?0:1;}
 // keep, in order: everyone who lives here, then what the god made, what Job built, animals, the rest; newest first inside each
 function worldMover(w){const sp=w.spec||{};return sp.category==='person'||sp.category==='creature'||sp.category==='mount'||(sp.movement&&sp.movement!=='none');}
 function worldKeep(L,budget,cap,wcap,prio,must){const CAP=cap||50000,WCAP=wcap||1e9;prio=prio||worldPrio;if(!L||!L.length)return L||[];if(budget==null)budget=1e12;
@@ -6294,10 +6294,11 @@ function ownGiveSheet(o){const p=o.g.position,L=ownPeople().sort((a,b)=>Math.hyp
  const opts=[[OWNS.JOB,'🛡️',ownJobName(),cur===OWNS.JOB?'Has it now':'Your knight']].concat(near.map(row),L.length?[[null,'','Everyone else, A to Z']]:[],L.map(row));   // whoever stands nearest first, then the whole village by name
  try{choiceSheet('🎁 Who should have '+esc(ownThe(o))+'?','They will come and take it, and use it as their own.',opts,k=>{ownGive(o,k);});}catch(e){softErr('give sheet',e);}}
 {const _to60=tiesOf;tiesOf=function(o){const out=_to60.apply(this,arguments);try{if(o&&o.spec&&Array.isArray(out)){const U=ownOf(o.spec.name);if(U.length)out.push('🏷️ Has '+U.slice(0,4).map(ownThe).join(', ')+(U.length>4?' and more':''));}}catch(e){}return out;};}
-function ownBrief(){const U=ownThings().filter(o=>o.spec.own&&o.spec.own!=='*');if(!U.length)return '';const mine=U.filter(o=>o.spec.own===OWNS.JOB),other=U.filter(o=>o.spec.own!==OWNS.JOB).slice(0,8);let s='';if(mine.length)s+='Things the visitor made that are YOURS: '+mine.slice(0,6).map(o=>'#'+o.id+' '+(o.spec.name||'thing')+(o.spec.useLine?' ('+o.spec.useLine+')':'')).join(', ')+'. ';
+const ownPet=o=>!!(o.spec.pet&&o.by==='village');   // an animal that came of its own accord, in one of the village's stories: nobody made it
+function ownBrief(){const U=ownThings().filter(o=>o.spec.own&&o.spec.own!=='*'&&!ownPet(o));if(!U.length)return '';const mine=U.filter(o=>o.spec.own===OWNS.JOB),other=U.filter(o=>o.spec.own!==OWNS.JOB).slice(0,8);let s='';if(mine.length)s+='Things the visitor made that are YOURS: '+mine.slice(0,6).map(o=>'#'+o.id+' '+(o.spec.name||'thing')+(o.spec.useLine?' ('+o.spec.useLine+')':'')).join(', ')+'. ';
  if(other.length)s+='Things the visitor made that belong to others: '+other.map(o=>(o.spec.name||'thing')+' ('+o.spec.own+')').join(', ')+'.';return s;}
 {const _sp60b=soulPrompt;soulPrompt=function(){let s=_sp60b.apply(this,arguments);try{const b=ownBrief();if(b)s+='\n'+b;}catch(e){}return s;};}
-{const _iv60=incVillagerFrame;incVillagerFrame=function(o){let s=_iv60.apply(this,arguments)||'';try{if(o&&o.spec){const U=ownOf(o.spec.name);if(U.length)s+=' The god made these and they are yours now: '+U.slice(0,4).map(x=>(x.spec.name||'thing')+(x.spec.useLine?' ('+x.spec.useLine+')':'')+(x.spec.ownTemp&&x.spec.ownFor?', which you know was really meant for '+x.spec.ownFor:'')).join('; ')+'. You are glad of them.';}}catch(e){}return s;};}
+{const _iv60=incVillagerFrame;incVillagerFrame=function(o){let s=_iv60.apply(this,arguments)||'';try{if(o&&o.spec){const W=ownOf(o.spec.name),U=W.filter(x=>!ownPet(x)),A=W.filter(ownPet);if(A.length)s+=' You have '+A.slice(0,2).map(x=>aAn(x.spec.model==='hound'?'dog':x.spec.model==='chicken'?'hen':x.spec.model||'animal')+(ownProper(x)?' called '+x.spec.name:'')).join(' and ')+' who came to you by itself and goes where you go.';if(U.length)s+=' The god made these and they are yours now: '+U.slice(0,4).map(x=>(x.spec.name||'thing')+(x.spec.useLine?' ('+x.spec.useLine+')':'')+(x.spec.ownTemp&&x.spec.ownFor?', which you know was really meant for '+x.spec.ownFor:'')).join('; ')+'. You are glad of them.';}}catch(e){}return s;};}
 /* ---------- Job's side of it ---------- */
 {const _uo60=useObject;useObject=function(o,how){try{if(o&&o.alive&&!o.person&&ownIs(o)){if((how==='ride'||how==='sit'||how==='sleep'||how==='hold'||how==='play')&&ownBusyWith(o))return false;o.__jq={own:o.spec.own||null,t:T};}}catch(e){}return _uo60.apply(this,arguments);};}
 function ownJobLate(o){const j=o&&o.__jq;return !!(o&&ownIs(o)&&(ownBusyWith(o)||(ownOthers(o)&&j&&j.own==null&&T-j.t<120)));}      // it was nobody's when he set out; it is somebody's now
@@ -7025,8 +7026,12 @@ function updAuto(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();});
 addEventListener('pagehide',saveNow);
 /* Leaving the game: the main file, which is small and holds what just happened, goes first. The built things and the far villagers (big files, which used to go ahead of it and seldom
-   got through before the phone put the game to sleep) follow it. */
-document.addEventListener('visibilitychange',()=>{try{wxLeave();mxLeave();}catch(e){}});
+   got through before the phone put the game to sleep) follow it.
+   When a save or one of the big copies is on its way at that very moment, what has just happened goes up right behind it, and the big files wait for that: before, they slipped in between, and
+   on a slow line the main file came half a minute late. */
+let svLv=0;
+function svLeave(){const n=++svLv;let i=0;const go=()=>{if(n!==svLv||!document.hidden)return;if((SV.busy||SV.hold>0)&&++i<90){setTimeout(go,200);return;}try{wxLeave();mxLeave();}catch(e){}};go();}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)svLeave();else svLv++;});
 /* The last words, kept on the phone the moment they are said: a whole save follows some seconds later, and a phone that closes the game in between, without telling it, would take them along.
    They are only read when they are younger than the life that was loaded and belong to that same life; a visit that keeps nothing writes none. */
 const LWD=LS+'.last';

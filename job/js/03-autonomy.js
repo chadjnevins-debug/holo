@@ -13,7 +13,7 @@ function decide(){
  {const rr=routine();const wired=/anxious|overwhelmed|excited|angry|hateful/.test(emotion().name);if(rr.ph==='night'&&(!wet||KS.loc==='oak')&&Math.random()<(wired?.3:.8)){doAct('sleep');return;}}
  if(n.social<35&&T-lastUser>50){const p=OBJ.list.find(o=>o.person&&o.alive&&!o.hostile&&!o.__sea);if(p&&Math.random()<.6){useObject(p,'talk');return;}if(Math.random()<.5){attend(15);Q(...toStand(),A.g('wave'));cannedThought('lonely');return;}}
  const o=[];
- const pets=OBJ.list.filter(o=>o.creature&&o.alive&&!o.hostile);const jm60=o=>{try{return ownJobMay(o);}catch(e){return true;}};const mounts=OBJ.list.filter(o=>o.spec.rideable&&o.alive&&jm60(o));const seats=OBJ.list.filter(o=>o.spec.sittable&&o.alive&&!o.spec.rideable&&jm60(o));const toys=OBJ.list.filter(o=>o.spec.holdable&&o.alive&&!o.spec.edible&&jm60(o));const people=OBJ.list.filter(o=>o.person&&o.alive&&!o.hostile&&!o.__sea);
+ const pets=OBJ.list.filter(o=>o.creature&&o.alive&&!o.hostile&&!o.wildZ&&o.move!=='swim'&&o.move!=='fly'&&o.spec.temperament!=='shy'&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<70);const jm60=o=>{try{return ownJobMay(o);}catch(e){return true;}};const mounts=OBJ.list.filter(o=>o.spec.rideable&&o.alive&&jm60(o));const seats=OBJ.list.filter(o=>o.spec.sittable&&o.alive&&!o.spec.rideable&&jm60(o));const toys=OBJ.list.filter(o=>o.spec.holdable&&o.alive&&!o.spec.edible&&jm60(o));const people=OBJ.list.filter(o=>o.person&&o.alive&&!o.hostile&&!o.__sea);
  if(!night&&!wet&&n.energy>35)o.push(['practice',n.fun<50?2.2:.9]);
  if(W.night>.3||W.dusk>.5)o.push(['stargaze',night?2.6:1.2]);
  o.push(['bench',n.energy<60?2.2:1]);
@@ -75,7 +75,7 @@ function decide(){
   case 'run':doAct('run_around');break;
   case 'dance':doAct('dance');break;
   case 'forage':{const [x,z]=diskPointR(2,9);Q(...toStand(),A.walk(x,z),A.base('kneel'),A.wait(4),A.fn(()=>{S.needs.hunger=Math.min(100,S.needs.hunger+10+lifeInit().skills.foraging*.12);skillUp('foraging',.9);bodyAdd('dirt',.05);if((SNW.k||0)>.4)think('🌰',pick(['Rose hips under the snow. Sour, but they fill a corner.','A few nuts the squirrels forgot.']));else think('🫐',lifeInit().skills.foraging>50?pick(['Found the good berry bush. Knew it.','Mushrooms, berries, wild onion. Not bad.']):'Berries. Not a feast, but it helps.');}),A.base('stand'));break;}
-  case 'pet':useObject(pick(pets),'pet');break;
+  case 'pet':useObject(tlPetPick(pets),'pet');break;
   case 'ride':useObject(pick(mounts),'ride');break;
   case 'seat':useObject(pick(seats),'sit');break;
   case 'toy':useObject(pick(toys),'play');break;

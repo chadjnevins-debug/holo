@@ -329,7 +329,7 @@ function obKinds(G){const L=[];for(const k in G){let c=0,s=0;
   else if(/prop|rotor/i.test(k)){c=6;s=/rotor/.test(k)?25:0;}
   else if(/head/i.test(k))c=7;
   if(c)L.push({c,s,g:G[k]});}return {G,L};}
-function obLimbs(o,dt){let Q=o.__lmb;if(!Q||Q.G!==o.groups)Q=o.__lmb=obKinds(o.groups);const L=Q.L,mv=o.moving;
+function obLimbs(o,dt){if(o.__pet&&o.__pet.po===T)return;let Q=o.__lmb;if(!Q||Q.G!==o.groups)Q=o.__lmb=obKinds(o.groups);const L=Q.L,mv=o.moving;
  for(let i=0;i<L.length;i++){const e=L[i],r=e.g.rotation,c=e.c;
   if(c===1)r.x=mv?Math.sin(T*(o.speed||1)*5+e.s)*.5:0;
   else if(c===2)r.x=mv?Math.sin(T*(o.speed||1)*5+e.s)*.4:0;
@@ -452,7 +452,10 @@ function useObject(o,how){if(how==='romance'){setTimeout(()=>openRomance(o),50);
  const nm=o.spec.name||'thing';KS.nextAuto=T+30;
  switch(how){
   case 'eat':case 'drink':{o.claimed=true;const [x,z]=approach(o,.4);Q(...toStand(),A.walk(x,z,.1),A.fn(()=>facePoint(o.g.position)),A.anim('PickUp_Table',.85,{once:true,fade:.2}),A.fn(()=>{if(!o.alive)return;if((o.spec.servings||1)>1){o.spec.servings--;o.claimed=false;const m=makeApple();if(o.spec.drink)m.traverse(x=>{if(x.isMesh)x.material=pmat('#8a5a3a');});scene.add(m);holdInHand({m,baseScale:1,temp:true});}else{const s=o.size.y>.35?.35/o.size.y:1;holdInHand({m:o.g,baseScale:o.g.scale.x*s,obj:o});o.g.scale.multiplyScalar(s);o.g.rotation.set(0,0,0);}}),A.fn(faceCamera),A.g(how==='drink'?'drink':'eat'),A.fn(()=>finishConsume(o,how)));return true;}
-  case 'pet':{const [x,z]=approach(o,.5);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>{facePoint(o.g.position);o.t=4;o.target=null;}),A.g('pet'),A.fn(()=>{hearts(5,o.g.position.clone().add(new THREE.Vector3(0,o.size.y,0)));S.needs.fun=Math.min(100,S.needs.fun+8);S.needs.social=Math.min(100,S.needs.social+5);setEmotion('happy',2,60);sfxJ('sparkle',.5);addEvent('Job spent time with the '+nm+'.');}));return true;}
+  case 'pet':{     // it may have walked on by the time he gets there: he goes after it once more, and it waits for him. Nobody strokes the air
+   const near=()=>o.alive&&Math.hypot(o.g.position.x-KS.pos.x,o.g.position.z-KS.pos.z)<o.radius+1.15,go=()=>{const [x,z]=approach(o,.5);return A.walk(x,z,.15);},still=s=>{o.target=null;o.__via=null;o.moving=false;o.t=Math.max(o.t||0,s);const N=o.__pet||(o.__pet={n:0,rest:0,idle:0});N.rest=Math.max(N.rest||0,T+s);};
+   const do1=()=>{if(!near())return;still(4);facePoint(o.g.position);KS.queue.unshift(A.g('pet'),A.fn(()=>{if(!o.alive)return;hearts(5,o.g.position.clone().add(new THREE.Vector3(0,o.size.y,0)));S.needs.fun=Math.min(100,S.needs.fun+8);S.needs.social=Math.min(100,S.needs.social+5);setEmotion('happy',2,60);sfxJ('sparkle',.5);let who='the '+nm;try{who=ownProper(o)?nm:ownThe(o);}catch(e){}addEvent('Job spent time with '+who+'.');}));};
+   Q(...toStand(),go(),A.fn(()=>{if(!o.alive)return;if(near()){do1();return;}still(12);KS.queue.unshift(go(),A.fn(do1));}));return true;}
   case 'ride':{if(!o.spec.rideable&&!(o.seat))return false;const [x,z]=approach(o,.3);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>mount(o)));return true;}
   case 'sit':{const fw=new THREE.Vector3(Math.sin(o.g.rotation.y),0,Math.cos(o.g.rotation.y));const front=o.g.position.clone().add(fw.clone().multiplyScalar(o.radius+.45));Q(...toStand(),A.walk(front.x,front.z,.12),A.fn(()=>{KS.yawT=o.g.rotation.y;}),A.wait(.45),A.fn(()=>{const p=o.g.position.clone().add(fw.clone().multiplyScalar(-(CH.sitPelvisZ||0)+.02));KS.slide={from:KS.pos.clone(),to:new THREE.Vector3(p.x,0,p.z),t:0};KS.seatH=o.seatH||Math.min(o.size.y,.6);}),A.base('sit'));return true;}
   case 'sleep':{const [x,z]=approach(o,.2);Q(...toStand(),A.walk(x,z,.15),A.fn(()=>{if(ARMOR.on)armorOff();}),A.wait(1),A.base('lie'),A.fn(()=>{KS.sleeping=true;S.needs.comfort=Math.min(100,S.needs.comfort+10);}));return true;}
