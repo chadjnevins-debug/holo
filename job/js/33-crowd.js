@@ -151,7 +151,8 @@ const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // where there are none, points that lie close together become one
 // lv: 0 the finer shape for the middle distance, 1 the coarse one for far away. apr: with an apron painted on the front. null: not made yet, no time left this frame
 // (lods.plain: cloth without the village's own picture on it, whose colours are only those of its parts)
-function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv+(lods.sc||'');let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
+// (bo: a build of their own, somebody out of a photograph)
+function crwVar(lods,s,kind,lv,apr,bo){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv+(lods.sc||'')+(bo?'b'+bo.join():'');let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
  const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=lods.plain?null:crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
  const cellOf=names.map(n=>/hand|arm|clavicle|thumb|index|middle|ring|pinky/i.test(n)?CELL*.6:/head|neck/i.test(n)?CELL*.7:CELL),AP=apr?LC('#ece4d2').multiplyScalar(.82):null;
  const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(30),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
@@ -159,7 +160,7 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
   for(let t=0;t+2<I.length;t+=3){const a=I[t],b=I[t+1],c=I[t+2],zn=al[a*4];for(const w of W){const u=uv[a*2]*w[0]+uv[b*2]*w[1]+uv[c*2]*w[2],v=uv[a*2+1]*w[0]+uv[b*2+1]*w[1]+uv[c*2+1]*w[2],lin=Math.max(crwTx(tx,u,v,_crw3),0);let sh,li=0;
     if(kind===0){const lu=Math.sqrt(lin);let ref=((al[a*4+3]||127)*w[0]+(al[b*4+3]||127)*w[1]+(al[c*4+3]||127)*w[2])/255;if(zn===2){li=crwSS(l0,l1,lu);ref+=(.54-ref)*li;}sh=clamp(lu/ref,.42,1.7);}else sh=clamp(lin/kl,.45,1.7);
     if(w[3]){tS[a]+=sh*w[3];tL[a]+=li*w[3];tN[a]+=w[3];}if(w[4]){tS[b]+=sh*w[4];tL[b]+=li*w[4];tN[b]+=w[4];}if(w[5]){tS[c]+=sh*w[5];tL[c]+=li*w[5];tN[c]+=w[5];}}}}
- const put=(i,Ms,at,nat)=>{const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],a=nor[i*3],b=nor[i*3+1],c=nor[i*3+2];let X=0,Y=0,Z=0,A1=0,B1=0,C1=0;
+ let bi=-1;const put=(i,Ms,at,nat)=>{let x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];if(bo){if(bi!==i){bi=i;bshAt(x,y,z,bo,s,_crwB,kind===0&&al[i*4]===9);}x+=_crwB[0];y+=_crwB[1];z+=_crwB[2];}const a=nor[i*3],b=nor[i*3+1],c=nor[i*3+2];let X=0,Y=0,Z=0,A1=0,B1=0,C1=0;
   for(let j=0;j<4;j++){const w=sw[i*4+j];if(!w)continue;const e=si[i*4+j]*16;X+=w*(Ms[e]*x+Ms[e+4]*y+Ms[e+8]*z+Ms[e+12]);Y+=w*(Ms[e+1]*x+Ms[e+5]*y+Ms[e+9]*z+Ms[e+13]);Z+=w*(Ms[e+2]*x+Ms[e+6]*y+Ms[e+10]*z+Ms[e+14]);if(nat>=0){A1+=w*(Ms[e]*a+Ms[e+4]*b+Ms[e+8]*c);B1+=w*(Ms[e+1]*a+Ms[e+5]*b+Ms[e+9]*c);C1+=w*(Ms[e+2]*a+Ms[e+6]*b+Ms[e+10]*c);}}
   d[at]=X;d[at+1]=Y;d[at+2]=Z;if(nat>=0){const l=Math.hypot(A1,B1,C1)||1;d[nat]=A1/l;d[nat+1]=B1/l;d[nat+2]=C1/l;}};
  for(let t=0;t<I.length;t++){const i=I[t];if(used[i]>=0)continue;let bj=0,bw=-1;for(let j=0;j<4;j++)if(sw[i*4+j]>bw){bw=sw[i*4+j];bj=si[i*4+j];}
@@ -169,9 +170,10 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
    if(AP&&pos[i*3+2]>0&&(zn===0||zn===2||zn===5||zn===9)){const y=pos[i*3+1],wd=y<1.04?.13+(1.04-y)*.2:.095;if(Math.abs(pos[i*3])<wd&&y<1.268&&y>.558){const q=(.4+.6*a)*(1+(sT-1)*.25);zn=15;li=0;ht=0;mr=AP.r*q;mg=AP.g*q;mb=AP.b*q;}}}
   else if(kind===1){zn=11;const a=crwSS(0,.85,ao);mr=(.62+.38*a)*sT;mg=(.5+.5*a)*sT;mb=(.46+.54*a)*sT;if(lods.sc&&al[i*4+3]>127){zn=12;mr=mg=mb=.62;}
    // (a beard: over 150 hair, below that only its shadow in hundredths)
-   if(lods.bd){const b=lods.bd[i];if(b>150){zn=12;mr=mg=mb=.66+.22*a;}else if(b){const q=1-b/100;mr*=q;mg*=q;mb*=q;}}}
+   if(lods.bd){const b=lods.bd[i];if(b>150){zn=12;mr=mg=mb=.66+.22*a;}else if(b){const q=1-b/100;mr*=q;mg*=q;mb*=q;}}
+   if(lods.tt){const q=lods.tt;mr*=q[i*3]/255;mg*=q[i*3+1]/255;mb*=q[i*3+2]/255;}}
   else{zn=12;const brow=al[i*4]>.5;mr=mg=mb=(brow?.85:.42+.66*crwSS(0,.9,ao))*sT;}
-  d[21]=mr;d[22]=mg;d[23]=mb;d[24]=li;d[25]=ht;d[26]=zn;used[i]=crwPoint(G,d,own?.004:cellOf[bj]||CELL,bj);}
+  d[21]=mr;d[22]=mg;d[23]=mb;d[24]=li;d[25]=ht;d[26]=zn;used[i]=crwPoint(G,d,own?.004:cellOf[bj]||CELL,lods.plain&&zn===2&&pos[i*3+2]>0?bj+(pos[i*3]<0?'<':'>'):bj);/* (the two sides of an open jacket do not grow together) */}
  for(let t=0;t+2<I.length;t+=3)crwTri(G,used[I[t]],used[I[t+1]],used[I[t+2]]);
  // (somebody out of a photograph: eyes and brows, they go with the head)
  if(kind===1&&lods.eye){const hb=names.indexOf('Head'),e=hb*16;if(hb>=0)for(const q of lods.eye){const id=q.p.map(([x,y,z])=>{for(const [M,at,nat] of [[P.stand.m,0,3],[P.w1.m,6,-1],[P.w2.m,9,-1],[P.sit.m,12,-1],[P.gnd.m,27,-1],[P.lie.m,15,18]]){for(let k=0;k<3;k++){d[at+k]=M[e+k]*x+M[e+4+k]*y+M[e+8+k]*z+M[e+12+k];if(nat>=0)d[nat+k]=M[e+8+k];}}d[21]=d[22]=d[23]=q.m;d[24]=d[25]=0;d[26]=11;return crwPoint(G,d,.002,'eye');});for(let k=1;k<id.length;k++)crwTri(G,id[0],id[k],id[k+1<id.length?k+1:1]);}}
@@ -205,13 +207,13 @@ function crwRoom(V,cap){
 function crwRowNew(){if(CRW.free.length)return CRW.free.pop();if(CRW.top>=CRW.H){const H=Math.max(256,CRW.H*2),d=new Uint8Array(H*64);if(CRW.data)d.set(CRW.data);if(CRW.tex)CRW.tex.dispose();
   const t=new THREE.DataTexture(d,16,H,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;CRW.data=d;CRW.tex=t;CRW.H=H;CRW.uPal.value=t;CRW.uPalH.value=H;}
  return CRW.top++;}
-const _crwC=new THREE.Color();
+const _crwC=new THREE.Color(),_crwB=[0,0,0];
 function crwInk(row,i,c){let r=c.r,g=c.g,b=c.b;if(i!==15&&typeof mghCol==='function'){const q=mghCol(r,g,b);r=q.r;g=q.g;b=q.b;}const d=CRW.data,j=(row*16+i)*4;d[j]=Math.round(Math.sqrt(clamp(r,0,1))*255);d[j+1]=Math.round(Math.sqrt(clamp(g,0,1))*255);d[j+2]=Math.round(Math.sqrt(clamp(b,0,1))*255);d[j+3]=255;}
-function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||'')+wrSig(s)+(typeof s.lk.fs==='string'?s.lk.fs+(s.lk.hr||'')+(s.lk.hc&&s.lk.hc.g||'')+(s.lk.fp&&s.lk.fp.bd?s.lk.fp.bd.c+s.lk.fp.bd.l:''):''):''].join('|');}
+function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||'')+(s.lk.bo||'')+ikSig(s)+wrSig(s)+(typeof s.lk.fs==='string'?s.lk.fs+(s.lk.hr||'')+(s.lk.hc&&s.lk.hc.g||'')+(s.lk.fp&&s.lk.fp.bd?s.lk.fp.bd.c+s.lk.fp.bd.l:''):''):''].join('|');}
 // which shapes and which colours this person's stand-in has. false: a shape is still to be made and this frame has done enough - next frame
 function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D=lookDress(spec,fem,false),style=lookStyle(spec,fem,false),baby=spec.role==='baby'||spec.age_stage==='baby';
  const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,me=phOn(spec)?phFar(spec,s,D.cut):null,lS=me&&me.skin||lookSkinGeo(s,D.cut),lH=me&&me.hair||lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
- for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,phOn(spec)?(typeof spec.lk.fs==='string'?/^(cap|beanie|strawhat|headband|flowers|feather)$/.test(acc)?'^':'':PH_HATS.test(acc)?'~':'')+acc:acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
+ const bo=me?bshOf(spec):null;for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false,bo),crwVar(lH,s,2,lv,false,bo),crwVar(lC,s,0,lv,apr,bo)];if(acc){const h=crwAccVar(s,phOn(spec)?(typeof spec.lk.fs==='string'?/^(cap|beanie|strawhat|headband|flowers|feather)$/.test(acc)?'^':'':PH_HATS.test(acc)?'~':'')+acc:acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
  o._cv=cv;if(o._crow==null)o._crow=crwRowNew();const row=o._crow;
  for(let i=0;i<11;i++)crwInk(row,i,(D.mix||D.pal)[i]);
  const c=_crwC.copy(LC(spec.skin_tone||'#f0c3a0')),l=c.r*.3+c.g*.59+c.b*.11;if(l<.12)c.multiplyScalar(Math.pow(.12/Math.max(.02,l),.55));if(me&&me.ink)me.ink(c,1);else{if(phOn(spec))phTone(c);c.multiply(P.skinK);}crwInk(row,11,c);

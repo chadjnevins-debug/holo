@@ -176,9 +176,10 @@ function msrCore(){'use strict';
  const r=read(I,m.P,H,H2);return {P:m.P,sure:m.sure,box:[m.cx,m.cy,m.sz,m.rot],H,H2,n:q.n,r,w:I.w,h:I.h};}
  return {load,run:work,look,faces,find,marks,hair,cut,read,all,NET};}
 /* ---- the helper beside the game: it holds the small nets and does all the looking, so that the village goes on without a hitch. It is started when somebody opens the photo sheet and sent home when it has had nothing to do for a while ---- */
-function msrHelp(mk){let C=null;const say=(m,t)=>self.postMessage(m,t||[]);self.onmessage=ev=>{const d=ev.data;try{
+function msrHelp(mk,ik){let C=null,K=null;const say=(m,t)=>self.postMessage(m,t||[]);self.onmessage=ev=>{const d=ev.data;try{
   if(d.t==='start'){const J=JSON.parse(new TextDecoder().decode(d.b));C=mk();for(const k of ['det','lmk','hair'])C.load(k,J[k]);say({id:d.id,ok:1});}
   else if(d.t==='all'){const r=C.all({w:d.w,h:d.h,d:new Uint8ClampedArray(d.b)},d.near,p=>say({id:d.id,p}));say({id:d.id,ok:r},r?[r.P.buffer,r.H.A.buffer].concat(r.H2?[r.H2.A.buffer]:[]):[]);}
+  else if(d.t==='ink'){if(!K)K=ik();say({id:d.id,ok:K.ikRead({w:d.w,h:d.h,d:new Uint8ClampedArray(d.b)},d.o)||null});}
   else if(d.t==='find')say({id:d.id,ok:C.find({w:d.w,h:d.h,d:new Uint8ClampedArray(d.b)},d.near)});
   else say({id:d.id,no:'what?'});}catch(e){say({id:d.id,no:String(e&&e.message||e).slice(0,160)});}};}
 /* the nets come piece by piece: on a slow line that takes its time, and only when nothing arrives any more has it failed */
@@ -188,7 +189,7 @@ async function fcGet(){const ac=typeof AbortController==='function'?new AbortCon
 /* fetched and awake (once). Without a helper the game does it itself, one net at a time */
 function fcStart(){if(FCE.go)return FCE.go;return FCE.go=(async()=>{let b=null,err=null;for(let k=0;k<2&&!b;k++)try{b=await fcGet();}catch(e){err=e;}
   if(!b)throw err||new Error('missing');
-  try{const u=URL.createObjectURL(new Blob(['('+msrHelp.toString()+')('+msrCore.toString()+')'],{type:'text/javascript'})),w=new Worker(u);FCE.w=w;w.onmessage=ev=>{const d=ev.data,q=FCE.ask.get(d.id);if(!q)return;if(d.p!==undefined){if(q.tell)q.tell(d.p);return;}FCE.ask.delete(d.id);clearTimeout(q.tm);if(d.no)q.no(new Error(d.no));else q.ok(d.ok);};
+  try{const u=URL.createObjectURL(new Blob(['('+msrHelp.toString()+')('+msrCore.toString()+','+ikCore.toString()+')'],{type:'text/javascript'})),w=new Worker(u);FCE.w=w;w.onmessage=ev=>{const d=ev.data,q=FCE.ask.get(d.id);if(!q)return;if(d.p!==undefined){if(q.tell)q.tell(d.p);return;}FCE.ask.delete(d.id);clearTimeout(q.tm);if(d.no)q.no(new Error(d.no));else q.ok(d.ok);};
    w.onerror=e=>{const m=new Error(e&&e.message||'helper');for(const q of FCE.ask.values()){clearTimeout(q.tm);q.no(m);}FCE.ask.clear();};await fcSend({t:'start',b},[b],20000);setTimeout(()=>{try{URL.revokeObjectURL(u);}catch(e){}},2000);return 1;}
   catch(e){FCE.bad=String(e&&e.message||e).slice(0,80);try{FCE.w&&FCE.w.terminate();}catch(x){}FCE.w=null;if(!b.byteLength)b=await fcGet();const J=JSON.parse(new TextDecoder().decode(b));FCE.core=msrCore();for(const k of ['det','lmk','hair']){FCE.core.load(k,J[k]);await phoFrame();}return 1;}
  })().catch(e=>{FCE.go=null;FCE.bad=String(e&&e.message||e).slice(0,80);throw e;});}
@@ -207,7 +208,7 @@ async function fcLook(cv,near,tell,big){const t0=performance.now();try{await fcS
   // nobody seen there, but somebody knows where the face is: that spot alone, from close by
   if(!r&&near){const w=(near[2]-near[0])*c.width,h=(near[3]-near[1])*c.height,s=Math.max(10,Math.min(w,h)*.9);if(s<c.width*.14){r=await part({x:(near[0]+near[2])/2*c.width,y:(near[1]+near[3])/2*c.height,s},3.4,2.9,4);if(r&&!(r.sure>.4))r=null;}}
   if(!r){q=[0,0,1,1];r=await ask('all',c,near);}
-  if(r){let a=1e9,b=1e9,u=-1e9,v=-1e9;for(let i=0;i<468;i++){const x=r.P[i*3],y=r.P[i*3+1];if(x<a)a=x;if(x>u)u=x;if(y<b)b=y;if(y>v)v=y;}r.face=[q[0]+a/r.w*q[2],q[1]+b/r.h*q[3],q[0]+u/r.w*q[2],q[1]+v/r.h*q[3]].map(x=>+x.toFixed(4));}
+  if(r){let a=1e9,b=1e9,u=-1e9,v=-1e9;for(let i=0;i<468;i++){const x=r.P[i*3],y=r.P[i*3+1];if(x<a)a=x;if(x>u)u=x;if(y<b)b=y;if(y>v)v=y;}r.face=[q[0]+a/r.w*q[2],q[1]+b/r.h*q[3],q[0]+u/r.w*q[2],q[1]+v/r.h*q[3]].map(x=>+x.toFixed(4));r.at=q;}
   FCE.ms=Math.round(performance.now()-t0);return r;}catch(e){FCE.bad=String(e&&e.message||e).slice(0,80);softErr('face look',e);return null;}finally{fcRest0();}}
 /* ---------- a face of their own, painted ----------
    A small picture for each of them, laid round the front of the head: the brows hair by hair, the lips, the lashes, the beard, folds, freckles and moles. It is painted by the game from a few numbers that were
@@ -303,7 +304,7 @@ function fpSkin(m,spec,s,U){const ob=m.onBeforeCompile,B=fcBase(s),G=B.G,ly=U.uL
  m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);Object.assign(sh.uniforms,X);const put=(a,b)=>{if(sh.fragmentShader.indexOf(a)<0)throw new Error('face: "'+a.slice(0,30)+'" is not there');sh.fragmentShader=sh.fragmentShader.split(a).join(b);};
   put(LK_FACE_F,FP_F+'\n diffuseColor.rgb=mix(diffuseColor.rgb,uSc.rgb,vSc*uSc.w);\n'+LK_FACE_F);put('void main() {','uniform sampler2D uFace;uniform vec4 uFp,uSc;uniform vec2 uBrow;varying float vSc;\nvoid main() {\n float fpM=0.;');sh.vertexShader='varying float vSc;\n'+sh.vertexShader.replace('vAO=aL.y/255.;','vAO=aL.y/255.;vSc=aL.w/255.;');
   // skin is no mirror: between the lips, where nothing of the sky gets in, least of all
-  put('#include <lights_fragment_end>','#include <lights_fragment_end>\n {float lx=1.-smoothstep(uLip.z*.9,uLip.z*1.4,abs(vBP.x)),ly=vBP.y-uLip.x,ml=exp(-ly*ly*90000.)*lx,mw=exp(-ly*ly*14000.)*lx,mg=exp(-ly*ly*7000.)*lx*(1.-smoothstep(.35,.8,dot(normal,normalize(vViewPosition))));reflectedLight.indirectSpecular*=mix(1.,.55*(1.-.95*max(ml,mg)),fpM);reflectedLight.directSpecular*=1.-.5*mw*fpM;}');
+  put('#include <lights_fragment_end>','#include <lights_fragment_end>\n {float lx=1.-smoothstep(uLip.z*.9,uLip.z*1.4,abs(vBP.x)),ly=vBP.y-uLip.x,ml=exp(-ly*ly*90000.)*lx,mw=exp(-ly*ly*14000.)*lx,mg=exp(-ly*ly*7000.)*lx*(1.-smoothstep(.35,.8,dot(normal,normalize(vViewPosition))));reflectedLight.indirectSpecular*=mix(1.,.55*(1.-.95*max(ml,mg)),fpM);reflectedLight.directSpecular*=1.-.5*mw*fpM;\n float st=1.-.8*vSc*uSc.w;reflectedLight.directSpecular*=st;reflectedLight.indirectSpecular*=st;}');
   // the bumps of the village's own face belong to another man
   put('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.split('mapN.xy *= normalScale;').join('mapN.xy *= normalScale*(1.-uFp.z*fpM);'));};
  m.customProgramCacheKey=()=>'lkskinP5';return X;}
@@ -472,7 +473,7 @@ function fzCloth(L){const NX=34,NY=44,st=.015,x0=-.2475,y0=.98,F=new Float32Arra
  return {zf:at(F,-9),zb:at(B,9),top:x=>{const k=clamp((x-x0)/st,0,NX-1.001),i=Math.floor(k);return top[i]*(1-k+i)+top[i+1]*(k-i);}};}
 /* ---- the making ---- */
 /* f: how it goes (s short and combed, c curly, l hanging, k pulled back), t: how thick when the picture does not say, l: how long a lock, go: which way it is combed (f forward from the crown, b back from the brow, p over from the parting), end: how far below the eyes it ends when the picture does not say */
-const FZ_ST={buzz:{f:'s',t:.0035,even:1,thin:1},crop:{f:'s',t:.008,even:1},ring:{f:'s',t:.011,l:.030,w:.020,n:170,go:'f',ring:1},mohawk:{f:'m',t:.055},locs:{f:'l',end:.20,rope:1},short:{f:'s',t:.013,l:.036,w:.022,n:170,go:'f'},textured:{f:'s',t:.021,l:.048,w:.024,n:180,go:'f',wild:1},fade:{f:'s',t:.021,l:.046,w:.023,n:165,go:'f',side:.16},quiff:{f:'s',t:.026,l:.062,w:.025,n:165,go:'b',up:1},slick:{f:'s',t:.012,l:.078,w:.027,n:150,go:'b'},side:{f:'s',t:.021,l:.064,w:.026,n:160,go:'p'},
+const FZ_ST={buzz:{f:'s',t:.0035,even:1,thin:1},crop:{f:'s',t:.008,even:1},ring:{f:'s',t:.011,l:.030,w:.020,n:170,go:'f',ring:1},mohawk:{f:'m',t:.046},locs:{f:'l',end:.20,rope:1},short:{f:'s',t:.013,l:.036,w:.022,n:170,go:'f'},textured:{f:'s',t:.021,l:.048,w:.024,n:180,go:'f',wild:1},fade:{f:'s',t:.021,l:.046,w:.023,n:165,go:'f',side:.16},quiff:{f:'s',t:.026,l:.062,w:.025,n:165,go:'b',up:1},slick:{f:'s',t:.012,l:.078,w:.027,n:150,go:'b'},side:{f:'s',t:.021,l:.064,w:.026,n:160,go:'p'},
  curly:{f:'c',t:.032,r:.0125,n:230},afro:{f:'c',t:.062,r:.0085,n:430},bob:{f:'l',end:.14},long:{f:'l',end:.36},wavy:{f:'l',end:.34,wave:1},curls:{f:'l',end:.27,wave:2},pony:{f:'k',kn:1},bun:{f:'k',kn:2},buns:{f:'k',kn:3}};
 /* a beard long enough to stand out from the skin (a bald man may have one too) */
 const FZ_BALD={f:'n'},fzBd=spec=>{const p=spec&&spec.lk&&spec.lk.fp,b=p&&p.bd;return b&&+b.l>=2.4&&!/^f/i.test(spec.gender||'')&&phGrown(spec)?b:null;};
@@ -591,11 +592,21 @@ function fzShort(V,X){const {SK,E,T,rnd,st,hat}=X,wh=fzDir(Math.PI+.22,.98),ps=M
   const pt=st.go==='f'?.72:.45;V.lock(P,N,st.w*(.85+.45*rnd()),{k:Math.floor(rnd()*4),sh:.90+.1*rnd(),rs:.84,li:(rnd()-.5)*(st.wild?.20:.12),l:i%2?0:1,bow:.05,wf:v=>(.80+.20*phS(0,.3,v))*(1-pt*phS(.35,1,v))});}
  if(!st.ring){const B=[];for(let i=0;i<=30;i++){const az=-1.42+2.84*i/30,e=E.low(az)+.004,d=fzDir(az,e),d2=fzDir(az*.98,e+.10);B.push([SK.at(d),d,SK.at(d2)]);}fzSoft(B.map(e=>e[0]),1);V.brim(B,{u:.2,w:.007});}}
 /* a crest along the middle of the head, its sides cut down to the skin */
-function fzCrest(V,X){const {SK,E,rnd,h,st}=X,top=Math.max(.030,h.out(0),E.bad?st.t:0),K=27,a0=Math.max(.45,E.low(0)+.05),a1=Math.PI+.10,H=a=>top*phS(a0-.05,a0+.34,a)*(1-.55*phS(1.9,a1,a)),J=[];for(let i=0;i<K;i++)J.push(.92+.16*rnd());
- const at=(a,x,t,k)=>{const d=fzN3([x/.098,Math.sin(a),Math.cos(a)]),b=SK.at(d),u=fzN3([0,d[1]*.7+.45,d[2]-.06]),g=fzN3(fzMix(d,u,t*.8)),p=fzAdd(fzAdd(b,d,-.003),g,(H(a)*k+.003)*t);p[0]=x*(1-.55*t);return [p,d];};
- for(const sd of [-1,1]){const id=V.sheet(5,K,(r,c)=>{const a=a0+(a1-a0)*c/(K-1),[p]=at(a,sd*.026,r/4,J[c]*.90);return [p,fzN3([sd,.35*r/4,0]),c/(K-1)*6,.55+.35*r/4,-.04,0];},{k2:2,r2:2});V.smooth(id);}
- const B=[[],[]];for(let c=0;c<K;c++){const a=a0+(a1-a0)*c/(K-1);for(const k of [0,1]){const [p,d]=at(a,0,k?1.12:.80,J[c]);B[k].push(V.put(p,d,c/(K-1)*5,k?.885:.99,.9,0,0));}}for(let c=0;c<K-1;c++){V.tri(B[0][c],B[0][c+1],B[1][c],2);V.tri(B[0][c+1],B[1][c+1],B[1][c],2);}
- for(let i=0;i<110;i++){const a=a0+(a1-a0)*((i*.618034)%1),x=(i%2?1:-1)*(.006+.020*rnd()),k=.92+.22*rnd(),P=[],N=[],l=(rnd()-.5)*.10;for(let j=0;j<5;j++){const [p]=at(a+l*j/4,x,j/4,k);p[0]+=Math.sign(x)*.0016;P.push(p);N.push(fzN3([Math.sign(x),.30*j/4,.10*(rnd()-.5)]));}V.lock(P,N,.018+.008*rnd(),{k:Math.floor(rnd()*4),sh:.88+.12*rnd(),rs:.66,li:(rnd()-.5)*.14,l:i%4<2?1:0,bow:.05,wf:v=>1-.45*phS(.5,1,v)});}}
+function fzCrest(V,X){const {SK,E,rnd,h,st}=X,c0=h.out(0),top=c0<0?st.t:Math.max(.030,c0),R0=.098;
+ // how wide: as far to each side as it stands up in the picture
+ let wd=.027;if(c0>.014){const o=j=>Math.max(0,h.o[11+j]),far=sd=>{for(let j=1;j<5;j++)if(o(sd*j)<c0*.55){const u=Math.max(o(sd*(j-1)),c0*.56);return j-1+(u-c0*.55)/Math.max(.001,u-o(sd*j));}return 4;};wd=clamp(R0*Math.sin((far(1)+far(-1))*5*FZ_D),.024,.040);}
+ const dl=wd/R0,a0=Math.max(.45,E.low(0)+.03),a1=Math.PI+.08,A0=a0+dl,A1=a1-dl*1.3,lean=clamp(.20+top*5,.30,.52),H=a=>top*(.70+.30*phS(a0,a0+.50,a))*(1-.42*phS(1.9,A1,a))*(1-.45*phS(A1-.35,A1,a));
+ // all the way round its foot, beginning behind: [angle over the head, to the side, the middle of the end it belongs to, which way is out]
+ const Ls=(A1-A0)*R0,Q=Math.PI/2*wd,all=2*Ls+4*Q,foot=s=>{s-=Math.floor(s/all)*all;let t;if(s<Q){t=s/wd;return [A1+dl*1.3*Math.cos(t),wd*Math.sin(t),A1,Math.cos(t),Math.sin(t)];}s-=Q;if(s<Ls){t=A1-s/R0;return [t,wd,t,0,1];}s-=Ls;if(s<2*Q){t=s/wd;return [A0-dl*Math.sin(t),wd*Math.cos(t),A0,-Math.sin(t),Math.cos(t)];}s-=2*Q;if(s<Ls){t=A0+s/R0;return [t,-wd,t,0,-1];}s-=Ls;t=s/wd;return [A1+dl*1.3*Math.sin(t),-wd*Math.cos(t),A1,Math.sin(t),-Math.cos(t)];};
+ // f: a place at its foot, q: how far in from there (1: the middle), t: how far up, k: how long the hair is there
+ const at=(f,q,t,k,l)=>{const c=(1-q)*(1-lean*t),a=f[2]+(f[0]-f[2])*(1-q)*(1-lean*.45*t)+(l||0)*t,x=f[1]*c,d=fzN3([f[1]*(1-q)/R0,Math.sin(a),Math.cos(a)]),b=SK.at(d),u=fzN3([0,d[1]*.7+.45,d[2]-.06]),g=fzN3(fzMix(d,u,t*.8)),p=fzAdd(fzAdd(b,d,-.003),g,(H(f[2])*k+.003)*t);p[0]=x;return [p,g,a];},out=(f,a)=>[f[4],f[3]*Math.cos(a),-f[3]*Math.sin(a)];
+ const K=56,J=[];for(let i=0;i<K;i++)J.push(.90+.14*rnd());const id=V.sheet(7,K+1,(r,c)=>{const f=foot(c/K*all),t=[0,.22,.48,.74,.94,1,1.02][r],[p,g,a]=at(f,[.04,.04,.04,.06,.16,.55,1][r],t,J[c%K]*.90);return [p,fzN3(fzAdd(out(f,a),g,.4*t)),c/K*all/.05,.52+.38*t,-.04,0];},{k2:2,r2:2});V.smooth(id);
+ {const B=[];for(let i=0;i<=40;i++){const f=foot(i/40*all),e=(q,o)=>fzN3([f[1]*q/R0,Math.sin(f[2]+(f[0]-f[2])*q),Math.cos(f[2]+(f[0]-f[2])*q)]),d=e(1);B.push([SK.at(d),d,SK.at(e(.6))]);}V.brim(B,{w:.007});}
+ // the locks: close together round the foot, looser ones further in, the longest along the middle
+ const one=(s,q,k,w,l,sh)=>{const f=foot(s),P=[],N=[],le=(rnd()-.5)*.11,o=.0012+.0012*rnd(),tw=(rnd()-.5)*.35;for(let j=0;j<5;j++){const t=j/4,[p,g,a]=at(f,q,t,k,le),n=fzN3(fzAdd(out(f,a),g,.30*t));P.push(fzAdd(p,n,o*(1-.4*t)));N.push(fzN3([n[0],n[1]+tw*Math.cos(a)*.4,n[2]-tw*Math.sin(a)*.4]));}V.lock(P,N,w,{k:Math.floor(rnd()*4),sh,rs:.66,li:(rnd()-.5)*.15,l,bow:.06,wf:v=>1-.55*phS(.45,1,v)});};
+ const n=Math.round(all/.0105);for(let i=0;i<n;i++)one((i+.35*(rnd()-.5))/n*all,.02+.05*rnd(),.84+.18*rnd(),.019+.007*rnd(),i%3?1:2,.86+.12*rnd());
+ for(let i=0;i<n*.8;i++)one((i*.618034%1)*all,.22+.34*rnd(),.96+.18*rnd(),.017+.007*rnd(),i%3?0:1,.92+.08*rnd());
+ for(let i=0;i<n*.55;i++)one((i*.618034+.3)%1*all,.62+.32*rnd(),1.02+.18*rnd(),.016+.007*rnd(),i%3?0:1,.94+.06*rnd());}
 /* curls: small coils close together over a coat of small curls */
 function fzCurl(V,X){const {SK,E,T,rnd,st,hat}=X,af=st.r<.011,n=st.n*1.75;fzCap(V,X,af?.93:.84,{u:af?.085:.064,b:af?.16:.24,sh:.80,li:-.06});if(af){fzFuzz(V,X,520,{w:.026,a:.006,l:.012,k:.80,d:.22});}
  for(let i=0;i<(af?n*.5:n);i++){const y=1-1.66*(i+.5)/(af?n*.5:n),r=Math.sqrt(Math.max(0,1-y*y)),a=i*2.399963,d=fzN3([Math.cos(a)*r+(rnd()-.5)*.08,y+(rnd()-.5)*.05,Math.sin(a)*r+(rnd()-.5)*.08]),k=fzIn(E,d);if(k<.02)continue;const t=Math.min(hat&&d[1]>.1?.007:1,T(d)),e=phS(-.05,.20,k),rr=Math.min(st.r*(.75+.6*rnd()),.004+t*.42),c=fzAdd(SK.at(d),d,Math.max(.002,t*(.25+.75*e)-rr*(.55+.5*rnd())));
