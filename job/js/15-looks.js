@@ -25,7 +25,10 @@ function lookParts(s){if(LOOK.P[s])return LOOK.P[s];const F=LOOK.F,out={},A=s===
   const idx=f.L[0]?lookB64(f.L[0],Uint16Array):g.index.array;
   out[k.slice(2)]={n,pos,nor,uv,si,sw,ao:lookB64(f.a,Uint8Array),z:f.z?lookB64(f.z,Uint8Array):null,L:[idx].concat(f.L.slice(1).map(x=>lookB64(x,Uint16Array))),S:f.S?f.S.map(x=>x?lookB64(x,Uint16Array):null):null,B:f.B?f.B.map(x=>lookB64(x,Uint16Array)):null,m};}
  if(s==='m'&&out.superhero){const p=out.superhero.pos;for(let i=0;i<out.superhero.n;i++){const y=p[i*3+1],z=p[i*3+2];if(y>1.4&&y<1.55&&z<-.04){const x=p[i*3],dz=z+.05,r=Math.hypot(x,dz)||1,k=Math.min(1,(1.55-y)/.025)*Math.min(1,(-.04-z)/.03),t=Math.max(0,r-.014*k)/r;p[i*3]=x*t;p[i*3+2]=-.05+dz*t;}}}   // the nape of a man's neck stood a few millimetres outside his collar, and its ragged lower edge showed on a light shirt: tucked under
- out.bones=base[1].skeleton.bones.map(b=>b.name);return LOOK.P[s]=out;}
+ out.bones=base[1].skeleton.bones.map(b=>b.name);
+ // a face turns with the head alone. A few hundredths of it hung on the neck: with every nod the lids slid a millimetre over the eyes, and an eyeball could show below its lower lid
+ {const q=out.superhero,H=out.bones.indexOf('Head');if(q&&H>=0)for(let i=0;i<q.n;i++){let h=-1,o=0;for(let k=0;k<4;k++){const w=q.sw[i*4+k];if(!w)continue;if(q.si[i*4+k]===H)h=k;else o+=w;}if(h<0||!o||o>=.16)continue;const t=smooth(.06,.16,o);for(let k=0;k<4;k++)q.sw[i*4+k]=k===h?1-o*t:q.sw[i*4+k]*t;}}
+ return LOOK.P[s]=out;}
 // how light or dark each kind of cloth is in the picture it is painted with, so any colour comes out as chosen
 const LK_REF={m:{1:.2,2:.16,3:.1,4:.2,5:.17,6:.68,8:.5},f:{1:.56,2:.25,3:.115,4:.2,5:.14,6:.68,8:.125}};
 function lookJoin(s,keys,extra,short){const P=lookParts(s),R=LK_REF[s];let nv=0;const maps=[],src=keys.map(k=>P[k]).filter(Boolean);

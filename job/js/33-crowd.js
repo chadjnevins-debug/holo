@@ -42,6 +42,8 @@ function crwFree(m){try{if(!CRW.keep){const S=CRW.keep=new Set();for(const k in 
   if(!look&&!K.has(g)&&!(g.userData&&g.userData.bigBS))g.dispose();
   if(look||!x.isSkinnedMesh){const a=Array.isArray(x.material)?x.material:[x.material];for(const q of a)if(q&&q.dispose)q.dispose();}});
  for(const s of sk)if(s.dispose)s.dispose();}catch(e){}}
+// somebody out of a photograph has shapes of their own: these are made ahead, so that they are not missing from the picture for a moment when their body is put away
+function crwFit(o){if(o._cv||o._cvBad||o.pp||!phOn(o.spec))return true;if(CRW.vb<=0)return false;try{return crwDress(o);}catch(e){o._cvBad=1;o._crwNeed=1e12;crwErr('dress',e);return true;}}
 function crwDrop(o){const m=o.model;if(o._crw||!m||!o.mixer||!crwIs(o)||!crwReady())return false;
  try{if(o.prop){if(o.prop.parent)o.prop.parent.remove(o.prop);o.prop=null;}}catch(e){}
  try{o.mixer.stopAllAction();o.mixer.uncacheRoot(m);}catch(e){}
@@ -149,7 +151,7 @@ const crwSS=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // where there are none, points that lie close together become one
 // lv: 0 the finer shape for the middle distance, 1 the coarse one for far away. apr: with an apron painted on the front. null: not made yet, no time left this frame
 // (lods.plain: cloth without the village's own picture on it, whose colours are only those of its parts)
-function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv;let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
+function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.set(lods,slot={});const vkey=(apr?'a':'n')+lv+(lods.sc||'');let V=slot[vkey];if(V)return V;if(CRW.vb<=0)return null;CRW.vb--;const CELL=lv?CRW.cell2:CRW.cell,P=crwPoser(s),Q=lookParts(s),g=lods[2],A=g.attributes,own=lods.far&&lods.far[lv],I=own||g.index.array,pos=A.position.array,nor=A.normal.array,si=A.skinIndex.array,sw=A.skinWeight.array,al=A.aL.array,uv=A.uv.array,names=Q.bones;
  const src=kind===0?Q.body:kind===1?Q.superhero:(Q.hairlong||Q.eyebrows),tx=lods.plain?null:crwTex(src&&src.m&&src.m.material&&src.m.material.map),K=kind===1?P.skinK:kind===2?P.hairK:null,kl=K?Math.max(.02,K.r*.3+K.g*.59+K.b*.11):1,l0=s==='f'?.36:.2,l1=s==='f'?.45:.27;
  const cellOf=names.map(n=>/hand|arm|clavicle|thumb|index|middle|ring|pinky/i.test(n)?CELL*.6:/head|neck/i.test(n)?CELL*.7:CELL),AP=apr?LC('#ece4d2').multiplyScalar(.82):null;
  const used=new Int32Array(A.position.count).fill(-1),G=crwGather(),d=new Float64Array(30),NV=A.position.count,tS=new Float32Array(NV),tL=new Float32Array(NV),tN=new Float32Array(NV);
@@ -165,15 +167,22 @@ function crwVar(lods,s,kind,lv,apr){let slot=CRW.vk.get(lods);if(!slot)CRW.vk.se
   const ao=al[i*4+1]/255,sT=tN[i]?tS[i]/tN[i]:1,lT=tN[i]?tL[i]/tN[i]:0;let zn,li=0,ht=0,mr,mg,mb;
   if(kind===0){zn=al[i*4];li=zn===2?lT:0;const sh=1+(sT-1)*(zn===8?.4:.72),a=crwSS(0,.9,ao);mr=(.4+.6*a)*sh;mg=(.38+.62*a)*sh;mb=(.42+.58*a)*sh;if(zn>=9)ht=al[i*4+2]/255;
    if(AP&&pos[i*3+2]>0&&(zn===0||zn===2||zn===5||zn===9)){const y=pos[i*3+1],wd=y<1.04?.13+(1.04-y)*.2:.095;if(Math.abs(pos[i*3])<wd&&y<1.268&&y>.558){const q=(.4+.6*a)*(1+(sT-1)*.25);zn=15;li=0;ht=0;mr=AP.r*q;mg=AP.g*q;mb=AP.b*q;}}}
-  else if(kind===1){zn=11;const a=crwSS(0,.85,ao);mr=(.62+.38*a)*sT;mg=(.5+.5*a)*sT;mb=(.46+.54*a)*sT;}
+  else if(kind===1){zn=11;const a=crwSS(0,.85,ao);mr=(.62+.38*a)*sT;mg=(.5+.5*a)*sT;mb=(.46+.54*a)*sT;if(lods.sc&&al[i*4+3]>127){zn=12;mr=mg=mb=.62;}
+   // (a beard: over 150 hair, below that only its shadow in hundredths)
+   if(lods.bd){const b=lods.bd[i];if(b>150){zn=12;mr=mg=mb=.66+.22*a;}else if(b){const q=1-b/100;mr*=q;mg*=q;mb*=q;}}}
   else{zn=12;const brow=al[i*4]>.5;mr=mg=mb=(brow?.85:.42+.66*crwSS(0,.9,ao))*sT;}
   d[21]=mr;d[22]=mg;d[23]=mb;d[24]=li;d[25]=ht;d[26]=zn;used[i]=crwPoint(G,d,own?.004:cellOf[bj]||CELL,bj);}
  for(let t=0;t+2<I.length;t+=3)crwTri(G,used[I[t]],used[I[t+1]],used[I[t+2]]);
+ // (somebody out of a photograph: eyes and brows, they go with the head)
+ if(kind===1&&lods.eye){const hb=names.indexOf('Head'),e=hb*16;if(hb>=0)for(const q of lods.eye){const id=q.p.map(([x,y,z])=>{for(const [M,at,nat] of [[P.stand.m,0,3],[P.w1.m,6,-1],[P.w2.m,9,-1],[P.sit.m,12,-1],[P.gnd.m,27,-1],[P.lie.m,15,18]]){for(let k=0;k<3;k++){d[at+k]=M[e+k]*x+M[e+4+k]*y+M[e+8+k]*z+M[e+12+k];if(nat>=0)d[nat+k]=M[e+8+k];}}d[21]=d[22]=d[23]=q.m;d[24]=d[25]=0;d[26]=11;return crwPoint(G,d,.002,'eye');});for(let k=1;k<id.length;k++)crwTri(G,id[0],id[k],id[k+1<id.length?k+1:1]);}}
  V=crwShape(G)||{geo:null,im:null,n:0,cap:0,tris:0,pts:0,none:1};slot[vkey]=V;if(!V.none)CRW.vars.set(V,V);return V;}
+// shapes that nobody wears any more (somebody out of a photograph has been given another look, or is gone)
+function crwAway(lods){const S=CRW.vk.get(lods);if(!S)return;CRW.vk.delete(lods);let n=0;for(const k in S){const V=S[k];if(!V||V.none)continue;V.gone=1;n++;CRW.vars.delete(V);if(V.im){if(V.im.parent)V.im.parent.remove(V.im);if(V.im.dispose)V.im.dispose();}if(V.geo)V.geo.dispose();}
+ if(n)for(const o of OBJ.list)if(o._cv&&o._cv.some(a=>a.some(V=>V.gone)))o._cv=null;}
 // a hat, a scarf, an apron or a pack: fitted once on the hidden body, then carried by the bone it hangs on. null: nothing to draw
 function crwAccVar(s,acc,lv){const key=s+'|'+acc+'|'+lv;let V=CRW.accs.get(key);if(V!==undefined)return V;if(CRW.vb<=0)return undefined;CRW.vb--;V=null;CRW.accs.set(key,V);const CELL=lv?CRW.cell2:CRW.cell;
  const P=crwPoser(s),o=P.o,MARK='#ff00fe',mk=LC(MARK),G=crwGather(),d=new Float64Array(30),L=new THREE.Matrix4(),N3=new THREE.Matrix3(),v=new THREE.Vector3(),n=new THREE.Vector3(),inv=new THREE.Matrix4();
- P.mx.stopAllAction();o._acc=null;o.g.updateMatrixWorld(true);buildAcc(o,o.model,{acc:acc.replace('~',''),lk:acc[0]==='~'?{}:void 0,accC:MARK,name:'~',gender:o.spec.gender,age_stage:'adult'});const list=o._acc||[];o._acc=null;o.g.updateMatrixWorld(true);
+ P.mx.stopAllAction();o._acc=null;o.g.updateMatrixWorld(true);buildAcc(o,o.model,{acc:acc.replace(/^[~^]/,''),lk:acc[0]==='~'?{}:acc[0]==='^'?{fs:'A'+'P'.repeat(FC_LEN-1)}:void 0,accC:MARK,name:'~',gender:o.spec.gender,age_stage:'adult'});const list=o._acc||[];o._acc=null;o.g.updateMatrixWorld(true);
  const ap=(R,x,y,z,at)=>{d[at]=R[0]*x+R[4]*y+R[8]*z+R[12];d[at+1]=R[1]*x+R[5]*y+R[9]*z+R[13];d[at+2]=R[2]*x+R[6]*y+R[10]*z+R[14];},an=(R,x,y,z,at)=>{const a=R[0]*x+R[4]*y+R[8]*z,b=R[1]*x+R[5]*y+R[9]*z,c=R[2]*x+R[6]*y+R[10]*z,l=Math.hypot(a,b,c)||1;d[at]=a/l;d[at+1]=b/l;d[at+2]=c/l;};
  let mi=0;for(const root of list){let bone=root.parent;while(bone&&!bone.isBone)bone=bone.parent;if(!bone||!P.stand.R[bone.name])continue;inv.copy(bone.matrixWorld).invert();
   root.traverse(m=>{if(!m.isMesh||!m.geometry||!m.geometry.attributes.position)return;mi++;L.multiplyMatrices(inv,m.matrixWorld);N3.getNormalMatrix(L);const A=m.geometry.attributes,ix=m.geometry.index,mc=m.material&&m.material.color||mk,vc=m.material&&m.material.vertexColors&&A.color?A.color:null,ids=new Int32Array(A.position.count);
@@ -198,15 +207,15 @@ function crwRowNew(){if(CRW.free.length)return CRW.free.pop();if(CRW.top>=CRW.H)
  return CRW.top++;}
 const _crwC=new THREE.Color();
 function crwInk(row,i,c){let r=c.r,g=c.g,b=c.b;if(i!==15&&typeof mghCol==='function'){const q=mghCol(r,g,b);r=q.r;g=q.g;b=q.b;}const d=CRW.data,j=(row*16+i)*4;d[j]=Math.round(Math.sqrt(clamp(r,0,1))*255);d[j+1]=Math.round(Math.sqrt(clamp(g,0,1))*255);d[j+2]=Math.round(Math.sqrt(clamp(b,0,1))*255);d[j+3]=255;}
-function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||'')+wrSig(s):''].join('|');}
+function crwSig(s,o){return [s.outfit_color,o&&o.hairColor||s.hair_color,s.skin_tone,s.role,s.job,s.cls,s.acc,s.accC,s.elder?1:0,s.hair_style,s.age_stage,s.visitor?1:0,s.lk?s.lk.hs+(s.lk.fr||0)+(s.lk.bs||'')+(s.lk.ct||'')+wrSig(s)+(typeof s.lk.fs==='string'?s.lk.fs+(s.lk.hr||'')+(s.lk.hc&&s.lk.hc.g||'')+(s.lk.fp&&s.lk.fp.bd?s.lk.fp.bd.c+s.lk.fp.bd.l:''):''):''].join('|');}
 // which shapes and which colours this person's stand-in has. false: a shape is still to be made and this frame has done enough - next frame
 function crwDress(o){const spec=o.spec,fem=!!o.fem,s=fem?'f':'m',P=crwPoser(s),D=lookDress(spec,fem,false),style=lookStyle(spec,fem,false),baby=spec.role==='baby'||spec.age_stage==='baby';
- const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,lS=lookSkinGeo(s,D.cut),lH=phOn(spec)&&phFar(spec,s)||lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
- for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,phOn(spec)&&/^(cap|beanie)$/.test(acc)?'~'+acc:acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
+ const apr=spec.acc==='apron',acc=spec.acc&&spec.acc!=='none'&&!apr&&!baby&&!(spec.acc==='pack'&&spec.dis&&spec.dis.chair)?(spec.acc==='hood'?'scarf':spec.acc):null,me=phOn(spec)?phFar(spec,s,D.cut):null,lS=me&&me.skin||lookSkinGeo(s,D.cut),lH=me&&me.hair||lookHairGeo(s,style==='buzz'?'short':style),lC=lookCloth(s,D.cut,D.cape),cv=[];
+ for(let lv=0;lv<2;lv++){const a=[crwVar(lS,s,1,lv,false),crwVar(lH,s,2,lv,false),crwVar(lC,s,0,lv,apr)];if(acc){const h=crwAccVar(s,phOn(spec)?(typeof spec.lk.fs==='string'?/^(cap|beanie|strawhat|headband|flowers|feather)$/.test(acc)?'^':'':PH_HATS.test(acc)?'~':'')+acc:acc,lv);if(h===undefined)return false;if(h)a.push(h);}if(!a[0]||!a[1]||!a[2])return false;cv.push(a);}
  o._cv=cv;if(o._crow==null)o._crow=crwRowNew();const row=o._crow;
- for(let i=0;i<11;i++)crwInk(row,i,D.pal[i]);
- const c=_crwC.copy(LC(spec.skin_tone||'#f0c3a0')),l=c.r*.3+c.g*.59+c.b*.11;if(l<.12)c.multiplyScalar(Math.pow(.12/Math.max(.02,l),.55));if(phOn(spec))phTone(c);crwInk(row,11,c.multiply(P.skinK));
- crwInk(row,12,_crwC.copy(LC(o.hairColor||spec.hair_color||'#5a3a22')).multiplyScalar(phOn(spec)?PH_TONEH:1).multiply(P.hairK));crwInk(row,13,D.trim);crwInk(row,14,_crwC.copy(LC(spec.accC||'#c9822e')));crwInk(row,15,_crwC.setRGB(1,1,1));o._cs=crwSig(spec,o);CRW.dirty=1;return true;}
+ for(let i=0;i<11;i++)crwInk(row,i,(D.mix||D.pal)[i]);
+ const c=_crwC.copy(LC(spec.skin_tone||'#f0c3a0')),l=c.r*.3+c.g*.59+c.b*.11;if(l<.12)c.multiplyScalar(Math.pow(.12/Math.max(.02,l),.55));if(me&&me.ink)me.ink(c,1);else{if(phOn(spec))phTone(c);c.multiply(P.skinK);}crwInk(row,11,c);
+ if(me&&me.ink&&me.hair.fz)me.ink(c,0);else c.copy(LC(o.hairColor||spec.hair_color||'#5a3a22')).multiplyScalar(phOn(spec)?PH_TONEH:1).multiply(P.hairK);crwInk(row,12,c);crwInk(row,13,D.trim);{const ht=phOn(spec)&&PH_HATS.test(spec.acc||'');_crwC.copy(LC(spec.accC||(ht?'#3a4a5a':'#c9822e')));if(ht)wrDye(_crwC);crwInk(row,14,_crwC);}crwInk(row,15,_crwC.setRGB(1,1,1));o._cs=crwSig(spec,o);CRW.dirty=1;return true;}
 
 /* ---------- a made body with its skeleton put away: the poses of the shared model, at this body's size ---------- */
 const _cq1=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),_cq3=new THREE.Quaternion(),_cq4=new THREE.Quaternion(),_cv1=new THREE.Vector3(),_cv2=new THREE.Vector3();
@@ -262,11 +271,11 @@ function crwRank(){CRW.t=RT+.3;crwSplit();const L=CRW.tmp,K=CRW.kq||(CRW.kq=[]),
  else if(n<=8192){let P=CRW.pk;if(!P||P.length<n)P=CRW.pk=new Float64Array(Math.max(512,n*2));
   for(let i=0;i<n;i++){const d=K[i];P[i]=Math.floor((d<0?0:d>1e9?1e9:d+1)*100)*8192+i;}const S=P.subarray(0,n);S.sort();
   // the nearest get (or keep) a body; whoever has one and is no longer among them gives it up
-  for(let i=0;i<n;i++){const j=S[i]%8192,want=i<CRW.cap||K[j]<0;if(j>=nb){if(want){const o=L[j];if(o._crw&&!(o._crwNo>RT))Q.push(o);}}else if(!want)crwDrop(L[j]);}}
- else{const I=L.map((o,i)=>i).sort((a,b)=>K[a]-K[b]);for(let i=0;i<n;i++){const j=I[i],o=L[j],want=i<CRW.cap||K[j]<0;if(want){if(o._crw&&!(o._crwNo>RT))Q.push(o);}else if(!o._crw)crwDrop(o);}}
+  for(let i=0;i<n;i++){const j=S[i]%8192,want=i<CRW.cap||K[j]<0;if(j>=nb){if(want){const o=L[j];if(o._crw&&!(o._crwNo>RT))Q.push(o);}}else if(!want&&crwFit(L[j]))crwDrop(L[j]);}}
+ else{const I=L.map((o,i)=>i).sort((a,b)=>K[a]-K[b]);for(let i=0;i<n;i++){const j=I[i],o=L[j],want=i<CRW.cap||K[j]<0;if(want){if(o._crw&&!(o._crwNo>RT))Q.push(o);}else if(!o._crw&&crwFit(o))crwDrop(o);}}
  L.length=0;
  // someone's clothes or hair may have changed since their stand-in was dressed: a few are looked at each time round
- const D=CRW.list;for(let n=0;n<24&&D.length;n++){const o=D[CRW.rr++%D.length];if(o&&o._cv&&!o.pp&&o._cs!==crwSig(o.spec,o))crwDress(o);}}
+ const D=CRW.list;for(let n=0;n<24&&D.length;n++){const o=D[CRW.rr++%D.length];if(!o||o.pp)continue;if(!o._cv)crwFit(o);else if(o._cs!==crwSig(o.spec,o))crwDress(o);}}
 function crwBefore(dt){if(!CRW.on){// switched off: bodies back for everyone, a few a frame
   if(CRW.list.length){let n=0;for(let i=CRW.list.length-1;i>=0&&n<3;i--){const o=CRW.list[i];if(!o.alive||!o.g.parent){CRW.list.splice(i,1);CRW.lv++;continue;}if(o._crwNo>RT)continue;crwWake(o);n++;}}return;}
  if(!crwReady())return;if(RT>=CRW.t||RT<CRW.t-2)crwRank();
@@ -276,8 +285,8 @@ function crwBefore(dt){if(!CRW.on){// switched off: bodies back for everyone, a 
   const no=o._crwNo>RT;if(!no&&crwMust(o)){crwWake(o);continue;}const p=o.g.position,s2=sl&&!o.hostile&&(p.x-jx)*(p.x-jx)+(p.z-jz)*(p.z-jz)>25;if(o._slow!==s2)o._slow=s2;const c=o._c;if(c){c.slow=s2;c.w=crwWant(o);c.no=no;}}
  const Q=CRW.wq,t0=performance.now();let n=0;while(CRW.wi<Q.length&&n<(MOBILE?2:4)){const o=Q[CRW.wi++];if(!o.alive||!o._crw)continue;crwWake(o);n++;if(performance.now()-t0>4)break;}}
 // after everyone has moved: the stand-ins in view are handed to the graphics chip
-function crwAfter(dt){if(!CRW.ok||!CRW.on)return;const L=CRW.list,F=CRW.fr,S=CRW.sp;if(!L.length&&!CRW.n.inst)return;
- CRW.pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);F.setFromProjectionMatrix(CRW.pm);for(const V of CRW.vars.values())V.n=0;CRW.vb=2;const cp=camera.position,F2=CRW.far*CRW.far;
+function crwAfter(dt){if(!CRW.ok||!CRW.on)return;CRW.vb=2;const L=CRW.list,F=CRW.fr,S=CRW.sp;if(!L.length&&!CRW.n.inst)return;
+ CRW.pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);F.setFromProjectionMatrix(CRW.pm);for(const V of CRW.vars.values())V.n=0;const cp=camera.position,F2=CRW.far*CRW.far;
  if(CRW.st!==STYLE){CRW.st=STYLE;for(const o of L)if(o._cv&&!o.pp)crwDress(o);}
  let inst=0;const k8=Math.min(1,dt*8),k6=Math.min(1,dt*6);
  const RC=crwRecs();for(let i=0;i<RC.length;i++)if(RC[i].on)inst+=crwShow(RC[i],dt,k8,k6,F,S,cp,F2);
