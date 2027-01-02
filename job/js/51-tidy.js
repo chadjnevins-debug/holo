@@ -27,7 +27,15 @@ function tdPairs(){const P=people(),N=new Map();for(const o of P)if(!N.has(o.spe
   const ra=room(A,b),rb=room(B,a);TD.tried.set(a.id,RT);
   if(ra>0||rb>0){const H=ra>=rb?A:B,who=H===A?b:a;if(tdInto(H,[who,...tdYoung(who)])){TD.log.push('pair');TD.last=[who.id,H.id,Math.round(RT)];return 1;}}
   // two flats in two towers: the one who has theirs alone gives it up, and is given the bed beside the other
-  if(A&&B&&A!==B&&A.k==='tower'&&B.k==='tower')for(const [w,h] of [[a,b],[b,a]]){if(!hrAlone(w)||tdYoung(w).length||tdSeen(w))continue;const HB=tdHouse(h),hbd=hrBed(h,HB);if(!hbd)continue;const u=hrTaken(HB)[hbd.s.i],q=hbd.h*2,j=!u[q]?q:!u[q+1]?q+1:-1;if(j<0)continue;const O=tdHouse(w);hrPut(w,HB,hbd.s,j);O.__flT=0;TD.log.push('flat');return 1;}
+  const two=A&&B&&A!==B&&A.k==='tower'&&B.k==='tower',beside=(w,h)=>{if(tdYoung(w).length||tdSeen(w))return 0;const HB=tdHouse(h),hbd=hrBed(h,HB);if(!hbd)return 0;const u=hrTaken(HB)[hbd.s.i],q=hbd.h*2,j=!u[q]?q:!u[q+1]?q+1:-1;if(j<0)return 0;const O=tdHouse(w);hrPut(w,HB,hbd.s,j);O.__flT=0;TD.log.push('flat');TD.last=[w.id,HB.id,Math.round(RT)];return 1;};
+  if(two&&(hrAlone(a)&&beside(a,b)||hrAlone(b)&&beside(b,a)))return 1;
+  if(routine().ph==='night')continue;const up=o=>o.life.act==='sleep'&&o.life.stage==='do';
+  // no bed free there: then the other way round
+  if(two&&(!up(b)&&beside(b,a)||!up(a)&&beside(a,b)))return 1;
+  // one of them has a flat in a tower and the other can never live up there, too tall for its rooms: the first comes down to them, with the children
+  for(const [w,h,W,H] of [[a,b,A,B],[b,a,B,A]])if(W&&W.k==='tower'&&!H&&hrLow(h)&&homePlain(h)&&!up(w)){for(const o of [w,...tdYoung(w)]){homeJoin(o,h);o.__sy=0;}W.__flT=0;RTN.hT=0;RTN.kT=0;COL.t=-1;TD.log.push('down');TD.last=[w.id,h.id,Math.round(RT)];return 1;}
+  // two flats in two towers, and neither is alone in theirs: the whole household takes a row of its own where one stands empty
+  if(two){const F=[...new Set([a,b,...tdYoung(a),...tdYoung(b)])];if(F.length<=5&&!F.some(o=>up(o)||tdSeen(o)||o.held||o.air||o.carried))for(const H of [A,B]){const U=hrTaken(H),s=hrSegs().find(x=>U[x.i].every(v=>!v));if(!s)continue;F.forEach((o,i)=>hrPut(o,H,s,i));A.__flT=B.__flT=0;TD.log.push('row');TD.last=[a.id,H.id,Math.round(RT)];return 1;}}
  }return 0;}
 /* two who are not together any more do not stay under one roof: the household it belongs to keeps it, the other finds a place of their own (seen once: Job's wife, their children, and the man she had left) */
 function tdApart(){const w=rtnSpouse();for(const B of BLD.list){if(B.k!=='home'||B.stage<5)continue;const R=bldResidents(B),A=R.filter(tdGrown);if(A.length<2)continue;

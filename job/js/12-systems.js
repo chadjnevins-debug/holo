@@ -279,7 +279,7 @@ function rankUp(r,nr,live){const old=r.rank;r.rank=nr;const t=roleTitle(r),nm=he
  addMajor(nm+' became '+aN(t)+'.');verse('And '+nm+' became '+aN(t)+'.','');addNews(CD(r.k).i,nm+' is now '+aN(t)+'.');addDiary(pick(['They\'re calling me '+aN(t)+' now. Me.','I\'m '+aN(t)+'. I don\'t know when that happened.','Years of this, and now I\'m '+aN(t)+'. Huh.']));
  if(nr>=2&&!r.mw)r.mw={p:0};
  if(live){note(CD(r.k).i+' '+nm+' became '+aN(t)+'!');try{scoreSting('fanfare');}catch(e){}hearts(6);if(present())reactAI(nm+' just earned a new rank in his work after a long time: he is now '+aN(t)+'. React honestly, out loud.',1,true);}}
-function aN(t){return (/^[aeiou]/i.test(t)?'an ':'a ')+t;}
+function aN(t){return aAn(t);}
 function masterwork(r){return MASTERWORK[r.k]||('a masterpiece of '+heirName()+'\'s work as '+aN(roleTitle(r)));}
 function masterworkDone(r,live){r.mw.done=NOW();const d=masterwork(r),nm=heirName(),p=P4();p.works.push({t:NOW(),k:r.k,d,by:nm});p.fame=clamp(p.fame+10,0,100);
  addMajor(nm+' finished his life\'s great work: '+d+'.');verse('And '+nm+' made '+d+', and it stood for years.','');logWork(nm+' finished his masterwork: '+d+'.',live,'🏆');
@@ -1672,7 +1672,8 @@ const AGE={boot:RT,cryT:0,elderT:0,story:null};
 const ELDER_RX=/\b(old|elder|elderly|grand(ma|pa|mother|father)|granny|gran|crone|aged|ancient|gr[ae]y[- ]haired|white[- ]haired|widow(er)?)\b/i;
 function isElder(o){const s=o&&o.spec;return !!(s&&s.elder);}
 /* "a baker", "an engineer": the right little word in front of a name */
-function aAn(w,cap){w=String(w==null?'':w);const an=/^(?:[aeio]|u(?!ni|se|su|ti|tu|ro)|hour|honest|heir)/i.test(w.trim());return (cap?(an?'An ':'A '):(an?'an ':'a '))+w;}
+function aAn(w,cap){w=String(w==null?'':w);if(/^\s*(the|an?|his|her|their|our|my|your|some|two|three|four|five)\s/i.test(w)){w=w.trim();return (cap?w[0].toUpperCase():w[0].toLowerCase())+w.slice(1);}   // (it has its own)
+ const an=/^(?:[aeio]|u(?!ni|se|su|ti|tu|ro)|hour|honest|heir)/i.test(w.trim());return (cap?(an?'An ':'A '):(an?'an ':'a '))+w;}
 function isKid(o){const s=o&&o.spec;return !!s&&(s.age_stage==='child'||s.role==='child');}
 function isBaby(o){const s=o&&o.spec;return !!s&&(s.age_stage==='baby'||s.role==='baby');}
 const ELDER_HAIR=['#c9c5bd','#e3e0d8','#a9a49b','#d8d3c8'];
