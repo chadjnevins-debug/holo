@@ -48,7 +48,7 @@ function WhoIs(){this.name=this.category=this.role=this.age_stage=this.gender=th
  this.caught=this.dis=this.heard=this.elderHair=this.wed=this.dkw=this.jobFeels=this.learn=this.hw=this.sect=this.robbed=this.gx=this.born=this.law=this.scale=this.orT=this.due=
  this.calm=this.risen=this.gy=this.toldJob=this.kidT=this.homePin=this.bug=this.cond=this.jbt=this.scold=this.storyTag=this.dueBy=this.seat=this.jwhy=this.pfeel=this.dkTalk=
  this.whd=this.widow=this.pull=this.spared=this.wat=this.water=this.eng=this.belongs_to=this.lover=this.lvr=this.own=this.ownT=this.ownTemp=this.model=this.ill=this.apprentice=
- this.mom=this.many=this.companion=this.role0=this.ret=this.useLine=this.usedT=this.beard_style=this.buff=this.gid=this.hab=this.hok=this.hx=this.legs=this.say=this.tattoo=
+ this.mom=this.many=this.companion=this.role0=this.ret=this.useLine=this.usedT=this.beard_style=this.buff=this.figure=this.gid=this.hab=this.hok=this.hx=this.legs=this.say=this.tattoo=
  this.way=this.wear=this.doused=this.dream=this.gift=this.hello=this.hurt=this.incarnate=this.ownFor=this.pbond=this.sire=this.sky=this.step=this.twin=this.wantsAns=this.wldTmp=
  this.wzd=this.lk=this.dueJob=this.sireBy=this.mis=undefined;}
 /* and should the game ever hang something on somebody that is not on these lists, everybody gets that pocket too, in the order the new ones were met: a dozen people a second are looked at */
